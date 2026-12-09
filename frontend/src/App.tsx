@@ -120,7 +120,7 @@ function App() {
                   </button>
                 </fieldset>
                 <button
-                  className="flex h-12 min-w-[140px] items-center justify-center gap-2 whitespace-nowrap rounded-lg border-none bg-gradient-to-br from-[var(--accent-gradient-start)] to-[var(--accent-gradient-end)] px-6 text-sm font-semibold text-white shadow-[0_2px_8px_rgba(102,126,234,0.3)] transition-[transform,box-shadow,opacity] duration-300 hover:not-disabled:-translate-y-px hover:not-disabled:shadow-[0_4px_12px_rgba(102,126,234,0.4)] disabled:cursor-not-allowed disabled:opacity-60 disabled:transform-none focus-visible:outline-3 focus-visible:outline-[var(--focus-color)] focus-visible:outline-offset-[3px]"
+                  className="flex h-12 min-w-35 items-center justify-center gap-2 whitespace-nowrap rounded-lg border-none bg-gradient-to-br from-[var(--accent-gradient-start)] to-[var(--accent-gradient-end)] px-6 text-sm font-semibold text-white shadow-[0_2px_8px_rgba(102,126,234,0.3)] transition-[transform,box-shadow,opacity] duration-300 hover:not-disabled:-translate-y-px hover:not-disabled:shadow-[0_4px_12px_rgba(102,126,234,0.4)] disabled:cursor-not-allowed disabled:opacity-60 disabled:transform-none focus-visible:outline-3 focus-visible:outline-[var(--focus-color)] focus-visible:outline-offset-[3px]"
                   onClick={fetchWeatherForecast}
                   disabled={loading}
                   aria-label={loading ? 'Loading weather forecast' : 'Refresh weather forecast'}
