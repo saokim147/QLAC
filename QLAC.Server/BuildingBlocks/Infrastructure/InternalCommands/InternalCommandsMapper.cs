@@ -9,12 +9,12 @@ public class InternalCommandsMapper : IInternalCommandsMapper
         _internalCommandsMap = internalCommandsMap;
     }
 
-    public string GetName(Type type)
+    public string? GetName(Type type)
     {
         return _internalCommandsMap.TryGetBySecond(type, out var name) ? name : null;
     }
 
-    public Type GetType(string name)
+    public Type? GetType(string name)
     {
         return _internalCommandsMap.TryGetByFirst(name, out var type) ? type : null;
     }

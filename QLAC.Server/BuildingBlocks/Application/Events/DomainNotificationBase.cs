@@ -1,18 +1,17 @@
 ﻿using QLAC.Server.BuildingBlocks.Domain;
 
-namespace QLAC.Server.BuildingBlocks.Application.Events
+namespace QLAC.Server.BuildingBlocks.Application.Events;
+
+public class DomainNotificationBase<T> : IDomainEventNotification<T>
+    where T : IDomainEvent
 {
-    public class DomainNotificationBase<T> : IDomainEventNotification<T>
-        where T : IDomainEvent
+    public T DomainEvent { get; }
+
+    public Guid Id { get; }
+
+    public DomainNotificationBase(T domainEvent, Guid id)
     {
-        public T DomainEvent { get; }
-
-        public Guid Id { get; }
-
-        public DomainNotificationBase(T domainEvent, Guid id)
-        {
-            this.Id = id;
-            this.DomainEvent = domainEvent;
-        }
+        Id = id;
+        DomainEvent = domainEvent;
     }
 }

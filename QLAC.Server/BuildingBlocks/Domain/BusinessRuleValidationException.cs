@@ -1,5 +1,4 @@
-﻿
-using QLAC.Server.BuildingBlocks.Domain;
+﻿using QLAC.Server.BuildingBlocks.Domain;
 
 public class BusinessRuleValidationException : Exception
 {

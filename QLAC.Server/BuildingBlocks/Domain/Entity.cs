@@ -1,35 +1,40 @@
-﻿namespace QLAC.Server.BuildingBlocks.Domain
+﻿namespace QLAC.Server.BuildingBlocks.Domain;
+public interface IDomainEvent
 {
-    public abstract class Entity
+    Guid Id { get; }
+    DateTime OccurredOn { get; }
+}
+
+public abstract class Entity
+{
+    private List<IDomainEvent>? _domainEvents;
+
+    /// <summary>
+    /// Domain events occurred.
+    /// </summary>
+    public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents is null ? 
+        Array.Empty<IDomainEvent>() : _domainEvents.AsReadOnly();
+
+    public void ClearDomainEvents()
     {
-        private List<IDomainEvent>? _domainEvents;
+        _domainEvents?.Clear();
+    }
 
-        /// <summary>
-        /// Domain events occurred.
-        /// </summary>
-        public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents is null ? Array.Empty<IDomainEvent>() : _domainEvents.AsReadOnly();
+    /// <summary>
+    /// Add domain event.
+    /// </summary>
+    /// <param name="domainEvent">Domain event.</param>
+    protected void AddDomainEvent(IDomainEvent domainEvent)
+    {
+        _domainEvents ??= [];
+        _domainEvents.Add(domainEvent);
+    }
 
-        public void ClearDomainEvents()
+    protected void CheckRule(IBusinessRule rule)
+    {
+        if (rule.IsBroken())
         {
-            _domainEvents?.Clear();
-        }
-
-        /// <summary>
-        /// Add domain event.
-        /// </summary>
-        /// <param name="domainEvent">Domain event.</param>
-        protected void AddDomainEvent(IDomainEvent domainEvent)
-        {
-            _domainEvents ??= [];
-            _domainEvents.Add(domainEvent);
-        }
-
-        protected void CheckRule(IBusinessRule rule)
-        {
-            if (rule.IsBroken())
-            {
-                throw new BusinessRuleValidationException(rule);
-            }
+            throw new BusinessRuleValidationException(rule);
         }
     }
 }
