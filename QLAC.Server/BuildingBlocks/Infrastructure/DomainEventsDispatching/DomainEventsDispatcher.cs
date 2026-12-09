@@ -48,7 +48,8 @@ public class DomainEventsDispatcher(
             outbox.Add(new OutboxMessage(
                 notification.Id,
                 notification.DomainEvent.OccurredOn,
-                domainNotificationsMapper.GetName(notification.GetType()),
+                domainNotificationsMapper.GetName(notification.GetType())
+                    ?? throw new InvalidOperationException($"No notification name registered for {notification.GetType()}."),
                 JsonSerializer.Serialize(notification, notification.GetType(), OutboxJson.Options)));
         }
     }

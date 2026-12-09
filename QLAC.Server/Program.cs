@@ -5,7 +5,8 @@ using Wolverine;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-builder.Host.UseWolverine(options => options.UseDomainEventDispatching());
+builder.Host.UseWolverine(options => 
+    options.UseDomainEventDispatching());
 
 builder.Services.AddProblemDetails();
 

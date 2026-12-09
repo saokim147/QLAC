@@ -14,7 +14,7 @@
             Value = value;
         }
 
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
             if (obj is null)
             {
@@ -29,12 +29,12 @@
             return Value.GetHashCode();
         }
 
-        public bool Equals(TypedIdValueBase other)
+        public bool Equals(TypedIdValueBase? other)
         {
             return Value == other?.Value;
         }
 
-        public static bool operator ==(TypedIdValueBase obj1, TypedIdValueBase obj2)
+        public static bool operator ==(TypedIdValueBase? obj1, TypedIdValueBase? obj2)
         {
             if (Equals(obj1, null))
             {
@@ -49,7 +49,7 @@
             return obj1.Equals(obj2);
         }
 
-        public static bool operator !=(TypedIdValueBase x, TypedIdValueBase y)
+        public static bool operator !=(TypedIdValueBase? x, TypedIdValueBase? y)
         {
             return !(x == y);
         }

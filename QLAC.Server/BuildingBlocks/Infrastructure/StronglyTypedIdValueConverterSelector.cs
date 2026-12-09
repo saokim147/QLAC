@@ -17,7 +17,7 @@ public class StronglyTypedIdValueConverterSelector : ValueConverterSelector
     {
     }
 
-    public override IEnumerable<ValueConverterInfo> Select(Type modelClrType, Type providerClrType = null)
+    public override IEnumerable<ValueConverterInfo> Select(Type modelClrType, Type? providerClrType = null)
     {
         var baseConverters = base.Select(modelClrType, providerClrType);
         foreach (var converter in baseConverters)
@@ -26,7 +26,7 @@ public class StronglyTypedIdValueConverterSelector : ValueConverterSelector
         }
 
         var underlyingModelType = UnwrapNullableType(modelClrType);
-        var underlyingProviderType = UnwrapNullableType(providerClrType);
+        var underlyingProviderType = providerClrType is null ? null : UnwrapNullableType(providerClrType);
 
         if (underlyingProviderType is null || underlyingProviderType == typeof(Guid))
         {
@@ -40,7 +40,7 @@ public class StronglyTypedIdValueConverterSelector : ValueConverterSelector
                     return new ValueConverterInfo(
                         modelClrType: modelClrType,
                         providerClrType: typeof(Guid),
-                        factory: valueConverterInfo => (ValueConverter)Activator.CreateInstance(converterType, valueConverterInfo.MappingHints));
+                        factory: valueConverterInfo => (ValueConverter)Activator.CreateInstance(converterType, valueConverterInfo.MappingHints)!);
                 });
             }
         }
@@ -48,11 +48,6 @@ public class StronglyTypedIdValueConverterSelector : ValueConverterSelector
 
     private static Type UnwrapNullableType(Type type)
     {
-        if (type is null)
-        {
-            return null;
-        }
-
         return Nullable.GetUnderlyingType(type) ?? type;
     }
 }

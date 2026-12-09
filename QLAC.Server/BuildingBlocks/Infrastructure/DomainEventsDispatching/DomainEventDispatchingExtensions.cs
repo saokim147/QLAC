@@ -2,7 +2,6 @@ using QLAC.Server.BuildingBlocks.Application;
 using QLAC.Server.BuildingBlocks.Application.Events;
 using QLAC.Server.BuildingBlocks.Domain;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Wolverine;
 
 namespace QLAC.Server.BuildingBlocks.Infrastructure.DomainEventsDispatching;

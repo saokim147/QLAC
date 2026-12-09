@@ -2,8 +2,8 @@
 {
     public interface IInternalCommandsMapper
     {
-        string GetName(Type type);
+        string? GetName(Type type);
 
-        Type GetType(string name);
+        Type? GetType(string name);
     }
 }

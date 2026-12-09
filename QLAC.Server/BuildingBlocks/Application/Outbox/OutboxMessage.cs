@@ -19,9 +19,5 @@
             this.Type = type;
             this.Data = data;
         }
-
-        private OutboxMessage()
-        {
-        }
     }
 }
