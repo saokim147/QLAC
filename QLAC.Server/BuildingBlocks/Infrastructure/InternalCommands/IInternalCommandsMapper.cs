@@ -1,9 +1,8 @@
-﻿namespace QLAC.Server.BuildingBlocks.Infrastructure.InternalCommands
-{
-    public interface IInternalCommandsMapper
-    {
-        string? GetName(Type type);
+﻿namespace QLAC.Server.BuildingBlocks.Infrastructure.InternalCommands;
 
-        Type? GetType(string name);
-    }
+public interface IInternalCommandsMapper
+{
+    string? GetName(Type type);
+
+    Type? GetType(string name);
 }

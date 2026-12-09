@@ -1,13 +1,12 @@
 ﻿using System.Data;
 
-namespace QLAC.Server.BuildingBlocks.Application.Data
+namespace QLAC.Server.BuildingBlocks.Application.Data;
+
+public interface ISqlConnectionFactory
 {
-    public interface ISqlConnectionFactory
-    {
-        IDbConnection GetOpenConnection();
+    IDbConnection GetOpenConnection();
 
-        IDbConnection CreateNewConnection();
+    IDbConnection CreateNewConnection();
 
-        string GetConnectionString();
-    }
+    string GetConnectionString();
 }

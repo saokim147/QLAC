@@ -1,11 +1,10 @@
-﻿namespace QLAC.Server.BuildingBlocks.Application
+﻿namespace QLAC.Server.BuildingBlocks.Application;
+
+public interface IExecutionContextAccessor
 {
-    public interface IExecutionContextAccessor
-    {
-        Guid UserId { get; }
+    Guid UserId { get; }
 
-        Guid CorrelationId { get; }
+    Guid CorrelationId { get; }
 
-        bool IsAvailable { get; }
-    }
+    bool IsAvailable { get; }
 }

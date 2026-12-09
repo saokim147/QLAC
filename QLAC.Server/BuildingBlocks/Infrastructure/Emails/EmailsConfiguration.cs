@@ -1,12 +1,11 @@
-﻿namespace QLAC.Server.BuildingBlocks.Infrastructure.Emails
-{
-    public class EmailsConfiguration
-    {
-        public EmailsConfiguration(string fromEmail)
-        {
-            FromEmail = fromEmail;
-        }
+﻿namespace QLAC.Server.BuildingBlocks.Infrastructure.Emails;
 
-        public string FromEmail { get; }
+public class EmailsConfiguration
+{
+    public EmailsConfiguration(string fromEmail)
+    {
+        FromEmail = fromEmail;
     }
+
+    public string FromEmail { get; }
 }

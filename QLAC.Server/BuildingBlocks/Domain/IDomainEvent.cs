@@ -1,9 +1,8 @@
-﻿namespace QLAC.Server.BuildingBlocks.Domain
-{
-    public interface IDomainEvent
-    {
-        Guid Id { get; }
+﻿namespace QLAC.Server.BuildingBlocks.Domain;
 
-        DateTime OccurredOn { get; }
-    }
+public interface IDomainEvent
+{
+    Guid Id { get; }
+
+    DateTime OccurredOn { get; }
 }

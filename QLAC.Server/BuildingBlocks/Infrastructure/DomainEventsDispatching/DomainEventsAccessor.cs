@@ -14,7 +14,7 @@ public class DomainEventsAccessor : IDomainEventsAccessor
 
     public IReadOnlyCollection<IDomainEvent> GetAllDomainEvents()
     {
-        var domainEntities = this._dbContext.ChangeTracker
+        var domainEntities = _dbContext.ChangeTracker
             .Entries<Entity>()
             .Where(x => x.Entity.DomainEvents.Count != 0).ToList();
 
@@ -25,7 +25,7 @@ public class DomainEventsAccessor : IDomainEventsAccessor
 
     public void ClearAllDomainEvents()
     {
-        var domainEntities = this._dbContext.ChangeTracker
+        var domainEntities = _dbContext.ChangeTracker
             .Entries<Entity>()
             .Where(x => x.Entity.DomainEvents.Count != 0).ToList();
 

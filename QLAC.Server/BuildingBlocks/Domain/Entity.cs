@@ -21,8 +21,7 @@
         protected void AddDomainEvent(IDomainEvent domainEvent)
         {
             _domainEvents ??= [];
-
-            this._domainEvents.Add(domainEvent);
+            _domainEvents.Add(domainEvent);
         }
 
         protected void CheckRule(IBusinessRule rule)

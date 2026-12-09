@@ -8,8 +8,8 @@
 
         public DomainEventBase()
         {
-            this.Id = Guid.NewGuid();
-            this.OccurredOn = DateTime.UtcNow;
+            Id = Guid.NewGuid();
+            OccurredOn = DateTime.UtcNow;
         }
     }
 }

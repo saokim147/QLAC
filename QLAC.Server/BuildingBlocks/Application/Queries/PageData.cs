@@ -1,15 +1,14 @@
-﻿namespace QLAC.Server.BuildingBlocks.Application.Queries
+﻿namespace QLAC.Server.BuildingBlocks.Application.Queries;
+
+public struct PageData
 {
-    public struct PageData
+    public int Offset { get; }
+
+    public int Next { get; }
+
+    public PageData(int offset, int next)
     {
-        public int Offset { get; }
-
-        public int Next { get; }
-
-        public PageData(int offset, int next)
-        {
-            this.Offset = offset;
-            this.Next = next;
-        }
+        Offset = offset;
+        Next = next;
     }
 }

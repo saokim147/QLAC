@@ -1,9 +1,8 @@
-﻿namespace QLAC.Server.BuildingBlocks.Application.Outbox
-{
-    public interface IOutbox
-    {
-        void Add(OutboxMessage message);
+﻿namespace QLAC.Server.BuildingBlocks.Application.Outbox;
 
-        Task Save();
-    }
+public interface IOutbox
+{
+    void Add(OutboxMessage message);
+
+    Task Save();
 }
