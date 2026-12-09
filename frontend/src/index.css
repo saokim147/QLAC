@@ -1,0 +1,143 @@
+@import 'tailwindcss';
+
+/* Theme tokens for animations */
+@theme {
+  --animate-fade-in-down: fadeInDown 0.6s ease-out;
+  --animate-fade-in-up: fadeInUp 0.6s ease-out;
+  --animate-slide-in: slideIn 0.3s ease-out;
+  --animate-shimmer: shimmer 1.5s infinite;
+
+  @keyframes fadeInDown {
+    from {
+      opacity: 0;
+      transform: translateY(-20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes fadeInUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateX(-10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+}
+
+/* CSS Variables for theming */
+:root {
+  --bg-gradient-start: #1a1a2e;
+  --bg-gradient-end: #16213e;
+  --card-bg: rgba(30, 30, 46, 0.95);
+  --card-hover-shadow: rgba(0, 0, 0, 0.3);
+  --text-primary: #ffffff;
+  --text-secondary: #e2e8f0;
+  --text-tertiary: #cbd5e0;
+  --accent-gradient-start: #7c92f5;
+  --accent-gradient-end: #8b5ecf;
+  --weather-card-bg: rgba(45, 45, 60, 0.8);
+  --weather-card-border: rgba(255, 255, 255, 0.1);
+  --section-title-color: #f7fafc;
+  --date-color: #cbd5e0;
+  --summary-color: #f7fafc;
+  --temp-unit-color: #e2e8f0;
+  --divider-color: #4a5568;
+  --error-bg: rgba(220, 38, 38, 0.1);
+  --error-border: #ef4444;
+  --error-text: #fca5a5;
+  --skeleton-bg-1: rgba(255, 255, 255, 0.05);
+  --skeleton-bg-2: rgba(255, 255, 255, 0.1);
+  --tile-min-height: 120px;
+  --tile-gap: 0.75rem;
+  --cta-height: 3rem;
+  --card-inner-gap: 1rem;
+  --focus-color: #a78bfa;
+
+  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  color-scheme: light dark;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg-gradient-start: #f0f4ff;
+    --bg-gradient-end: #e0e7ff;
+    --card-bg: rgba(255, 255, 255, 0.98);
+    --card-hover-shadow: rgba(0, 0, 0, 0.15);
+    --text-primary: #1a202c;
+    --text-secondary: #2d3748;
+    --text-tertiary: #4a5568;
+    --accent-gradient-start: #5b6fd8;
+    --accent-gradient-end: #6b46a3;
+    --weather-card-bg: rgba(255, 255, 255, 0.9);
+    --weather-card-border: rgba(102, 126, 234, 0.15);
+    --section-title-color: #1a202c;
+    --date-color: #2d3748;
+    --summary-color: #1a202c;
+    --temp-unit-color: #4a5568;
+    --divider-color: #cbd5e0;
+    --error-bg: #fee;
+    --error-border: #dc2626;
+    --error-text: #991b1b;
+    --skeleton-bg-1: #f0f0f0;
+    --skeleton-bg-2: #e0e0e0;
+    --focus-color: #5b21b6;
+  }
+}
+
+/* Root container */
+#root {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

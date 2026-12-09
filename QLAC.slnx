@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="frontend/frontend.esproj">
+    <Build />
+  </Project>
+  <Project Path="QLAC.AppHost/QLAC.AppHost.csproj" />
+  <Project Path="QLAC.Server/QLAC.Server.csproj" />
+</Solution>
