@@ -1,49 +1,48 @@
 ﻿using System.Data;
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using QLAC.Server.BuildingBlocks.Application.Data;
 
-namespace QLAC.Server.BuildingBlocks.Infrastructure
+namespace QLAC.Server.BuildingBlocks.Infrastructure;
+
+public class SqlConnectionFactory : ISqlConnectionFactory, IDisposable
 {
-    public class SqlConnectionFactory : ISqlConnectionFactory, IDisposable
+    private readonly string _connectionString;
+    private IDbConnection _connection;
+
+    public SqlConnectionFactory(string connectionString)
     {
-        private readonly string _connectionString;
-        private IDbConnection _connection;
+        _connectionString = connectionString;
+    }
 
-        public SqlConnectionFactory(string connectionString)
+    public IDbConnection GetOpenConnection()
+    {
+        if (_connection == null || _connection.State != ConnectionState.Open)
         {
-            this._connectionString = connectionString;
+            _connection = new SqlConnection(_connectionString);
+            _connection.Open();
         }
 
-        public IDbConnection GetOpenConnection()
+        return _connection;
+    }
+
+    public IDbConnection CreateNewConnection()
+    {
+        var connection = new SqlConnection(_connectionString);
+        connection.Open();
+
+        return connection;
+    }
+
+    public string GetConnectionString()
+    {
+        return _connectionString;
+    }
+
+    public void Dispose()
+    {
+        if (_connection != null && _connection.State == ConnectionState.Open)
         {
-            if (this._connection == null || this._connection.State != ConnectionState.Open)
-            {
-                this._connection = new SqlConnection(_connectionString);
-                this._connection.Open();
-            }
-
-            return this._connection;
-        }
-
-        public IDbConnection CreateNewConnection()
-        {
-            var connection = new SqlConnection(_connectionString);
-            connection.Open();
-
-            return connection;
-        }
-
-        public string GetConnectionString()
-        {
-            return _connectionString;
-        }
-
-        public void Dispose()
-        {
-            if (this._connection != null && this._connection.State == ConnectionState.Open)
-            {
-                this._connection.Dispose();
-            }
+            _connection.Dispose();
         }
     }
 }
