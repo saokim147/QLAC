@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 
 namespace QLAC.Server.BuildingBlocks.Application.Data;
 

@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Application.Outbox;
+namespace QLAC.Server.BuildingBlocks.Application.Outbox;
 
 public interface IOutbox
 {

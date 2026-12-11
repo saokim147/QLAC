@@ -51,7 +51,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         batch.HasOne<PublicationTemplate>().WithMany().HasForeignKey(b => b.TemplateId).OnDelete(DeleteBehavior.Restrict);
         batch.HasOne<PackagingUnit>().WithMany().HasForeignKey(b => b.QuantityUnitId).OnDelete(DeleteBehavior.Restrict);
 
-       
+
 
         foreach (var entity in model.Model.GetEntityTypes())
             foreach (var property in entity.GetProperties())

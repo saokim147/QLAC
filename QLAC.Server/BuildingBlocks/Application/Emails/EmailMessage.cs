@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Application.Emails
+namespace QLAC.Server.BuildingBlocks.Application.Emails
 {
     public struct EmailMessage
     {

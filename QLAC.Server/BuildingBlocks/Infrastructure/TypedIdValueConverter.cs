@@ -1,5 +1,5 @@
-﻿using QLAC.Server.BuildingBlocks.Domain;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using QLAC.Server.BuildingBlocks.Domain;
 
 namespace QLAC.Server.BuildingBlocks.Infrastructure;
 

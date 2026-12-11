@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Infrastructure.Emails;
+namespace QLAC.Server.BuildingBlocks.Infrastructure.Emails;
 
 public class EmailsConfiguration
 {

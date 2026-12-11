@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace QLAC.Server.BuildingBlocks.Endpoint;
 
-public sealed record ApiResponse<T>(int StatusCode, 
-    string Message, 
-    T? Data, 
+public sealed record ApiResponse<T>(int StatusCode,
+    string Message,
+    T? Data,
     IReadOnlyList<ApiError>? Errors)
 {
     public bool Success => StatusCode is >= 200 and < 300;
@@ -29,9 +29,9 @@ public static class ApiResponses
     public static JsonHttpResult<ApiResponse<object>> NotFound(string resource) =>
         Error(StatusCodes.Status404NotFound, $"{resource} not found.");
 
-    public static JsonHttpResult<ApiResponse<object>> Error(int status, 
-        string message, 
+    public static JsonHttpResult<ApiResponse<object>> Error(int status,
+        string message,
         IReadOnlyList<ApiError>? errors = null) =>
-        TypedResults.Json(new ApiResponse<object>(status, message, null, errors), 
+        TypedResults.Json(new ApiResponse<object>(status, message, null, errors),
             statusCode: status);
 }

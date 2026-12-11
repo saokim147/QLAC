@@ -1,6 +1,6 @@
-﻿using QLAC.Server.BuildingBlocks.Application.Data;
-using QLAC.Server.BuildingBlocks.Application.Emails;
 using Dapper;
+using QLAC.Server.BuildingBlocks.Application.Data;
+using QLAC.Server.BuildingBlocks.Application.Emails;
 using ILogger = Serilog.ILogger;
 
 namespace QLAC.Server.BuildingBlocks.Infrastructure.Emails;

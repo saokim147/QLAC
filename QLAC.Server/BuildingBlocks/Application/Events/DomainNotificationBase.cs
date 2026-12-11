@@ -1,4 +1,4 @@
-﻿using QLAC.Server.BuildingBlocks.Domain;
+using QLAC.Server.BuildingBlocks.Domain;
 
 namespace QLAC.Server.BuildingBlocks.Application.Events;
 

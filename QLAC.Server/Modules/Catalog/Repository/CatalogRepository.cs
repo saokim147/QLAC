@@ -14,7 +14,7 @@ public sealed class CatalogRepository(CatalogDbContext db) : ICatalogRepository
     {
         ArgumentNullException.ThrowIfNull(detail);
         if (template.ItemKind != "CERTIFICATE" ||
-            template.ApprovedAt is null || 
+            template.ApprovedAt is null ||
             string.IsNullOrWhiteSpace(template.PromulgationDecision))
             throw new ArgumentException("An approved certificate template requires a promulgation decision and approval date.", nameof(template));
 
@@ -45,19 +45,19 @@ public sealed class CatalogRepository(CatalogDbContext db) : ICatalogRepository
 
         var detail = template.CertificateDetail!;
         var replacementDetail = replacement.CertificateDetail!;
-        if ((detail.TrackingMode != replacementDetail.TrackingMode || 
+        if ((detail.TrackingMode != replacementDetail.TrackingMode ||
             detail.SerialSchemaId != replacementDetail.SerialSchemaId) &&
             await db.PrintBatches.AnyAsync(x => x.TemplateId == id, ct))
             throw new CatalogConflictException("Tracking mode and serial schema cannot change after printing.");
 
         await EnsureSerialSchemaAvailableAsync(replacementDetail, id, ct);
-        
+
         replacement.Id = id;
         replacement.Status = template.Status;
         replacementDetail.TemplateId = id;
         db.Entry(template).CurrentValues.SetValues(replacement);
         db.Entry(detail).CurrentValues.SetValues(replacementDetail);
-        
+
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return true;
@@ -123,8 +123,8 @@ public sealed class CatalogRepository(CatalogDbContext db) : ICatalogRepository
     private IQueryable<PublicationTemplate> CertificateTemplates =>
         db.PublicationTemplates.Where(x => x.ItemKind == "CERTIFICATE").Include(x => x.CertificateDetail);
 
-    private async Task EnsureSerialSchemaAvailableAsync(CertificateTemplateDetail detail, 
-        long? id, 
+    private async Task EnsureSerialSchemaAvailableAsync(CertificateTemplateDetail detail,
+        long? id,
         CancellationToken ct)
     {
         if (detail.SerialSchemaId is { } schemaId && await db.CertificateTemplateDetails.AnyAsync(d =>
@@ -141,8 +141,8 @@ public sealed class CatalogRepository(CatalogDbContext db) : ICatalogRepository
         var template = await db.PublicationTemplates.AsNoTracking()
             .Include(x => x.CertificateDetail)
             .SingleOrDefaultAsync(x => x.Id == templateId, ct) ?? throw new ValidationException([new ValidationFailure(nameof(batch.TemplateId), "Unknown template.")]);
-       
-       
+
+
         if (template.Status == "RETIRED" && existing?.TemplateId != templateId)
             throw new CatalogConflictException("A new print batch cannot be recorded against a retired template.");
         if (template.CertificateDetail is not { TrackingMode: "SERIALIZED", SerialSchemaId: { } schemaId })

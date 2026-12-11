@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Domain;
+namespace QLAC.Server.BuildingBlocks.Domain;
 
 public interface IBusinessRule
 {

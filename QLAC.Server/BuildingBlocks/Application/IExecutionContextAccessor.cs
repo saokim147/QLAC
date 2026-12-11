@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Application;
+namespace QLAC.Server.BuildingBlocks.Application;
 
 public interface IExecutionContextAccessor
 {

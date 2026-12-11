@@ -1,4 +1,5 @@
-﻿namespace QLAC.Server.BuildingBlocks.Domain;
+namespace QLAC.Server.BuildingBlocks.Domain;
+
 public interface IDomainEvent
 {
     Guid Id { get; }
@@ -12,7 +13,7 @@ public abstract class Entity
     /// <summary>
     /// Domain events occurred.
     /// </summary>
-    public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents is null ? 
+    public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents is null ?
         Array.Empty<IDomainEvent>() : _domainEvents.AsReadOnly();
 
     public void ClearDomainEvents()
