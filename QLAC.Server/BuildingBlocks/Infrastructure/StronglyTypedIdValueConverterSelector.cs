@@ -1,6 +1,6 @@
-﻿using System.Collections.Concurrent;
-using QLAC.Server.BuildingBlocks.Domain;
+using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using QLAC.Server.BuildingBlocks.Domain;
 
 namespace QLAC.Server.BuildingBlocks.Infrastructure;
 

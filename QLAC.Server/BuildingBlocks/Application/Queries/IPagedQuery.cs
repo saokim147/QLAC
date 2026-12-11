@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Application.Queries
+namespace QLAC.Server.BuildingBlocks.Application.Queries
 {
     public interface IPagedQuery
     {

@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Infrastructure.DomainEventsDispatching;
+namespace QLAC.Server.BuildingBlocks.Infrastructure.DomainEventsDispatching;
 
 public interface IDomainEventsDispatcher
 {

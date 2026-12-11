@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Infrastructure.InternalCommands;
+namespace QLAC.Server.BuildingBlocks.Infrastructure.InternalCommands;
 
 public interface IInternalCommandsMapper
 {

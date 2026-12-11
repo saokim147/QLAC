@@ -1,9 +1,9 @@
-﻿using QLAC.Server.BuildingBlocks.Application.Events;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using QLAC.Server.BuildingBlocks.Application.Events;
 using QLAC.Server.BuildingBlocks.Application.Outbox;
 using QLAC.Server.BuildingBlocks.Domain;
 using QLAC.Server.BuildingBlocks.Infrastructure.Serialization;
-using Microsoft.Extensions.DependencyInjection;
-using System.Text.Json;
 
 namespace QLAC.Server.BuildingBlocks.Infrastructure.DomainEventsDispatching;
 

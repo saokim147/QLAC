@@ -1,12 +1,12 @@
-﻿using System.Reflection;
+using System.Reflection;
 
 namespace QLAC.Server.BuildingBlocks.Domain;
 
 public abstract class ValueObject : IEquatable<ValueObject>
 {
-    private List<PropertyInfo> _properties=[];
+    private List<PropertyInfo> _properties = [];
 
-    private List<FieldInfo> _fields=[];
+    private List<FieldInfo> _fields = [];
 
     public static bool operator ==(ValueObject? obj1, ValueObject? obj2)
     {

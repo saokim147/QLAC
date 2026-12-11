@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Infrastructure.EventBus
+namespace QLAC.Server.BuildingBlocks.Infrastructure.EventBus
 {
     public abstract class IntegrationEvent
     {

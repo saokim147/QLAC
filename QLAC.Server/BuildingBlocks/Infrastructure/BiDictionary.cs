@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Infrastructure;
+namespace QLAC.Server.BuildingBlocks.Infrastructure;
 
 public class BiDictionary<TFirst, TSecond>
     where TFirst : notnull

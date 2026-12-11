@@ -1,5 +1,5 @@
-﻿using QLAC.Server.BuildingBlocks.Infrastructure.DomainEventsDispatching;
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.BuildingBlocks.Infrastructure.DomainEventsDispatching;
 
 namespace QLAC.Server.BuildingBlocks.Infrastructure;
 

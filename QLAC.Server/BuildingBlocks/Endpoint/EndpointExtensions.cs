@@ -5,7 +5,7 @@ namespace QLAC.Server.BuildingBlocks.Endpoint;
 
 public static class EndpointExtensions
 {
-    public static IServiceCollection AddEndpoints(this IServiceCollection services, 
+    public static IServiceCollection AddEndpoints(this IServiceCollection services,
         Assembly assembly)
     {
         foreach (var type in assembly.DefinedTypes)

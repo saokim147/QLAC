@@ -1,11 +1,11 @@
-using QLAC.Server.BuildingBlocks.Infrastructure.DomainEventsDispatching;
 using QLAC.Server;
+using QLAC.Server.BuildingBlocks.Infrastructure.DomainEventsDispatching;
 using Wolverine;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-builder.Host.UseWolverine(options => 
+builder.Host.UseWolverine(options =>
     options.UseDomainEventDispatching());
 
 builder.Services.AddProblemDetails();

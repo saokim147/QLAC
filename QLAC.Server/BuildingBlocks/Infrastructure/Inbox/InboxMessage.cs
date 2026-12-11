@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Infrastructure.Inbox
+namespace QLAC.Server.BuildingBlocks.Infrastructure.Inbox
 {
     public class InboxMessage
     {

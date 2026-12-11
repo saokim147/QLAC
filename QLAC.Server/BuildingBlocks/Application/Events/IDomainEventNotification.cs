@@ -1,4 +1,4 @@
-﻿namespace QLAC.Server.BuildingBlocks.Application.Events;
+namespace QLAC.Server.BuildingBlocks.Application.Events;
 
 public interface IDomainEventNotification<out TEventType> : IDomainEventNotification
 {
