@@ -16,9 +16,10 @@ public class PrintBatchTests
         if (Environment.GetEnvironmentVariable("QLAC_CONTAINER_SCENARIO") != "serial-overlap")
         {
             await using var container = new ContainerBuilder("mcr.microsoft.com/dotnet/sdk:10.0.300")
-                .WithResourceMapping(new DirectoryInfo(AppContext.BaseDirectory), "/tests/")
+                .WithResourceMapping(DirectoryPath.Of(AppContext.BaseDirectory), DirectoryPath.Of("/tests/"))
                 .WithEnvironment("QLAC_CONTAINER_SCENARIO", "serial-overlap")
                 .WithCommand("sleep", "infinity").Build();
+                
             await container.StartAsync();
             var run = await container.ExecAsync(["dotnet", "vstest", "/tests/QLAC.Server.Tests.dll",
                 $"--Tests:{typeof(PrintBatchTests).FullName}.{nameof(Reusing_last_committed_serial_is_rejected)}",
