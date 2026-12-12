@@ -3,6 +3,11 @@ name: CI
 on:
   pull_request:
     branches: [main]
+    paths:
+      - 'QLAC.Server/**'
+      - 'QLAC.Server.Tests/**'
+      - 'QLAC.AppHost/**'
+      - '.github/workflows/integration.yml'
 
 permissions:
   contents: read
