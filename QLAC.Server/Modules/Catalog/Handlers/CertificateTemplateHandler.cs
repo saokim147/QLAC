@@ -2,7 +2,7 @@ using FluentValidation;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Repository;
 
-namespace QLAC.Server.Modules.Catalog;
+namespace QLAC.Server.Modules.Catalog.Handlers;
 
 public sealed record CreateCertificateTemplateRequest(
     string Code, int Version, string Name, string PromulgationDecision, DateOnly ApprovedAt,
@@ -85,6 +85,10 @@ public sealed class UpdateCertificateTemplateValidator : AbstractValidator<Updat
 
 public static class UpdateCertificateTemplateHandler
 {
-    public static Task<bool> Handle(UpdateCertificateTemplate command, ICatalogRepository repository, CancellationToken ct) =>
-        repository.UpdateCertificateTemplateAsync(command.Id, CreateCertificateTemplateHandler.ToTemplate(command.Template), ct);
+    public static Task<bool> Handle(UpdateCertificateTemplate command, 
+        ICatalogRepository repository, 
+        CancellationToken ct) =>
+        repository.UpdateCertificateTemplateAsync(command.Id, 
+            CreateCertificateTemplateHandler.ToTemplate(command.Template), 
+            ct);
 }

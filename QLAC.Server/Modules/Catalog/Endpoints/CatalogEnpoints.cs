@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using QLAC.Server.BuildingBlocks.Endpoint;
+using QLAC.Server.Modules.Catalog.Handlers;
 using QLAC.Server.Modules.Catalog.Repository;
 using Wolverine;
 

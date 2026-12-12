@@ -2,7 +2,7 @@ using FluentValidation;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Repository;
 
-namespace QLAC.Server.Modules.Catalog;
+namespace QLAC.Server.Modules.Catalog.Handlers;
 
 public sealed record WritePrintBatchRequest(
     long PrinterId, DateOnly PrintedOn, int Quantity, long QuantityUnitId, decimal UnitCost,
