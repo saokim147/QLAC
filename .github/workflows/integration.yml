@@ -36,16 +36,13 @@ jobs:
               - *shared
               - 'QLAC.AppHost/**'
               - 'aspire.config.json'
-            run:
-              - backend
-              - apphost
 
       - name: Checkout repository
-        if: steps.changes.outputs.run == 'true'
+        if: steps.changes.outputs.backend == 'true' || steps.changes.outputs.apphost == 'true'
         uses: actions/checkout@v7
 
       - name: Setup .NET SDK
-        if: steps.changes.outputs.run == 'true'
+        if: steps.changes.outputs.backend == 'true' || steps.changes.outputs.apphost == 'true'
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
