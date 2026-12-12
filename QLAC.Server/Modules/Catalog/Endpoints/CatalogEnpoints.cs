@@ -1,3 +1,4 @@
+using FluentValidation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using QLAC.Server.BuildingBlocks.Endpoint;
@@ -66,6 +67,11 @@ public class CatalogEndpoint : IEndpoint
         try
         {
             return await next(context);
+        }
+        catch (ValidationException ex)
+        {
+            return ApiResponses.Error(StatusCodes.Status400BadRequest, "Validation failed.",
+                [.. ex.Errors.Select(e => new ApiError(e.PropertyName, e.ErrorCode, e.ErrorMessage))]);
         }
         catch (CatalogConflictException ex)
         {

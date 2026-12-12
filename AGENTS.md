@@ -5,14 +5,13 @@ QLAC is an insurance certificate/print management system: a .NET 10 modular-mono
 
 ## Architecture & Data Flow
 - **Aspire AppHost** boots two resources: the server project and a Vite app (pnpm). Dev dashboard at `qlac.dev.localhost` (HTTPS 17017). Publish flattens to one container (`PublishWithContainerFiles`).
-- **Modular monolith**: feature modules live in `QLAC.Server/Modules/<Module>/`; shared DDD/messaging infrastructure in `QLAC.Server/BuildingBlocks/`. Currently one module: `Modules/Catalog/`.
+- **Modular monolith**: feature modules live in `QLAC.Server/Modules/<Module>/`; shared endpoint helpers in `QLAC.Server/BuildingBlocks/Endpoint/`. Currently one module: `Modules/Catalog/`.
 - **CQRS-lite request flow**:
   1. HTTP request hits a minimal-API route on an `IEndpoint` implementation (`Endpoint/EndpointExtensions` reflection-scans and maps them).
   2. **Reads** call `ICatalogRepository` directly (EF Core, `AsNoTracking`).
   3. **Writes** post a command record to Wolverine `IMessageBus.InvokeAsync<T>()`. Wolverine discovers static `Handle(command, repo, ct)` methods via runtime codegen; FluentValidation runs first.
-  4. Commands marked `ICommand` get `UnitOfWorkMiddleware`: commit = dispatch domain events off aggregates → `SaveChanges`. Integration events are serialized into the outbox (`OutboxMessage`) — staging a record does not send it.
-  5. Aggregates implement `IAggregateRoot` and raise `DomainEventBase` events; `DomainEventsDispatcher` runs registered handlers and writes `IDomainEventNotification`s to the `IOutbox`.
-- **Persistence**: EF Core 10 SQLite for Catalog writes (`CatalogDbContext`); Dapper + SqlClient scaffolding exists in BuildingBlocks for read paths. In-process Wolverine queues — no broker; queued integration events don't survive restart.
+  4. Repositories persist via the scoped `DbContext` (itself the unit of work). Validation errors, conflicts, and SQLite errors are mapped to `ApiResponse` by the module's endpoint filter.
+- **Persistence**: EF Core 10 SQLite for Catalog writes (`CatalogDbContext`). In-process Wolverine queues — no broker; queued integration events don't survive restart.
 - **Errors**: `CatalogConflictException` → 409; SQLite ext codes 2067 → 409 (unique), 787 → 400 (FK); `ApiResponse` envelope; ProblemDetails as backstop.
 
 ⚠️ `QLAC.Server/Program.cs` does **not** yet register `CatalogDbContext`, `ICatalogRepository`, or `MapEndpoints` — Catalog wiring into the host is incomplete; tests construct the repository/context directly.
@@ -20,7 +19,7 @@ QLAC is an insurance certificate/print management system: a .NET 10 modular-mono
 ## Key Directories
 | Path | Purpose |
 |---|---|
-| `QLAC.Server/BuildingBlocks/` | DDD kernel (`Domain/`), `ICommand`/outbox (`Application/`), UoW/dispatching (`Infrastructure/`), endpoint helpers (`Endpoint/`) |
+| `QLAC.Server/BuildingBlocks/` | `IEndpoint` scanning and `ApiResponse` envelope (`Endpoint/`) |
 | `QLAC.Server/Modules/Catalog/` | Endpoints, commands (+validators), repository, `CatalogDbContext` & migrations |
 | `QLAC.AppHost/` | Aspire orchestration (`AppHost.cs`) |
 | `QLAC.Server.Tests/` | xUnit integration tests |
@@ -48,9 +47,8 @@ aspire publish
 ## Code Conventions & Common Patterns
 - `.editorconfig`: LF, 4-space indent, Allman braces, usings outside namespace, System-first sorting. `Directory.Build.props` under `QLAC.Server/` sets `net10.0`, `ImplicitUsings`, `Nullable` — applies to the Server tree only.
 - **Commands**: request `record` + `AbstractValidator<T>` + static `Handle(cmd, IRepository, ct)` method in one file (e.g. `Modules/Catalog/CreateCertificateTemplate.cs`). Queries are unmarked and go through `IMessageBus.InvokeAsync<TResult>`.
-- **New modules** must register: scoped `DbContext`, `IUnitOfWork`, `IDomainEventsAccessor`, `IDomainEventsDispatcher`, `IOutbox`, notification mapper; concrete-context handlers need `options.CodeGeneration.AlwaysUseServiceLocationFor<TDbContext>()`. Cross-assembly handlers need `options.Discovery.IncludeAssembly(...)`.
-- **Pre-commit reactions**: `services.AddDomainEventHandler<TEvent>((sp,e,ct)=>...)` (same save) instead of integration events when failure must abort the commit.
-- **Database naming**: all columns snake_case (`JsonNamingPolicy.SnakeCaseLower`); strongly-typed IDs via `TypedIdValueBase` + `StronglyTypedIdValueConverterSelector`.
+- **New modules** must register a scoped `DbContext` and repository; concrete-context handlers need `options.CodeGeneration.AlwaysUseServiceLocationFor<TDbContext>()`. Cross-assembly handlers need `options.Discovery.IncludeAssembly(...)`.
+- **Database naming**: all columns snake_case (`JsonNamingPolicy.SnakeCaseLower`); IDs are plain `long`.
 - Tests use snake_case method names stating behavior (`Reusing_last_committed_serial_is_rejected`).
 - Typos exist (`CatalogEnpoints.cs`); don't propagate them to new files.
 

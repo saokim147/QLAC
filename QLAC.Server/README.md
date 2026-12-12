@@ -20,10 +20,9 @@ Wolverine discovers public `*Handler` classes with `Handle` or `HandleAsync` met
 
 For modules that persist changes:
 
-- Mark write commands with `QLAC.Server.BuildingBlocks.Application.ICommand`. Their Wolverine middleware commits the scoped `IUnitOfWork` after a successful handler. Leave queries unmarked.
-- Register the module's scoped `DbContext`, `IUnitOfWork`, `IDomainEventsAccessor`, `IDomainEventsDispatcher`, `IOutbox` and notification mapper. The unit of work dispatches aggregate events **before** saving changes. If a handler takes a concrete module context, use `options.CodeGeneration.AlwaysUseServiceLocationFor<MyDbContext>()` so it resolves the same scoped instance as the unit of work.
-- Register pre-commit reactions with `services.AddDomainEventHandler<TEvent>((sp, e, ct) => ...)`. They run sequentially in the raising scope so their changes participate in the same save. Use these callbacks, not queued integration events, when a failure must abort the commit.
-- For events that also need an outbox record, register `services.AddDomainEventNotification<TEvent>(e => new MyNotification(e, e.Id))` and map the notification type to its persisted name. Staging an outbox record does not itself send the integration event.
+- Handlers are static `Handle(command, repository, ct)` methods; repositories save through the module's scoped `DbContext` (the unit of work). If a handler takes a concrete module context, use `options.CodeGeneration.AlwaysUseServiceLocationFor<MyDbContext>()`.
+- FluentValidation failures surface as `ValidationException`; endpoint filters map them (and module conflict exceptions) to the `ApiResponse` envelope.
+- If an outbox is needed later, use Wolverine's EF Core outbox rather than hand-rolled infrastructure.
 
 ## Endpoints
 

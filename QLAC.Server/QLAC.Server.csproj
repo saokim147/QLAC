@@ -1,20 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**;BuildingBlocks/Tests/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="QLAC.Server.Tests" />
-    <None Update="BuildingBlocks/LICENSE.practical-dotnet-aspire" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" PrivateAssets="all" />
-    <PackageReference Include="Serilog" Version="4.4.2" />
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.1.6" />
     <PackageReference Include="WolverineFx" Version="6.68.0" />
     <PackageReference Include="WolverineFx.FluentValidation" Version="6.68.0" />
     <PackageReference Include="WolverineFx.RuntimeCompilation" Version="6.68.0" />
