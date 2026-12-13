@@ -25,7 +25,7 @@ public class PrintBatchTests
                 $"--Tests:{typeof(PrintBatchTests).FullName}.{nameof(Reusing_last_committed_serial_is_rejected)}",
                 "--", "RunConfiguration.TreatNoTestsAsError=true"]);
             Assert.True(run.ExitCode == 0, run.Stdout + run.Stderr);
-
+            return;
         }
 
         var options = new DbContextOptionsBuilder<CatalogDbContext>().UseSqlite("Data Source=/tmp/catalog.db").Options;
