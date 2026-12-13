@@ -1,6 +1,5 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
@@ -16,9 +15,9 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                 name: "packaging_unit",
                 columns: table => new
                 {
-                    id = table.Column<long>(type: "bigint", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    name = table.Column<string>(type: "text", nullable: false)
+                    id = table.Column<long>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    name = table.Column<string>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -29,12 +28,12 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                 name: "printer",
                 columns: table => new
                 {
-                    id = table.Column<long>(type: "bigint", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    name = table.Column<string>(type: "text", nullable: false),
-                    tax_code = table.Column<string>(type: "text", nullable: false),
-                    address = table.Column<string>(type: "text", nullable: true),
-                    business_line = table.Column<string>(type: "text", nullable: true)
+                    id = table.Column<long>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    name = table.Column<string>(type: "TEXT", nullable: false),
+                    tax_code = table.Column<string>(type: "TEXT", nullable: false),
+                    address = table.Column<string>(type: "TEXT", nullable: true),
+                    business_line = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -45,15 +44,15 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                 name: "serial_schema",
                 columns: table => new
                 {
-                    id = table.Column<long>(type: "bigint", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    kind = table.Column<string>(type: "text", nullable: false),
-                    prefix = table.Column<string>(type: "text", nullable: true),
-                    suffix = table.Column<string>(type: "text", nullable: true),
-                    sequence_length = table.Column<int>(type: "integer", nullable: false),
-                    barcode_type = table.Column<string>(type: "text", nullable: true),
-                    has_voluntary_serial = table.Column<bool>(type: "boolean", nullable: false),
-                    voluntary_prefix = table.Column<string>(type: "text", nullable: true)
+                    id = table.Column<long>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    kind = table.Column<string>(type: "TEXT", nullable: false),
+                    prefix = table.Column<string>(type: "TEXT", nullable: true),
+                    suffix = table.Column<string>(type: "TEXT", nullable: true),
+                    sequence_length = table.Column<int>(type: "INTEGER", nullable: false),
+                    barcode_type = table.Column<string>(type: "TEXT", nullable: true),
+                    has_voluntary_serial = table.Column<bool>(type: "INTEGER", nullable: false),
+                    voluntary_prefix = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -65,24 +64,24 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                 name: "publication_template",
                 columns: table => new
                 {
-                    id = table.Column<long>(type: "bigint", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    code = table.Column<string>(type: "text", nullable: false),
-                    version = table.Column<int>(type: "integer", nullable: false),
-                    name = table.Column<string>(type: "text", nullable: false),
-                    item_kind = table.Column<string>(type: "text", nullable: false),
-                    line_of_business = table.Column<string>(type: "text", nullable: true),
-                    insured_object = table.Column<string>(type: "text", nullable: true),
-                    insurance_product_ref = table.Column<long>(type: "bigint", nullable: true),
-                    promulgation_decision = table.Column<string>(type: "text", nullable: true),
-                    approved_at = table.Column<DateOnly>(type: "date", nullable: true),
-                    approved_by = table.Column<string>(type: "text", nullable: true),
-                    status = table.Column<string>(type: "text", nullable: false),
-                    ownership_scope = table.Column<string>(type: "text", nullable: false),
-                    owner_unit_id = table.Column<long>(type: "bigint", nullable: true),
-                    replaces_template_id = table.Column<long>(type: "bigint", nullable: true),
-                    distribution_unit_id = table.Column<long>(type: "bigint", nullable: false),
-                    management_unit_id = table.Column<long>(type: "bigint", nullable: false)
+                    id = table.Column<long>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    code = table.Column<string>(type: "TEXT", nullable: false),
+                    version = table.Column<int>(type: "INTEGER", nullable: false),
+                    name = table.Column<string>(type: "TEXT", nullable: false),
+                    item_kind = table.Column<string>(type: "TEXT", nullable: false),
+                    line_of_business = table.Column<string>(type: "TEXT", nullable: true),
+                    insured_object = table.Column<string>(type: "TEXT", nullable: true),
+                    insurance_product_ref = table.Column<long>(type: "INTEGER", nullable: true),
+                    promulgation_decision = table.Column<string>(type: "TEXT", nullable: true),
+                    approved_at = table.Column<DateOnly>(type: "TEXT", nullable: true),
+                    approved_by = table.Column<string>(type: "TEXT", nullable: true),
+                    status = table.Column<string>(type: "TEXT", nullable: false),
+                    ownership_scope = table.Column<string>(type: "TEXT", nullable: false),
+                    owner_unit_id = table.Column<long>(type: "INTEGER", nullable: true),
+                    replaces_template_id = table.Column<long>(type: "INTEGER", nullable: true),
+                    distribution_unit_id = table.Column<long>(type: "INTEGER", nullable: false),
+                    management_unit_id = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -102,7 +101,7 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_publication_template_publication_template_replaces_template~",
+                        name: "FK_publication_template_publication_template_replaces_template_id",
                         column: x => x.replaces_template_id,
                         principalTable: "publication_template",
                         principalColumn: "id",
@@ -113,11 +112,11 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                 name: "certificate_template_detail",
                 columns: table => new
                 {
-                    template_id = table.Column<long>(type: "bigint", nullable: false),
-                    tracking_mode = table.Column<string>(type: "text", nullable: false),
-                    serial_schema_id = table.Column<long>(type: "bigint", nullable: true),
-                    ply_count = table.Column<int>(type: "integer", nullable: false),
-                    content_mode = table.Column<string>(type: "text", nullable: false)
+                    template_id = table.Column<long>(type: "INTEGER", nullable: false),
+                    tracking_mode = table.Column<string>(type: "TEXT", nullable: false),
+                    serial_schema_id = table.Column<long>(type: "INTEGER", nullable: true),
+                    ply_count = table.Column<int>(type: "INTEGER", nullable: false),
+                    content_mode = table.Column<string>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -142,18 +141,18 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                 name: "print_batch",
                 columns: table => new
                 {
-                    id = table.Column<long>(type: "bigint", nullable: false)
-                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
-                    template_id = table.Column<long>(type: "bigint", nullable: true),
-                    printer_id = table.Column<long>(type: "bigint", nullable: false),
-                    printed_on = table.Column<DateOnly>(type: "date", nullable: false),
-                    quantity = table.Column<int>(type: "integer", nullable: false),
-                    quantity_unit_id = table.Column<long>(type: "bigint", nullable: false),
-                    unit_cost = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
-                    currency = table.Column<string>(type: "text", nullable: false),
-                    serial_from = table.Column<string>(type: "text", nullable: true),
-                    serial_to = table.Column<string>(type: "text", nullable: true),
-                    status = table.Column<string>(type: "text", nullable: false)
+                    id = table.Column<long>(type: "INTEGER", nullable: false)
+                        .Annotation("Sqlite:Autoincrement", true),
+                    template_id = table.Column<long>(type: "INTEGER", nullable: true),
+                    printer_id = table.Column<long>(type: "INTEGER", nullable: false),
+                    printed_on = table.Column<DateOnly>(type: "TEXT", nullable: false),
+                    quantity = table.Column<int>(type: "INTEGER", nullable: false),
+                    quantity_unit_id = table.Column<long>(type: "INTEGER", nullable: false),
+                    unit_cost = table.Column<decimal>(type: "TEXT", precision: 19, scale: 4, nullable: false),
+                    currency = table.Column<string>(type: "TEXT", nullable: false),
+                    serial_from = table.Column<string>(type: "TEXT", nullable: true),
+                    serial_to = table.Column<string>(type: "TEXT", nullable: true),
+                    status = table.Column<string>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {

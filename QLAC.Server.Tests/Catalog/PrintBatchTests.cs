@@ -1,7 +1,9 @@
+using System;
+using System.IO;
+using DotNet.Testcontainers.Builders;
 using Microsoft.EntityFrameworkCore;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Repository;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace QLAC.Server.Tests.Catalog;
@@ -9,14 +11,24 @@ namespace QLAC.Server.Tests.Catalog;
 public class PrintBatchTests
 {
     [Fact]
-    public async Task Reusing_last_committed_serial_is_rejected()
+    public async System.Threading.Tasks.Task Reusing_last_committed_serial_is_rejected()
     {
-        await using var postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
-        await postgres.StartAsync();
+        if (Environment.GetEnvironmentVariable("QLAC_CONTAINER_SCENARIO") != "serial-overlap")
+        {
+            await using var container = new ContainerBuilder("mcr.microsoft.com/dotnet/sdk:10.0.300")
+                .WithResourceMapping(DirectoryPath.Of(AppContext.BaseDirectory), DirectoryPath.Of("/tests/"))
+                .WithEnvironment("QLAC_CONTAINER_SCENARIO", "serial-overlap")
+                .WithCommand("sleep", "infinity").Build();
+                
+            await container.StartAsync();
+            var run = await container.ExecAsync(["dotnet", "vstest", "/tests/QLAC.Server.Tests.dll",
+                $"--Tests:{typeof(PrintBatchTests).FullName}.{nameof(Reusing_last_committed_serial_is_rejected)}",
+                "--", "RunConfiguration.TreatNoTestsAsError=true"]);
+            Assert.True(run.ExitCode == 0, run.Stdout + run.Stderr);
 
-        var options = new DbContextOptionsBuilder<CatalogDbContext>()
-            .UseNpgsql(postgres.GetConnectionString())
-            .Options;
+        }
+
+        var options = new DbContextOptionsBuilder<CatalogDbContext>().UseSqlite("Data Source=/tmp/catalog.db").Options;
         var unit = new PackagingUnit { Name = "Sheet" };
         var printer = new Printer { Name = "Printer", TaxCode = "123" };
         var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "CERT-", SequenceLength = 4 };

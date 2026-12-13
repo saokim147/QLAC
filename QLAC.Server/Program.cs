@@ -18,7 +18,7 @@ builder.Host.UseWolverine(options =>
 builder.Services.AddProblemDetails();
 
 builder.Services.AddDbContext<CatalogDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Catalog")));
+    options.UseSqlite(builder.Configuration.GetConnectionString("Catalog") ?? "Data Source=catalog.db"));
 builder.Services.AddScoped<ICatalogRepository, CatalogRepository>();
 builder.Services.AddEndpoints(typeof(Program).Assembly);
 
