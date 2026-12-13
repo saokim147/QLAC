@@ -2,6 +2,8 @@ using QLAC.Server.Modules.Catalog.Data;
 
 namespace QLAC.Server.Modules.Catalog.Repository;
 
+public sealed record CatalogTemplateSnapshot(PublicationTemplate Template, SerialSchema? SerialSchema);
+
 public interface ICatalogRepository
 {
     Task<long> CreateCertificateTemplateAsync(
@@ -11,6 +13,8 @@ public interface ICatalogRepository
 
     Task<PublicationTemplate[]> ListCertificateTemplatesAsync(CancellationToken ct);
     Task<PublicationTemplate?> GetCertificateTemplateAsync(long id, CancellationToken ct);
+    Task<CatalogTemplateSnapshot?> GetTemplateSnapshotAsync(long id, CancellationToken ct = default);
+    Task<bool> PackagingUnitExistsAsync(long id, CancellationToken ct = default);
     Task<bool> UpdateCertificateTemplateAsync(long id, PublicationTemplate replacement, CancellationToken ct);
     Task<bool> RetireCertificateTemplateAsync(long id, CancellationToken ct);
 
