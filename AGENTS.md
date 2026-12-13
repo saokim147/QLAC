@@ -10,9 +10,9 @@ QLAC is an insurance certificate/print management system: a .NET 10 modular-mono
   1. HTTP request hits a minimal-API route on an `IEndpoint` implementation (`Endpoint/EndpointExtensions` reflection-scans and maps them).
   2. **Reads** call `ICatalogRepository` directly (EF Core, `AsNoTracking`).
   3. **Writes** post a command record to Wolverine `IMessageBus.InvokeAsync<T>()`. Wolverine discovers static `Handle(command, repo, ct)` methods via runtime codegen; FluentValidation runs first.
-  4. Repositories persist via the scoped `DbContext` (itself the unit of work). Validation errors, conflicts, and SQLite errors are mapped to `ApiResponse` by the module's endpoint filter.
-- **Persistence**: EF Core 10 SQLite for Catalog writes (`CatalogDbContext`). In-process Wolverine queues — no broker; queued integration events don't survive restart.
-- **Errors**: `CatalogConflictException` → 409; SQLite ext codes 2067 → 409 (unique), 787 → 400 (FK); `ApiResponse` envelope; ProblemDetails as backstop.
+  4. Repositories persist via the scoped `DbContext` (itself the unit of work). Validation errors, conflicts, and PostgreSQL errors are mapped to `ApiResponse` by the module's endpoint filter.
+- **Persistence**: EF Core 10 PostgreSQL (`Npgsql.EntityFrameworkCore.PostgreSQL`) for Catalog writes (`CatalogDbContext`), provisioned via Aspire (`Aspire.Hosting.PostgreSQL`). In-process Wolverine queues — no broker; queued integration events don't survive restart.
+- **Errors**: `CatalogConflictException` → 409; PostgreSQL `SqlState` `23505` → 409 (unique), `23503` → 400 (FK); `ApiResponse` envelope; ProblemDetails as backstop.
 
 ⚠️ `QLAC.Server/Program.cs` does **not** yet register `CatalogDbContext`, `ICatalogRepository`, or `MapEndpoints` — Catalog wiring into the host is incomplete; tests construct the repository/context directly.
 
@@ -69,8 +69,7 @@ aspire publish
 - `.agents/` is gitignored by convention.
 
 ## Testing & QA
-- xUnit 2.9.3, integration-style: real `CatalogDbContext` on SQLite (`/tmp/catalog.db`) with `Database.MigrateAsync()`, exercising repositories directly. No mocking libraries.
+- xUnit 2.9.3, integration-style: real `CatalogDbContext` on PostgreSQL (`Testcontainers.PostgreSql`) with `Database.MigrateAsync()`, exercising repositories directly. No mocking libraries.
 - Pattern: fresh `DbContext` per phase (seed → act → assert with a separate reader context); assert on exception **and** post-state.
-- `PrintBatchTests` uses a self-reentrant Testcontainers pattern: gated by `QLAC_CONTAINER_SCENARIO`, it re-runs itself inside a `dotnet/sdk:10.0.300` container via `dotnet vstest --Tests:<FullName>` to force cross-process races on SQLite. Reuse this pattern for concurrency scenarios.
 - CI (`.github/workflows/integration.yml`) runs the test project on PRs to main only; no frontend lint/typecheck job.
 - Filter: `dotnet test --filter "FullyQualifiedName~PrintBatchTests"`.
