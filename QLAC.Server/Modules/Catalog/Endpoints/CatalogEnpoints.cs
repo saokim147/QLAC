@@ -1,5 +1,5 @@
 using FluentValidation;
-using Microsoft.Data.Sqlite;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.Modules.Catalog.Handlers;
@@ -78,11 +78,11 @@ public class CatalogEndpoint : IEndpoint
         {
             return ApiResponses.Error(StatusCodes.Status409Conflict, ex.Message);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 })
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return ApiResponses.Error(StatusCodes.Status409Conflict, "The template code and version or replacement link is already in use.");
         }
-        catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 787 })
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
         {
             return ApiResponses.Error(StatusCodes.Status400BadRequest, "Unknown packaging unit, serial schema, template, or printer.");
         }
