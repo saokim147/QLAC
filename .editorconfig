@@ -18,3 +18,6 @@ csharp_space_before_comma = false
 # Keep using directives outside namespaces, with System first.
 csharp_using_directive_placement = outside_namespace
 dotnet_sort_system_directives_first = true
+
+# Remove unnecessary using directives (dotnet format style)
+dotnet_diagnostic.IDE0005.severity = warning

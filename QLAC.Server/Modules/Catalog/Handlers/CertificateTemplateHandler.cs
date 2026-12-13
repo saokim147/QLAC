@@ -85,10 +85,10 @@ public sealed class UpdateCertificateTemplateValidator : AbstractValidator<Updat
 
 public static class UpdateCertificateTemplateHandler
 {
-    public static Task<bool> Handle(UpdateCertificateTemplate command, 
-        ICatalogRepository repository, 
+    public static Task<bool> Handle(UpdateCertificateTemplate command,
+        ICatalogRepository repository,
         CancellationToken ct) =>
-        repository.UpdateCertificateTemplateAsync(command.Id, 
-            CreateCertificateTemplateHandler.ToTemplate(command.Template), 
+        repository.UpdateCertificateTemplateAsync(command.Id,
+            CreateCertificateTemplateHandler.ToTemplate(command.Template),
             ct);
 }

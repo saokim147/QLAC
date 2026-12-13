@@ -1,6 +1,6 @@
 using FluentValidation;
-using Npgsql;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.Modules.Catalog.Handlers;
 using QLAC.Server.Modules.Catalog.Repository;

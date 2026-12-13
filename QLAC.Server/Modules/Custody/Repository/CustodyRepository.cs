@@ -616,16 +616,16 @@ public sealed class CustodyRepository(CustodyDbContext db, ICatalogRepository ca
         SerialSchema schema,
         string status,
         long? lockedByAllocationId) => new()
-    {
-        TemplateId = templateId,
-        CustodianId = custodianId,
-        SeqFrom = seqFrom,
-        SeqTo = seqTo,
-        SerialFrom = SerialNumberCodec.Format(seqFrom, schema),
-        SerialTo = SerialNumberCodec.Format(seqTo, schema),
-        Status = status,
-        LockedByAllocationId = lockedByAllocationId
-    };
+        {
+            TemplateId = templateId,
+            CustodianId = custodianId,
+            SeqFrom = seqFrom,
+            SeqTo = seqTo,
+            SerialFrom = SerialNumberCodec.Format(seqFrom, schema),
+            SerialTo = SerialNumberCodec.Format(seqTo, schema),
+            Status = status,
+            LockedByAllocationId = lockedByAllocationId
+        };
 
     private static bool IsSerialized(PublicationTemplate template) =>
         template.CertificateDetail?.TrackingMode == "SERIALIZED";
