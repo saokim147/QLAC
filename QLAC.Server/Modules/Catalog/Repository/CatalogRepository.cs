@@ -34,6 +34,28 @@ public sealed class CatalogRepository(CatalogDbContext db) : ICatalogRepository
     public Task<PublicationTemplate?> GetCertificateTemplateAsync(long id, CancellationToken ct) =>
         CertificateTemplates.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
 
+    public async Task<CatalogTemplateSnapshot?> GetTemplateSnapshotAsync(long id, CancellationToken ct = default)
+    {
+        var template = await db.PublicationTemplates.AsNoTracking()
+            .Include(x => x.CertificateDetail)
+            .SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (template is null)
+        {
+            return null;
+        }
+
+        SerialSchema? schema = null;
+        if (template.CertificateDetail?.SerialSchemaId is { } schemaId)
+        {
+            schema = await db.SerialSchemas.AsNoTracking().SingleOrDefaultAsync(x => x.Id == schemaId, ct);
+        }
+
+        return new CatalogTemplateSnapshot(template, schema);
+    }
+
+    public Task<bool> PackagingUnitExistsAsync(long id, CancellationToken ct = default) =>
+        db.PackagingUnits.AsNoTracking().AnyAsync(x => x.Id == id, ct);
+
     public async Task<bool> UpdateCertificateTemplateAsync(long id, PublicationTemplate replacement, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -162,15 +184,8 @@ public sealed class CatalogRepository(CatalogDbContext db) : ICatalogRepository
             throw new CatalogConflictException("The serial range overlaps another print batch for this template.");
     }
 
-    private static bool MatchesSchema(string? serial, SerialSchema schema)
-    {
-        var prefix = schema.Prefix ?? "";
-        var suffix = schema.Suffix ?? "";
-        return serial is not null && schema.SequenceLength > 0 &&
-            serial.Length - prefix.Length - suffix.Length == schema.SequenceLength &&
-            serial.StartsWith(prefix, StringComparison.Ordinal) && serial.EndsWith(suffix, StringComparison.Ordinal) &&
-            !serial.AsSpan(prefix.Length, schema.SequenceLength).ContainsAnyExceptInRange('0', '9');
-    }
+    private static bool MatchesSchema(string? serial, SerialSchema schema) =>
+        SerialNumberCodec.Matches(serial, schema);
 }
 
 internal sealed class CatalogConflictException(string message) : Exception(message);
