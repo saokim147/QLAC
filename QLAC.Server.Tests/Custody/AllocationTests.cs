@@ -1,35 +1,35 @@
 using FluentValidation;
-using Microsoft.EntityFrameworkCore;
 using QLAC.Server.Modules.Catalog.Data;
-using QLAC.Server.Modules.Catalog.Repository;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Repository;
 using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
-public class AllocationTests
+public class AllocationTests : IAsyncLifetime
 {
+    private RepositoryTestDatabase _database = null!;
+
+    public async Task InitializeAsync() => _database = await RepositoryTestDatabase.CreateAsync();
+
+    public async Task DisposeAsync()
+    {
+        if (_database is not null) await _database.DisposeAsync();
+    }
     [Fact]
     public async Task Bridge_confirmation_merges_left_and_right_holdings_into_single_contiguous_range()
     {
-        await using var testDb = await PostgresTestDatabase.CreateAsync();
-        var (catalogOptions, custodyOptions) = CreateOptions(testDb.ConnectionString);
         long unitId, templateId, batchId, leftAllocId, rightAllocId, bridgeAllocId;
 
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            await MigrateSharedDatabaseAsync(catalogDb, custodyDb);
-
             var unit = new PackagingUnit { Name = "Book" };
             var printer = new Printer { Name = "Printer-01", TaxCode = "0300111222" };
             var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "CERT-", SequenceLength = 4 };
-            catalogDb.AddRange(unit, printer, schema);
-            await catalogDb.SaveChangesAsync();
+            await _database.SeedCatalogAsync(unit, printer, schema);
             unitId = unit.Id;
 
-            var catalogRepo = new CatalogRepository(catalogDb);
+            var catalogRepo = uow.Catalog;
             templateId = await catalogRepo.CreateCertificateTemplateAsync(new PublicationTemplate
             {
                 Code = "67/2023M",
@@ -64,7 +64,7 @@ public class AllocationTests
                 Status = "COMPLETED"
             });
 
-            var custodyRepo = new CustodyRepository(custodyDb, catalogRepo);
+            var custodyRepo = uow.Custody;
             await custodyRepo.RecordStockReceiptAsync(new StockReceipt
             {
                 Code = "PN260001",
@@ -88,10 +88,9 @@ public class AllocationTests
         }
 
         // Phase 1: allocate and confirm left wing (0001..0020) and non-adjacent right wing (0041..0060)
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             leftAllocId = await repo.CreateAllocationAsync(new Allocation
             {
                 Code = "CP-LEFT",
@@ -138,10 +137,9 @@ public class AllocationTests
             Assert.True(await repo.ConfirmAllocationReceiptAsync(rightAllocId, 2, "sales.dept.01"));
         }
 
-        await using (var catalogReader = new CatalogDbContext(catalogOptions))
-        await using (var custodyReader = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyReader, new CatalogRepository(catalogReader));
+            var repo = uow.Custody;
             var recipientBeforeBridge = await repo.GetCustodianStockAsync(2);
             Assert.Equal(
                 [("CERT-0001", "CERT-0020"), ("CERT-0041", "CERT-0060")],
@@ -149,10 +147,9 @@ public class AllocationTests
         }
 
         // Phase 2: allocate middle bridge (0021..0040) - verify IN_TRANSIT before confirmation
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             bridgeAllocId = await repo.CreateAllocationAsync(new Allocation
             {
                 Code = "CP-BRIDGE",
@@ -175,10 +172,9 @@ public class AllocationTests
             });
         }
 
-        await using (var catalogReader = new CatalogDbContext(catalogOptions))
-        await using (var custodyReader = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyReader, new CatalogRepository(catalogReader));
+            var repo = uow.Custody;
             var senderStock = await repo.GetCustodianStockAsync(1);
             Assert.Equal(
                 [
@@ -190,17 +186,15 @@ public class AllocationTests
         }
 
         // Phase 3: confirm bridge -> must merge left (0001..0020) + bridge (0021..0040) + right (0041..0060) into one row
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             Assert.True(await repo.ConfirmAllocationReceiptAsync(bridgeAllocId, 2, "sales.dept.01"));
         }
 
-        await using (var catalogReader = new CatalogDbContext(catalogOptions))
-        await using (var custodyReader = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyReader, new CatalogRepository(catalogReader));
+            var repo = uow.Custody;
             var senderHolding = Assert.Single((await repo.GetCustodianStockAsync(1)).SerialHoldings);
             Assert.Equal(("CERT-0061", "CERT-0100", "AVAILABLE", (long?)null),
                 (senderHolding.SerialFrom, senderHolding.SerialTo, senderHolding.Status, senderHolding.LockedByAllocationId));
@@ -214,22 +208,16 @@ public class AllocationTests
     [Fact]
     public async Task Multi_line_receipt_and_multi_line_allocation_split_single_holding_and_reject_internal_overlaps()
     {
-        await using var testDb = await PostgresTestDatabase.CreateAsync();
-        var (catalogOptions, custodyOptions) = CreateOptions(testDb.ConnectionString);
         long unitId, templateId, allocationId;
 
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            await MigrateSharedDatabaseAsync(catalogDb, custodyDb);
-
             var unit = new PackagingUnit { Name = "Book" };
             var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "ML-", SequenceLength = 4 };
-            catalogDb.AddRange(unit, schema);
-            await catalogDb.SaveChangesAsync();
+            await _database.SeedCatalogAsync(unit, schema);
             unitId = unit.Id;
 
-            var catalogRepo = new CatalogRepository(catalogDb);
+            var catalogRepo = uow.Catalog;
             templateId = await catalogRepo.CreateCertificateTemplateAsync(new PublicationTemplate
             {
                 Code = "ML-01",
@@ -250,7 +238,7 @@ public class AllocationTests
                 ContentMode = "BLANK"
             });
 
-            var custodyRepo = new CustodyRepository(custodyDb, catalogRepo);
+            var custodyRepo = uow.Custody;
             await custodyRepo.RecordStockReceiptAsync(new StockReceipt
             {
                 Code = "PN-ML-01",
@@ -281,20 +269,18 @@ public class AllocationTests
             });
         }
 
-        await using (var catalogReader = new CatalogDbContext(catalogOptions))
-        await using (var custodyReader = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyReader, new CatalogRepository(catalogReader));
+            var repo = uow.Custody;
             var mergedReceiptHolding = Assert.Single((await repo.GetCustodianStockAsync(1)).SerialHoldings);
             Assert.Equal(("ML-0001", "ML-0100", "AVAILABLE"),
                 (mergedReceiptHolding.SerialFrom, mergedReceiptHolding.SerialTo, mergedReceiptHolding.Status));
         }
 
         // Reject internal overlap between two lines in the same allocation voucher
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             await Assert.ThrowsAsync<CustodyConflictException>(() => repo.CreateAllocationAsync(new Allocation
             {
                 Code = "CP-ML-OVERLAP",
@@ -325,20 +311,18 @@ public class AllocationTests
             }));
         }
 
-        await using (var catalogReader = new CatalogDbContext(catalogOptions))
-        await using (var custodyReader = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyReader, new CatalogRepository(catalogReader));
+            var repo = uow.Custody;
             Assert.Empty(await repo.ListAllocationsAsync());
             var intact = Assert.Single((await repo.GetCustodianStockAsync(1)).SerialHoldings);
             Assert.Equal(("ML-0001", "ML-0100"), (intact.SerialFrom, intact.SerialTo));
         }
 
         // Carve two separate slices from the same [0001..0100] holding in a single voucher
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             allocationId = await repo.CreateAllocationAsync(new Allocation
             {
                 Code = "CP-ML-VALID",
@@ -369,10 +353,9 @@ public class AllocationTests
             });
         }
 
-        await using (var catalogReader = new CatalogDbContext(catalogOptions))
-        await using (var custodyReader = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyReader, new CatalogRepository(catalogReader));
+            var repo = uow.Custody;
             var senderSlices = (await repo.GetCustodianStockAsync(1)).SerialHoldings;
             Assert.Equal(
                 [
@@ -385,17 +368,15 @@ public class AllocationTests
                 senderSlices.Select(h => (h.SerialFrom, h.SerialTo, h.Status)).ToArray());
         }
 
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             Assert.True(await repo.ConfirmAllocationReceiptAsync(allocationId, 2, "custodian-2"));
         }
 
-        await using (var catalogReader = new CatalogDbContext(catalogOptions))
-        await using (var custodyReader = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyReader, new CatalogRepository(catalogReader));
+            var repo = uow.Custody;
             var recipientSlices = (await repo.GetCustodianStockAsync(2)).SerialHoldings;
             Assert.Equal(
                 [("ML-0011", "ML-0020", "AVAILABLE"), ("ML-0051", "ML-0070", "AVAILABLE")],
@@ -406,24 +387,18 @@ public class AllocationTests
     [Fact]
     public async Task Quantity_tracked_stock_enforces_branch_owner_print_batch_cap_and_balance_limits()
     {
-        await using var testDb = await PostgresTestDatabase.CreateAsync();
-        var (catalogOptions, custodyOptions) = CreateOptions(testDb.ConnectionString);
         long sheetUnitId, boxUnitId, templateId, batchId, allocationId;
 
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            await MigrateSharedDatabaseAsync(catalogDb, custodyDb);
-
             var sheet = new PackagingUnit { Name = "Sheet" };
             var box = new PackagingUnit { Name = "Box" };
             var printer = new Printer { Name = "Branch Printer", TaxCode = "0399887766" };
-            catalogDb.AddRange(sheet, box, printer);
-            await catalogDb.SaveChangesAsync();
+            await _database.SeedCatalogAsync(sheet, box, printer);
             sheetUnitId = sheet.Id;
             boxUnitId = box.Id;
 
-            var catalogRepo = new CatalogRepository(catalogDb);
+            var catalogRepo = uow.Catalog;
             templateId = await catalogRepo.CreateCertificateTemplateAsync(new PublicationTemplate
             {
                 Code = "BMVT-SKGV",
@@ -458,10 +433,9 @@ public class AllocationTests
         }
 
         // Reject receiving BRANCH_LOCKED template into a different custodian (99 != 10)
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             await Assert.ThrowsAsync<CustodyConflictException>(() => repo.RecordStockReceiptAsync(new StockReceipt
             {
                 Code = "PN-WRONG-OWNER",
@@ -483,10 +457,9 @@ public class AllocationTests
         }
 
         // Reject receiving QUANTITY-tracked item using non-management PackagingUnitId
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             await Assert.ThrowsAsync<ValidationException>(() => repo.RecordStockReceiptAsync(new StockReceipt
             {
                 Code = "PN-WRONG-UNIT",
@@ -507,19 +480,17 @@ public class AllocationTests
             }));
         }
 
-        await using (var catalogReader = new CatalogDbContext(catalogOptions))
-        await using (var custodyReader = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyReader, new CatalogRepository(catalogReader));
+            var repo = uow.Custody;
             Assert.Empty(await repo.ListStockReceiptsAsync());
             Assert.Empty((await repo.GetCustodianStockAsync(10)).QuantityBalances);
         }
 
         // Receive full batch of 100 into owner custodian 10
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             await repo.RecordStockReceiptAsync(new StockReceipt
             {
                 Code = "PN-QTY-01",
@@ -541,10 +512,9 @@ public class AllocationTests
         }
 
         // Reject receiving 1 extra unit beyond PrintBatch.Quantity (100)
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             await Assert.ThrowsAsync<CustodyConflictException>(() => repo.RecordStockReceiptAsync(new StockReceipt
             {
                 Code = "PN-QTY-OVER",
@@ -566,10 +536,9 @@ public class AllocationTests
         }
 
         // Reject allocating 101 units when only 100 are available
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             await Assert.ThrowsAsync<CustodyConflictException>(() => repo.CreateAllocationAsync(new Allocation
             {
                 Code = "CP-QTY-OVER",
@@ -591,10 +560,9 @@ public class AllocationTests
         }
 
         // Allocate 35 units and confirm
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             allocationId = await repo.CreateAllocationAsync(new Allocation
             {
                 Code = "CP-QTY-01",
@@ -615,17 +583,15 @@ public class AllocationTests
             });
         }
 
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             Assert.True(await repo.ConfirmAllocationReceiptAsync(allocationId, 11, "officer.11"));
         }
 
-        await using (var catalogReader = new CatalogDbContext(catalogOptions))
-        await using (var custodyReader = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyReader, new CatalogRepository(catalogReader));
+            var repo = uow.Custody;
             var senderBalance = Assert.Single((await repo.GetCustodianStockAsync(10)).QuantityBalances);
             var recipientBalance = Assert.Single((await repo.GetCustodianStockAsync(11)).QuantityBalances);
             Assert.Equal((65, 0), (senderBalance.AvailableQuantity, senderBalance.InTransitQuantity));
@@ -636,23 +602,17 @@ public class AllocationTests
     [Fact]
     public async Task Serial_boundary_and_state_conflicts_leave_database_and_changetracker_clean()
     {
-        await using var testDb = await PostgresTestDatabase.CreateAsync();
-        var (catalogOptions, custodyOptions) = CreateOptions(testDb.ConnectionString);
         long bookUnitId, templateId, batchId, lockedAllocationId, recoveredAllocationId;
 
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            await MigrateSharedDatabaseAsync(catalogDb, custodyDb);
-
             var book = new PackagingUnit { Name = "Book" };
             var printer = new Printer { Name = "Printer", TaxCode = "0312345678" };
             var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "S-", SequenceLength = 4 };
-            catalogDb.AddRange(book, printer, schema);
-            await catalogDb.SaveChangesAsync();
+            await _database.SeedCatalogAsync(book, printer, schema);
             bookUnitId = book.Id;
 
-            var catalogRepo = new CatalogRepository(catalogDb);
+            var catalogRepo = uow.Catalog;
             templateId = await catalogRepo.CreateCertificateTemplateAsync(new PublicationTemplate
             {
                 Code = "T-LOCK",
@@ -689,10 +649,9 @@ public class AllocationTests
         }
 
         // Reject receipt falling outside PrintBatch serial span (S-0001..S-0035 vs S-0001..S-0030)
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             await Assert.ThrowsAsync<CustodyConflictException>(() => repo.RecordStockReceiptAsync(new StockReceipt
             {
                 Code = "PN-OUT-OF-BATCH",
@@ -716,10 +675,9 @@ public class AllocationTests
         }
 
         // Reject receipt where serial count (30) is not divisible by book quantity (7)
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             await Assert.ThrowsAsync<ValidationException>(() => repo.RecordStockReceiptAsync(new StockReceipt
             {
                 Code = "PN-BAD-RATIO",
@@ -743,10 +701,9 @@ public class AllocationTests
         }
 
         // Valid receipt (3 books = 30 serials) and valid first allocation (1 book = S-0011..S-0020)
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             await repo.RecordStockReceiptAsync(new StockReceipt
             {
                 Code = "PN-LOCK-01",
@@ -791,10 +748,9 @@ public class AllocationTests
         }
 
         // Failed allocation overlapping IN_TRANSIT serials must clean ChangeTracker so a subsequent valid call on the same DbContext succeeds cleanly
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             var failedAllocation = new Allocation
             {
                 Code = "CP-LOCK-FAIL",
@@ -818,7 +774,7 @@ public class AllocationTests
 
             await Assert.ThrowsAsync<CustodyConflictException>(() => repo.CreateAllocationAsync(failedAllocation));
             Assert.Equal(0, failedAllocation.Id);
-            Assert.Empty(custodyDb.ChangeTracker.Entries());
+            Assert.Equal(0, uow.TrackedCustodyEntries);
 
             recoveredAllocationId = await repo.CreateAllocationAsync(new Allocation
             {
@@ -843,40 +799,36 @@ public class AllocationTests
         }
 
         // Wrong custodian confirmation rejected in its own DbContext
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             await Assert.ThrowsAsync<CustodyConflictException>(() =>
                 repo.ConfirmAllocationReceiptAsync(lockedAllocationId, 3, "intruder"));
         }
 
         // Correct custodian confirms in its own DbContext
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             Assert.True(await repo.ConfirmAllocationReceiptAsync(lockedAllocationId, 2, "custodian-2"));
             Assert.True(await repo.ConfirmAllocationReceiptAsync(recoveredAllocationId, 3, "custodian-3"));
         }
 
         // Second confirmation rejected in its own DbContext
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyDb, new CatalogRepository(catalogDb));
+            var repo = uow.Custody;
             await Assert.ThrowsAsync<CustodyConflictException>(() =>
                 repo.ConfirmAllocationReceiptAsync(lockedAllocationId, 2, "custodian-2"));
         }
 
         // Retiring template blocks allocating remaining stock S-0021..S-0030
-        await using (var catalogDb = new CatalogDbContext(catalogOptions))
-        await using (var custodyDb = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var catalogRepo = new CatalogRepository(catalogDb);
+            var catalogRepo = uow.Catalog;
             Assert.True(await catalogRepo.RetireCertificateTemplateAsync(templateId, default));
 
-            var custodyRepo = new CustodyRepository(custodyDb, catalogRepo);
+            var custodyRepo = uow.Custody;
             await Assert.ThrowsAsync<CustodyConflictException>(() => custodyRepo.CreateAllocationAsync(new Allocation
             {
                 Code = "CP-RETIRED",
@@ -899,10 +851,9 @@ public class AllocationTests
             }));
         }
 
-        await using (var catalogReader = new CatalogDbContext(catalogOptions))
-        await using (var custodyReader = new CustodyDbContext(custodyOptions))
+        await using (var uow = _database.CreateUnitOfWork())
         {
-            var repo = new CustodyRepository(custodyReader, new CatalogRepository(catalogReader));
+            var repo = uow.Custody;
             var allocations = await repo.ListAllocationsAsync();
             Assert.Equal(["CP-LOCK-01", "CP-RECOVERED"], allocations.Select(a => a.Code).ToArray());
 
@@ -918,16 +869,5 @@ public class AllocationTests
             Assert.Equal(("S-0001", "S-0010", "AVAILABLE"),
                 (custodian3.SerialFrom, custodian3.SerialTo, custodian3.Status));
         }
-    }
-
-    private static (DbContextOptions<CatalogDbContext> Catalog, DbContextOptions<CustodyDbContext> Custody) CreateOptions(string connectionString) =>
-        (
-            new DbContextOptionsBuilder<CatalogDbContext>().UseNpgsql(connectionString).Options,
-            new DbContextOptionsBuilder<CustodyDbContext>().UseNpgsql(connectionString).Options);
-
-    private static async Task MigrateSharedDatabaseAsync(CatalogDbContext catalogDb, CustodyDbContext custodyDb)
-    {
-        await catalogDb.Database.MigrateAsync();
-        await custodyDb.Database.MigrateAsync();
     }
 }
