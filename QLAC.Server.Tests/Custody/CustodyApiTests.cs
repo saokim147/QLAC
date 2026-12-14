@@ -178,7 +178,6 @@ public class CustodyApiTests : IAsyncLifetime
         Assert.Contains(badReceiptBody.Errors, e => e.Field == "Code");
         Assert.Contains(badReceiptBody.Errors, e => e.Field == "Lines");
 
-        // 2. FluentValidation 400 on Allocation (same sender & recipient + half-specified serial range)
         var badAllocRes = await _client.PostAsJsonAsync("/api/custody/allocations",
             new CreateAllocationRequest(
                 Code: "CP-BAD",
@@ -195,6 +194,7 @@ public class CustodyApiTests : IAsyncLifetime
                             SerialFrom: "API-0001",
                             SerialTo: null)
                 ]));
+                
         Assert.Equal(HttpStatusCode.BadRequest, badAllocRes.StatusCode);
         var badAllocBody = await badAllocRes.Content.ReadFromJsonAsync<ApiResponse<object>>();
         Assert.NotNull(badAllocBody?.Errors);

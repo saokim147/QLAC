@@ -1,0 +1,103 @@
+import { expect, test as base, type APIResponse, type Page, type TestInfo } from '@playwright/test';
+import { AllocationsPage } from './pages/allocations.page';
+import { idFromEnvelope } from './pages/base.page';
+import { AppShellPage } from './pages/app-shell.page';
+import { CustodianStockPage } from './pages/custodian-stock.page';
+import { PrintBatchesPage } from './pages/print-batches.page';
+import { StockReceiptsPage } from './pages/stock-receipts.page';
+import { TemplatesPage } from './pages/templates.page';
+
+interface AppFixtures {
+  shell: AppShellPage;
+  templatesPage: TemplatesPage;
+  batchesPage: PrintBatchesPage;
+  receiptsPage: StockReceiptsPage;
+  stockPage: CustodianStockPage;
+  allocationsPage: AllocationsPage;
+  /** Short unique suffix so codes never collide across runs on a shared database. */
+  runTag: string;
+  /**
+   * Registers a created template ID for automatic retirement on teardown so exclusive
+   * serial_schema_id constraints never leak across test runs, even after mid-test failures.
+   */
+  trackTemplate: (id: number) => void;
+  /** Helpers for arranging data directly through the live backend. */
+  api: {
+    /** POSTs a JSON body, asserts `status` and returns the response. */
+    post: (path: string, data: unknown, status: number) => Promise<APIResponse>;
+    /** Creates a certificate template through the API and returns its ID. */
+    createTemplate: (fields: Record<string, unknown>) => Promise<number>;
+  };
+}
+
+/** Fails a passing test when the browser reported uncaught exceptions. */
+async function pageErrors(
+  { page }: { page: Page },
+  use: () => Promise<void>,
+  testInfo: TestInfo,
+): Promise<void> {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await use();
+  expect(
+    testInfo.status === 'passed' ? errors : [],
+    'Uncaught browser exceptions',
+  ).toEqual([]);
+}
+
+export const test = base.extend<AppFixtures & { pageErrors: void }>({
+  pageErrors: [pageErrors, { auto: true }],
+  shell: async ({ page }, use) => {
+    await use(new AppShellPage(page));
+  },
+  templatesPage: async ({ page }, use) => {
+    await use(new TemplatesPage(page));
+  },
+  batchesPage: async ({ page }, use) => {
+    await use(new PrintBatchesPage(page));
+  },
+  receiptsPage: async ({ page }, use) => {
+    await use(new StockReceiptsPage(page));
+  },
+  stockPage: async ({ page }, use) => {
+    await use(new CustodianStockPage(page));
+  },
+  allocationsPage: async ({ page }, use) => {
+    await use(new AllocationsPage(page));
+  },
+  // eslint-disable-next-line no-empty-pattern
+  runTag: async ({}, use) => {
+    const tag = `${Date.now().toString(36).slice(-5)}${Math.floor(Math.random() * 100)}`;
+    await use(tag.toUpperCase());
+  },
+  trackTemplate: async ({ request }, use) => {
+    const ids: number[] = [];
+    await use((id: number) => {
+      if (!ids.includes(id)) ids.push(id);
+    });
+    for (const id of ids) {
+      const res = await request.delete(`/api/catalog/certificate-templates/${id}`);
+      if (res.status() !== 204) {
+        console.warn(
+          `[cleanup] Retiring template #${id} failed with HTTP ${res.status()}; its serial schema stays taken.`,
+        );
+      }
+    }
+  },
+  api: async ({ request }, use) => {
+    const post = async (path: string, data: unknown, status: number) => {
+      const res = await request.post(path, { data });
+      expect(res.status(), `POST ${path}`).toBe(status);
+      return res;
+    };
+    await use({
+      post,
+      createTemplate: async (fields) => {
+        const res = await post('/api/catalog/certificate-templates', fields, 201);
+        return idFromEnvelope(await res.json());
+      },
+    });
+  },
+});
+
+export { expect } from '@playwright/test';
