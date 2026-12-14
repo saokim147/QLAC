@@ -76,6 +76,8 @@ jobs:
       - name: Setup pnpm
         if: steps.changes.outputs.frontend == 'true'
         uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
 
       - name: Setup Node.js
         if: steps.changes.outputs.frontend == 'true'
