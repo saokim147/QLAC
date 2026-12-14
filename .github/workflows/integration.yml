@@ -54,3 +54,46 @@ jobs:
       - name: Run integration tests (Docker required)
         if: steps.changes.outputs.backend == 'true'
         run: dotnet test QLAC.Server.Tests/QLAC.Server.Tests.csproj --configuration Release -- RunConfiguration.TreatNoTestsAsError=true
+
+  frontend:
+    name: Frontend lint, build & logic tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check for frontend changes
+        id: changes
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/integration.yml'
+
+      - name: Checkout repository
+        if: steps.changes.outputs.frontend == 'true'
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        if: steps.changes.outputs.frontend == 'true'
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        if: steps.changes.outputs.frontend == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        if: steps.changes.outputs.frontend == 'true'
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint, typecheck, build & logic tests
+        if: steps.changes.outputs.frontend == 'true'
+        working-directory: frontend
+        run: |
+          pnpm lint
+          pnpm build
+          pnpm test:logic

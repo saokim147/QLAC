@@ -1,0 +1,556 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, Download, RotateCcw, Warehouse } from 'lucide-react';
+import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { StatusFooter } from '@/components/shared/status-footer';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useWorkspace } from '@/context/workspace-context';
+import { api } from '@/lib/api';
+import { downloadCsv } from '@/lib/csv';
+import {
+  CUSTODIANS,
+  formatNumber,
+  getCustodianShortLabel,
+  getPackagingUnitName,
+  getSerialSchema,
+} from '@/lib/reference-data';
+import { isSerialWithinRange } from '@/lib/serial-range';
+import type { CustodianStock, PublicationTemplate, SerialHolding } from '@/lib/types';
+
+interface CustodianStockPageProps {
+  onNavigateToAllocations: () => void;
+}
+
+export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPageProps) {
+  const { activeCustodianId, isEntryMode, setAllocatePrefill } = useWorkspace();
+
+  const [selectedCustodianId, setSelectedCustodianId] = useState<number>(activeCustodianId);
+  const [stock, setStock] = useState<CustodianStock | null>(null);
+  const [templates, setTemplates] = useState<PublicationTemplate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
+
+  // Filters
+  const [templateFilter, setTemplateFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [serialQuery, setSerialQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<'serial' | 'quantity'>('serial');
+
+  useEffect(() => {
+    setSelectedCustodianId(activeCustodianId);
+  }, [activeCustodianId]);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [stockData, tplList] = await Promise.all([
+        api.getCustodianStock(selectedCustodianId),
+        api.listCertificateTemplates(),
+      ]);
+      setStock(stockData);
+      setTemplates(tplList);
+    } catch (err) {
+      setLoadError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedCustodianId]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const templateById = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
+
+  const filteredHoldings = useMemo(() => {
+    const list = stock?.serialHoldings ?? [];
+    return list.filter((h) => {
+      if (templateFilter !== 'ALL' && String(h.templateId) !== templateFilter) return false;
+      if (statusFilter !== 'ALL' && h.status !== statusFilter) return false;
+      if (serialQuery.trim()) {
+        const tpl = templateById.get(h.templateId);
+        const schema = getSerialSchema(tpl?.certificateDetail?.serialSchemaId);
+        if (!isSerialWithinRange(serialQuery, h.serialFrom, h.serialTo, schema)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [stock, templateFilter, statusFilter, serialQuery, templateById]);
+
+  const filteredBalances = useMemo(() => {
+    const list = stock?.quantityBalances ?? [];
+    return list.filter((b) => {
+      if (templateFilter !== 'ALL' && String(b.templateId) !== templateFilter) return false;
+      return true;
+    });
+  }, [stock, templateFilter]);
+
+  // KPIs
+  const kpi = useMemo(() => {
+    const holdings = stock?.serialHoldings ?? [];
+    const balances = stock?.quantityBalances ?? [];
+    let availableSerials = 0;
+    let inTransitSerials = 0;
+    const distinctTemplates = new Set<number>();
+
+    for (const h of holdings) {
+      distinctTemplates.add(h.templateId);
+      const count = h.seqTo - h.seqFrom + 1;
+      if (h.status === 'AVAILABLE') availableSerials += count;
+      else inTransitSerials += count;
+    }
+
+    let availableQuantity = 0;
+    for (const b of balances) {
+      if (b.availableQuantity > 0 || b.inTransitQuantity > 0) {
+        distinctTemplates.add(b.templateId);
+      }
+      availableQuantity += b.availableQuantity;
+    }
+
+    return {
+      availableSerials,
+      inTransitSerials,
+      availableQuantity,
+      heldTemplateCount: distinctTemplates.size,
+    };
+  }, [stock]);
+
+  const handleReset = () => {
+    setSelectedCustodianId(activeCustodianId);
+    setTemplateFilter('ALL');
+    setStatusFilter('ALL');
+    setSerialQuery('');
+  };
+
+  const handleAllocateRange = (holding: SerialHolding) => {
+    setAllocatePrefill({
+      templateId: holding.templateId,
+      serialFrom: holding.serialFrom,
+      serialTo: holding.serialTo,
+      fromCustodianId: holding.custodianId,
+    });
+    onNavigateToAllocations();
+  };
+
+  const handleExportCsv = () => {
+    if (activeTab === 'serial') {
+      downloadCsv(
+        `ton-kho-seri-don-vi-${selectedCustodianId}.csv`,
+        [
+          'Đơn vị',
+          'Mã mẫu',
+          'Tên mẫu',
+          'Nghiệp vụ',
+          'Từ seri',
+          'Đến seri',
+          'Số lượng tờ',
+          'Trạng thái',
+          'Khóa bởi phiếu cấp',
+        ],
+        filteredHoldings.map((h) => {
+          const tpl = templateById.get(h.templateId);
+          return [
+            getCustodianShortLabel(h.custodianId),
+            tpl?.code ?? `#${h.templateId}`,
+            tpl?.name ?? '',
+            tpl?.lineOfBusiness ?? '',
+            h.serialFrom,
+            h.serialTo,
+            h.seqTo - h.seqFrom + 1,
+            h.status,
+            h.lockedByAllocationId ?? '',
+          ];
+        }),
+      );
+    } else {
+      downloadCsv(
+        `ton-kho-so-luong-don-vi-${selectedCustodianId}.csv`,
+        ['Đơn vị', 'Mã mẫu', 'Tên mẫu', 'Đơn vị quản lý', 'Khả dụng', 'Đang giao nhận', 'Tổng cộng'],
+        filteredBalances.map((b) => {
+          const tpl = templateById.get(b.templateId);
+          return [
+            getCustodianShortLabel(b.custodianId),
+            tpl?.code ?? `#${b.templateId}`,
+            tpl?.name ?? '',
+            getPackagingUnitName(b.managementUnitId),
+            b.availableQuantity,
+            b.inTransitQuantity,
+            b.availableQuantity + b.inTransitQuantity,
+          ];
+        }),
+      );
+    }
+  };
+
+  const custodianItems = CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel }));
+  const templateItems = [
+    { value: 'ALL', label: 'Tất cả mẫu ấn chỉ' },
+    ...templates.map((t) => ({ value: String(t.id), label: `${t.code} v${t.version} — ${t.name}` })),
+  ];
+  const statusItems = [
+    { value: 'ALL', label: 'Tất cả trạng thái' },
+    { value: 'AVAILABLE', label: 'Khả dụng (AVAILABLE)' },
+    { value: 'IN_TRANSIT', label: 'Đang giao nhận (IN_TRANSIT)' },
+  ];
+
+  const filteredSerialTotal = filteredHoldings.reduce((s, h) => s + (h.seqTo - h.seqFrom + 1), 0);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">Tồn kho đơn vị</h1>
+          <p className="text-sm text-muted-foreground">
+            Tra cứu số dư ấn chỉ theo dải seri và theo số lượng của từng đơn vị, tìm nhanh vị trí
+            một số seri cụ thể.
+          </p>
+        </div>
+
+        <Button variant="outline" onClick={handleExportCsv}>
+          <Download data-icon="inline-start" />
+          Xuất CSV
+        </Button>
+      </div>
+
+      <ApiErrorBanner error={loadError} />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>Tổng tờ có seri khả dụng</CardDescription>
+            <CardTitle
+              data-testid="kpi-available-serials"
+              className="font-mono text-2xl tabular-nums"
+            >
+              {formatNumber(kpi.availableSerials)}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>Tổng tờ đang vận chuyển</CardDescription>
+            <CardTitle
+              data-testid="kpi-intransit-serials"
+              className="font-mono text-2xl tabular-nums"
+            >
+              {formatNumber(kpi.inTransitSerials)}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>Ấn chỉ không số khả dụng</CardDescription>
+            <CardTitle
+              data-testid="kpi-available-quantity"
+              className="font-mono text-2xl tabular-nums"
+            >
+              {formatNumber(kpi.availableQuantity)}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>Số mẫu đang nắm giữ</CardDescription>
+            <CardTitle
+              data-testid="kpi-held-templates"
+              className="font-mono text-2xl tabular-nums"
+            >
+              {formatNumber(kpi.heldTemplateCount)}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Bộ lọc tra cứu tồn kho</CardTitle>
+          <CardDescription>
+            Nhập một số seri bất kỳ để tìm dải seri đang chứa số đó.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
+            <Select
+              items={custodianItems}
+              value={String(selectedCustodianId)}
+              onValueChange={(v) => v && setSelectedCustodianId(Number(v))}
+            >
+              <SelectTrigger aria-label="Chọn đơn vị xem tồn kho" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {custodianItems.map((i) => (
+                    <SelectItem key={i.value} value={i.value}>
+                      {i.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+
+            <Select
+              items={templateItems}
+              value={templateFilter}
+              onValueChange={(v) => setTemplateFilter(v ?? 'ALL')}
+            >
+              <SelectTrigger aria-label="Lọc mẫu ấn chỉ tồn kho" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {templateItems.map((i) => (
+                    <SelectItem key={i.value} value={i.value}>
+                      {i.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+
+            <Select
+              items={statusItems}
+              value={statusFilter}
+              onValueChange={(v) => setStatusFilter(v ?? 'ALL')}
+            >
+              <SelectTrigger aria-label="Lọc trạng thái nắm giữ" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {statusItems.map((i) => (
+                    <SelectItem key={i.value} value={i.value}>
+                      {i.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+
+            <Input
+              aria-label="Tìm theo số seri"
+              placeholder="Tra cứu số seri (VD: 250000150)"
+              value={serialQuery}
+              onChange={(e) => setSerialQuery(e.target.value)}
+            />
+
+            <Button variant="outline" onClick={handleReset}>
+              <RotateCcw data-icon="inline-start" />
+              Tìm mới
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="pt-4">
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => {
+              if (v === 'serial' || v === 'quantity') setActiveTab(v);
+            }}
+          >
+            <TabsList>
+              <TabsTrigger value="serial">
+                Ấn chỉ quản lý theo Seri ({filteredHoldings.length})
+              </TabsTrigger>
+              <TabsTrigger value="quantity">
+                Ấn chỉ quản lý theo Số lượng ({filteredBalances.length})
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="serial" className="pt-3">
+              {loading ? (
+                <div className="flex flex-col gap-2">
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                </div>
+              ) : filteredHoldings.length === 0 ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Warehouse />
+                    </EmptyMedia>
+                    <EmptyTitle>Không có dải seri nào</EmptyTitle>
+                    <EmptyDescription>
+                      Đơn vị chưa có dải seri phù hợp với điều kiện lọc hiện tại.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Mẫu ấn chỉ</TableHead>
+                      <TableHead>Nghiệp vụ</TableHead>
+                      <TableHead>Từ seri</TableHead>
+                      <TableHead>Đến seri</TableHead>
+                      <TableHead className="text-right">Số lượng tờ</TableHead>
+                      <TableHead>Trạng thái</TableHead>
+                      <TableHead>Khóa bởi phiếu cấp</TableHead>
+                      <TableHead className="text-right">Thao tác</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredHoldings.map((h) => {
+                      const tpl = templateById.get(h.templateId);
+                      const count = h.seqTo - h.seqFrom + 1;
+                      const canAllocate =
+                        isEntryMode &&
+                        h.status === 'AVAILABLE' &&
+                        h.custodianId === activeCustodianId;
+
+                      return (
+                        <TableRow key={h.id} data-testid="serial-holding-row">
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span className="font-medium">
+                                {tpl ? `${tpl.code} v${tpl.version}` : `#${h.templateId}`}
+                              </span>
+                              {tpl ? (
+                                <span className="max-w-64 truncate text-xs text-muted-foreground">
+                                  {tpl.name}
+                                </span>
+                              ) : null}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs">{tpl?.lineOfBusiness || '—'}</TableCell>
+                          <TableCell className="font-mono text-xs">{h.serialFrom}</TableCell>
+                          <TableCell className="font-mono text-xs">{h.serialTo}</TableCell>
+                          <TableCell className="text-right font-mono text-xs font-medium">
+                            {formatNumber(count)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={h.status === 'AVAILABLE' ? 'default' : 'secondary'}>
+                              {h.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {h.lockedByAllocationId != null ? `#${h.lockedByAllocationId}` : '—'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {canAllocate ? (
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                onClick={() => handleAllocateRange(h)}
+                              >
+                                <ArrowUpRight data-icon="inline-start" />
+                                Cấp phát dải này
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </TabsContent>
+
+            <TabsContent value="quantity" className="pt-3">
+              {loading ? (
+                <div className="flex flex-col gap-2">
+                  <Skeleton className="h-9 w-full" />
+                  <Skeleton className="h-9 w-full" />
+                </div>
+              ) : filteredBalances.length === 0 ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Warehouse />
+                    </EmptyMedia>
+                    <EmptyTitle>Không có số dư ấn chỉ không số</EmptyTitle>
+                    <EmptyDescription>
+                      Chưa có mẫu ấn chỉ quản lý theo số lượng nào được nhập hoặc cấp phát cho đơn
+                      vị này.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Mẫu ấn chỉ</TableHead>
+                      <TableHead>Đơn vị quản lý</TableHead>
+                      <TableHead className="text-right">Khả dụng</TableHead>
+                      <TableHead className="text-right">Đang giao nhận</TableHead>
+                      <TableHead className="text-right">Tổng cộng</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredBalances.map((b) => {
+                      const tpl = templateById.get(b.templateId);
+                      return (
+                        <TableRow
+                          key={`${b.custodianId}-${b.templateId}`}
+                          data-testid="quantity-balance-row"
+                        >
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span className="font-medium">
+                                {tpl ? `${tpl.code} v${tpl.version}` : `#${b.templateId}`}
+                              </span>
+                              {tpl ? (
+                                <span className="max-w-72 truncate text-xs text-muted-foreground">
+                                  {tpl.name}
+                                </span>
+                              ) : null}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            {getPackagingUnitName(b.managementUnitId)}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs font-semibold">
+                            {formatNumber(b.availableQuantity)}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs">
+                            {formatNumber(b.inTransitQuantity)}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs font-medium">
+                            {formatNumber(b.availableQuantity + b.inTransitQuantity)}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+            </TabsContent>
+          </Tabs>
+
+          <StatusFooter
+            left={`Đơn vị: ${getCustodianShortLabel(selectedCustodianId)} · ${filteredHoldings.length} dải seri · ${filteredBalances.length} số dư không số`}
+            right={<span>Tổng số tờ seri khớp bộ lọc: {formatNumber(filteredSerialTotal)}</span>}
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

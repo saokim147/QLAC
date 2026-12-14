@@ -23,6 +23,10 @@ lerna-debug.log*
 .env
 .env.*
 
+# Playwright E2E reports & traces
+playwright-report/
+test-results/
+
 # Agent workspace
 .agents/
 
