@@ -130,4 +130,42 @@ export class TemplatesPage extends BasePage {
     ]);
     expect(response.status()).toBe(204);
   }
+
+  // --- Server-side paging ---
+  rows(): Locator {
+    return this.page.locator('tbody tr');
+  }
+
+  footer(): Locator {
+    return this.page.getByText(/^Hiển thị /);
+  }
+
+  /** Asserts the footer "Hiển thị <from>–<to> / <total> mẫu ấn chỉ". */
+  async expectRows(from: number, to: number, total: number): Promise<void> {
+    await expect(this.footer()).toHaveText(`Hiển thị ${from}–${to} / ${total} mẫu ấn chỉ`);
+  }
+
+  async currentRange(): Promise<{ from: number; to: number; total: number }> {
+    const text = await this.footer().innerText();
+    const match = /^Hiển thị (\d+)–(\d+) \/ (\d+)/.exec(text);
+    if (!match) throw new Error(`Unexpected footer: ${text}`);
+    return { from: Number(match[1]), to: Number(match[2]), total: Number(match[3]) };
+  }
+
+  async setPageSize(size: number): Promise<void> {
+    await this.selectOption(this.page.getByLabel('Số dòng mỗi trang'), `${size} dòng / trang`);
+  }
+
+  pagerButton(name: string | RegExp): Locator {
+    return this.page.getByRole('navigation', { name: 'Chọn trang' }).getByRole('button', { name });
+  }
+
+  /** Ids of the rows on the current page, in display order. */
+  async rowIds(): Promise<number[]> {
+    return (await this.rows().allInnerTexts()).map((text) => {
+      const match = /^#(\d+)/.exec(text);
+      if (!match) throw new Error(`Row without an id cell: ${text}`);
+      return Number(match[1]);
+    });
+  }
 }

@@ -67,7 +67,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     try {
       const [stockData, tplList] = await Promise.all([
         api.getCustodianStock(selectedCustodianId),
-        api.listCertificateTemplates(),
+        api.listAllCertificateTemplates(),
       ]);
       setStock(stockData);
       setTemplates(tplList);

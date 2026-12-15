@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowUpDown,
@@ -27,6 +27,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination';
+import {
   Select,
   SelectContent,
   SelectGroup,
@@ -46,36 +55,51 @@ import {
 import { useWorkspace } from '@/context/workspace-context';
 import { api } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { buildPageNumbers } from '@/lib/pagination';
 import {
   getCustodianShortLabel,
   getPackagingUnitName,
   getSerialSchema,
   getSerialSchemaLabel,
 } from '@/lib/reference-data';
-import type { PrintBatch, PublicationTemplate } from '@/lib/types';
+import type { PagedList, PrintBatch, PublicationTemplate, TemplateSortKey } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { TemplateFormSheet } from './template-form-sheet';
+import {
+  DEFAULT_TEMPLATE_PAGE_SIZE,
+  MAX_TEMPLATE_PAGE_SIZE,
+  NO_TEMPLATE_FILTERS,
+  TEMPLATE_PAGE_SIZES,
+  sameTemplateFilters,
+  toTemplateQuery,
+  type TemplateListFilters,
+} from './template-list-query';
 
-type SortKey = 'id' | 'code' | 'name' | 'status';
+type SortKey = TemplateSortKey;
+
+/** Text filters are sent to the server this long after the last keystroke. */
+const FILTER_DEBOUNCE_MS = 300;
 
 export function CertificateTemplatesPage() {
   const { isEntryMode } = useWorkspace();
 
-  const [templates, setTemplates] = useState<PublicationTemplate[]>([]);
+  // The server filters, sorts and pages the list; the page only keeps the request and its result.
+  const [filters, setFilters] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
+  const [applied, setApplied] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
+  const [sortKey, setSortKey] = useState<SortKey>('id');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_TEMPLATE_PAGE_SIZE);
+
+  const [result, setResult] = useState<PagedList<PublicationTemplate> | null>(null);
+  const [allTemplates, setAllTemplates] = useState<PublicationTemplate[]>([]);
   const [batches, setBatches] = useState<PrintBatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const latestRequest = useRef(0);
 
-  // Filters
-  const [search, setSearch] = useState('');
-  const [lobFilter, setLobFilter] = useState('');
-  const [trackingFilter, setTrackingFilter] = useState('ALL');
-  const [scopeFilter, setScopeFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-
-  // Sort & selection
-  const [sortKey, setSortKey] = useState<SortKey>('id');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  // Selection
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   // Sheet & retire dialog
@@ -84,71 +108,80 @@ export function CertificateTemplatesPage() {
   const [retireTarget, setRetireTarget] = useState<PublicationTemplate | null>(null);
   const [retiring, setRetiring] = useState(false);
 
-  const loadData = useCallback(async () => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setApplied((current) => (sameTemplateFilters(current, filters) ? current : filters));
+      setPage(1);
+    }, FILTER_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [filters]);
+
+  const loadPage = useCallback(async () => {
+    const requestId = ++latestRequest.current;
     setLoading(true);
     setLoadError(null);
     try {
-      const [tpls, printBatches] = await Promise.all([
-        api.listCertificateTemplates(),
+      const [pageData, everyTemplate, printBatches] = await Promise.all([
+        api.listCertificateTemplates(
+          toTemplateQuery(applied, sortKey, sortDir === 'desc', page, pageSize),
+        ),
+        api.listAllCertificateTemplates(),
         api.listPrintBatches(),
       ]);
-      setTemplates(tpls);
+      if (requestId !== latestRequest.current) return;
+      setResult(pageData);
+      setAllTemplates(everyTemplate);
       setBatches(printBatches);
     } catch (err) {
-      setLoadError(err);
+      if (requestId === latestRequest.current) setLoadError(err);
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
-  }, []);
+  }, [applied, sortKey, sortDir, page, pageSize]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    void loadPage();
+  }, [loadPage, reloadKey]);
+
+  /** Every row matching the current filters and sort, read page by page. */
+  const loadFilteredTemplates = async () => {
+    const rows: PublicationTemplate[] = [];
+    for (let next = 1; ; next++) {
+      const chunk = await api.listCertificateTemplates(
+        toTemplateQuery(applied, sortKey, sortDir === 'desc', next, MAX_TEMPLATE_PAGE_SIZE),
+      );
+      rows.push(...chunk.items);
+      if (!chunk.hasNextPage) return rows;
+    }
+  };
+
+  const reload = async () => {
+    setPage(1);
+    setReloadKey((key) => key + 1);
+  };
 
   const batchTemplateIds = useMemo(
     () => new Set(batches.map((b) => b.templateId).filter((id): id is number => id != null)),
     [batches],
   );
 
-  const filteredTemplates = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const lob = lobFilter.trim().toLowerCase();
-
-    const rows = templates.filter((tpl) => {
-      if (q && !tpl.code.toLowerCase().includes(q) && !tpl.name.toLowerCase().includes(q)) {
-        return false;
-      }
-      if (lob && !(tpl.lineOfBusiness ?? '').toLowerCase().includes(lob)) {
-        return false;
-      }
-      if (trackingFilter !== 'ALL' && tpl.certificateDetail?.trackingMode !== trackingFilter) {
-        return false;
-      }
-      if (scopeFilter !== 'ALL' && tpl.ownershipScope !== scopeFilter) {
-        return false;
-      }
-      if (statusFilter !== 'ALL' && tpl.status !== statusFilter) {
-        return false;
-      }
-      return true;
-    });
-
-    rows.sort((a, b) => {
-      let cmp: number;
-      if (sortKey === 'id') cmp = a.id - b.id;
-      else if (sortKey === 'code') cmp = a.code.localeCompare(b.code);
-      else if (sortKey === 'name') cmp = a.name.localeCompare(b.name);
-      else cmp = a.status.localeCompare(b.status);
-      return sortDir === 'asc' ? cmp : -cmp;
-    });
-
-    return rows;
-  }, [templates, search, lobFilter, trackingFilter, scopeFilter, statusFilter, sortKey, sortDir]);
-
   const selectedTemplate = useMemo(
-    () => templates.find((t) => t.id === selectedId) ?? null,
-    [templates, selectedId],
+    () => result?.items.find((t) => t.id === selectedId) ?? null,
+    [result, selectedId],
   );
+
+  const pageNumbers = useMemo(
+    () => (result ? buildPageNumbers(result.page, result.totalPages) : []),
+    [result],
+  );
+
+  const firstRow = result && result.totalCount > 0 ? (result.page - 1) * result.pageSize + 1 : 0;
+  const lastRow = firstRow > 0 && result ? firstRow + result.items.length - 1 : 0;
+
+  const goToPage = (next: number) => {
+    setPage(next);
+    setSelectedId(null);
+  };
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -157,59 +190,65 @@ export function CertificateTemplatesPage() {
       setSortKey(key);
       setSortDir('asc');
     }
+    setPage(1);
   };
 
-  const handleResetFilters = () => {
-    setSearch('');
-    setLobFilter('');
-    setTrackingFilter('ALL');
-    setScopeFilter('ALL');
-    setStatusFilter('ALL');
-  };
+  const sortState = (key: SortKey) =>
+    key === sortKey ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined;
 
-  const handleExportCsv = () => {
-    downloadCsv(
-      'danh-muc-mau-an-chi.csv',
-      [
-        'ID',
-        'Mã mẫu',
-        'Phiên bản',
-        'Tên mẫu',
-        'Nghiệp vụ',
-        'Đối tượng',
-        'Cách theo dõi',
-        'Serial Schema',
-        'Số liên',
-        'Nội dung',
-        'Phạm vi',
-        'ĐV phân phối',
-        'ĐV quản lý',
-        'QĐ ban hành',
-        'Ngày duyệt',
-        'Trạng thái',
-      ],
-      filteredTemplates.map((t) => {
-        const schema = getSerialSchema(t.certificateDetail?.serialSchemaId);
-        return [
-          t.id,
-          t.code,
-          t.version,
-          t.name,
-          t.lineOfBusiness ?? '',
-          t.insuredObject ?? '',
-          t.certificateDetail?.trackingMode ?? '',
-          schema ? getSerialSchemaLabel(schema) : '',
-          t.certificateDetail?.plyCount ?? '',
-          t.certificateDetail?.contentMode ?? '',
-          t.ownershipScope,
-          getPackagingUnitName(t.distributionUnitId),
-          getPackagingUnitName(t.managementUnitId),
-          t.promulgationDecision ?? '',
-          t.approvedAt ?? '',
-          t.status,
-        ];
-      }),
-    );
+  const pageSizeItems = TEMPLATE_PAGE_SIZES.map((size) => ({
+    value: String(size),
+    label: `${size} dòng / trang`,
+  }));
+
+  const handleExportCsv = async () => {
+    try {
+      const rows = await loadFilteredTemplates();
+      downloadCsv(
+        'danh-muc-mau-an-chi.csv',
+        [
+          'ID',
+          'Mã mẫu',
+          'Phiên bản',
+          'Tên mẫu',
+          'Nghiệp vụ',
+          'Đối tượng',
+          'Cách theo dõi',
+          'Serial Schema',
+          'Số liên',
+          'Nội dung',
+          'Phạm vi',
+          'ĐV phân phối',
+          'ĐV quản lý',
+          'QĐ ban hành',
+          'Ngày duyệt',
+          'Trạng thái',
+        ],
+        rows.map((t) => {
+          const schema = getSerialSchema(t.certificateDetail?.serialSchemaId);
+          return [
+            t.id,
+            t.code,
+            t.version,
+            t.name,
+            t.lineOfBusiness ?? '',
+            t.insuredObject ?? '',
+            t.certificateDetail?.trackingMode ?? '',
+            schema ? getSerialSchemaLabel(schema) : '',
+            t.certificateDetail?.plyCount ?? '',
+            t.certificateDetail?.contentMode ?? '',
+            t.ownershipScope,
+            getPackagingUnitName(t.distributionUnitId),
+            getPackagingUnitName(t.managementUnitId),
+            t.promulgationDecision ?? '',
+            t.approvedAt ?? '',
+            t.status,
+          ];
+        }),
+      );
+    } catch (err) {
+      setLoadError(err);
+    }
   };
 
   const handleConfirmRetire = async () => {
@@ -219,7 +258,7 @@ export function CertificateTemplatesPage() {
       await api.retireCertificateTemplate(retireTarget.id);
       toast.success(`Đã ngưng sử dụng mẫu ấn chỉ ${retireTarget.code}.`);
       setRetireTarget(null);
-      await loadData();
+      reload();
     } catch (err) {
       setLoadError(err);
     } finally {
@@ -309,19 +348,19 @@ export function CertificateTemplatesPage() {
             <Input
               aria-label="Tìm theo mã hoặc tên mẫu"
               placeholder="Mã / Tên mẫu..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={filters.search}
+              onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
             />
             <Input
               aria-label="Lọc theo nghiệp vụ"
               placeholder="Nghiệp vụ (VD: BH XeCG)"
-              value={lobFilter}
-              onChange={(e) => setLobFilter(e.target.value)}
+              value={filters.lineOfBusiness}
+              onChange={(e) => setFilters((f) => ({ ...f, lineOfBusiness: e.target.value }))}
             />
             <Select
               items={trackingItems}
-              value={trackingFilter}
-              onValueChange={(v) => setTrackingFilter(v ?? 'ALL')}
+              value={filters.trackingMode}
+              onValueChange={(v) => setFilters((f) => ({ ...f, trackingMode: v ?? 'ALL' }))}
             >
               <SelectTrigger aria-label="Lọc cách theo dõi" className="w-full">
                 <SelectValue />
@@ -338,8 +377,8 @@ export function CertificateTemplatesPage() {
             </Select>
             <Select
               items={scopeItems}
-              value={scopeFilter}
-              onValueChange={(v) => setScopeFilter(v ?? 'ALL')}
+              value={filters.ownershipScope}
+              onValueChange={(v) => setFilters((f) => ({ ...f, ownershipScope: v ?? 'ALL' }))}
             >
               <SelectTrigger aria-label="Lọc phạm vi" className="w-full">
                 <SelectValue />
@@ -356,8 +395,8 @@ export function CertificateTemplatesPage() {
             </Select>
             <Select
               items={statusItems}
-              value={statusFilter}
-              onValueChange={(v) => setStatusFilter(v ?? 'ALL')}
+              value={filters.status}
+              onValueChange={(v) => setFilters((f) => ({ ...f, status: v ?? 'ALL' }))}
             >
               <SelectTrigger aria-label="Lọc trạng thái" className="w-full">
                 <SelectValue />
@@ -372,7 +411,7 @@ export function CertificateTemplatesPage() {
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <Button variant="outline" onClick={handleResetFilters}>
+            <Button variant="outline" onClick={() => setFilters(NO_TEMPLATE_FILTERS)}>
               <RotateCcw data-icon="inline-start" />
               Tìm mới
             </Button>
@@ -382,156 +421,232 @@ export function CertificateTemplatesPage() {
 
       <Card>
         <CardContent className="pt-4">
-          {loading ? (
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-            </div>
-          ) : filteredTemplates.length === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <FileSpreadsheet />
-                </EmptyMedia>
-                <EmptyTitle>Chưa có mẫu ấn chỉ phù hợp</EmptyTitle>
-                <EmptyDescription>
-                  Thay đổi điều kiện lọc hoặc nhấn &quot;Thêm mới&quot; để tạo mẫu ấn chỉ đầu tiên.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('id')}
-                      className="inline-flex items-center gap-1 font-medium"
-                    >
-                      ID <ArrowUpDown className="size-3.5" />
-                    </button>
-                  </TableHead>
-                  <TableHead>
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('code')}
-                      className="inline-flex items-center gap-1 font-medium"
-                    >
-                      Mã mẫu <ArrowUpDown className="size-3.5" />
-                    </button>
-                  </TableHead>
-                  <TableHead>Phiên bản</TableHead>
-                  <TableHead>
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('name')}
-                      className="inline-flex items-center gap-1 font-medium"
-                    >
-                      Tên mẫu <ArrowUpDown className="size-3.5" />
-                    </button>
-                  </TableHead>
-                  <TableHead>Nghiệp vụ / Đối tượng</TableHead>
-                  <TableHead>Theo dõi &amp; Serial Schema</TableHead>
-                  <TableHead>Số liên / Nội dung</TableHead>
-                  <TableHead>Phạm vi</TableHead>
-                  <TableHead>QĐ ban hành &amp; Duyệt</TableHead>
-                  <TableHead>
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('status')}
-                      className="inline-flex items-center gap-1 font-medium"
-                    >
-                      Trạng thái <ArrowUpDown className="size-3.5" />
-                    </button>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredTemplates.map((tpl) => {
-                  const schema = getSerialSchema(tpl.certificateDetail?.serialSchemaId);
-                  const selected = tpl.id === selectedId;
-                  return (
-                    <TableRow
-                      key={tpl.id}
-                      data-state={selected ? 'selected' : undefined}
-                      onClick={() => setSelectedId(tpl.id)}
-                      onDoubleClick={() => {
-                        setSelectedId(tpl.id);
-                        setEditingTemplate(tpl);
-                        setSheetOpen(true);
-                      }}
-                      className={cn('cursor-pointer', selected && 'bg-muted/70')}
-                    >
-                      <TableCell className="font-mono text-xs">#{tpl.id}</TableCell>
-                      <TableCell className="font-medium">{tpl.code}</TableCell>
-                      <TableCell>v{tpl.version}</TableCell>
-                      <TableCell className="max-w-64 truncate font-medium">{tpl.name}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-col text-xs">
-                          <span>{tpl.lineOfBusiness || '—'}</span>
-                          <span className="text-muted-foreground">{tpl.insuredObject || ''}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-0.5">
-                          <Badge variant="outline" className="w-fit text-xs">
-                            {tpl.certificateDetail?.trackingMode ?? '—'}
+          <div
+            aria-busy={loading}
+            className={cn('flex flex-col gap-4', loading && 'opacity-60 transition-opacity')}
+          >
+            {result === null ? (
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            ) : result.items.length === 0 ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <FileSpreadsheet />
+                  </EmptyMedia>
+                  <EmptyTitle>Chưa có mẫu ấn chỉ phù hợp</EmptyTitle>
+                  <EmptyDescription>
+                    Thay đổi điều kiện lọc hoặc nhấn &quot;Thêm mới&quot; để tạo mẫu ấn chỉ đầu tiên.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead aria-sort={sortState('id')}>
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('id')}
+                        className="inline-flex items-center gap-1 font-medium"
+                      >
+                        ID <ArrowUpDown className="size-3.5" />
+                      </button>
+                    </TableHead>
+                    <TableHead aria-sort={sortState('code')}>
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('code')}
+                        className="inline-flex items-center gap-1 font-medium"
+                      >
+                        Mã mẫu <ArrowUpDown className="size-3.5" />
+                      </button>
+                    </TableHead>
+                    <TableHead>Phiên bản</TableHead>
+                    <TableHead aria-sort={sortState('name')}>
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('name')}
+                        className="inline-flex items-center gap-1 font-medium"
+                      >
+                        Tên mẫu <ArrowUpDown className="size-3.5" />
+                      </button>
+                    </TableHead>
+                    <TableHead>Nghiệp vụ / Đối tượng</TableHead>
+                    <TableHead>Theo dõi &amp; Serial Schema</TableHead>
+                    <TableHead>Số liên / Nội dung</TableHead>
+                    <TableHead>Phạm vi</TableHead>
+                    <TableHead>QĐ ban hành &amp; Duyệt</TableHead>
+                    <TableHead aria-sort={sortState('status')}>
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('status')}
+                        className="inline-flex items-center gap-1 font-medium"
+                      >
+                        Trạng thái <ArrowUpDown className="size-3.5" />
+                      </button>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {result.items.map((tpl) => {
+                    const schema = getSerialSchema(tpl.certificateDetail?.serialSchemaId);
+                    const selected = tpl.id === selectedId;
+                    return (
+                      <TableRow
+                        key={tpl.id}
+                        data-state={selected ? 'selected' : undefined}
+                        onClick={() => setSelectedId(tpl.id)}
+                        onDoubleClick={() => {
+                          setSelectedId(tpl.id);
+                          setEditingTemplate(tpl);
+                          setSheetOpen(true);
+                        }}
+                        className={cn('cursor-pointer', selected && 'bg-muted/70')}
+                      >
+                        <TableCell className="font-mono text-xs">#{tpl.id}</TableCell>
+                        <TableCell className="font-medium">{tpl.code}</TableCell>
+                        <TableCell>v{tpl.version}</TableCell>
+                        <TableCell className="max-w-64 truncate font-medium">{tpl.name}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-col text-xs">
+                            <span>{tpl.lineOfBusiness || '—'}</span>
+                            <span className="text-muted-foreground">{tpl.insuredObject || ''}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5">
+                            <Badge variant="outline" className="w-fit text-xs">
+                              {tpl.certificateDetail?.trackingMode ?? '—'}
+                            </Badge>
+                            {schema ? (
+                              <span className="font-mono text-xs text-muted-foreground">
+                                {getSerialSchemaLabel(schema)}
+                              </span>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          {tpl.certificateDetail
+                            ? `${tpl.certificateDetail.plyCount} liên · ${tpl.certificateDetail.contentMode}`
+                            : '—'}
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          <div className="flex flex-col">
+                            <span>{tpl.ownershipScope}</span>
+                            {tpl.ownerUnitId != null ? (
+                              <span className="text-muted-foreground">
+                                {getCustodianShortLabel(tpl.ownerUnitId)}
+                              </span>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          <div className="flex flex-col">
+                            <span>{tpl.promulgationDecision ?? '—'}</span>
+                            <span className="text-muted-foreground">{tpl.approvedAt ?? ''}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={tpl.status === 'ACTIVE' ? 'default' : 'secondary'}>
+                            {tpl.status}
                           </Badge>
-                          {schema ? (
-                            <span className="font-mono text-xs text-muted-foreground">
-                              {getSerialSchemaLabel(schema)}
-                            </span>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        {tpl.certificateDetail
-                          ? `${tpl.certificateDetail.plyCount} liên · ${tpl.certificateDetail.contentMode}`
-                          : '—'}
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        <div className="flex flex-col">
-                          <span>{tpl.ownershipScope}</span>
-                          {tpl.ownerUnitId != null ? (
-                            <span className="text-muted-foreground">
-                              {getCustodianShortLabel(tpl.ownerUnitId)}
-                            </span>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        <div className="flex flex-col">
-                          <span>{tpl.promulgationDecision ?? '—'}</span>
-                          <span className="text-muted-foreground">{tpl.approvedAt ?? ''}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={tpl.status === 'ACTIVE' ? 'default' : 'secondary'}>
-                          {tpl.status}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
 
-          <StatusFooter
-            left={`Hiển thị ${filteredTemplates.length} / ${templates.length} mẫu ấn chỉ`}
-            right={
+            {result ? (
               <>
-                <span>
-                  Đang hoạt động: {templates.filter((t) => t.status === 'ACTIVE').length}
-                </span>
-                <span>
-                  Ngưng sử dụng: {templates.filter((t) => t.status === 'RETIRED').length}
-                </span>
+                <StatusFooter
+                  left={`Hiển thị ${firstRow}–${lastRow} / ${result.totalCount} mẫu ấn chỉ`}
+                  right={
+                    <>
+                      <span>
+                        Đang hoạt động: {allTemplates.filter((t) => t.status === 'ACTIVE').length}
+                      </span>
+                      <span>
+                        Ngưng sử dụng: {allTemplates.filter((t) => t.status === 'RETIRED').length}
+                      </span>
+                    </>
+                  }
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <Select
+                      items={pageSizeItems}
+                      value={String(pageSize)}
+                      onValueChange={(v) => {
+                        setPageSize(Number(v));
+                        setPage(1);
+                      }}
+                    >
+                      <SelectTrigger aria-label="Số dòng mỗi trang" className="w-40">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {pageSizeItems.map((i) => (
+                            <SelectItem key={i.value} value={i.value}>
+                              {i.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <span className="text-sm text-muted-foreground">
+                      Trang {result.page} / {result.totalPages}
+                    </span>
+                  </div>
+
+                  {result.totalPages > 1 ? (
+                    <Pagination aria-label="Chọn trang">
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious
+                            text="Trước"
+                            aria-label="Trang trước"
+                            className={cn(!result.hasPreviousPage && 'pointer-events-none opacity-50')}
+                            aria-disabled={!result.hasPreviousPage}
+                            onClick={() => goToPage(result.page - 1)}
+                          />
+                        </PaginationItem>
+                        {pageNumbers.map((number, index) =>
+                          number === 'ellipsis' ? (
+                            <PaginationItem key={`ellipsis-${index}`}>
+                              <PaginationEllipsis />
+                            </PaginationItem>
+                          ) : (
+                            <PaginationItem key={number}>
+                              <PaginationLink isActive={number === result.page} onClick={() => goToPage(number)}>
+                                {number}
+                              </PaginationLink>
+                            </PaginationItem>
+                          ),
+                        )}
+                        <PaginationItem>
+                          <PaginationNext
+                            text="Sau"
+                            aria-label="Trang sau"
+                            className={cn(!result.hasNextPage && 'pointer-events-none opacity-50')}
+                            aria-disabled={!result.hasNextPage}
+                            onClick={() => goToPage(result.page + 1)}
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
+                  ) : null}
+                </div>
               </>
-            }
-          />
+            ) : null}
+          </div>
         </CardContent>
       </Card>
 
@@ -539,10 +654,10 @@ export function CertificateTemplatesPage() {
         open={sheetOpen}
         onOpenChange={setSheetOpen}
         editingTemplate={editingTemplate}
-        allTemplates={templates}
+        allTemplates={allTemplates}
         hasPrintBatches={editingTemplate ? batchTemplateIds.has(editingTemplate.id) : false}
         readOnly={!isEntryMode || editingTemplate?.status === 'RETIRED'}
-        onSaved={loadData}
+        onSaved={reload}
       />
 
       <AlertDialog open={Boolean(retireTarget)} onOpenChange={(o) => !o && setRetireTarget(null)}>

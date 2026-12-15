@@ -1,6 +1,7 @@
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Catalog.Data;
 
 namespace QLAC.Server.Modules.Catalog.Repository;
@@ -30,6 +31,38 @@ public sealed class CatalogRepository(CatalogDbContext db) : ICatalogRepository
 
     public Task<PublicationTemplate[]> ListCertificateTemplatesAsync(CancellationToken ct) =>
         CertificateTemplates.AsNoTracking().OrderBy(x => x.Id).ToArrayAsync(ct);
+
+    public Task<PagedList<PublicationTemplate>> GetCertificateTemplatesPageAsync(CertificateTemplateQuery query, CancellationToken ct)
+    {
+        var templates = CertificateTemplates.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var pattern = Contains(query.Search);
+            templates = templates.Where(x => EF.Functions.ILike(x.Code, pattern) || EF.Functions.ILike(x.Name, pattern));
+        }
+        if (!string.IsNullOrWhiteSpace(query.LineOfBusiness))
+            templates = templates.Where(x => EF.Functions.ILike(x.LineOfBusiness!, Contains(query.LineOfBusiness)));
+        if (!string.IsNullOrWhiteSpace(query.TrackingMode))
+            templates = templates.Where(x => x.CertificateDetail!.TrackingMode == query.TrackingMode);
+        if (!string.IsNullOrWhiteSpace(query.OwnershipScope))
+            templates = templates.Where(x => x.OwnershipScope == query.OwnershipScope);
+        if (!string.IsNullOrWhiteSpace(query.Status))
+            templates = templates.Where(x => x.Status == query.Status);
+
+        var descending = query.Desc == true;
+        IOrderedQueryable<PublicationTemplate> sorted = (query.SortKey, descending) switch
+        {
+            (CertificateTemplateSort.Code, false) => templates.OrderBy(x => x.Code),
+            (CertificateTemplateSort.Code, true) => templates.OrderByDescending(x => x.Code),
+            (CertificateTemplateSort.Name, false) => templates.OrderBy(x => x.Name),
+            (CertificateTemplateSort.Name, true) => templates.OrderByDescending(x => x.Name),
+            (CertificateTemplateSort.Status, false) => templates.OrderBy(x => x.Status),
+            (CertificateTemplateSort.Status, true) => templates.OrderByDescending(x => x.Status),
+            (_, false) => templates.OrderBy(x => x.Id),
+            _ => templates.OrderByDescending(x => x.Id),
+        };
+        return sorted.ThenBy(x => x.Id).ToPagedListAsync(PagedQuery.Resolve(query.Page, query.PageSize), ct);
+    }
 
     public Task<PublicationTemplate?> GetCertificateTemplateAsync(long id, CancellationToken ct) =>
         CertificateTemplates.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
@@ -141,6 +174,10 @@ public sealed class CatalogRepository(CatalogDbContext db) : ICatalogRepository
         await db.SaveChangesAsync(ct);
         return true;
     }
+
+    // '%' and '_' are escaped with PostgreSQL's default escape character.
+    private static string Contains(string value) =>
+        $"%{value.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
 
     private IQueryable<PublicationTemplate> CertificateTemplates =>
         db.PublicationTemplates.Where(x => x.ItemKind == "CERTIFICATE").Include(x => x.CertificateDetail);

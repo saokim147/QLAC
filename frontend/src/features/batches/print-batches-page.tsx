@@ -74,7 +74,7 @@ export function PrintBatchesPage() {
     try {
       const [batchList, tplList] = await Promise.all([
         api.listPrintBatches(),
-        api.listCertificateTemplates(),
+        api.listAllCertificateTemplates(),
       ]);
       setBatches(batchList);
       setTemplates(tplList);

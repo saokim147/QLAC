@@ -12,6 +12,17 @@ export interface ApiResponse<T> {
   success: boolean;
 }
 
+/** One page of a server-paged list. Mirrors IPagedList<T> on the server. */
+export interface PagedList<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
 export type OwnershipScope = 'HQ_SHARED' | 'BRANCH_LOCKED';
 export type TrackingMode = 'SERIALIZED' | 'QUANTITY';
 export type ContentMode = 'WITH_CONTENT' | 'BLANK';
@@ -46,6 +57,21 @@ export interface PublicationTemplate {
   distributionUnitId: number;
   managementUnitId: number;
   certificateDetail: CertificateTemplateDetail | null;
+}
+
+export type TemplateSortKey = 'id' | 'code' | 'name' | 'status';
+
+/** Query of the template management list; a filter left out is not applied. */
+export interface CertificateTemplateQuery {
+  page: number;
+  pageSize: number;
+  sort: TemplateSortKey;
+  desc: boolean;
+  search?: string;
+  lineOfBusiness?: string;
+  trackingMode?: string;
+  ownershipScope?: string;
+  status?: string;
 }
 
 export interface CreateCertificateTemplateRequest {

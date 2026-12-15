@@ -2,6 +2,8 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using QLAC.Server.BuildingBlocks.Endpoint;
+using QLAC.Server.BuildingBlocks.Pagination;
+using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Handlers;
 using QLAC.Server.Modules.Catalog.Repository;
 using Wolverine;
@@ -18,8 +20,13 @@ public class CatalogEndpoint : IEndpoint
         templates.MapPost("", CreateCertificateTemplate)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
 
-        templates.MapGet("", async (ICatalogRepository repository, CancellationToken ct) =>
-            ApiResponses.Ok(await repository.ListCertificateTemplatesAsync(ct)));
+        templates.MapGet("", async ([AsParameters] CertificateTemplateQuery query, ICatalogRepository repository, CancellationToken ct) =>
+                ApiResponses.Ok(await repository.GetCertificateTemplatesPageAsync(query, ct)))
+            .Produces<ApiResponse<PagedList<PublicationTemplate>>>();
+
+        templates.MapGet("/all", async (ICatalogRepository repository, CancellationToken ct) =>
+                ApiResponses.Ok(await repository.ListCertificateTemplatesAsync(ct)))
+            .Produces<ApiResponse<PublicationTemplate[]>>();
 
         templates.MapGet("/{id:long}", async (long id, ICatalogRepository repository, CancellationToken ct) =>
             ApiResponses.Found(await repository.GetCertificateTemplateAsync(id, ct), "Certificate template"));

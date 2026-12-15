@@ -19,7 +19,7 @@ QLAC is an insurance certificate/print management system: a .NET 10 modular-mono
 ## Key Directories
 | Path | Purpose |
 |---|---|
-| `QLAC.Server/BuildingBlocks/` | `IEndpoint` scanning and `ApiResponse` envelope (`Endpoint/`) |
+|`QLAC.Server/BuildingBlocks/`|`IEndpoint` scanning and `ApiResponse` envelope (`Endpoint/`); paging (`IPagedList<T>`, `PagedQuery`, `ToPagedListAsync` in `Pagination/`)|
 | `QLAC.Server/Modules/Catalog/` | Endpoints, commands (+validators), repository, `CatalogDbContext` & migrations |
 | `QLAC.AppHost/` | Aspire orchestration (`AppHost.cs`) |
 | `QLAC.Server.Tests/` | xUnit integration tests |

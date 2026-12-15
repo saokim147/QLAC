@@ -93,7 +93,7 @@ export function StockReceiptsPage() {
     try {
       const [receiptList, templateList, batchList] = await Promise.all([
         api.listStockReceipts(),
-        api.listCertificateTemplates(),
+        api.listAllCertificateTemplates(),
         api.listPrintBatches(),
       ]);
       setReceipts(receiptList);

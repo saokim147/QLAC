@@ -1,8 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.Modules.Catalog.Data;
@@ -271,20 +269,7 @@ public class CustodyApiTests : IAsyncLifetime
     }
 
     private static WebApplicationFactory<Program> CreateFactory(string connectionString) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Development");
-            // The generated content-root path points at the build machine's source tree, which does not
-            // exist inside the test container; the test output directory holds the copied appsettings.
-            builder.UseContentRoot(AppContext.BaseDirectory);
-            builder.ConfigureAppConfiguration((_, config) =>
-            {
-                config.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["ConnectionStrings:Catalog"] = connectionString
-                });
-            });
-        });
+        ApiTestFactory.Create(connectionString);
 
     private async Task<(long UnitId, long PrinterId, long SchemaId)> SeedCatalogReferencesAsync()
     {
