@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DatePicker } from '@/components/shared/date-picker';
 import { Button } from '@/components/ui/button';
 import {
   Field,
@@ -354,11 +355,10 @@ export function TemplateFormSheet({
                 data-disabled={disabledAll || undefined}
               >
                 <FieldLabel htmlFor="tpl-approved-at">Ngày duyệt *</FieldLabel>
-                <Input
+                <DatePicker
                   id="tpl-approved-at"
-                  type="date"
                   value={form.approvedAt}
-                  onChange={(e) => setForm((f) => ({ ...f, approvedAt: e.target.value }))}
+                  onValueChange={(approvedAt) => setForm((f) => ({ ...f, approvedAt }))}
                   disabled={disabledAll}
                   aria-invalid={Boolean(fieldErrors.approvedAt) || undefined}
                 />

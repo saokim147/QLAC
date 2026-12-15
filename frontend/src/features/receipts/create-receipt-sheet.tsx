@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DatePicker } from '@/components/shared/date-picker';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -301,11 +302,10 @@ export function CreateReceiptSheet({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field data-invalid={Boolean(fieldErrors.receivedOn) || undefined}>
                 <FieldLabel htmlFor="receipt-date">Ngày nhận *</FieldLabel>
-                <Input
+                <DatePicker
                   id="receipt-date"
-                  type="date"
                   value={receivedOn}
-                  onChange={(e) => setReceivedOn(e.target.value)}
+                  onValueChange={setReceivedOn}
                   aria-invalid={Boolean(fieldErrors.receivedOn) || undefined}
                 />
                 {fieldErrors.receivedOn ? <FieldError>{fieldErrors.receivedOn}</FieldError> : null}

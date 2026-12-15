@@ -9,6 +9,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DatePicker } from '@/components/shared/date-picker';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -557,17 +558,17 @@ export function AllocationsPage() {
                   value={agentFilter}
                   onChange={(e) => setAgentFilter(e.target.value)}
                 />
-                <Input
+                <DatePicker
                   aria-label="Cấp từ ngày"
-                  type="date"
+                  placeholder="Cấp từ ngày"
                   value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
+                  onValueChange={setDateFrom}
                 />
-                <Input
+                <DatePicker
                   aria-label="Cấp đến ngày"
-                  type="date"
+                  placeholder="Cấp đến ngày"
                   value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
+                  onValueChange={setDateTo}
                 />
                 <Button variant="outline" onClick={handleResetFilters}>
                   <RotateCcw data-icon="inline-start" />

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Pencil, Plus, Printer, RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DatePicker } from '@/components/shared/date-picker';
 import { StatusFooter } from '@/components/shared/status-footer';
 import {
   AlertDialog,
@@ -17,7 +18,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -291,17 +291,17 @@ export function PrintBatchesPage() {
               </SelectContent>
             </Select>
 
-            <Input
+            <DatePicker
               aria-label="In từ ngày"
-              type="date"
+              placeholder="In từ ngày"
               value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
+              onValueChange={setDateFrom}
             />
-            <Input
+            <DatePicker
               aria-label="In đến ngày"
-              type="date"
+              placeholder="In đến ngày"
               value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
+              onValueChange={setDateTo}
             />
 
             <Button variant="outline" onClick={handleReset}>
