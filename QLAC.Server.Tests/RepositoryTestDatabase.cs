@@ -42,6 +42,8 @@ internal sealed class RepositoryTestDatabase : IAsyncDisposable
         await db.SaveChangesAsync();
     }
 
+    public CatalogDbContext CreateCatalogContext() => new(_catalogOptions);
+
     /// <summary>A fresh unit of work: its own contexts, so nothing tracked carries over between phases.</summary>
     public RepositoryUnitOfWork CreateUnitOfWork() =>
         new(new CatalogDbContext(_catalogOptions), new CustodyDbContext(_custodyOptions));
