@@ -9,7 +9,8 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 | Module | Resource | Action | HTTP Endpoint | Repository Method | Notes |
 |---|---|---|---|---|---|
 | **Catalog** | Certificate Templates | Create | `POST /api/catalog/certificate-templates` | `CreateCertificateTemplateAsync` | Dispatched via Wolverine (`IMessageBus`) |
-| **Catalog** | Certificate Templates | Read (List) | `GET /api/catalog/certificate-templates` | `ListCertificateTemplatesAsync` | Direct repo call |
+| **Catalog** | Certificate Templates | Read (Page) | `GET /api/catalog/certificate-templates?page&pageSize&search&lineOfBusiness&trackingMode&ownershipScope&status&sort=id\|code\|name\|status&desc` | `GetCertificateTemplatesPageAsync` | Direct repo call; returns `IPagedList<PublicationTemplate>`, page size capped at 100 |
+| **Catalog** | Certificate Templates | Read (All) | `GET /api/catalog/certificate-templates/all` | `ListCertificateTemplatesAsync` | Direct repo call; unpaged, for dropdowns and client-side joins |
 | **Catalog** | Certificate Templates | Read (By ID) | `GET /api/catalog/certificate-templates/{id}` | `GetCertificateTemplateAsync` | Direct repo call |
 | **Catalog** | Certificate Templates | Update | `PUT /api/catalog/certificate-templates/{id}` | `UpdateCertificateTemplateAsync` | Dispatched via Wolverine (`UpdateCertificateTemplate`) |
 | **Catalog** | Certificate Templates | Delete (Retire) | `DELETE /api/catalog/certificate-templates/{id}` | `RetireCertificateTemplateAsync` | Soft-retire via direct repo call |

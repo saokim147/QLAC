@@ -3,10 +3,12 @@ import type {
   AllocationStatus,
   ApiError,
   ApiResponse,
+  CertificateTemplateQuery,
   ConfirmAllocationReceiptRequest,
   CreateAllocationRequest,
   CreateCertificateTemplateRequest,
   CustodianStock,
+  PagedList,
   PrintBatch,
   PublicationTemplate,
   RecordStockReceiptRequest,
@@ -177,8 +179,27 @@ export interface AllocationQueryFilter {
 
 export const api = {
   // Catalog: Certificate Templates
-  listCertificateTemplates: () =>
-    request<PublicationTemplate[]>('/api/catalog/certificate-templates'),
+  /** One page of the template management list, filtered and sorted by the server. */
+  listCertificateTemplates: (query: CertificateTemplateQuery) => {
+    const params = new URLSearchParams({
+      page: String(query.page),
+      pageSize: String(query.pageSize),
+      sort: query.sort,
+      desc: String(query.desc),
+    });
+    if (query.search) params.set('search', query.search);
+    if (query.lineOfBusiness) params.set('lineOfBusiness', query.lineOfBusiness);
+    if (query.trackingMode) params.set('trackingMode', query.trackingMode);
+    if (query.ownershipScope) params.set('ownershipScope', query.ownershipScope);
+    if (query.status) params.set('status', query.status);
+    return request<PagedList<PublicationTemplate>>(
+      `/api/catalog/certificate-templates?${params}`,
+    );
+  },
+
+  /** Every template, retired ones included: for dropdowns and for naming rows of other lists. */
+  listAllCertificateTemplates: () =>
+    request<PublicationTemplate[]>('/api/catalog/certificate-templates/all'),
 
   getCertificateTemplate: (id: number) =>
     request<PublicationTemplate>(`/api/catalog/certificate-templates/${id}`),

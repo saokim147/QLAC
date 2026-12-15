@@ -132,7 +132,7 @@ export function AllocationsPage() {
 
       const [allocList, tplList] = await Promise.all([
         api.listAllocations(filter),
-        api.listCertificateTemplates(),
+        api.listAllCertificateTemplates(),
       ]);
       setAllocations(allocList);
       setTemplates(tplList);

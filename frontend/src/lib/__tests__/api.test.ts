@@ -116,7 +116,9 @@ describe('api client contract gotchas', () => {
       }),
     );
 
-    await expect(api.listCertificateTemplates()).rejects.toSatisfy((err: unknown) => {
+    await expect(
+      api.listCertificateTemplates({ page: 1, pageSize: 20, sort: 'id', desc: false }),
+    ).rejects.toSatisfy((err: unknown) => {
       return (
         err instanceof ApiClientError &&
         err.statusCode === 409 &&
@@ -163,5 +165,73 @@ describe('api client contract gotchas', () => {
     expect(body.attachmentRef).toBeNull();
     expect(body.lines[0].serialFrom).toBeNull();
     expect(body.lines[0].serialTo).toBeNull();
+  });
+
+  it('puts every paging and filter option in the query string and returns the page', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({
+        statusCode: 200,
+        message: 'OK',
+        data: {
+          items: [{ id: 3 }, { id: 4 }],
+          page: 2,
+          pageSize: 2,
+          totalCount: 5,
+          totalPages: 3,
+          hasPreviousPage: true,
+          hasNextPage: true,
+        },
+        errors: null,
+        success: true,
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const page = await api.listCertificateTemplates({
+      page: 2,
+      pageSize: 2,
+      sort: 'code',
+      desc: true,
+      search: 'GCN',
+      lineOfBusiness: 'BH XeCG',
+      trackingMode: 'SERIALIZED',
+      ownershipScope: 'HQ_SHARED',
+      status: 'ACTIVE',
+    });
+    const bare = await api.listCertificateTemplates({ page: 1, pageSize: 20, sort: 'id', desc: false });
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      '/api/catalog/certificate-templates?page=2&pageSize=2&sort=code&desc=true&search=GCN&lineOfBusiness=BH+XeCG&trackingMode=SERIALIZED&ownershipScope=HQ_SHARED&status=ACTIVE',
+    );
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      '/api/catalog/certificate-templates?page=1&pageSize=20&sort=id&desc=false',
+    );
+    expect(page.items.map((t) => t.id)).toEqual([3, 4]);
+    expect(page.totalCount).toBe(5);
+    expect(bare.hasNextPage).toBe(true);
+  });
+
+  it('reads every template from the unpaged list', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({
+        statusCode: 200,
+        message: 'OK',
+        data: [{ id: 1 }, { id: 2 }],
+        errors: null,
+        success: true,
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const templates = await api.listAllCertificateTemplates();
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/catalog/certificate-templates/all');
+    expect(templates).toHaveLength(2);
   });
 });
