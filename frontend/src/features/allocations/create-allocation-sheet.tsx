@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Plus, Split, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DatePicker } from '@/components/shared/date-picker';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -358,11 +359,10 @@ export function CreateAllocationSheet({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field data-invalid={Boolean(fieldErrors.allocatedOn) || undefined}>
                 <FieldLabel htmlFor="alloc-date">Ngày cấp phát *</FieldLabel>
-                <Input
+                <DatePicker
                   id="alloc-date"
-                  type="date"
                   value={allocatedOn}
-                  onChange={(e) => setAllocatedOn(e.target.value)}
+                  onValueChange={setAllocatedOn}
                   aria-invalid={Boolean(fieldErrors.allocatedOn) || undefined}
                 />
                 {fieldErrors.allocatedOn ? (

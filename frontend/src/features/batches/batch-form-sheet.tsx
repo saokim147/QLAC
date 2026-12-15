@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DatePicker } from '@/components/shared/date-picker';
 import { Button } from '@/components/ui/button';
 import {
   Field,
@@ -266,11 +267,10 @@ export function BatchFormSheet({
                 data-disabled={readOnly || undefined}
               >
                 <FieldLabel htmlFor="batch-printed-on">Ngày in *</FieldLabel>
-                <Input
+                <DatePicker
                   id="batch-printed-on"
-                  type="date"
                   value={form.printedOn}
-                  onChange={(e) => setForm((f) => ({ ...f, printedOn: e.target.value }))}
+                  onValueChange={(printedOn) => setForm((f) => ({ ...f, printedOn }))}
                   disabled={readOnly}
                   aria-invalid={Boolean(fieldErrors.printedOn) || undefined}
                 />

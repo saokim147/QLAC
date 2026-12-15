@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, PackageCheck, Plus, RotateCcw } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DatePicker } from '@/components/shared/date-picker';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -297,17 +298,17 @@ export function StockReceiptsPage() {
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <Input
+            <DatePicker
               aria-label="Nhận từ ngày"
-              type="date"
+              placeholder="Nhận từ ngày"
               value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
+              onValueChange={setDateFrom}
             />
-            <Input
+            <DatePicker
               aria-label="Nhận đến ngày"
-              type="date"
+              placeholder="Nhận đến ngày"
               value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
+              onValueChange={setDateTo}
             />
             <Button variant="outline" onClick={handleReset}>
               <RotateCcw data-icon="inline-start" />
