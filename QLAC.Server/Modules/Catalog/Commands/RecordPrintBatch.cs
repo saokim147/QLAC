@@ -1,8 +1,7 @@
 using FluentValidation;
 using QLAC.Server.Modules.Catalog.Data;
-using QLAC.Server.Modules.Catalog.Repository;
 
-namespace QLAC.Server.Modules.Catalog.Handlers;
+namespace QLAC.Server.Modules.Catalog.Commands;
 
 public sealed record WritePrintBatchRequest(
     long PrinterId, DateOnly PrintedOn, int Quantity, long QuantityUnitId, decimal UnitCost,
@@ -39,19 +38,18 @@ public sealed class WritePrintBatchValidator : AbstractValidator<WritePrintBatch
 
 public static class RecordPrintBatchHandler
 {
-    public static Task<long> Handle(WritePrintBatchRequest command, ICatalogRepository repository, CancellationToken ct) =>
-        repository.RecordCompletedPrintBatchAsync(command.ToBatch(), ct);
-}
-
-public sealed record UpdatePrintBatch(long Id, WritePrintBatchRequest Batch);
-
-public sealed class UpdatePrintBatchValidator : AbstractValidator<UpdatePrintBatch>
-{
-    public UpdatePrintBatchValidator() => RuleFor(x => x.Batch).SetValidator(new WritePrintBatchValidator());
-}
-
-public static class UpdatePrintBatchHandler
-{
-    public static Task<bool> Handle(UpdatePrintBatch command, ICatalogRepository repository, CancellationToken ct) =>
-        repository.UpdatePrintBatchAsync(command.Id, command.Batch.ToBatch(), ct);
+    public static async Task<long> Handle(
+        WritePrintBatchRequest command,
+        CatalogDbContext db,
+        CancellationToken ct)
+    {
+        var batch = command.ToBatch();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CatalogCommandRules.ValidateBatchTemplateAsync(db, batch, null, ct);
+        batch.Status = "COMPLETED";
+        db.PrintBatches.Add(batch);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return batch.Id;
+    }
 }

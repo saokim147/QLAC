@@ -1,8 +1,7 @@
 using FluentValidation;
 using QLAC.Server.Modules.Catalog.Data;
-using QLAC.Server.Modules.Catalog.Repository;
 
-namespace QLAC.Server.Modules.Catalog.Handlers;
+namespace QLAC.Server.Modules.Catalog.Commands;
 
 public sealed record CreateCertificateTemplateRequest(
     string Code, int Version, string Name, string PromulgationDecision, DateOnly ApprovedAt,
@@ -37,10 +36,28 @@ public sealed class CreateCertificateTemplateValidator : AbstractValidator<Creat
 
 public static class CreateCertificateTemplateHandler
 {
-    public static Task<long> Handle(CreateCertificateTemplateRequest command, ICatalogRepository repository, CancellationToken ct)
+    public static async Task<long> Handle(
+        CreateCertificateTemplateRequest command,
+        CatalogDbContext db,
+        CancellationToken ct)
     {
+        if (command.ApprovedAt == default || string.IsNullOrWhiteSpace(command.PromulgationDecision))
+        {
+            throw new ArgumentException(
+                "An approved certificate template requires a promulgation decision and approval date.",
+                nameof(command));
+        }
+
         var template = ToTemplate(command);
-        return repository.CreateCertificateTemplateAsync(template, template.CertificateDetail!, ct);
+        var detail = template.CertificateDetail!;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CatalogCommandRules.EnsureSerialSchemaAvailableAsync(db, detail, null, ct);
+        template.Status = "ACTIVE";
+        db.PublicationTemplates.Add(template);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return template.Id;
     }
 
     internal static PublicationTemplate ToTemplate(CreateCertificateTemplateRequest command) => new()
@@ -69,26 +86,4 @@ public static class CreateCertificateTemplateHandler
             ContentMode = command.ContentMode
         }
     };
-}
-
-public sealed record UpdateCertificateTemplate(long Id, CreateCertificateTemplateRequest Template);
-
-public sealed class UpdateCertificateTemplateValidator : AbstractValidator<UpdateCertificateTemplate>
-{
-    public UpdateCertificateTemplateValidator()
-    {
-        RuleFor(x => x.Template).SetValidator(new CreateCertificateTemplateValidator());
-        RuleFor(x => x.Template.ReplacesTemplateId).NotEqual(x => x.Id)
-            .WithMessage("A certificate template cannot replace itself.");
-    }
-}
-
-public static class UpdateCertificateTemplateHandler
-{
-    public static Task<bool> Handle(UpdateCertificateTemplate command,
-        ICatalogRepository repository,
-        CancellationToken ct) =>
-        repository.UpdateCertificateTemplateAsync(command.Id,
-            CreateCertificateTemplateHandler.ToTemplate(command.Template),
-            ct);
 }

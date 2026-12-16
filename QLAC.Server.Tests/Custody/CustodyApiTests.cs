@@ -3,11 +3,11 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using QLAC.Server.BuildingBlocks.Endpoint;
+using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
-using QLAC.Server.Modules.Catalog.Handlers;
+using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
-using QLAC.Server.Modules.Custody.Handlers;
-using QLAC.Server.Modules.Custody.Repository;
+using QLAC.Server.Modules.Custody.Queries;
 using Xunit;
 
 namespace QLAC.Server.Tests.Custody;

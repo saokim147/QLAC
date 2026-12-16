@@ -4,8 +4,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.BuildingBlocks.Pagination;
+using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
-using QLAC.Server.Modules.Catalog.Handlers;
 using Xunit;
 
 namespace QLAC.Server.Tests.Catalog;

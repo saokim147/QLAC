@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using Xunit;
 
@@ -6,9 +7,9 @@ namespace QLAC.Server.Tests.Catalog;
 
 public class CatalogSeederTests : IAsyncLifetime
 {
-    private RepositoryTestDatabase _database = null!;
+    private ModuleTestDatabase _database = null!;
 
-    public async Task InitializeAsync() => _database = await RepositoryTestDatabase.CreateAsync();
+    public async Task InitializeAsync() => _database = await ModuleTestDatabase.CreateAsync();
 
     public async Task DisposeAsync() => await _database.DisposeAsync();
 
@@ -44,40 +45,31 @@ public class CatalogSeederTests : IAsyncLifetime
             (7L, "BM-00001", "BM-00050", 50),
         })
         {
-            await using var uow = _database.CreateUnitOfWork();
-            var templateId = await uow.Catalog.CreateCertificateTemplateAsync(new PublicationTemplate
-            {
-                Code = $"SEED-{schemaId}",
-                Version = 1,
-                Name = $"Schema {schemaId}",
-                ItemKind = "CERTIFICATE",
-                Status = "ACTIVE",
-                ApprovedAt = new(2026, 12, 15),
-                PromulgationDecision = "QĐ-01",
-                OwnershipScope = "HQ_SHARED",
-                DistributionUnitId = 1,
-                ManagementUnitId = 3
-            }, new CertificateTemplateDetail
-            {
-                TrackingMode = "SERIALIZED",
-                SerialSchemaId = schemaId,
-                PlyCount = 1,
-                ContentMode = "BLANK"
-            });
+            await using var scope = _database.CreateScope();
+            var templateId = await scope.InvokeAsync<long>(new CreateCertificateTemplateRequest(
+                Code: $"SEED-{schemaId}",
+                Version: 1,
+                Name: $"Schema {schemaId}",
+                PromulgationDecision: "QĐ-01",
+                ApprovedAt: new DateOnly(2026, 12, 15),
+                OwnershipScope: "HQ_SHARED",
+                DistributionUnitId: 1,
+                ManagementUnitId: 3,
+                TrackingMode: "SERIALIZED",
+                PlyCount: 1,
+                ContentMode: "BLANK",
+                SerialSchemaId: schemaId));
 
-            await uow.Catalog.RecordCompletedPrintBatchAsync(new PrintBatch
-            {
-                TemplateId = templateId,
-                PrinterId = 1,
-                QuantityUnitId = 1,
-                Quantity = quantity,
-                SerialFrom = serialFrom,
-                SerialTo = serialTo,
-                Currency = "VND",
-                PrintedOn = new(2026, 12, 15),
-                UnitCost = 1,
-                Status = "COMPLETED"
-            });
+            await scope.InvokeAsync<long>(new WritePrintBatchRequest(
+                PrinterId: 1,
+                PrintedOn: new DateOnly(2026, 12, 15),
+                Quantity: quantity,
+                QuantityUnitId: 1,
+                UnitCost: 1,
+                Currency: "VND",
+                TemplateId: templateId,
+                SerialFrom: serialFrom,
+                SerialTo: serialTo));
         }
     }
 

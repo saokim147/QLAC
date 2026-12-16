@@ -2,8 +2,9 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using QLAC.Server.BuildingBlocks.Endpoint;
-using QLAC.Server.Modules.Custody.Handlers;
-using QLAC.Server.Modules.Custody.Repository;
+using QLAC.Server.Modules.Custody.Commands;
+using QLAC.Server.Modules.Custody.Data;
+using QLAC.Server.Modules.Custody.Queries;
 using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Endpoints;
@@ -17,32 +18,26 @@ public sealed class CustodyEndpoints : IEndpoint
         var receipts = custody.MapGroup("/stock-receipts");
         receipts.MapPost("", RecordStockReceipt)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
-        receipts.MapGet("", async (ICustodyRepository repository, CancellationToken ct) =>
-            ApiResponses.Ok(await repository.ListStockReceiptsAsync(ct)));
-        receipts.MapGet("/{id:long}", async (long id, ICustodyRepository repository, CancellationToken ct) =>
-            ApiResponses.Found(await repository.GetStockReceiptAsync(id, ct), "Stock receipt"));
+        receipts.MapGet("", async (IMessageBus bus, CancellationToken ct) =>
+            ApiResponses.Ok(await bus.InvokeAsync<StockReceipt[]>(new ListStockReceipts(), ct)));
+        receipts.MapGet("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
+            ApiResponses.Found(await bus.InvokeAsync<StockReceipt?>(new GetStockReceipt(id), ct), "Stock receipt"));
 
         var allocations = custody.MapGroup("/allocations");
         allocations.MapPost("", CreateAllocation)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         allocations.MapPost("/{id:long}/confirm", ConfirmAllocation)
             .Produces(StatusCodes.Status204NoContent);
-        allocations.MapGet("", async (
-            long? fromCustodianId,
-            long? toCustodianId,
-            string? status,
-            ICustodyRepository repository,
-            CancellationToken ct) =>
-            ApiResponses.Ok(await repository.ListAllocationsAsync(
-                new AllocationFilter(fromCustodianId, toCustodianId, status), ct)));
-        allocations.MapGet("/{id:long}", async (long id, ICustodyRepository repository, CancellationToken ct) =>
-            ApiResponses.Found(await repository.GetAllocationAsync(id, ct), "Allocation"));
+        allocations.MapGet("", async ([AsParameters] ListAllocations query, IMessageBus bus, CancellationToken ct) =>
+            ApiResponses.Ok(await bus.InvokeAsync<Allocation[]>(query, ct)));
+        allocations.MapGet("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
+            ApiResponses.Found(await bus.InvokeAsync<Allocation?>(new GetAllocation(id), ct), "Allocation"));
 
         custody.MapGet("/custodians/{custodianId:long}/stock", async (
             long custodianId,
-            ICustodyRepository repository,
+            IMessageBus bus,
             CancellationToken ct) =>
-            ApiResponses.Ok(await repository.GetCustodianStockAsync(custodianId, ct)));
+            ApiResponses.Ok(await bus.InvokeAsync<CustodianStock>(new GetCustodianStock(custodianId), ct)));
     }
 
     private static async Task<IResult> RecordStockReceipt(

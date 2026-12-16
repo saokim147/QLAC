@@ -1,12 +1,14 @@
+using QLAC.Server.Modules.Catalog;
+using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
-using QLAC.Server.Modules.Catalog.Repository;
+using QLAC.Server.Modules.Catalog.Queries;
 using Xunit;
 
 namespace QLAC.Server.Tests.Catalog;
 
 public class PrintBatchTests : IAsyncLifetime
 {
-    private RepositoryTestDatabase _database = null!;
+    private ModuleTestDatabase _database = null!;
     private long _unitId;
     private long _printerId;
     private long _templateId;
@@ -14,7 +16,7 @@ public class PrintBatchTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _database = await RepositoryTestDatabase.CreateAsync();
+        _database = await ModuleTestDatabase.CreateAsync();
         var unit = new PackagingUnit { Name = "Sheet" };
         var printer = new Printer { Name = "Printer", TaxCode = "123" };
         var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "CERT-", SequenceLength = 4 };
@@ -22,61 +24,53 @@ public class PrintBatchTests : IAsyncLifetime
         _unitId = unit.Id;
         _printerId = printer.Id;
 
-        await using (var uow = _database.CreateUnitOfWork())
-        {
-            _templateId = await uow.Catalog.CreateCertificateTemplateAsync(new PublicationTemplate
-            {
-                Code = "A",
-                Version = 1,
-                Name = "Certificate",
-                ItemKind = "CERTIFICATE",
-                Status = "ACTIVE",
-                ApprovedAt = new(2026, 12, 10),
-                PromulgationDecision = "QD-01",
-                OwnershipScope = "HQ_SHARED",
-                DistributionUnitId = unit.Id,
-                ManagementUnitId = unit.Id
-            }, new CertificateTemplateDetail
-            {
-                TrackingMode = "SERIALIZED",
-                SerialSchemaId = schema.Id,
-                PlyCount = 1,
-                ContentMode = "BLANK"
-            });
-            _originalId = await uow.Catalog.RecordCompletedPrintBatchAsync(Batch("CERT-0001", "CERT-0010", 10));
-        }
+        await using var scope = _database.CreateScope();
+        _templateId = await scope.InvokeAsync<long>(new CreateCertificateTemplateRequest(
+            Code: "A",
+            Version: 1,
+            Name: "Certificate",
+            PromulgationDecision: "QD-01",
+            ApprovedAt: new DateOnly(2026, 12, 10),
+            OwnershipScope: "HQ_SHARED",
+            DistributionUnitId: unit.Id,
+            ManagementUnitId: unit.Id,
+            TrackingMode: "SERIALIZED",
+            PlyCount: 1,
+            ContentMode: "BLANK",
+            SerialSchemaId: schema.Id));
+        _originalId = await scope.InvokeAsync<long>(Batch("CERT-0001", "CERT-0010", 10));
     }
 
     public async Task DisposeAsync()
     {
-        if (_database is not null) await _database.DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
     }
 
     [Fact]
     public async Task Reusing_last_committed_serial_is_rejected()
     {
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CatalogConflictException>(() =>
-                uow.Catalog.RecordCompletedPrintBatchAsync(Batch("CERT-0010", "CERT-0020", 11)));
+                scope.InvokeAsync<long>(Batch("CERT-0010", "CERT-0020", 11)));
         }
 
-        await using var reader = _database.CreateUnitOfWork();
-        var saved = Assert.Single(await reader.Catalog.ListPrintBatchesAsync(default));
+        await using var reader = _database.CreateScope();
+        var saved = Assert.Single(await reader.InvokeAsync<PrintBatch[]>(new ListPrintBatches()));
         Assert.Equal((_originalId, "CERT-0001", "CERT-0010"), (saved.Id, saved.SerialFrom, saved.SerialTo));
     }
 
-    private PrintBatch Batch(string from, string to, int quantity) => new()
-    {
-        TemplateId = _templateId,
-        PrinterId = _printerId,
-        QuantityUnitId = _unitId,
-        SerialFrom = from,
-        SerialTo = to,
-        Quantity = quantity,
-        Currency = "VND",
-        PrintedOn = new(2026, 12, 11),
-        UnitCost = 1,
-        Status = "COMPLETED"
-    };
+    private WritePrintBatchRequest Batch(string from, string to, int quantity) => new(
+        PrinterId: _printerId,
+        PrintedOn: new DateOnly(2026, 12, 11),
+        Quantity: quantity,
+        QuantityUnitId: _unitId,
+        UnitCost: 1,
+        Currency: "VND",
+        TemplateId: _templateId,
+        SerialFrom: from,
+        SerialTo: to);
 }

@@ -3,14 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.BuildingBlocks.Pagination;
+using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
-using QLAC.Server.Modules.Catalog.Handlers;
-using QLAC.Server.Modules.Catalog.Repository;
+using QLAC.Server.Modules.Catalog.Queries;
 using Wolverine;
 
 namespace QLAC.Server.Modules.Catalog.Endpoints;
 
-public class CatalogEndpoint : IEndpoint
+public class CatalogEndpoints : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
@@ -20,40 +20,43 @@ public class CatalogEndpoint : IEndpoint
         templates.MapPost("", CreateCertificateTemplate)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
 
-        templates.MapGet("", async ([AsParameters] CertificateTemplateQuery query, ICatalogRepository repository, CancellationToken ct) =>
-                ApiResponses.Ok(await repository.GetCertificateTemplatesPageAsync(query, ct)))
+        templates.MapGet("", async ([AsParameters] CertificateTemplateQuery query, IMessageBus bus, CancellationToken ct) =>
+                ApiResponses.Ok(await bus.InvokeAsync<PagedList<PublicationTemplate>>(query, ct)))
             .Produces<ApiResponse<PagedList<PublicationTemplate>>>();
 
-        templates.MapGet("/all", async (ICatalogRepository repository, CancellationToken ct) =>
-                ApiResponses.Ok(await repository.ListCertificateTemplatesAsync(ct)))
+        templates.MapGet("/all", async (IMessageBus bus, CancellationToken ct) =>
+                ApiResponses.Ok(await bus.InvokeAsync<PublicationTemplate[]>(new ListCertificateTemplates(), ct)))
             .Produces<ApiResponse<PublicationTemplate[]>>();
 
-        templates.MapGet("/{id:long}", async (long id, ICatalogRepository repository, CancellationToken ct) =>
-            ApiResponses.Found(await repository.GetCertificateTemplateAsync(id, ct), "Certificate template"));
+        templates.MapGet("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
+            ApiResponses.Found(await bus.InvokeAsync<PublicationTemplate?>(new GetCertificateTemplate(id), ct), "Certificate template"));
+
         templates.MapPut("/{id:long}", async (long id, CreateCertificateTemplateRequest request, IMessageBus bus, CancellationToken ct) =>
             ApiResponses.Changed(await bus.InvokeAsync<bool>(new UpdateCertificateTemplate(id, request), ct), "Certificate template"));
-        templates.MapDelete("/{id:long}", async (long id, ICatalogRepository repository, CancellationToken ct) =>
-            ApiResponses.Changed(await repository.RetireCertificateTemplateAsync(id, ct), "Certificate template"));
+
+        templates.MapDelete("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
+            ApiResponses.Changed(await bus.InvokeAsync<bool>(new RetireCertificateTemplate(id), ct), "Certificate template"));
 
         var batches = catalog.MapGroup("/print-batches");
 
         batches.MapPost("", RecordPrintBatch)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
 
-        batches.MapGet("", async (ICatalogRepository repository, CancellationToken ct) =>
-            ApiResponses.Ok(await repository.ListPrintBatchesAsync(ct)));
+        batches.MapGet("", async (IMessageBus bus, CancellationToken ct) =>
+            ApiResponses.Ok(await bus.InvokeAsync<PrintBatch[]>(new ListPrintBatches(), ct)));
 
-        batches.MapGet("/{id:long}", async (long id, ICatalogRepository repository, CancellationToken ct) =>
-            ApiResponses.Found(await repository.GetPrintBatchAsync(id, ct), "Print batch"));
+        batches.MapGet("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
+            ApiResponses.Found(await bus.InvokeAsync<PrintBatch?>(new GetPrintBatch(id), ct), "Print batch"));
 
         batches.MapPut("/{id:long}", async (long id, WritePrintBatchRequest request, IMessageBus bus, CancellationToken ct) =>
             ApiResponses.Changed(await bus.InvokeAsync<bool>(new UpdatePrintBatch(id, request), ct), "Print batch"));
 
-        batches.MapDelete("/{id:long}", async (long id, ICatalogRepository repository, CancellationToken ct) =>
-            ApiResponses.Changed(await repository.DeletePrintBatchAsync(id, ct), "Print batch"));
+        batches.MapDelete("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
+            ApiResponses.Changed(await bus.InvokeAsync<bool>(new DeletePrintBatch(id), ct), "Print batch"));
     }
 
-    private static async Task<IResult> CreateCertificateTemplate(CreateCertificateTemplateRequest request,
+    private static async Task<IResult> CreateCertificateTemplate(
+        CreateCertificateTemplateRequest request,
         IMessageBus bus,
         CancellationToken ct)
     {
@@ -61,7 +64,8 @@ public class CatalogEndpoint : IEndpoint
         return ApiResponses.Created($"/api/catalog/certificate-templates/{id}", id, "Certificate template created.");
     }
 
-    private static async Task<IResult> RecordPrintBatch(WritePrintBatchRequest request,
+    private static async Task<IResult> RecordPrintBatch(
+        WritePrintBatchRequest request,
         IMessageBus bus,
         CancellationToken ct)
     {
@@ -69,7 +73,8 @@ public class CatalogEndpoint : IEndpoint
         return ApiResponses.Created($"/api/catalog/print-batches/{id}", id, "Print batch recorded.");
     }
 
-    private static async ValueTask<object?> MapCatalogErrors(EndpointFilterInvocationContext context,
+    private static async ValueTask<object?> MapCatalogErrors(
+        EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
         try

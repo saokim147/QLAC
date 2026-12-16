@@ -1,27 +1,34 @@
 using FluentValidation;
+using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
+using QLAC.Server.Modules.Custody;
+using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
-using QLAC.Server.Modules.Custody.Repository;
+using QLAC.Server.Modules.Custody.Queries;
 using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
 public class AllocationTests : IAsyncLifetime
 {
-    private RepositoryTestDatabase _database = null!;
+    private ModuleTestDatabase _database = null!;
 
-    public async Task InitializeAsync() => _database = await RepositoryTestDatabase.CreateAsync();
+    public async Task InitializeAsync() => _database = await ModuleTestDatabase.CreateAsync();
 
     public async Task DisposeAsync()
     {
-        if (_database is not null) await _database.DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
     }
+
     [Fact]
     public async Task Bridge_confirmation_merges_left_and_right_holdings_into_single_contiguous_range()
     {
         long unitId, templateId, batchId, leftAllocId, rightAllocId, bridgeAllocId;
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
             var unit = new PackagingUnit { Name = "Book" };
             var printer = new Printer { Name = "Printer-01", TaxCode = "0300111222" };
@@ -29,177 +36,141 @@ public class AllocationTests : IAsyncLifetime
             await _database.SeedCatalogAsync(unit, printer, schema);
             unitId = unit.Id;
 
-            var catalogRepo = uow.Catalog;
-            templateId = await catalogRepo.CreateCertificateTemplateAsync(new PublicationTemplate
-            {
-                Code = "67/2023M",
-                Version = 1,
-                Name = "Motorbike Certificate",
-                ItemKind = "CERTIFICATE",
-                Status = "ACTIVE",
-                ApprovedAt = new(2026, 12, 1),
-                PromulgationDecision = "QD-67",
-                OwnershipScope = "HQ_SHARED",
-                DistributionUnitId = unit.Id,
-                ManagementUnitId = unit.Id
-            }, new CertificateTemplateDetail
-            {
-                TrackingMode = "SERIALIZED",
-                SerialSchemaId = schema.Id,
-                PlyCount = 2,
-                ContentMode = "WITH_CONTENT"
-            });
+            templateId = await scope.InvokeAsync<long>(new CreateCertificateTemplateRequest(
+                Code: "67/2023M",
+                Version: 1,
+                Name: "Motorbike Certificate",
+                PromulgationDecision: "QD-67",
+                ApprovedAt: new DateOnly(2026, 12, 1),
+                OwnershipScope: "HQ_SHARED",
+                DistributionUnitId: unit.Id,
+                ManagementUnitId: unit.Id,
+                TrackingMode: "SERIALIZED",
+                PlyCount: 2,
+                ContentMode: "WITH_CONTENT",
+                SerialSchemaId: schema.Id));
 
-            batchId = await catalogRepo.RecordCompletedPrintBatchAsync(new PrintBatch
-            {
-                TemplateId = templateId,
-                PrinterId = printer.Id,
-                PrintedOn = new(2026, 12, 5),
-                Quantity = 10,
-                QuantityUnitId = unit.Id,
-                UnitCost = 4000m,
-                Currency = "VND",
-                SerialFrom = "CERT-0001",
-                SerialTo = "CERT-0100",
-                Status = "COMPLETED"
-            });
+            batchId = await scope.InvokeAsync<long>(new WritePrintBatchRequest(
+                PrinterId: printer.Id,
+                PrintedOn: new DateOnly(2026, 12, 5),
+                Quantity: 10,
+                QuantityUnitId: unit.Id,
+                UnitCost: 4000m,
+                Currency: "VND",
+                TemplateId: templateId,
+                SerialFrom: "CERT-0001",
+                SerialTo: "CERT-0100"));
 
-            var custodyRepo = uow.Custody;
-            await custodyRepo.RecordStockReceiptAsync(new StockReceipt
-            {
-                Code = "PN260001",
-                ReceivingCustodianId = 1,
-                ReceivedOn = new(2026, 12, 6),
-                RecordedBy = "hq.accountant",
-                Lines =
+            await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                Code: "PN260001",
+                ReceivingCustodianId: 1,
+                ReceivedOn: new DateOnly(2026, 12, 6),
+                RecordedBy: "hq.accountant",
+                Lines:
                 [
-                    new StockReceiptLine
-                        {
-                            PrintBatchId = batchId,
-                            TemplateId = templateId,
-                            Quantity = 10,
-                            PackagingUnitId = unitId,
-                            SerialFrom = "CERT-0001",
-                            SerialTo = "CERT-0100",
-                            UnitPrice = 4000m
-                        }
-                ]
-            });
+                    new StockReceiptLineInput(
+                        TemplateId: templateId,
+                        Quantity: 10,
+                        PackagingUnitId: unitId,
+                        UnitPrice: 4000m,
+                        PrintBatchId: batchId,
+                        SerialFrom: "CERT-0001",
+                        SerialTo: "CERT-0100")
+                ]));
         }
 
         // Phase 1: allocate and confirm left wing (0001..0020) and non-adjacent right wing (0041..0060)
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            leftAllocId = await repo.CreateAllocationAsync(new Allocation
-            {
-                Code = "CP-LEFT",
-                FromCustodianId = 1,
-                ToCustodianId = 2,
-                ReceivingAgentCode = "DL-001",
-                AllocatedOn = new(2026, 12, 7),
-                Status = "PENDING_CONFIRMATION",
-                RecordedBy = "amo.01",
-                Lines =
+            leftAllocId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
+                Code: "CP-LEFT",
+                FromCustodianId: 1,
+                ToCustodianId: 2,
+                AllocatedOn: new DateOnly(2026, 12, 7),
+                RecordedBy: "amo.01",
+                ReceivingAgentCode: "DL-001",
+                Lines:
                 [
-                    new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 2,
-                            PackagingUnitId = unitId,
-                            SerialFrom = "CERT-0001",
-                            SerialTo = "CERT-0020"
-                        }
-                ]
-            });
-            Assert.True(await repo.ConfirmAllocationReceiptAsync(leftAllocId, 2, "sales.dept.01"));
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 2,
+                        PackagingUnitId: unitId,
+                        SerialFrom: "CERT-0001",
+                        SerialTo: "CERT-0020")
+                ]));
+            Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(leftAllocId, 2, "sales.dept.01")));
 
-            rightAllocId = await repo.CreateAllocationAsync(new Allocation
-            {
-                Code = "CP-RIGHT",
-                FromCustodianId = 1,
-                ToCustodianId = 2,
-                AllocatedOn = new(2026, 12, 7),
-                Status = "PENDING_CONFIRMATION",
-                RecordedBy = "amo.01",
-                Lines =
+            rightAllocId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
+                Code: "CP-RIGHT",
+                FromCustodianId: 1,
+                ToCustodianId: 2,
+                AllocatedOn: new DateOnly(2026, 12, 7),
+                RecordedBy: "amo.01",
+                Lines:
                 [
-                    new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 2,
-                            PackagingUnitId = unitId,
-                            SerialFrom = "CERT-0041",
-                            SerialTo = "CERT-0060"
-                        }
-                ]
-            });
-            Assert.True(await repo.ConfirmAllocationReceiptAsync(rightAllocId, 2, "sales.dept.01"));
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 2,
+                        PackagingUnitId: unitId,
+                        SerialFrom: "CERT-0041",
+                        SerialTo: "CERT-0060")
+                ]));
+            Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(rightAllocId, 2, "sales.dept.01")));
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            var recipientBeforeBridge = await repo.GetCustodianStockAsync(2);
+            var recipientBeforeBridge = await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(2));
             Assert.Equal(
                 [("CERT-0001", "CERT-0020"), ("CERT-0041", "CERT-0060")],
                 recipientBeforeBridge.SerialHoldings.Select(h => (h.SerialFrom, h.SerialTo)).ToArray());
         }
 
         // Phase 2: allocate middle bridge (0021..0040) - verify IN_TRANSIT before confirmation
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            bridgeAllocId = await repo.CreateAllocationAsync(new Allocation
-            {
-                Code = "CP-BRIDGE",
-                FromCustodianId = 1,
-                ToCustodianId = 2,
-                AllocatedOn = new(2026, 12, 8),
-                Status = "PENDING_CONFIRMATION",
-                RecordedBy = "amo.01",
-                Lines =
+            bridgeAllocId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
+                Code: "CP-BRIDGE",
+                FromCustodianId: 1,
+                ToCustodianId: 2,
+                AllocatedOn: new DateOnly(2026, 12, 8),
+                RecordedBy: "amo.01",
+                Lines:
                 [
-                    new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 2,
-                            PackagingUnitId = unitId,
-                            SerialFrom = "CERT-0021",
-                            SerialTo = "CERT-0040"
-                        }
-                ]
-            });
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 2,
+                        PackagingUnitId: unitId,
+                        SerialFrom: "CERT-0021",
+                        SerialTo: "CERT-0040")
+                ]));
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            var senderStock = await repo.GetCustodianStockAsync(1);
+            var senderStock = await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(1));
             Assert.Equal(
                 [
                     ("CERT-0021", "CERT-0040", "IN_TRANSIT", (long?)bridgeAllocId),
-                        ("CERT-0061", "CERT-0100", "AVAILABLE", (long?)null)
+                    ("CERT-0061", "CERT-0100", "AVAILABLE", (long?)null)
                 ],
                 senderStock.SerialHoldings.Select(h => (h.SerialFrom, h.SerialTo, h.Status, h.LockedByAllocationId)).ToArray());
-            Assert.Equal(2, (await repo.GetCustodianStockAsync(2)).SerialHoldings.Length);
+            Assert.Equal(2, (await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(2))).SerialHoldings.Length);
         }
 
         // Phase 3: confirm bridge -> must merge left (0001..0020) + bridge (0021..0040) + right (0041..0060) into one row
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            Assert.True(await repo.ConfirmAllocationReceiptAsync(bridgeAllocId, 2, "sales.dept.01"));
+            Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(bridgeAllocId, 2, "sales.dept.01")));
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            var senderHolding = Assert.Single((await repo.GetCustodianStockAsync(1)).SerialHoldings);
+            var senderHolding = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(1))).SerialHoldings);
             Assert.Equal(("CERT-0061", "CERT-0100", "AVAILABLE", (long?)null),
                 (senderHolding.SerialFrom, senderHolding.SerialTo, senderHolding.Status, senderHolding.LockedByAllocationId));
 
-            var merged = Assert.Single((await repo.GetCustodianStockAsync(2)).SerialHoldings);
+            var merged = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(2))).SerialHoldings);
             Assert.Equal((1L, 60L, "CERT-0001", "CERT-0060", "AVAILABLE", (long?)null),
                 (merged.SeqFrom, merged.SeqTo, merged.SerialFrom, merged.SerialTo, merged.Status, merged.LockedByAllocationId));
         }
@@ -210,174 +181,139 @@ public class AllocationTests : IAsyncLifetime
     {
         long unitId, templateId, allocationId;
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
             var unit = new PackagingUnit { Name = "Book" };
             var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "ML-", SequenceLength = 4 };
             await _database.SeedCatalogAsync(unit, schema);
             unitId = unit.Id;
 
-            var catalogRepo = uow.Catalog;
-            templateId = await catalogRepo.CreateCertificateTemplateAsync(new PublicationTemplate
-            {
-                Code = "ML-01",
-                Version = 1,
-                Name = "Multi-line Certificate",
-                ItemKind = "CERTIFICATE",
-                Status = "ACTIVE",
-                ApprovedAt = new(2026, 12, 1),
-                PromulgationDecision = "QD-ML",
-                OwnershipScope = "HQ_SHARED",
-                DistributionUnitId = unit.Id,
-                ManagementUnitId = unit.Id
-            }, new CertificateTemplateDetail
-            {
-                TrackingMode = "SERIALIZED",
-                SerialSchemaId = schema.Id,
-                PlyCount = 1,
-                ContentMode = "BLANK"
-            });
+            templateId = await scope.InvokeAsync<long>(new CreateCertificateTemplateRequest(
+                Code: "ML-01",
+                Version: 1,
+                Name: "Multi-line Certificate",
+                PromulgationDecision: "QD-ML",
+                ApprovedAt: new DateOnly(2026, 12, 1),
+                OwnershipScope: "HQ_SHARED",
+                DistributionUnitId: unit.Id,
+                ManagementUnitId: unit.Id,
+                TrackingMode: "SERIALIZED",
+                PlyCount: 1,
+                ContentMode: "BLANK",
+                SerialSchemaId: schema.Id));
 
-            var custodyRepo = uow.Custody;
-            await custodyRepo.RecordStockReceiptAsync(new StockReceipt
-            {
-                Code = "PN-ML-01",
-                ReceivingCustodianId = 1,
-                ReceivedOn = new(2026, 12, 6),
-                RecordedBy = "hq",
-                Lines =
+            await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                Code: "PN-ML-01",
+                ReceivingCustodianId: 1,
+                ReceivedOn: new DateOnly(2026, 12, 6),
+                RecordedBy: "hq",
+                Lines:
                 [
-                    new StockReceiptLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 5,
-                            PackagingUnitId = unitId,
-                            SerialFrom = "ML-0001",
-                            SerialTo = "ML-0050",
-                            UnitPrice = 1000m
-                        },
-                        new StockReceiptLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 5,
-                            PackagingUnitId = unitId,
-                            SerialFrom = "ML-0051",
-                            SerialTo = "ML-0100",
-                            UnitPrice = 1000m
-                        }
-                ]
-            });
+                    new StockReceiptLineInput(
+                        TemplateId: templateId,
+                        Quantity: 5,
+                        PackagingUnitId: unitId,
+                        UnitPrice: 1000m,
+                        SerialFrom: "ML-0001",
+                        SerialTo: "ML-0050"),
+                    new StockReceiptLineInput(
+                        TemplateId: templateId,
+                        Quantity: 5,
+                        PackagingUnitId: unitId,
+                        UnitPrice: 1000m,
+                        SerialFrom: "ML-0051",
+                        SerialTo: "ML-0100")
+                ]));
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            var mergedReceiptHolding = Assert.Single((await repo.GetCustodianStockAsync(1)).SerialHoldings);
+            var mergedReceiptHolding = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(1))).SerialHoldings);
             Assert.Equal(("ML-0001", "ML-0100", "AVAILABLE"),
                 (mergedReceiptHolding.SerialFrom, mergedReceiptHolding.SerialTo, mergedReceiptHolding.Status));
         }
 
         // Reject internal overlap between two lines in the same allocation voucher
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            await Assert.ThrowsAsync<CustodyConflictException>(() => repo.CreateAllocationAsync(new Allocation
-            {
-                Code = "CP-ML-OVERLAP",
-                FromCustodianId = 1,
-                ToCustodianId = 2,
-                AllocatedOn = new(2026, 12, 7),
-                Status = "PENDING_CONFIRMATION",
-                RecordedBy = "hq",
-                Lines =
+            await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new CreateAllocationRequest(
+                Code: "CP-ML-OVERLAP",
+                FromCustodianId: 1,
+                ToCustodianId: 2,
+                AllocatedOn: new DateOnly(2026, 12, 7),
+                RecordedBy: "hq",
+                Lines:
                 [
-                    new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 2,
-                            PackagingUnitId = unitId,
-                            SerialFrom = "ML-0011",
-                            SerialTo = "ML-0030"
-                        },
-                        new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 2,
-                            PackagingUnitId = unitId,
-                            SerialFrom = "ML-0030",
-                            SerialTo = "ML-0049"
-                        }
-                ]
-            }));
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 2,
+                        PackagingUnitId: unitId,
+                        SerialFrom: "ML-0011",
+                        SerialTo: "ML-0030"),
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 2,
+                        PackagingUnitId: unitId,
+                        SerialFrom: "ML-0030",
+                        SerialTo: "ML-0049")
+                ])));
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            Assert.Empty(await repo.ListAllocationsAsync());
-            var intact = Assert.Single((await repo.GetCustodianStockAsync(1)).SerialHoldings);
+            Assert.Empty(await scope.InvokeAsync<Allocation[]>(new ListAllocations()));
+            var intact = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(1))).SerialHoldings);
             Assert.Equal(("ML-0001", "ML-0100"), (intact.SerialFrom, intact.SerialTo));
         }
 
         // Carve two separate slices from the same [0001..0100] holding in a single voucher
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            allocationId = await repo.CreateAllocationAsync(new Allocation
-            {
-                Code = "CP-ML-VALID",
-                FromCustodianId = 1,
-                ToCustodianId = 2,
-                AllocatedOn = new(2026, 12, 7),
-                Status = "PENDING_CONFIRMATION",
-                RecordedBy = "hq",
-                Lines =
+            allocationId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
+                Code: "CP-ML-VALID",
+                FromCustodianId: 1,
+                ToCustodianId: 2,
+                AllocatedOn: new DateOnly(2026, 12, 7),
+                RecordedBy: "hq",
+                Lines:
                 [
-                    new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 1,
-                            PackagingUnitId = unitId,
-                            SerialFrom = "ML-0011",
-                            SerialTo = "ML-0020"
-                        },
-                        new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 2,
-                            PackagingUnitId = unitId,
-                            SerialFrom = "ML-0051",
-                            SerialTo = "ML-0070"
-                        }
-                ]
-            });
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 1,
+                        PackagingUnitId: unitId,
+                        SerialFrom: "ML-0011",
+                        SerialTo: "ML-0020"),
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 2,
+                        PackagingUnitId: unitId,
+                        SerialFrom: "ML-0051",
+                        SerialTo: "ML-0070")
+                ]));
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            var senderSlices = (await repo.GetCustodianStockAsync(1)).SerialHoldings;
+            var senderSlices = (await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(1))).SerialHoldings;
             Assert.Equal(
                 [
                     ("ML-0001", "ML-0010", "AVAILABLE"),
-                        ("ML-0011", "ML-0020", "IN_TRANSIT"),
-                        ("ML-0021", "ML-0050", "AVAILABLE"),
-                        ("ML-0051", "ML-0070", "IN_TRANSIT"),
-                        ("ML-0071", "ML-0100", "AVAILABLE")
+                    ("ML-0011", "ML-0020", "IN_TRANSIT"),
+                    ("ML-0021", "ML-0050", "AVAILABLE"),
+                    ("ML-0051", "ML-0070", "IN_TRANSIT"),
+                    ("ML-0071", "ML-0100", "AVAILABLE")
                 ],
                 senderSlices.Select(h => (h.SerialFrom, h.SerialTo, h.Status)).ToArray());
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            Assert.True(await repo.ConfirmAllocationReceiptAsync(allocationId, 2, "custodian-2"));
+            Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, 2, "custodian-2")));
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            var recipientSlices = (await repo.GetCustodianStockAsync(2)).SerialHoldings;
+            var recipientSlices = (await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(2))).SerialHoldings;
             Assert.Equal(
                 [("ML-0011", "ML-0020", "AVAILABLE"), ("ML-0051", "ML-0070", "AVAILABLE")],
                 recipientSlices.Select(h => (h.SerialFrom, h.SerialTo, h.Status)).ToArray());
@@ -389,7 +325,7 @@ public class AllocationTests : IAsyncLifetime
     {
         long sheetUnitId, boxUnitId, templateId, batchId, allocationId;
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
             var sheet = new PackagingUnit { Name = "Sheet" };
             var box = new PackagingUnit { Name = "Box" };
@@ -398,202 +334,157 @@ public class AllocationTests : IAsyncLifetime
             sheetUnitId = sheet.Id;
             boxUnitId = box.Id;
 
-            var catalogRepo = uow.Catalog;
-            templateId = await catalogRepo.CreateCertificateTemplateAsync(new PublicationTemplate
-            {
-                Code = "BMVT-SKGV",
-                Version = 1,
-                Name = "Unserialized Group Health Certificate",
-                ItemKind = "CERTIFICATE",
-                Status = "ACTIVE",
-                ApprovedAt = new(2026, 12, 1),
-                PromulgationDecision = "QD-BMVT",
-                OwnershipScope = "BRANCH_LOCKED",
-                OwnerUnitId = 10,
-                DistributionUnitId = box.Id,
-                ManagementUnitId = sheet.Id
-            }, new CertificateTemplateDetail
-            {
-                TrackingMode = "QUANTITY",
-                PlyCount = 1,
-                ContentMode = "BLANK"
-            });
+            templateId = await scope.InvokeAsync<long>(new CreateCertificateTemplateRequest(
+                Code: "BMVT-SKGV",
+                Version: 1,
+                Name: "Unserialized Group Health Certificate",
+                PromulgationDecision: "QD-BMVT",
+                ApprovedAt: new DateOnly(2026, 12, 1),
+                OwnershipScope: "BRANCH_LOCKED",
+                DistributionUnitId: box.Id,
+                ManagementUnitId: sheet.Id,
+                TrackingMode: "QUANTITY",
+                PlyCount: 1,
+                ContentMode: "BLANK",
+                OwnerUnitId: 10));
 
-            batchId = await catalogRepo.RecordCompletedPrintBatchAsync(new PrintBatch
-            {
-                TemplateId = templateId,
-                PrinterId = printer.Id,
-                PrintedOn = new(2026, 12, 5),
-                Quantity = 100,
-                QuantityUnitId = sheet.Id,
-                UnitCost = 500m,
-                Currency = "VND",
-                Status = "COMPLETED"
-            });
+            batchId = await scope.InvokeAsync<long>(new WritePrintBatchRequest(
+                PrinterId: printer.Id,
+                PrintedOn: new DateOnly(2026, 12, 5),
+                Quantity: 100,
+                QuantityUnitId: sheet.Id,
+                UnitCost: 500m,
+                Currency: "VND",
+                TemplateId: templateId));
         }
 
         // Reject receiving BRANCH_LOCKED template into a different custodian (99 != 10)
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            await Assert.ThrowsAsync<CustodyConflictException>(() => repo.RecordStockReceiptAsync(new StockReceipt
-            {
-                Code = "PN-WRONG-OWNER",
-                ReceivingCustodianId = 99,
-                ReceivedOn = new(2026, 12, 6),
-                RecordedBy = "other.branch",
-                Lines =
+            await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                Code: "PN-WRONG-OWNER",
+                ReceivingCustodianId: 99,
+                ReceivedOn: new DateOnly(2026, 12, 6),
+                RecordedBy: "other.branch",
+                Lines:
                 [
-                    new StockReceiptLine
-                        {
-                            PrintBatchId = batchId,
-                            TemplateId = templateId,
-                            Quantity = 50,
-                            PackagingUnitId = sheetUnitId,
-                            UnitPrice = 500m
-                        }
-                ]
-            }));
+                    new StockReceiptLineInput(
+                        TemplateId: templateId,
+                        Quantity: 50,
+                        PackagingUnitId: sheetUnitId,
+                        UnitPrice: 500m,
+                        PrintBatchId: batchId)
+                ])));
         }
 
         // Reject receiving QUANTITY-tracked item using non-management PackagingUnitId
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            await Assert.ThrowsAsync<ValidationException>(() => repo.RecordStockReceiptAsync(new StockReceipt
-            {
-                Code = "PN-WRONG-UNIT",
-                ReceivingCustodianId = 10,
-                ReceivedOn = new(2026, 12, 6),
-                RecordedBy = "branch.clerk",
-                Lines =
+            await Assert.ThrowsAsync<ValidationException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                Code: "PN-WRONG-UNIT",
+                ReceivingCustodianId: 10,
+                ReceivedOn: new DateOnly(2026, 12, 6),
+                RecordedBy: "branch.clerk",
+                Lines:
                 [
-                    new StockReceiptLine
-                        {
-                            PrintBatchId = batchId,
-                            TemplateId = templateId,
-                            Quantity = 10,
-                            PackagingUnitId = boxUnitId,
-                            UnitPrice = 500m
-                        }
-                ]
-            }));
+                    new StockReceiptLineInput(
+                        TemplateId: templateId,
+                        Quantity: 10,
+                        PackagingUnitId: boxUnitId,
+                        UnitPrice: 500m,
+                        PrintBatchId: batchId)
+                ])));
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            Assert.Empty(await repo.ListStockReceiptsAsync());
-            Assert.Empty((await repo.GetCustodianStockAsync(10)).QuantityBalances);
+            Assert.Empty(await scope.InvokeAsync<StockReceipt[]>(new ListStockReceipts()));
+            Assert.Empty((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(10))).QuantityBalances);
         }
 
         // Receive full batch of 100 into owner custodian 10
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            await repo.RecordStockReceiptAsync(new StockReceipt
-            {
-                Code = "PN-QTY-01",
-                ReceivingCustodianId = 10,
-                ReceivedOn = new(2026, 12, 6),
-                RecordedBy = "branch.clerk",
-                Lines =
+            await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                Code: "PN-QTY-01",
+                ReceivingCustodianId: 10,
+                ReceivedOn: new DateOnly(2026, 12, 6),
+                RecordedBy: "branch.clerk",
+                Lines:
                 [
-                    new StockReceiptLine
-                        {
-                            PrintBatchId = batchId,
-                            TemplateId = templateId,
-                            Quantity = 100,
-                            PackagingUnitId = sheetUnitId,
-                            UnitPrice = 500m
-                        }
-                ]
-            });
+                    new StockReceiptLineInput(
+                        TemplateId: templateId,
+                        Quantity: 100,
+                        PackagingUnitId: sheetUnitId,
+                        UnitPrice: 500m,
+                        PrintBatchId: batchId)
+                ]));
         }
 
         // Reject receiving 1 extra unit beyond PrintBatch.Quantity (100)
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            await Assert.ThrowsAsync<CustodyConflictException>(() => repo.RecordStockReceiptAsync(new StockReceipt
-            {
-                Code = "PN-QTY-OVER",
-                ReceivingCustodianId = 10,
-                ReceivedOn = new(2026, 12, 6),
-                RecordedBy = "branch.clerk",
-                Lines =
+            await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                Code: "PN-QTY-OVER",
+                ReceivingCustodianId: 10,
+                ReceivedOn: new DateOnly(2026, 12, 6),
+                RecordedBy: "branch.clerk",
+                Lines:
                 [
-                    new StockReceiptLine
-                        {
-                            PrintBatchId = batchId,
-                            TemplateId = templateId,
-                            Quantity = 1,
-                            PackagingUnitId = sheetUnitId,
-                            UnitPrice = 500m
-                        }
-                ]
-            }));
+                    new StockReceiptLineInput(
+                        TemplateId: templateId,
+                        Quantity: 1,
+                        PackagingUnitId: sheetUnitId,
+                        UnitPrice: 500m,
+                        PrintBatchId: batchId)
+                ])));
         }
 
         // Reject allocating 101 units when only 100 are available
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            await Assert.ThrowsAsync<CustodyConflictException>(() => repo.CreateAllocationAsync(new Allocation
-            {
-                Code = "CP-QTY-OVER",
-                FromCustodianId = 10,
-                ToCustodianId = 11,
-                AllocatedOn = new(2026, 12, 7),
-                Status = "PENDING_CONFIRMATION",
-                RecordedBy = "branch.clerk",
-                Lines =
+            await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new CreateAllocationRequest(
+                Code: "CP-QTY-OVER",
+                FromCustodianId: 10,
+                ToCustodianId: 11,
+                AllocatedOn: new DateOnly(2026, 12, 7),
+                RecordedBy: "branch.clerk",
+                Lines:
                 [
-                    new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 101,
-                            PackagingUnitId = sheetUnitId
-                        }
-                ]
-            }));
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 101,
+                        PackagingUnitId: sheetUnitId)
+                ])));
         }
 
         // Allocate 35 units and confirm
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            allocationId = await repo.CreateAllocationAsync(new Allocation
-            {
-                Code = "CP-QTY-01",
-                FromCustodianId = 10,
-                ToCustodianId = 11,
-                AllocatedOn = new(2026, 12, 7),
-                Status = "PENDING_CONFIRMATION",
-                RecordedBy = "branch.clerk",
-                Lines =
+            allocationId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
+                Code: "CP-QTY-01",
+                FromCustodianId: 10,
+                ToCustodianId: 11,
+                AllocatedOn: new DateOnly(2026, 12, 7),
+                RecordedBy: "branch.clerk",
+                Lines:
                 [
-                    new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 35,
-                            PackagingUnitId = sheetUnitId
-                        }
-                ]
-            });
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 35,
+                        PackagingUnitId: sheetUnitId)
+                ]));
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            Assert.True(await repo.ConfirmAllocationReceiptAsync(allocationId, 11, "officer.11"));
+            Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, 11, "officer.11")));
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            var senderBalance = Assert.Single((await repo.GetCustodianStockAsync(10)).QuantityBalances);
-            var recipientBalance = Assert.Single((await repo.GetCustodianStockAsync(11)).QuantityBalances);
+            var senderBalance = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(10))).QuantityBalances);
+            var recipientBalance = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(11))).QuantityBalances);
             Assert.Equal((65, 0), (senderBalance.AvailableQuantity, senderBalance.InTransitQuantity));
             Assert.Equal((35, 0), (recipientBalance.AvailableQuantity, recipientBalance.InTransitQuantity));
         }
@@ -604,7 +495,7 @@ public class AllocationTests : IAsyncLifetime
     {
         long bookUnitId, templateId, batchId, lockedAllocationId, recoveredAllocationId;
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
             var book = new PackagingUnit { Name = "Book" };
             var printer = new Printer { Name = "Printer", TaxCode = "0312345678" };
@@ -612,260 +503,209 @@ public class AllocationTests : IAsyncLifetime
             await _database.SeedCatalogAsync(book, printer, schema);
             bookUnitId = book.Id;
 
-            var catalogRepo = uow.Catalog;
-            templateId = await catalogRepo.CreateCertificateTemplateAsync(new PublicationTemplate
-            {
-                Code = "T-LOCK",
-                Version = 1,
-                Name = "Locked Serial Test",
-                ItemKind = "CERTIFICATE",
-                Status = "ACTIVE",
-                ApprovedAt = new(2026, 12, 1),
-                PromulgationDecision = "QD-LOCK",
-                OwnershipScope = "HQ_SHARED",
-                DistributionUnitId = book.Id,
-                ManagementUnitId = book.Id
-            }, new CertificateTemplateDetail
-            {
-                TrackingMode = "SERIALIZED",
-                SerialSchemaId = schema.Id,
-                PlyCount = 1,
-                ContentMode = "BLANK"
-            });
+            templateId = await scope.InvokeAsync<long>(new CreateCertificateTemplateRequest(
+                Code: "T-LOCK",
+                Version: 1,
+                Name: "Locked Serial Test",
+                PromulgationDecision: "QD-LOCK",
+                ApprovedAt: new DateOnly(2026, 12, 1),
+                OwnershipScope: "HQ_SHARED",
+                DistributionUnitId: book.Id,
+                ManagementUnitId: book.Id,
+                TrackingMode: "SERIALIZED",
+                PlyCount: 1,
+                ContentMode: "BLANK",
+                SerialSchemaId: schema.Id));
 
-            batchId = await catalogRepo.RecordCompletedPrintBatchAsync(new PrintBatch
-            {
-                TemplateId = templateId,
-                PrinterId = printer.Id,
-                PrintedOn = new(2026, 12, 5),
-                Quantity = 3,
-                QuantityUnitId = book.Id,
-                UnitCost = 100m,
-                Currency = "VND",
-                SerialFrom = "S-0001",
-                SerialTo = "S-0030",
-                Status = "COMPLETED"
-            });
+            batchId = await scope.InvokeAsync<long>(new WritePrintBatchRequest(
+                PrinterId: printer.Id,
+                PrintedOn: new DateOnly(2026, 12, 5),
+                Quantity: 3,
+                QuantityUnitId: book.Id,
+                UnitCost: 100m,
+                Currency: "VND",
+                TemplateId: templateId,
+                SerialFrom: "S-0001",
+                SerialTo: "S-0030"));
         }
 
         // Reject receipt falling outside PrintBatch serial span (S-0001..S-0035 vs S-0001..S-0030)
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            await Assert.ThrowsAsync<CustodyConflictException>(() => repo.RecordStockReceiptAsync(new StockReceipt
-            {
-                Code = "PN-OUT-OF-BATCH",
-                ReceivingCustodianId = 1,
-                ReceivedOn = new(2026, 12, 6),
-                RecordedBy = "hq",
-                Lines =
+            await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                Code: "PN-OUT-OF-BATCH",
+                ReceivingCustodianId: 1,
+                ReceivedOn: new DateOnly(2026, 12, 6),
+                RecordedBy: "hq",
+                Lines:
                 [
-                    new StockReceiptLine
-                        {
-                            PrintBatchId = batchId,
-                            TemplateId = templateId,
-                            Quantity = 5,
-                            PackagingUnitId = bookUnitId,
-                            SerialFrom = "S-0001",
-                            SerialTo = "S-0035",
-                            UnitPrice = 100m
-                        }
-                ]
-            }));
+                    new StockReceiptLineInput(
+                        TemplateId: templateId,
+                        Quantity: 5,
+                        PackagingUnitId: bookUnitId,
+                        UnitPrice: 100m,
+                        PrintBatchId: batchId,
+                        SerialFrom: "S-0001",
+                        SerialTo: "S-0035")
+                ])));
         }
 
         // Reject receipt where serial count (30) is not divisible by book quantity (7)
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            await Assert.ThrowsAsync<ValidationException>(() => repo.RecordStockReceiptAsync(new StockReceipt
-            {
-                Code = "PN-BAD-RATIO",
-                ReceivingCustodianId = 1,
-                ReceivedOn = new(2026, 12, 6),
-                RecordedBy = "hq",
-                Lines =
+            await Assert.ThrowsAsync<ValidationException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                Code: "PN-BAD-RATIO",
+                ReceivingCustodianId: 1,
+                ReceivedOn: new DateOnly(2026, 12, 6),
+                RecordedBy: "hq",
+                Lines:
                 [
-                    new StockReceiptLine
-                        {
-                            PrintBatchId = batchId,
-                            TemplateId = templateId,
-                            Quantity = 7,
-                            PackagingUnitId = bookUnitId,
-                            SerialFrom = "S-0001",
-                            SerialTo = "S-0030",
-                            UnitPrice = 100m
-                        }
-                ]
-            }));
+                    new StockReceiptLineInput(
+                        TemplateId: templateId,
+                        Quantity: 7,
+                        PackagingUnitId: bookUnitId,
+                        UnitPrice: 100m,
+                        PrintBatchId: batchId,
+                        SerialFrom: "S-0001",
+                        SerialTo: "S-0030")
+                ])));
         }
 
         // Valid receipt (3 books = 30 serials) and valid first allocation (1 book = S-0011..S-0020)
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            await repo.RecordStockReceiptAsync(new StockReceipt
-            {
-                Code = "PN-LOCK-01",
-                ReceivingCustodianId = 1,
-                ReceivedOn = new(2026, 12, 6),
-                RecordedBy = "hq",
-                Lines =
+            await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                Code: "PN-LOCK-01",
+                ReceivingCustodianId: 1,
+                ReceivedOn: new DateOnly(2026, 12, 6),
+                RecordedBy: "hq",
+                Lines:
                 [
-                    new StockReceiptLine
-                        {
-                            PrintBatchId = batchId,
-                            TemplateId = templateId,
-                            Quantity = 3,
-                            PackagingUnitId = bookUnitId,
-                            SerialFrom = "S-0001",
-                            SerialTo = "S-0030",
-                            UnitPrice = 100m
-                        }
-                ]
-            });
+                    new StockReceiptLineInput(
+                        TemplateId: templateId,
+                        Quantity: 3,
+                        PackagingUnitId: bookUnitId,
+                        UnitPrice: 100m,
+                        PrintBatchId: batchId,
+                        SerialFrom: "S-0001",
+                        SerialTo: "S-0030")
+                ]));
 
-            lockedAllocationId = await repo.CreateAllocationAsync(new Allocation
-            {
-                Code = "CP-LOCK-01",
-                FromCustodianId = 1,
-                ToCustodianId = 2,
-                AllocatedOn = new(2026, 12, 7),
-                Status = "PENDING_CONFIRMATION",
-                RecordedBy = "hq",
-                Lines =
+            lockedAllocationId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
+                Code: "CP-LOCK-01",
+                FromCustodianId: 1,
+                ToCustodianId: 2,
+                AllocatedOn: new DateOnly(2026, 12, 7),
+                RecordedBy: "hq",
+                Lines:
                 [
-                    new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 1,
-                            PackagingUnitId = bookUnitId,
-                            SerialFrom = "S-0011",
-                            SerialTo = "S-0020"
-                        }
-                ]
-            });
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 1,
+                        PackagingUnitId: bookUnitId,
+                        SerialFrom: "S-0011",
+                        SerialTo: "S-0020")
+                ]));
         }
 
         // Failed allocation overlapping IN_TRANSIT serials must clean ChangeTracker so a subsequent valid call on the same DbContext succeeds cleanly
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
+        await using (var custodyDb = _database.CreateCustodyContext())
         {
-            var repo = uow.Custody;
-            var failedAllocation = new Allocation
-            {
-                Code = "CP-LOCK-FAIL",
-                FromCustodianId = 1,
-                ToCustodianId = 3,
-                AllocatedOn = new(2026, 12, 7),
-                Status = "PENDING_CONFIRMATION",
-                RecordedBy = "hq",
-                Lines =
+            var failedAllocation = new CreateAllocationRequest(
+                Code: "CP-LOCK-FAIL",
+                FromCustodianId: 1,
+                ToCustodianId: 3,
+                AllocatedOn: new DateOnly(2026, 12, 7),
+                RecordedBy: "hq",
+                Lines:
                 [
-                    new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 1,
-                            PackagingUnitId = bookUnitId,
-                            SerialFrom = "S-0015",
-                            SerialTo = "S-0024"
-                        }
-                ]
-            };
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 1,
+                        PackagingUnitId: bookUnitId,
+                        SerialFrom: "S-0015",
+                        SerialTo: "S-0024")
+                ]);
 
-            await Assert.ThrowsAsync<CustodyConflictException>(() => repo.CreateAllocationAsync(failedAllocation));
-            Assert.Equal(0, failedAllocation.Id);
-            Assert.Equal(0, uow.TrackedCustodyEntries);
+            await Assert.ThrowsAsync<CustodyConflictException>(() =>
+                CreateAllocationHandler.Handle(failedAllocation, custodyDb, scope.Bus, default));
+            Assert.Empty(custodyDb.ChangeTracker.Entries());
 
-            recoveredAllocationId = await repo.CreateAllocationAsync(new Allocation
-            {
-                Code = "CP-RECOVERED",
-                FromCustodianId = 1,
-                ToCustodianId = 3,
-                AllocatedOn = new(2026, 12, 7),
-                Status = "PENDING_CONFIRMATION",
-                RecordedBy = "hq",
-                Lines =
+            recoveredAllocationId = await CreateAllocationHandler.Handle(new CreateAllocationRequest(
+                Code: "CP-RECOVERED",
+                FromCustodianId: 1,
+                ToCustodianId: 3,
+                AllocatedOn: new DateOnly(2026, 12, 7),
+                RecordedBy: "hq",
+                Lines:
                 [
-                    new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 1,
-                            PackagingUnitId = bookUnitId,
-                            SerialFrom = "S-0001",
-                            SerialTo = "S-0010"
-                        }
-                ]
-            });
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 1,
+                        PackagingUnitId: bookUnitId,
+                        SerialFrom: "S-0001",
+                        SerialTo: "S-0010")
+                ]), custodyDb, scope.Bus, default);
         }
 
-        // Wrong custodian confirmation rejected in its own DbContext
-        await using (var uow = _database.CreateUnitOfWork())
+        // Wrong custodian confirmation rejected in its own scope
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
             await Assert.ThrowsAsync<CustodyConflictException>(() =>
-                repo.ConfirmAllocationReceiptAsync(lockedAllocationId, 3, "intruder"));
+                scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(lockedAllocationId, 3, "intruder")));
         }
 
-        // Correct custodian confirms in its own DbContext
-        await using (var uow = _database.CreateUnitOfWork())
+        // Correct custodian confirms in its own scope
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            Assert.True(await repo.ConfirmAllocationReceiptAsync(lockedAllocationId, 2, "custodian-2"));
-            Assert.True(await repo.ConfirmAllocationReceiptAsync(recoveredAllocationId, 3, "custodian-3"));
+            Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(lockedAllocationId, 2, "custodian-2")));
+            Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(recoveredAllocationId, 3, "custodian-3")));
         }
 
-        // Second confirmation rejected in its own DbContext
-        await using (var uow = _database.CreateUnitOfWork())
+        // Second confirmation rejected in its own scope
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
             await Assert.ThrowsAsync<CustodyConflictException>(() =>
-                repo.ConfirmAllocationReceiptAsync(lockedAllocationId, 2, "custodian-2"));
+                scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(lockedAllocationId, 2, "custodian-2")));
         }
 
         // Retiring template blocks allocating remaining stock S-0021..S-0030
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var catalogRepo = uow.Catalog;
-            Assert.True(await catalogRepo.RetireCertificateTemplateAsync(templateId, default));
+            Assert.True(await scope.InvokeAsync<bool>(new RetireCertificateTemplate(templateId)));
 
-            var custodyRepo = uow.Custody;
-            await Assert.ThrowsAsync<CustodyConflictException>(() => custodyRepo.CreateAllocationAsync(new Allocation
-            {
-                Code = "CP-RETIRED",
-                FromCustodianId = 1,
-                ToCustodianId = 2,
-                AllocatedOn = new(2026, 12, 8),
-                Status = "PENDING_CONFIRMATION",
-                RecordedBy = "hq",
-                Lines =
+            await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new CreateAllocationRequest(
+                Code: "CP-RETIRED",
+                FromCustodianId: 1,
+                ToCustodianId: 2,
+                AllocatedOn: new DateOnly(2026, 12, 8),
+                RecordedBy: "hq",
+                Lines:
                 [
-                    new AllocationLine
-                        {
-                            TemplateId = templateId,
-                            Quantity = 1,
-                            PackagingUnitId = bookUnitId,
-                            SerialFrom = "S-0021",
-                            SerialTo = "S-0030"
-                        }
-                ]
-            }));
+                    new AllocationLineInput(
+                        TemplateId: templateId,
+                        Quantity: 1,
+                        PackagingUnitId: bookUnitId,
+                        SerialFrom: "S-0021",
+                        SerialTo: "S-0030")
+                ])));
         }
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            var repo = uow.Custody;
-            var allocations = await repo.ListAllocationsAsync();
+            var allocations = await scope.InvokeAsync<Allocation[]>(new ListAllocations());
             Assert.Equal(["CP-LOCK-01", "CP-RECOVERED"], allocations.Select(a => a.Code).ToArray());
 
-            var senderRemaining = Assert.Single((await repo.GetCustodianStockAsync(1)).SerialHoldings);
+            var senderRemaining = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(1))).SerialHoldings);
             Assert.Equal(("S-0021", "S-0030", "AVAILABLE"),
                 (senderRemaining.SerialFrom, senderRemaining.SerialTo, senderRemaining.Status));
 
-            var custodian2 = Assert.Single((await repo.GetCustodianStockAsync(2)).SerialHoldings);
+            var custodian2 = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(2))).SerialHoldings);
             Assert.Equal(("S-0011", "S-0020", "AVAILABLE"),
                 (custodian2.SerialFrom, custodian2.SerialTo, custodian2.Status));
 
-            var custodian3 = Assert.Single((await repo.GetCustodianStockAsync(3)).SerialHoldings);
+            var custodian3 = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(3))).SerialHoldings);
             Assert.Equal(("S-0001", "S-0010", "AVAILABLE"),
                 (custodian3.SerialFrom, custodian3.SerialTo, custodian3.Status));
         }
