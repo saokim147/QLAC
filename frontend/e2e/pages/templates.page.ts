@@ -19,59 +19,70 @@ export interface CreateTemplateInput {
 }
 
 export class TemplatesPage extends BasePage {
+  // --- Locators ---
+  readonly createButton = this.page.getByRole('button', { name: 'Thêm mới' });
+  readonly createSheetHeading = this.page.getByRole('heading', { name: 'Thêm mới mẫu ấn chỉ' });
+  readonly retireButton = this.page.getByRole('button', { name: 'Ngưng sử dụng' });
+  readonly retireConfirmHeading = this.page.getByRole('heading', {
+    name: 'Ngưng sử dụng mẫu ấn chỉ?',
+  });
+  readonly retireConfirmButton = this.page.getByRole('button', { name: 'Xác nhận ngưng sử dụng' });
+  // Server-side paging
+  readonly rows = this.page.locator('tbody tr');
+  readonly footer = this.page.getByText(/^Hiển thị /);
+  readonly pageSizeSelect = this.page.getByLabel('Số dòng mỗi trang');
+  readonly pager = this.page.getByRole('navigation', { name: 'Chọn trang' });
+
+  // --- Parameterized locators ---
+  rowByCode(code: string): Locator {
+    return this.rows.filter({ hasText: code }).first();
+  }
+
+  pagerButton(name: string | RegExp): Locator {
+    return this.pager.getByRole('button', { name });
+  }
+
+  // --- Actions ---
   async openCreate(): Promise<void> {
-    await this.page.getByRole('button', { name: 'Thêm mới' }).click();
-    await expect(this.page.getByRole('heading', { name: 'Thêm mới mẫu ấn chỉ' })).toBeVisible();
+    await this.createButton.click();
+    await expect(this.createSheetHeading).toBeVisible();
   }
 
   async fillForm(input: CreateTemplateInput): Promise<void> {
-    const dlg = this.dialog();
-    await dlg.getByLabel('Mã mẫu ấn chỉ *', { exact: true }).fill(input.code);
+    await this.input('Mã mẫu ấn chỉ *').fill(input.code);
     if (input.version != null) {
-      await dlg.getByLabel('Phiên bản *', { exact: true }).fill(String(input.version));
+      await this.input('Phiên bản *').fill(String(input.version));
     }
-    await dlg.getByLabel('Tên mẫu ấn chỉ *', { exact: true }).fill(input.name);
-    await dlg.getByLabel('Quyết định ban hành *', { exact: true }).fill(input.promulgationDecision);
+    await this.input('Tên mẫu ấn chỉ *').fill(input.name);
+    await this.input('Quyết định ban hành *').fill(input.promulgationDecision);
     if (input.lineOfBusiness !== undefined) {
-      await dlg.getByLabel('Nghiệp vụ bảo hiểm', { exact: true }).fill(input.lineOfBusiness);
+      await this.input('Nghiệp vụ bảo hiểm').fill(input.lineOfBusiness);
     }
     if (input.insuredObject !== undefined) {
-      await dlg.getByLabel('Đối tượng bảo hiểm', { exact: true }).fill(input.insuredObject);
+      await this.input('Đối tượng bảo hiểm').fill(input.insuredObject);
     }
     if (input.distributionUnitLabel) {
-      await this.selectOption(
-        dlg.getByLabel('Đơn vị phân phối', { exact: true }),
-        input.distributionUnitLabel,
-      );
+      await this.selectOption(this.input('Đơn vị phân phối'), input.distributionUnitLabel);
     }
     if (input.managementUnitLabel) {
-      await this.selectOption(
-        dlg.getByLabel('Đơn vị quản lý', { exact: true }),
-        input.managementUnitLabel,
-      );
+      await this.selectOption(this.input('Đơn vị quản lý'), input.managementUnitLabel);
     }
     if (input.ownershipScope) {
-      await this.selectOption(
-        dlg.getByLabel('Phạm vi sở hữu', { exact: true }),
-        input.ownershipScope,
-      );
+      await this.selectOption(this.input('Phạm vi sở hữu'), input.ownershipScope);
       if (input.ownershipScope === 'BRANCH_LOCKED' && input.ownerUnitLabel) {
-        await this.selectOption(
-          dlg.getByLabel('Đơn vị sở hữu', { exact: true }),
-          input.ownerUnitLabel,
-        );
+        await this.selectOption(this.input('Đơn vị sở hữu'), input.ownerUnitLabel);
       }
     }
 
-    await this.selectOption(dlg.getByTestId('tpl-tracking-mode'), input.trackingMode);
+    await this.selectOption(this.dialog.getByTestId('tpl-tracking-mode'), input.trackingMode);
     if (input.trackingMode === 'SERIALIZED' && input.serialSchemaLabel) {
-      await this.selectOption(dlg.getByTestId('tpl-serial-schema'), input.serialSchemaLabel);
+      await this.selectOption(this.dialog.getByTestId('tpl-serial-schema'), input.serialSchemaLabel);
     }
     if (input.plyCount != null) {
-      await dlg.getByLabel('Số liên *', { exact: true }).fill(String(input.plyCount));
+      await this.input('Số liên *').fill(String(input.plyCount));
     }
     if (input.contentMode) {
-      await this.selectOption(dlg.getByLabel('Kiểu nội dung', { exact: true }), input.contentMode);
+      await this.selectOption(this.input('Kiểu nội dung'), input.contentMode);
     }
   }
 
@@ -84,7 +95,7 @@ export class TemplatesPage extends BasePage {
     const response = await this.create();
     expect(response.status()).toBe(201);
     const templateId = idFromEnvelope(await response.json());
-    await expect(this.page.getByRole('heading', { name: 'Thêm mới mẫu ấn chỉ' })).toBeHidden();
+    await expect(this.createSheetHeading).toBeHidden();
     await expect(this.rowByCode(input.code)).toBeVisible();
     return templateId;
   }
@@ -97,19 +108,10 @@ export class TemplatesPage extends BasePage {
   /** Opens the Edit sheet on `code` (double-click) and returns the PUT response of saving it. */
   async edit(code: string, patch: Record<string, string>): Promise<Response> {
     await this.doubleClickRow(code);
-    const dlg = this.dialog();
     for (const [label, value] of Object.entries(patch)) {
-      await dlg.getByLabel(label, { exact: true }).fill(value);
+      await this.input(label).fill(value);
     }
     return this.clickForResponse('Lưu thay đổi', 'PUT', `${API_BASE}/catalog/certificate-templates/`);
-  }
-
-  field(label: string): Locator {
-    return this.input(label);
-  }
-
-  rowByCode(code: string): Locator {
-    return this.page.locator('tbody tr').filter({ hasText: code }).first();
   }
 
   async doubleClickRow(code: string): Promise<void> {
@@ -118,51 +120,38 @@ export class TemplatesPage extends BasePage {
 
   async retireTemplate(code: string): Promise<void> {
     await this.rowByCode(code).click();
-    await this.page.getByRole('button', { name: 'Ngưng sử dụng' }).click();
-    await expect(this.page.getByRole('heading', { name: 'Ngưng sử dụng mẫu ấn chỉ?' })).toBeVisible();
-    const [response] = await Promise.all([
-      this.page.waitForResponse(
-        (res) =>
-          res.url().includes(`${API_BASE}/catalog/certificate-templates/`) &&
-          res.request().method() === 'DELETE',
-      ),
-      this.page.getByRole('button', { name: 'Xác nhận ngưng sử dụng' }).click(),
-    ]);
+    await this.retireButton.click();
+    await expect(this.retireConfirmHeading).toBeVisible();
+    const response = await this.waitForApi(
+      'DELETE',
+      `${API_BASE}/catalog/certificate-templates/`,
+      () => this.retireConfirmButton.click(),
+    );
     expect(response.status()).toBe(204);
-  }
-
-  // --- Server-side paging ---
-  rows(): Locator {
-    return this.page.locator('tbody tr');
-  }
-
-  footer(): Locator {
-    return this.page.getByText(/^Hiển thị /);
   }
 
   /** Asserts the footer "Hiển thị <from>–<to> / <total> mẫu ấn chỉ". */
   async expectRows(from: number, to: number, total: number): Promise<void> {
-    await expect(this.footer()).toHaveText(`Hiển thị ${from}–${to} / ${total} mẫu ấn chỉ`);
+    await expect(this.footer).toHaveText(`Hiển thị ${from}–${to} / ${total} mẫu ấn chỉ`);
   }
 
   async currentRange(): Promise<{ from: number; to: number; total: number }> {
-    const text = await this.footer().innerText();
+    const text = await this.footer.innerText();
     const match = /^Hiển thị (\d+)–(\d+) \/ (\d+)/.exec(text);
     if (!match) throw new Error(`Unexpected footer: ${text}`);
-    return { from: Number(match[1]), to: Number(match[2]), total: Number(match[3]) };
+    const from = Number(match[1]);
+    const to = Number(match[2]);
+    const total = Number(match[3]);
+    return { from, to, total };
   }
 
   async setPageSize(size: number): Promise<void> {
-    await this.selectOption(this.page.getByLabel('Số dòng mỗi trang'), `${size} dòng / trang`);
-  }
-
-  pagerButton(name: string | RegExp): Locator {
-    return this.page.getByRole('navigation', { name: 'Chọn trang' }).getByRole('button', { name });
+    await this.selectOption(this.pageSizeSelect, `${size} dòng / trang`);
   }
 
   /** Ids of the rows on the current page, in display order. */
   async rowIds(): Promise<number[]> {
-    return (await this.rows().allInnerTexts()).map((text) => {
+    return (await this.rows.allInnerTexts()).map((text) => {
       const match = /^#(\d+)/.exec(text);
       if (!match) throw new Error(`Row without an id cell: ${text}`);
       return Number(match[1]);

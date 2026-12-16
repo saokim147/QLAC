@@ -61,7 +61,7 @@ test.describe('Template list pagination', () => {
     await templatesPage.expectRows(11, total, total);
     await page.getByLabel('Tìm theo mã hoặc tên mẫu').fill(`-${runTag}`);
     await templatesPage.expectRows(1, 3, 3);
-    await expect(templatesPage.rows()).toHaveCount(3);
+    await expect(templatesPage.rows).toHaveCount(3);
     for (const code of codes) {
       await expect(templatesPage.rowByCode(code)).toBeVisible();
     }

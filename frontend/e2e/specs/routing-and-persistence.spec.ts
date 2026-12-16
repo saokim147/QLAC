@@ -20,8 +20,8 @@ test.describe('Hash routing and workspace persistence across hard reloads', () =
     await expect(
       page.getByRole('heading', { name: 'Cấp phát & Xác nhận giao nhận' }),
     ).toBeVisible();
-    await expect(shell.activeCustodianTrigger()).toContainText('BM Bình Dương (#3)');
-    await expect(shell.activeUserInput()).toHaveValue('qa.binhduong');
+    await expect(shell.activeCustodianSelect).toContainText('BM Bình Dương (#3)');
+    await expect(shell.activeUserInput).toHaveValue('qa.binhduong');
 
     // Leadership mode is a write guard: it must survive a reload too
     await shell.setRoleMode('leadership');
@@ -30,8 +30,8 @@ test.describe('Hash routing and workspace persistence across hard reloads', () =
     await expect(page).toHaveURL(/#\/templates$/);
     await expect(page.getByRole('heading', { name: 'Danh mục Mẫu ấn chỉ' })).toBeVisible();
     await expect(shell.roleModeToggle('leadership')).toHaveAttribute('aria-pressed', 'true');
-    await expect(shell.activeCustodianTrigger()).toContainText('BM Bình Dương (#3)');
-    await expect(shell.activeUserInput()).toHaveValue('qa.binhduong');
+    await expect(shell.activeCustodianSelect).toContainText('BM Bình Dương (#3)');
+    await expect(shell.activeUserInput).toHaveValue('qa.binhduong');
 
     // Cold load of a deep link served by QLAC.Server's UseFileServer()
     await shell.gotoRoute('print-batches');
