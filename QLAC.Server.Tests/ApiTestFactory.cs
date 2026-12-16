@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using QLAC.Server.BuildingBlocks.Storage;
 
 namespace QLAC.Server.Tests;
 
@@ -9,7 +10,7 @@ namespace QLAC.Server.Tests;
 /// </summary>
 internal static class ApiTestFactory
 {
-    public static WebApplicationFactory<Program> Create(string connectionString) =>
+    public static WebApplicationFactory<Program> Create(string connectionString, StorageOptions? storage = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
@@ -18,10 +19,22 @@ internal static class ApiTestFactory
             builder.UseContentRoot(AppContext.BaseDirectory);
             builder.ConfigureAppConfiguration((_, config) =>
             {
-                config.AddInMemoryCollection(new Dictionary<string, string?>
+                var settings = new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:Catalog"] = connectionString
-                });
+                };
+
+                if (storage is not null)
+                {
+                    settings["Storage:ServiceUrl"] = storage.ServiceUrl;
+                    settings["Storage:AccessKey"] = storage.AccessKey;
+                    settings["Storage:SecretKey"] = storage.SecretKey;
+                    settings["Storage:BucketName"] = storage.BucketName;
+                    settings["Storage:Region"] = storage.Region;
+                    settings["Storage:ForcePathStyle"] = storage.ForcePathStyle.ToString();
+                }
+
+                config.AddInMemoryCollection(settings);
             });
         });
 }

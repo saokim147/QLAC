@@ -27,6 +27,7 @@ export type OwnershipScope = 'HQ_SHARED' | 'BRANCH_LOCKED';
 export type TrackingMode = 'SERIALIZED' | 'QUANTITY';
 export type ContentMode = 'WITH_CONTENT' | 'BLANK';
 export type TemplateStatus = 'ACTIVE' | 'RETIRED';
+export type TemplateImageKind = 'FRONT' | 'BACK' | 'PLY' | 'SPECIMEN';
 export type AllocationStatus = 'PENDING_CONFIRMATION' | 'CONFIRMED';
 export type HoldingStatus = 'AVAILABLE' | 'IN_TRANSIT';
 
@@ -36,6 +37,20 @@ export interface CertificateTemplateDetail {
   serialSchemaId: number | null;
   plyCount: number;
   contentMode: ContentMode;
+}
+
+export interface PublicationTemplateImage {
+  id: number;
+  templateId: number;
+  kind: TemplateImageKind;
+  plyNumber: number | null;
+  caption: string | null;
+  fileName: string;
+  contentType: string;
+  byteSize: number;
+  sha256Hash: string;
+  sortOrder: number;
+  uploadedAt: string;
 }
 
 export interface PublicationTemplate {
@@ -57,6 +72,7 @@ export interface PublicationTemplate {
   distributionUnitId: number;
   managementUnitId: number;
   certificateDetail: CertificateTemplateDetail | null;
+  images?: PublicationTemplateImage[];
 }
 
 export type TemplateSortKey = 'id' | 'code' | 'name' | 'status';

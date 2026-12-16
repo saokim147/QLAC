@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 using Npgsql;
 using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.BuildingBlocks.Pagination;
@@ -26,6 +27,11 @@ public class CatalogEndpoints : IEndpoint
         templates.MapGet("/{id:long}", GetCertificateTemplate);
         templates.MapPut("/{id:long}", UpdateCertificateTemplate);
         templates.MapDelete("/{id:long}", RetireCertificateTemplate);
+        templates.MapPost("/{id:long}/images", UploadCertificateTemplateImage)
+            .DisableAntiforgery()
+            .Produces<ApiResponse<PublicationTemplateImage>>(StatusCodes.Status201Created);
+        templates.MapGet("/{id:long}/images/{imageId:long}/content", GetCertificateTemplateImageContent);
+        templates.MapDelete("/{id:long}/images/{imageId:long}", DeleteCertificateTemplateImage);
 
         var batches = catalog.MapGroup("/print-batches");
         batches.MapPost("", RecordPrintBatch)
@@ -88,6 +94,135 @@ public class CatalogEndpoints : IEndpoint
     {
         var retired = await bus.InvokeAsync<bool>(new Commands.RetireCertificateTemplate(id), ct);
         return ApiResponses.Changed(retired, "Certificate template");
+    }
+
+    private static async Task<IResult> UploadCertificateTemplateImage(
+        long id,
+        HttpRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        if (!request.HasFormContentType)
+        {
+            return ApiResponses.Error(StatusCodes.Status400BadRequest, "Multipart form-data request is required.");
+        }
+
+        var form = await request.ReadFormAsync(ct);
+        var file = form.Files.GetFile("file");
+        if (file is null || file.Length == 0)
+        {
+            return ApiResponses.Error(
+                StatusCodes.Status400BadRequest,
+                "Validation failed.",
+                [new ApiError("File", "NotEmptyValidator", "An image file is required.")]);
+        }
+
+        if (file.Length > TemplateImageFormat.MaxImageBytes)
+        {
+            return ApiResponses.Error(
+                StatusCodes.Status400BadRequest,
+                "Validation failed.",
+                [new ApiError("Content", "MaxFileSize", "Image size must not exceed 5 MB.")]);
+        }
+
+        var kind = form["kind"].ToString().Trim().ToUpperInvariant();
+        var caption = form.TryGetValue("caption", out var captionValue) ? captionValue.ToString() : null;
+
+        int? plyNumber = null;
+        if (form.TryGetValue("plyNumber", out var plyRaw) && !string.IsNullOrWhiteSpace(plyRaw))
+        {
+            if (!int.TryParse(plyRaw, out var parsedPly))
+            {
+                return ApiResponses.Error(
+                    StatusCodes.Status400BadRequest,
+                    "Validation failed.",
+                    [new ApiError("PlyNumber", "InvalidInteger", "Ply number must be an integer.")]);
+            }
+
+            plyNumber = parsedPly;
+        }
+
+        int? sortOrder = null;
+        if (form.TryGetValue("sortOrder", out var sortRaw) && !string.IsNullOrWhiteSpace(sortRaw))
+        {
+            if (!int.TryParse(sortRaw, out var parsedSort))
+            {
+                return ApiResponses.Error(
+                    StatusCodes.Status400BadRequest,
+                    "Validation failed.",
+                    [new ApiError("SortOrder", "InvalidInteger", "Sort order must be an integer.")]);
+            }
+
+            sortOrder = parsedSort;
+        }
+
+        byte[] bytes;
+        await using (var input = file.OpenReadStream())
+        using (var buffer = new MemoryStream((int)file.Length))
+        {
+            await input.CopyToAsync(buffer, ct);
+            bytes = buffer.ToArray();
+        }
+
+        var created = await bus.InvokeAsync<PublicationTemplateImage?>(
+            new Commands.UploadCertificateTemplateImage(
+                TemplateId: id,
+                Kind: kind,
+                FileName: file.FileName,
+                Content: bytes,
+                PlyNumber: plyNumber,
+                Caption: caption,
+                SortOrder: sortOrder),
+            ct);
+
+        return created is null
+            ? ApiResponses.NotFound("Certificate template")
+            : ApiResponses.Created(
+                $"/api/catalog/certificate-templates/{id}/images/{created.Id}/content",
+                created,
+                "Certificate template image uploaded.");
+    }
+
+    private static async Task<IResult> GetCertificateTemplateImageContent(
+        long id,
+        long imageId,
+        HttpContext httpContext,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var content = await bus.InvokeAsync<TemplateImageContent?>(
+            new Queries.GetCertificateTemplateImageContent(id, imageId),
+            ct);
+
+        if (content is null)
+        {
+            return ApiResponses.NotFound("Certificate template image");
+        }
+
+        var etagValue = $"\"{content.Sha256Hash}\"";
+        if (httpContext.Request.Headers.IfNoneMatch.Contains(etagValue))
+        {
+            await content.Stored.DisposeAsync();
+            httpContext.Response.Headers.ETag = etagValue;
+            return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+        }
+
+        httpContext.Response.RegisterForDisposeAsync(content.Stored);
+        httpContext.Response.Headers.CacheControl = "private, max-age=86400, immutable";
+        return TypedResults.Stream(
+            content.Stored.Content,
+            contentType: content.Stored.ContentType,
+            entityTag: new EntityTagHeaderValue(etagValue));
+    }
+
+    private static async Task<IResult> DeleteCertificateTemplateImage(
+        long id,
+        long imageId,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var deleted = await bus.InvokeAsync<bool>(new Commands.DeleteCertificateTemplateImage(id, imageId), ct);
+        return ApiResponses.Changed(deleted, "Certificate template image");
     }
 
     private static async Task<IResult> RecordPrintBatch(

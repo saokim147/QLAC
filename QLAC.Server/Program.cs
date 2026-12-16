@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using QLAC.Server;
 using QLAC.Server.BuildingBlocks.Endpoint;
+using QLAC.Server.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Data;
 using Wolverine;
@@ -24,6 +25,7 @@ builder.Services.AddDbContext<CatalogDbContext>((sp, options) =>
     options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Catalog")));
 builder.Services.AddDbContext<CustodyDbContext>((sp, options) =>
     options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Catalog")));
+builder.Services.AddObjectStorage(builder.Configuration);
 builder.Services.AddEndpoints(typeof(Program).Assembly);
 
 var app = builder.Build();

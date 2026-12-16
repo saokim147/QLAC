@@ -276,6 +276,81 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Catalog.Data.PublicationTemplateImage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ByteSize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("byte_size");
+
+                    b.Property<string>("Caption")
+                        .HasColumnType("text")
+                        .HasColumnName("caption");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<int?>("PlyNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("ply_number");
+
+                    b.Property<string>("Sha256Hash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sha256_hash");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("storage_key");
+
+                    b.Property<long>("TemplateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("template_id");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("TemplateId", "SortOrder", "Id");
+
+                    b.ToTable("publication_template_image", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_template_image_kind", "kind IN ('FRONT','BACK','PLY','SPECIMEN')");
+
+                            t.HasCheckConstraint("ck_template_image_ply", "(kind = 'PLY' AND ply_number IS NOT NULL AND ply_number > 0) OR (kind <> 'PLY' AND ply_number IS NULL)");
+
+                            t.HasCheckConstraint("ck_template_image_size", "byte_size > 0");
+                        });
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Catalog.Data.SerialSchema", b =>
                 {
                     b.Property<long>("Id")
@@ -376,9 +451,20 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Catalog.Data.PublicationTemplateImage", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Catalog.Data.PublicationTemplate", null)
+                        .WithMany("Images")
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Catalog.Data.PublicationTemplate", b =>
                 {
                     b.Navigation("CertificateDetail");
+
+                    b.Navigation("Images");
                 });
 #pragma warning restore 612, 618
         }

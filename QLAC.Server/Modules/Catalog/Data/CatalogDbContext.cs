@@ -7,6 +7,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
 {
     public DbSet<PublicationTemplate> PublicationTemplates => Set<PublicationTemplate>();
     public DbSet<CertificateTemplateDetail> CertificateTemplateDetails => Set<CertificateTemplateDetail>();
+    public DbSet<PublicationTemplateImage> PublicationTemplateImages => Set<PublicationTemplateImage>();
     public DbSet<SerialSchema> SerialSchemas => Set<SerialSchema>();
     public DbSet<PackagingUnit> PackagingUnits => Set<PackagingUnit>();
     public DbSet<PrintBatch> PrintBatches => Set<PrintBatch>();
@@ -40,6 +41,22 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         detail.HasOne<PublicationTemplate>().WithOne(t => t.CertificateDetail).HasForeignKey<CertificateTemplateDetail>(d => d.TemplateId);
         detail.HasOne<SerialSchema>().WithMany().HasForeignKey(d => d.SerialSchemaId).OnDelete(DeleteBehavior.Restrict);
         model.Entity<SerialSchema>().ToTable("serial_schema", t => t.HasCheckConstraint("ck_serial_kind", "kind IN ('EAN13','PLAIN','PREFIXED')"));
+
+        var templateImage = model.Entity<PublicationTemplateImage>();
+        templateImage.ToTable("publication_template_image", t =>
+        {
+            t.HasCheckConstraint("ck_template_image_kind", "kind IN ('FRONT','BACK','PLY','SPECIMEN')");
+            t.HasCheckConstraint("ck_template_image_ply",
+                "(kind = 'PLY' AND ply_number IS NOT NULL AND ply_number > 0) OR (kind <> 'PLY' AND ply_number IS NULL)");
+            t.HasCheckConstraint("ck_template_image_size", "byte_size > 0");
+        });
+        templateImage.Property(i => i.Id).ValueGeneratedOnAdd();
+        templateImage.HasIndex(i => i.StorageKey).IsUnique();
+        templateImage.HasIndex(i => new { i.TemplateId, i.SortOrder, i.Id });
+        templateImage.HasOne<PublicationTemplate>()
+            .WithMany(t => t.Images)
+            .HasForeignKey(i => i.TemplateId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         var printer = model.Entity<Printer>();
         printer.ToTable("printer");

@@ -15,5 +15,6 @@ public static class GetCertificateTemplateHandler
             .AsNoTracking()
             .Where(x => x.ItemKind == "CERTIFICATE")
             .Include(x => x.CertificateDetail)
+            .Include(x => x.Images.OrderBy(i => i.SortOrder).ThenBy(i => i.Id))
             .SingleOrDefaultAsync(x => x.Id == query.Id, ct);
 }

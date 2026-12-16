@@ -234,4 +234,56 @@ describe('api client contract gotchas', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/catalog/certificate-templates/all');
     expect(templates).toHaveLength(2);
   });
+
+  it('sends multipart FormData without overriding Content-Type on template image upload', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: async () => ({
+        statusCode: 201,
+        message: 'Created',
+        data: {
+          id: 99,
+          templateId: 12,
+          kind: 'PLY',
+          plyNumber: 2,
+          caption: 'Liên 2 khách hàng',
+          fileName: 'ply2.png',
+          contentType: 'image/png',
+          byteSize: 67,
+          sha256Hash: 'abc123',
+          sortOrder: 102,
+          uploadedAt: '2026-12-16T07:00:00Z',
+        },
+        errors: null,
+        success: true,
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'ply2.png', {
+      type: 'image/png',
+    });
+    const uploaded = await api.uploadCertificateTemplateImage(12, {
+      file,
+      kind: 'PLY',
+      plyNumber: 2,
+      caption: '  Liên 2 khách hàng  ',
+    });
+
+    expect(uploaded.id).toBe(99);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/catalog/certificate-templates/12/images');
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const headers = new Headers(init.headers);
+    expect(headers.has('Content-Type')).toBe(false);
+    expect(init.body).toBeInstanceOf(FormData);
+    const formData = init.body as FormData;
+    expect(formData.get('kind')).toBe('PLY');
+    expect(formData.get('plyNumber')).toBe('2');
+    expect(formData.get('caption')).toBe('Liên 2 khách hàng');
+    expect(api.getTemplateImageContentUrl(12, 99)).toBe(
+      '/api/catalog/certificate-templates/12/images/99/content',
+    );
+  });
 });
