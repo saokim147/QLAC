@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
@@ -10,19 +9,17 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
-public class CustodyApiTests : IAsyncLifetime
+public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsyncLifetime
 {
     private PostgresTestDatabase _testDb = null!;
-    private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _http = null!;
     private CatalogApiClient _catalog = null!;
     private CustodyApiClient _custody = null!;
 
     public async Task InitializeAsync()
     {
-        _testDb = await PostgresTestDatabase.CreateAsync();
-        _factory = CreateFactory(_testDb.ConnectionString);
-        _http = _factory.CreateClient();
+        _testDb = await PostgresTestDatabase.CreateSeededAsync();
+        _http = host.UseDatabase(_testDb);
         _catalog = new CatalogApiClient(_http);
         _custody = new CustodyApiClient(_http);
     }
@@ -30,8 +27,10 @@ public class CustodyApiTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         _http?.Dispose();
-        if (_factory is not null) await _factory.DisposeAsync();
-        if (_testDb is not null) await _testDb.DisposeAsync();
+        if (_testDb is not null)
+        {
+            await _testDb.DisposeAsync();
+        }
     }
 
     [Fact]
@@ -253,12 +252,9 @@ public class CustodyApiTests : IAsyncLifetime
         Assert.Empty(savedAllocations);
     }
 
-    private static WebApplicationFactory<Program> CreateFactory(string connectionString) =>
-        ApiTestFactory.Create(connectionString);
-
     private async Task<(long UnitId, long PrinterId, long SchemaId)> SeedCatalogReferencesAsync()
     {
-        using var scope = _factory.Services.CreateScope();
+        using var scope = host.Services.CreateScope();
         var catalogDb = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
         var unit = new PackagingUnit { Name = "Book" };
         var printer = new Printer { Name = "API Printer", TaxCode = $"03{Guid.NewGuid():N}"[..12] };

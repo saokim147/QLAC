@@ -6,7 +6,7 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Pagination;
 
-public class PagedListDatabaseTests : IAsyncLifetime
+public class PagedListDatabaseTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, IAsyncLifetime
 {
     private ModuleTestDatabase _database = null!;
     private long _templateId;
@@ -15,7 +15,7 @@ public class PagedListDatabaseTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _database = await ModuleTestDatabase.CreateAsync();
+        _database = await host.CreateDatabaseAsync();
         var unit = new PackagingUnit { Name = "Sheet" };
         var printer = new Printer { Name = "Printer", TaxCode = "123" };
         await _database.SeedCatalogAsync(unit, printer);

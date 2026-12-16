@@ -6,7 +6,7 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Catalog;
 
-public class PrintBatchTests : IAsyncLifetime
+public class PrintBatchTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, IAsyncLifetime
 {
     private ModuleTestDatabase _database = null!;
     private long _unitId;
@@ -16,7 +16,7 @@ public class PrintBatchTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _database = await ModuleTestDatabase.CreateAsync();
+        _database = await host.CreateDatabaseAsync();
         var unit = new PackagingUnit { Name = "Sheet" };
         var printer = new Printer { Name = "Printer", TaxCode = "123" };
         var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "CERT-", SequenceLength = 4 };

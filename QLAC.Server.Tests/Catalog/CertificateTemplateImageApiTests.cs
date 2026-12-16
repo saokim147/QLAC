@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Tests.TypedClient;
@@ -7,7 +6,7 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Catalog;
 
-public class CertificateTemplateImageApiTests : IAsyncLifetime
+public class CertificateTemplateImageApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsyncLifetime
 {
     private static readonly byte[] ValidPng =
     [
@@ -40,26 +39,20 @@ public class CertificateTemplateImageApiTests : IAsyncLifetime
 
     private PostgresTestDatabase _testDb = null!;
     private MinioTestStorage _minio = null!;
-    private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _http = null!;
     private CatalogApiClient _catalog = null!;
 
     public async Task InitializeAsync()
     {
-        _testDb = await PostgresTestDatabase.CreateAsync();
+        _testDb = await PostgresTestDatabase.CreateSeededAsync();
         _minio = await MinioTestStorage.CreateAsync();
-        _factory = ApiTestFactory.Create(_testDb.ConnectionString, _minio.Options);
-        _http = _factory.CreateClient();
+        _http = host.UseDatabase(_testDb, _minio.Storage);
         _catalog = new CatalogApiClient(_http);
     }
 
     public async Task DisposeAsync()
     {
         _http?.Dispose();
-        if (_factory is not null)
-        {
-            await _factory.DisposeAsync();
-        }
 
         if (_minio is not null)
         {

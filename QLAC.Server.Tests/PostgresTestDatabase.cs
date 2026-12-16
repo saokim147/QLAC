@@ -1,11 +1,20 @@
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using QLAC.Server.Modules.Catalog.Data;
+using QLAC.Server.Modules.Custody.Data;
 using Testcontainers.PostgreSql;
 
 namespace QLAC.Server.Tests;
 
 internal sealed class PostgresTestDatabase : IAsyncDisposable
 {
+    private const string MigratedTemplateName = "qlac_template";
+    private const string SeededTemplateName = "qlac_template_seeded";
+
     private static readonly Lazy<Task<PostgreSqlContainer>> SharedContainer = new(StartContainerAsync);
+    private static readonly Lazy<Task<string>> MigratedTemplate = new(InitializeMigratedTemplateAsync);
+    private static readonly Lazy<Task<string>> SeededTemplate = new(InitializeSeededTemplateAsync);
+    private static readonly SemaphoreSlim CreateDatabaseLock = new(1, 1);
 
     private readonly string _adminConnectionString;
     private readonly string _databaseName;
@@ -21,38 +30,152 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
 
     public static async Task<PostgresTestDatabase> CreateAsync()
     {
-        var container = await SharedContainer.Value;
-        var adminConnectionString = container.GetConnectionString();
-        var databaseName = $"qlac_test_{Guid.NewGuid():N}";
+        var adminConnectionString = await MigratedTemplate.Value;
+        return await CloneTemplateAsync(adminConnectionString, MigratedTemplateName);
+    }
 
-        await using (var conn = new NpgsqlConnection(adminConnectionString))
-        {
-            await conn.OpenAsync();
-            await using var cmd = new NpgsqlCommand($"CREATE DATABASE \"{databaseName}\";", conn);
-            await cmd.ExecuteNonQueryAsync();
-        }
-
-        var builder = new NpgsqlConnectionStringBuilder(adminConnectionString)
-        {
-            Database = databaseName
-        };
-
-        return new PostgresTestDatabase(adminConnectionString, databaseName, builder.ConnectionString);
+    public static async Task<PostgresTestDatabase> CreateSeededAsync()
+    {
+        var adminConnectionString = await SeededTemplate.Value;
+        return await CloneTemplateAsync(adminConnectionString, SeededTemplateName);
     }
 
     public async ValueTask DisposeAsync()
     {
-        NpgsqlConnection.ClearAllPools();
+        await using (var dbConn = new NpgsqlConnection(ConnectionString))
+        {
+            NpgsqlConnection.ClearPool(dbConn);
+        }
+
         await using var conn = new NpgsqlConnection(_adminConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE);", conn);
         await cmd.ExecuteNonQueryAsync();
     }
 
+    private static async Task<PostgresTestDatabase> CloneTemplateAsync(string adminConnectionString, string templateName)
+    {
+        var databaseName = $"qlac_test_{Guid.NewGuid():N}";
+
+        await CreateDatabaseLock.WaitAsync();
+        try
+        {
+            await using var conn = new NpgsqlConnection(adminConnectionString);
+            await conn.OpenAsync();
+            await using var cmd = new NpgsqlCommand(
+                $"CREATE DATABASE \"{databaseName}\" TEMPLATE \"{templateName}\";",
+                conn);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        finally
+        {
+            CreateDatabaseLock.Release();
+        }
+
+        var builder = new NpgsqlConnectionStringBuilder(adminConnectionString)
+        {
+            Database = databaseName,
+            MaxPoolSize = 20,
+            ConnectionIdleLifetime = 5,
+            ConnectionPruningInterval = 2
+        };
+
+        return new PostgresTestDatabase(adminConnectionString, databaseName, builder.ConnectionString);
+    }
+
     private static async Task<PostgreSqlContainer> StartContainerAsync()
     {
-        var container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        var container = new PostgreSqlBuilder("postgres:17-alpine")
+            .WithCommand(
+                "-c", "fsync=off",
+                "-c", "synchronous_commit=off",
+                "-c", "full_page_writes=off",
+                "-c", "max_connections=300")
+            .Build();
         await container.StartAsync();
         return container;
+    }
+
+    private static async Task<string> InitializeMigratedTemplateAsync()
+    {
+        var container = await SharedContainer.Value;
+        var adminConnectionString = container.GetConnectionString();
+
+        await using (var conn = new NpgsqlConnection(adminConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var createCmd = new NpgsqlCommand($"CREATE DATABASE \"{MigratedTemplateName}\";", conn);
+            await createCmd.ExecuteNonQueryAsync();
+        }
+
+        var templateConnectionString = new NpgsqlConnectionStringBuilder(adminConnectionString)
+        {
+            Database = MigratedTemplateName,
+            Pooling = false
+        }.ConnectionString;
+
+        await using (var dataSource = NpgsqlDataSource.Create(templateConnectionString))
+        {
+            var catalogOptions = new DbContextOptionsBuilder<CatalogDbContext>().UseNpgsql(dataSource).Options;
+            await using (var catalog = new CatalogDbContext(catalogOptions))
+            {
+                await catalog.Database.MigrateAsync();
+            }
+
+            var custodyOptions = new DbContextOptionsBuilder<CustodyDbContext>().UseNpgsql(dataSource).Options;
+            await using (var custody = new CustodyDbContext(custodyOptions))
+            {
+                await custody.Database.MigrateAsync();
+            }
+        }
+
+        await FreezeTemplateDatabaseAsync(adminConnectionString, MigratedTemplateName);
+        return adminConnectionString;
+    }
+
+    private static async Task<string> InitializeSeededTemplateAsync()
+    {
+        var adminConnectionString = await MigratedTemplate.Value;
+
+        await CreateDatabaseLock.WaitAsync();
+        try
+        {
+            await using var conn = new NpgsqlConnection(adminConnectionString);
+            await conn.OpenAsync();
+            await using var createCmd = new NpgsqlCommand(
+                $"CREATE DATABASE \"{SeededTemplateName}\" TEMPLATE \"{MigratedTemplateName}\";",
+                conn);
+            await createCmd.ExecuteNonQueryAsync();
+        }
+        finally
+        {
+            CreateDatabaseLock.Release();
+        }
+
+        var seededConnectionString = new NpgsqlConnectionStringBuilder(adminConnectionString)
+        {
+            Database = SeededTemplateName,
+            Pooling = false
+        }.ConnectionString;
+
+        await using (var dataSource = NpgsqlDataSource.Create(seededConnectionString))
+        {
+            var catalogOptions = new DbContextOptionsBuilder<CatalogDbContext>().UseNpgsql(dataSource).Options;
+            await using var catalog = new CatalogDbContext(catalogOptions);
+            await CatalogSeeder.SeedAsync(catalog);
+        }
+
+        await FreezeTemplateDatabaseAsync(adminConnectionString, SeededTemplateName);
+        return adminConnectionString;
+    }
+
+    private static async Task FreezeTemplateDatabaseAsync(string adminConnectionString, string templateName)
+    {
+        await using var conn = new NpgsqlConnection(adminConnectionString);
+        await conn.OpenAsync();
+        await using var freezeCmd = new NpgsqlCommand(
+            $"ALTER DATABASE \"{templateName}\" WITH IS_TEMPLATE true ALLOW_CONNECTIONS false;",
+            conn);
+        await freezeCmd.ExecuteNonQueryAsync();
     }
 }

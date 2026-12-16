@@ -9,11 +9,11 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
-public class AllocationTests : IAsyncLifetime
+public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, IAsyncLifetime
 {
     private ModuleTestDatabase _database = null!;
 
-    public async Task InitializeAsync() => _database = await ModuleTestDatabase.CreateAsync();
+    public async Task InitializeAsync() => _database = await host.CreateDatabaseAsync();
 
     public async Task DisposeAsync()
     {

@@ -40,8 +40,10 @@ public static class CatalogSeeder
         if (await db.PublicationTemplates.AnyAsync(ct))
             return;
 
-        Randomizer.Seed = new Random(RandomSeed);
-        var faker = new Faker("vi");
+        var faker = new Faker("vi")
+        {
+            Random = new Randomizer(RandomSeed)
+        };
         var printerIds = await db.Printers.Select(p => p.Id).ToListAsync(ct);
         var schemas = await db.SerialSchemas.ToDictionaryAsync(s => s.Id, ct);
 

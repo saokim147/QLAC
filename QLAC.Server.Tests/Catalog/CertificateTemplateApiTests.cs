@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 using QLAC.Server.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
@@ -10,26 +9,26 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Catalog;
 
-public class CertificateTemplateApiTests : IAsyncLifetime
+public class CertificateTemplateApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsyncLifetime
 {
     private PostgresTestDatabase _testDb = null!;
-    private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _http = null!;
     private CatalogApiClient _catalog = null!;
 
     public async Task InitializeAsync()
     {
-        _testDb = await PostgresTestDatabase.CreateAsync();
-        _factory = ApiTestFactory.Create(_testDb.ConnectionString);
-        _http = _factory.CreateClient();
+        _testDb = await PostgresTestDatabase.CreateSeededAsync();
+        _http = host.UseDatabase(_testDb);
         _catalog = new CatalogApiClient(_http);
     }
 
     public async Task DisposeAsync()
     {
         _http?.Dispose();
-        if (_factory is not null) await _factory.DisposeAsync();
-        if (_testDb is not null) await _testDb.DisposeAsync();
+        if (_testDb is not null)
+        {
+            await _testDb.DisposeAsync();
+        }
     }
 
     [Fact]
