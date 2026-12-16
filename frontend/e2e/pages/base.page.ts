@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Locator, type Page, type Response } from '@playwright/test';
 
+export const API_BASE = '/api/v1';
+
 /** Reads the numeric `data` of an `ApiResponse<number>` envelope, rejecting any other shape. */
 export function idFromEnvelope(body: unknown): number {
   if (body && typeof body === 'object' && 'data' in body && typeof body.data === 'number') {
@@ -33,13 +35,16 @@ export class BasePage {
   }
 
   /**
-   * Runs `action` (usually a submit click) and returns the first `/api` response whose URL
+   * Runs `action` (usually a submit click) and returns the first `/api/v1` response whose URL
    * contains `urlPart` and whose request method matches.
    */
   async waitForApi(method: string, urlPart: string, action: () => Promise<void>): Promise<Response> {
     const [response] = await Promise.all([
       this.page.waitForResponse(
-        (res) => res.url().includes('/api/') && res.url().includes(urlPart) && res.request().method() === method,
+        (res) =>
+          res.url().includes(`${API_BASE}/`) &&
+          res.url().includes(urlPart) &&
+          res.request().method() === method,
       ),
       action(),
     ]);

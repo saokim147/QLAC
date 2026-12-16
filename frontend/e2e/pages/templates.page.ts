@@ -1,5 +1,5 @@
 import { expect, type Locator, type Response } from '@playwright/test';
-import { BasePage, idFromEnvelope } from './base.page';
+import { API_BASE, BasePage, idFromEnvelope } from './base.page';
 
 export interface CreateTemplateInput {
   code: string;
@@ -91,7 +91,7 @@ export class TemplatesPage extends BasePage {
 
   /** Submits the open Create sheet and returns the POST response. */
   create(): Promise<Response> {
-    return this.clickForResponse('Tạo mẫu ấn chỉ', 'POST', '/api/catalog/certificate-templates');
+    return this.clickForResponse('Tạo mẫu ấn chỉ', 'POST', `${API_BASE}/catalog/certificate-templates`);
   }
 
   /** Opens the Edit sheet on `code` (double-click) and returns the PUT response of saving it. */
@@ -101,7 +101,7 @@ export class TemplatesPage extends BasePage {
     for (const [label, value] of Object.entries(patch)) {
       await dlg.getByLabel(label, { exact: true }).fill(value);
     }
-    return this.clickForResponse('Lưu thay đổi', 'PUT', `/api/catalog/certificate-templates/`);
+    return this.clickForResponse('Lưu thay đổi', 'PUT', `${API_BASE}/catalog/certificate-templates/`);
   }
 
   field(label: string): Locator {
@@ -123,7 +123,7 @@ export class TemplatesPage extends BasePage {
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (res) =>
-          res.url().includes('/api/catalog/certificate-templates/') &&
+          res.url().includes(`${API_BASE}/catalog/certificate-templates/`) &&
           res.request().method() === 'DELETE',
       ),
       this.page.getByRole('button', { name: 'Xác nhận ngưng sử dụng' }).click(),

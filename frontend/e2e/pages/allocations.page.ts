@@ -1,5 +1,5 @@
 import { expect, type Locator, type Response } from '@playwright/test';
-import { BasePage } from './base.page';
+import { API_BASE, BasePage } from './base.page';
 
 export interface AllocationLineFill {
   templateCode?: string;
@@ -76,7 +76,7 @@ export class AllocationsPage extends BasePage {
 
   /** Submits the open Create sheet and returns the POST response. */
   submit(): Promise<Response> {
-    return this.clickForResponse('Lập phiếu cấp phát', 'POST', '/api/custody/allocations');
+    return this.clickForResponse('Lập phiếu cấp phát', 'POST', `${API_BASE}/custody/allocations`);
   }
 
   level2Rows(): Locator {
@@ -104,7 +104,7 @@ export class AllocationsPage extends BasePage {
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (res) =>
-          res.url().includes('/api/custody/allocations/') &&
+          res.url().includes(`${API_BASE}/custody/allocations/`) &&
           res.url().endsWith('/confirm') &&
           res.request().method() === 'POST',
       ),
