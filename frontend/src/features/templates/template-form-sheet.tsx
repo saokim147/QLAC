@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Eye, ImagePlus, Lock, Trash2 } from 'lucide-react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { DatePicker } from '@/components/shared/date-picker';
@@ -44,15 +46,14 @@ import {
   PACKAGING_UNITS,
   SERIAL_SCHEMAS,
 } from '@/reference-data';
+import { templateFormSchema, type TemplateFormValues } from '@/schema/templateFormSchema';
 import type {
-  ContentMode,
   CreateCertificateTemplateRequest,
-  OwnershipScope,
   PublicationTemplate,
   PublicationTemplateImage,
   TemplateImageKind,
-  TrackingMode,
 } from '@/types/catalog';
+import { applyServerFieldErrors } from '@/utils/form-errors';
 import { todayIsoDate } from '@/utils/date';
 import {
   ACCEPTED_TEMPLATE_IMAGE_MIME,
@@ -72,28 +73,7 @@ interface TemplateFormSheetProps {
   readOnly?: boolean;
 }
 
-interface FormState {
-  code: string;
-  version: string;
-  name: string;
-  promulgationDecision: string;
-  approvedAt: string;
-  approvedBy: string;
-  lineOfBusiness: string;
-  insuredObject: string;
-  insuranceProductRef: string;
-  distributionUnitId: string;
-  managementUnitId: string;
-  ownershipScope: OwnershipScope;
-  ownerUnitId: string;
-  trackingMode: TrackingMode;
-  serialSchemaId: string;
-  plyCount: string;
-  contentMode: ContentMode;
-  replacesTemplateId: string;
-}
-
-function buildInitialState(template: PublicationTemplate | null): FormState {
+function buildInitialValues(template: PublicationTemplate | null): TemplateFormValues {
   if (!template) {
     return {
       code: '',
@@ -165,10 +145,14 @@ export function TemplateFormSheet({
   const uploadImageMutation = useUploadCertificateTemplateImage();
   const deleteImageMutation = useDeleteCertificateTemplateImage();
 
-  const [form, setForm] = useState<FormState>(() => buildInitialState(editingTemplate));
+  const form = useForm<TemplateFormValues>({
+    resolver: zodResolver(templateFormSchema),
+    defaultValues: buildInitialValues(editingTemplate),
+  });
+  const errors = form.formState.errors;
+
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Image management state
   const [existingImages, setExistingImages] = useState<PublicationTemplateImage[]>(
@@ -205,9 +189,8 @@ export function TemplateFormSheet({
 
   useEffect(() => {
     if (open) {
-      setForm(buildInitialState(editingTemplate));
+      form.reset(buildInitialValues(editingTemplate));
       setSubmitError(null);
-      setFieldErrors({});
       setExistingImages(editingTemplate?.images ?? []);
       clearStagedImages();
       setImgKind('FRONT');
@@ -218,6 +201,7 @@ export function TemplateFormSheet({
       setImageError(null);
       setViewerImageId(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editingTemplate]);
 
   const isRetired = editingTemplate?.status === 'RETIRED';
@@ -273,40 +257,38 @@ export function TemplateFormSheet({
       .map((t) => ({ value: String(t.id), label: `#${t.id} ${t.code} v${t.version} — ${t.name}` })),
   ];
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const handleValidSubmit = async (values: TemplateFormValues) => {
     if (disabledAll) return;
 
     setSubmitting(true);
     setSubmitError(null);
-    setFieldErrors({});
 
     const payload: CreateCertificateTemplateRequest = {
-      code: form.code,
-      version: form.version.trim() === '' ? 0 : Number(form.version),
-      name: form.name,
-      promulgationDecision: form.promulgationDecision,
-      approvedAt: form.approvedAt,
-      approvedBy: form.approvedBy || null,
-      lineOfBusiness: form.lineOfBusiness || null,
-      insuredObject: form.insuredObject || null,
+      code: values.code,
+      version: Number(values.version),
+      name: values.name,
+      promulgationDecision: values.promulgationDecision,
+      approvedAt: values.approvedAt,
+      approvedBy: values.approvedBy || null,
+      lineOfBusiness: values.lineOfBusiness || null,
+      insuredObject: values.insuredObject || null,
       insuranceProductRef:
-        form.insuranceProductRef.trim() !== '' ? Number(form.insuranceProductRef) : null,
-      distributionUnitId: Number(form.distributionUnitId),
-      managementUnitId: Number(form.managementUnitId),
-      ownershipScope: form.ownershipScope,
+        values.insuranceProductRef.trim() !== '' ? Number(values.insuranceProductRef) : null,
+      distributionUnitId: Number(values.distributionUnitId),
+      managementUnitId: Number(values.managementUnitId),
+      ownershipScope: values.ownershipScope,
       ownerUnitId:
-        form.ownershipScope === 'BRANCH_LOCKED' && form.ownerUnitId !== ''
-          ? Number(form.ownerUnitId)
+        values.ownershipScope === 'BRANCH_LOCKED' && values.ownerUnitId !== ''
+          ? Number(values.ownerUnitId)
           : null,
-      trackingMode: form.trackingMode,
+      trackingMode: values.trackingMode,
       serialSchemaId:
-        form.trackingMode === 'SERIALIZED' && form.serialSchemaId !== ''
-          ? Number(form.serialSchemaId)
+        values.trackingMode === 'SERIALIZED' && values.serialSchemaId !== ''
+          ? Number(values.serialSchemaId)
           : null,
-      plyCount: form.plyCount.trim() === '' ? 0 : Number(form.plyCount),
-      contentMode: form.contentMode,
-      replacesTemplateId: form.replacesTemplateId !== '' ? Number(form.replacesTemplateId) : null,
+      plyCount: Number(values.plyCount),
+      contentMode: values.contentMode,
+      replacesTemplateId: values.replacesTemplateId !== '' ? Number(values.replacesTemplateId) : null,
     };
 
     try {
@@ -350,7 +332,7 @@ export function TemplateFormSheet({
     } catch (err) {
       setSubmitError(err);
       if (err instanceof ApiClientError) {
-        setFieldErrors(err.fieldErrors);
+        applyServerFieldErrors(form.setError, err.fieldErrors);
       }
     } finally {
       setSubmitting(false);
@@ -373,7 +355,7 @@ export function TemplateFormSheet({
     if (!imgFile || imagesLocked) return;
     setImageError(null);
 
-    const maxPly = Math.max(1, Number(form.plyCount) || 1);
+    const maxPly = Math.max(1, Number(form.getValues('plyCount')) || 1);
     const parsedPly = imgKind === 'PLY' ? Number(imgPlyNumber) : null;
     if (imgKind === 'PLY') {
       if (!parsedPly || !Number.isInteger(parsedPly) || parsedPly < 1 || parsedPly > maxPly) {
@@ -472,6 +454,8 @@ export function TemplateFormSheet({
     });
   };
 
+  const plyCount = form.watch('plyCount');
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-2xl">
@@ -490,30 +474,29 @@ export function TemplateFormSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <form onSubmit={handleSubmit} noValidate className="flex flex-1 flex-col gap-4 px-4 pb-4">
+        <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate className="flex flex-1 flex-col gap-4 px-4 pb-4">
           <ApiErrorBanner error={submitError} />
 
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field
                 className="sm:col-span-2"
-                data-invalid={Boolean(fieldErrors.code) || undefined}
+                data-invalid={Boolean(errors.code) || undefined}
                 data-disabled={disabledAll || undefined}
               >
                 <FieldLabel htmlFor="tpl-code">Mã mẫu ấn chỉ *</FieldLabel>
                 <Input
                   id="tpl-code"
-                  value={form.code}
-                  onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
+                  {...form.register('code')}
                   disabled={disabledAll}
-                  aria-invalid={Boolean(fieldErrors.code) || undefined}
+                  aria-invalid={Boolean(errors.code) || undefined}
                   placeholder="VD: 67/2023M"
                 />
-                {fieldErrors.code ? <FieldError>{fieldErrors.code}</FieldError> : null}
+                {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
               </Field>
 
               <Field
-                data-invalid={Boolean(fieldErrors.version) || undefined}
+                data-invalid={Boolean(errors.version) || undefined}
                 data-disabled={disabledAll || undefined}
               >
                 <FieldLabel htmlFor="tpl-version">Phiên bản *</FieldLabel>
@@ -521,73 +504,73 @@ export function TemplateFormSheet({
                   id="tpl-version"
                   type="number"
                   min={1}
-                  value={form.version}
-                  onChange={(e) => setForm((f) => ({ ...f, version: e.target.value }))}
+                  {...form.register('version')}
                   disabled={disabledAll}
-                  aria-invalid={Boolean(fieldErrors.version) || undefined}
+                  aria-invalid={Boolean(errors.version) || undefined}
                 />
-                {fieldErrors.version ? <FieldError>{fieldErrors.version}</FieldError> : null}
+                {errors.version ? <FieldError>{errors.version.message}</FieldError> : null}
               </Field>
             </div>
 
             <Field
-              data-invalid={Boolean(fieldErrors.name) || undefined}
+              data-invalid={Boolean(errors.name) || undefined}
               data-disabled={disabledAll || undefined}
             >
               <FieldLabel htmlFor="tpl-name">Tên mẫu ấn chỉ *</FieldLabel>
               <Input
                 id="tpl-name"
-                value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                {...form.register('name')}
                 disabled={disabledAll}
-                aria-invalid={Boolean(fieldErrors.name) || undefined}
+                aria-invalid={Boolean(errors.name) || undefined}
                 placeholder="VD: Giấy chứng nhận BH TNDS Xe mô tô"
               />
-              {fieldErrors.name ? <FieldError>{fieldErrors.name}</FieldError> : null}
+              {errors.name ? <FieldError>{errors.name.message}</FieldError> : null}
             </Field>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field
-                data-invalid={Boolean(fieldErrors.promulgationDecision) || undefined}
+                data-invalid={Boolean(errors.promulgationDecision) || undefined}
                 data-disabled={disabledAll || undefined}
               >
                 <FieldLabel htmlFor="tpl-decision">Quyết định ban hành *</FieldLabel>
                 <Input
                   id="tpl-decision"
-                  value={form.promulgationDecision}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, promulgationDecision: e.target.value }))
-                  }
+                  {...form.register('promulgationDecision')}
                   disabled={disabledAll}
-                  aria-invalid={Boolean(fieldErrors.promulgationDecision) || undefined}
+                  aria-invalid={Boolean(errors.promulgationDecision) || undefined}
                   placeholder="VD: QĐ 67/2023"
                 />
-                {fieldErrors.promulgationDecision ? (
-                  <FieldError>{fieldErrors.promulgationDecision}</FieldError>
+                {errors.promulgationDecision ? (
+                  <FieldError>{errors.promulgationDecision.message}</FieldError>
                 ) : null}
               </Field>
 
               <Field
-                data-invalid={Boolean(fieldErrors.approvedAt) || undefined}
+                data-invalid={Boolean(errors.approvedAt) || undefined}
                 data-disabled={disabledAll || undefined}
               >
                 <FieldLabel htmlFor="tpl-approved-at">Ngày duyệt *</FieldLabel>
-                <DatePicker
-                  id="tpl-approved-at"
-                  value={form.approvedAt}
-                  onValueChange={(approvedAt) => setForm((f) => ({ ...f, approvedAt }))}
-                  disabled={disabledAll}
-                  aria-invalid={Boolean(fieldErrors.approvedAt) || undefined}
+                <Controller
+                  control={form.control}
+                  name="approvedAt"
+                  render={({ field }) => (
+                    <DatePicker
+                      id="tpl-approved-at"
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={disabledAll}
+                      aria-invalid={Boolean(errors.approvedAt) || undefined}
+                    />
+                  )}
                 />
-                {fieldErrors.approvedAt ? <FieldError>{fieldErrors.approvedAt}</FieldError> : null}
+                {errors.approvedAt ? <FieldError>{errors.approvedAt.message}</FieldError> : null}
               </Field>
 
               <Field data-disabled={disabledAll || undefined}>
                 <FieldLabel htmlFor="tpl-approved-by">Người duyệt</FieldLabel>
                 <Input
                   id="tpl-approved-by"
-                  value={form.approvedBy}
-                  onChange={(e) => setForm((f) => ({ ...f, approvedBy: e.target.value }))}
+                  {...form.register('approvedBy')}
                   disabled={disabledAll}
                   placeholder="VD: Ban TGĐ"
                 />
@@ -599,8 +582,7 @@ export function TemplateFormSheet({
                 <FieldLabel htmlFor="tpl-lob">Nghiệp vụ bảo hiểm</FieldLabel>
                 <Input
                   id="tpl-lob"
-                  value={form.lineOfBusiness}
-                  onChange={(e) => setForm((f) => ({ ...f, lineOfBusiness: e.target.value }))}
+                  {...form.register('lineOfBusiness')}
                   disabled={disabledAll}
                   placeholder="VD: BH XeCG, BHCN"
                 />
@@ -610,8 +592,7 @@ export function TemplateFormSheet({
                 <FieldLabel htmlFor="tpl-insured-obj">Đối tượng bảo hiểm</FieldLabel>
                 <Input
                   id="tpl-insured-obj"
-                  value={form.insuredObject}
-                  onChange={(e) => setForm((f) => ({ ...f, insuredObject: e.target.value }))}
+                  {...form.register('insuredObject')}
                   disabled={disabledAll}
                   placeholder="VD: Xe gắn máy"
                 />
@@ -622,143 +603,169 @@ export function TemplateFormSheet({
                 <Input
                   id="tpl-product-ref"
                   type="number"
-                  value={form.insuranceProductRef}
-                  onChange={(e) => setForm((f) => ({ ...f, insuranceProductRef: e.target.value }))}
+                  {...form.register('insuranceProductRef')}
                   disabled={disabledAll}
                   placeholder="Tùy chọn"
                 />
+                {errors.insuranceProductRef ? (
+                  <FieldError>{errors.insuranceProductRef.message}</FieldError>
+                ) : null}
               </Field>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
-                data-invalid={Boolean(fieldErrors.distributionUnitId) || undefined}
+                data-invalid={Boolean(errors.distributionUnitId) || undefined}
                 data-disabled={disabledAll || undefined}
               >
                 <FieldLabel>Đơn vị phân phối *</FieldLabel>
-                <Select
-                  items={unitItems}
-                  value={form.distributionUnitId}
-                  onValueChange={(v) => {
-                    if (v) setForm((f) => ({ ...f, distributionUnitId: v }));
-                  }}
-                  disabled={disabledAll}
-                >
-                  <SelectTrigger aria-label="Đơn vị phân phối" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {unitItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                {fieldErrors.distributionUnitId ? (
-                  <FieldError>{fieldErrors.distributionUnitId}</FieldError>
+                <Controller
+                  control={form.control}
+                  name="distributionUnitId"
+                  render={({ field }) => (
+                    <Select
+                      items={unitItems}
+                      value={field.value}
+                      onValueChange={(v) => {
+                        if (v) field.onChange(v);
+                      }}
+                      disabled={disabledAll}
+                    >
+                      <SelectTrigger aria-label="Đơn vị phân phối" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {unitItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.distributionUnitId ? (
+                  <FieldError>{errors.distributionUnitId.message}</FieldError>
                 ) : null}
               </Field>
 
               <Field
-                data-invalid={Boolean(fieldErrors.managementUnitId) || undefined}
+                data-invalid={Boolean(errors.managementUnitId) || undefined}
                 data-disabled={disabledAll || undefined}
               >
                 <FieldLabel>Đơn vị quản lý *</FieldLabel>
-                <Select
-                  items={unitItems}
-                  value={form.managementUnitId}
-                  onValueChange={(v) => {
-                    if (v) setForm((f) => ({ ...f, managementUnitId: v }));
-                  }}
-                  disabled={disabledAll}
-                >
-                  <SelectTrigger aria-label="Đơn vị quản lý" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {unitItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                {fieldErrors.managementUnitId ? (
-                  <FieldError>{fieldErrors.managementUnitId}</FieldError>
+                <Controller
+                  control={form.control}
+                  name="managementUnitId"
+                  render={({ field }) => (
+                    <Select
+                      items={unitItems}
+                      value={field.value}
+                      onValueChange={(v) => {
+                        if (v) field.onChange(v);
+                      }}
+                      disabled={disabledAll}
+                    >
+                      <SelectTrigger aria-label="Đơn vị quản lý" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {unitItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.managementUnitId ? (
+                  <FieldError>{errors.managementUnitId.message}</FieldError>
                 ) : null}
               </Field>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
-                data-invalid={Boolean(fieldErrors.ownershipScope) || undefined}
+                data-invalid={Boolean(errors.ownershipScope) || undefined}
                 data-disabled={disabledAll || undefined}
               >
                 <FieldLabel>Phạm vi sở hữu *</FieldLabel>
-                <Select
-                  items={scopeItems}
-                  value={form.ownershipScope}
-                  onValueChange={(v) => {
-                    if (v === 'HQ_SHARED' || v === 'BRANCH_LOCKED') {
-                      setForm((f) => ({
-                        ...f,
-                        ownershipScope: v,
-                        ownerUnitId: v === 'HQ_SHARED' ? '' : f.ownerUnitId || '2',
-                      }));
-                    }
-                  }}
-                  disabled={disabledAll}
-                >
-                  <SelectTrigger aria-label="Phạm vi sở hữu" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {scopeItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                {fieldErrors.ownershipScope ? (
-                  <FieldError>{fieldErrors.ownershipScope}</FieldError>
+                <Controller
+                  control={form.control}
+                  name="ownershipScope"
+                  render={({ field }) => (
+                    <Select
+                      items={scopeItems}
+                      value={field.value}
+                      onValueChange={(v) => {
+                        if (v === 'HQ_SHARED' || v === 'BRANCH_LOCKED') {
+                          form.setValue(
+                            'ownerUnitId',
+                            v === 'HQ_SHARED' ? '' : form.getValues('ownerUnitId') || '2',
+                          );
+                          field.onChange(v);
+                        }
+                      }}
+                      disabled={disabledAll}
+                    >
+                      <SelectTrigger aria-label="Phạm vi sở hữu" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {scopeItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.ownershipScope ? (
+                  <FieldError>{errors.ownershipScope.message}</FieldError>
                 ) : null}
               </Field>
 
-              {form.ownershipScope === 'BRANCH_LOCKED' ? (
+              {form.watch('ownershipScope') === 'BRANCH_LOCKED' ? (
                 <Field
-                  data-invalid={Boolean(fieldErrors.ownerUnitId) || undefined}
+                  data-invalid={Boolean(errors.ownerUnitId) || undefined}
                   data-disabled={disabledAll || undefined}
                 >
                   <FieldLabel>Đơn vị sở hữu *</FieldLabel>
-                  <Select
-                    items={ownerUnitItems}
-                    value={form.ownerUnitId}
-                    onValueChange={(v) => setForm((f) => ({ ...f, ownerUnitId: v ?? '' }))}
-                    disabled={disabledAll}
-                  >
-                    <SelectTrigger aria-label="Đơn vị sở hữu" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false}>
-                      <SelectGroup>
-                        {ownerUnitItems.map((item) => (
-                          <SelectItem key={item.value || 'empty'} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  {fieldErrors.ownerUnitId ? (
-                    <FieldError>{fieldErrors.ownerUnitId}</FieldError>
+                  <Controller
+                    control={form.control}
+                    name="ownerUnitId"
+                    render={({ field }) => (
+                      <Select
+                        items={ownerUnitItems}
+                        value={field.value}
+                        onValueChange={(v) => field.onChange(v ?? '')}
+                        disabled={disabledAll}
+                      >
+                        <SelectTrigger aria-label="Đơn vị sở hữu" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {ownerUnitItems.map((item) => (
+                              <SelectItem key={item.value || 'empty'} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.ownerUnitId ? (
+                    <FieldError>{errors.ownerUnitId.message}</FieldError>
                   ) : null}
                 </Field>
               ) : null}
@@ -766,82 +773,94 @@ export function TemplateFormSheet({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
-                data-invalid={Boolean(fieldErrors.trackingMode) || undefined}
+                data-invalid={Boolean(errors.trackingMode) || undefined}
                 data-disabled={serialConfigLocked || undefined}
               >
                 <FieldLabel>Cách theo dõi *</FieldLabel>
-                <Select
-                  items={trackingItems}
-                  value={form.trackingMode}
-                  onValueChange={(v) => {
-                    if (v === 'SERIALIZED' || v === 'QUANTITY') {
-                      setForm((f) => ({
-                        ...f,
-                        trackingMode: v,
-                        serialSchemaId: v === 'QUANTITY' ? '' : f.serialSchemaId || '1',
-                      }));
-                    }
-                  }}
-                  disabled={serialConfigLocked}
-                >
-                  <SelectTrigger
-                    aria-label="Cách theo dõi"
-                    data-testid="tpl-tracking-mode"
-                    className="w-full"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {trackingItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                <Controller
+                  control={form.control}
+                  name="trackingMode"
+                  render={({ field }) => (
+                    <Select
+                      items={trackingItems}
+                      value={field.value}
+                      onValueChange={(v) => {
+                        if (v === 'SERIALIZED' || v === 'QUANTITY') {
+                          form.setValue(
+                            'serialSchemaId',
+                            v === 'QUANTITY' ? '' : form.getValues('serialSchemaId') || '1',
+                          );
+                          field.onChange(v);
+                        }
+                      }}
+                      disabled={serialConfigLocked}
+                    >
+                      <SelectTrigger
+                        aria-label="Cách theo dõi"
+                        data-testid="tpl-tracking-mode"
+                        className="w-full"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {trackingItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
                 {editingTemplate && hasPrintBatches ? (
                   <FieldDescription>
                     Đã phát sinh lô in — không thể thay đổi cách theo dõi hoặc Serial Schema.
                   </FieldDescription>
                 ) : null}
-                {fieldErrors.trackingMode ? (
-                  <FieldError>{fieldErrors.trackingMode}</FieldError>
+                {errors.trackingMode ? (
+                  <FieldError>{errors.trackingMode.message}</FieldError>
                 ) : null}
               </Field>
 
-              {form.trackingMode === 'SERIALIZED' ? (
+              {form.watch('trackingMode') === 'SERIALIZED' ? (
                 <Field
-                  data-invalid={Boolean(fieldErrors.serialSchemaId) || undefined}
+                  data-invalid={Boolean(errors.serialSchemaId) || undefined}
                   data-disabled={serialConfigLocked || undefined}
                 >
                   <FieldLabel>Serial Schema *</FieldLabel>
-                  <Select
-                    items={schemaItems}
-                    value={form.serialSchemaId}
-                    onValueChange={(v) => setForm((f) => ({ ...f, serialSchemaId: v ?? '' }))}
-                    disabled={serialConfigLocked}
-                  >
-                    <SelectTrigger
-                      aria-label="Serial Schema"
-                      data-testid="tpl-serial-schema"
-                      className="w-full"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false}>
-                      <SelectGroup>
-                        {schemaItems.map((item) => (
-                          <SelectItem key={item.value || 'empty'} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  {fieldErrors.serialSchemaId ? (
-                    <FieldError>{fieldErrors.serialSchemaId}</FieldError>
+                  <Controller
+                    control={form.control}
+                    name="serialSchemaId"
+                    render={({ field }) => (
+                      <Select
+                        items={schemaItems}
+                        value={field.value}
+                        onValueChange={(v) => field.onChange(v ?? '')}
+                        disabled={serialConfigLocked}
+                      >
+                        <SelectTrigger
+                          aria-label="Serial Schema"
+                          data-testid="tpl-serial-schema"
+                          className="w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {schemaItems.map((item) => (
+                              <SelectItem key={item.value || 'empty'} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.serialSchemaId ? (
+                    <FieldError>{errors.serialSchemaId.message}</FieldError>
                   ) : null}
                 </Field>
               ) : null}
@@ -849,7 +868,7 @@ export function TemplateFormSheet({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field
-                data-invalid={Boolean(fieldErrors.plyCount) || undefined}
+                data-invalid={Boolean(errors.plyCount) || undefined}
                 data-disabled={disabledAll || undefined}
               >
                 <FieldLabel htmlFor="tpl-ply-count">Số liên *</FieldLabel>
@@ -857,73 +876,84 @@ export function TemplateFormSheet({
                   id="tpl-ply-count"
                   type="number"
                   min={1}
-                  value={form.plyCount}
-                  onChange={(e) => setForm((f) => ({ ...f, plyCount: e.target.value }))}
+                  {...form.register('plyCount')}
                   disabled={disabledAll}
-                  aria-invalid={Boolean(fieldErrors.plyCount) || undefined}
+                  aria-invalid={Boolean(errors.plyCount) || undefined}
                 />
-                {fieldErrors.plyCount ? <FieldError>{fieldErrors.plyCount}</FieldError> : null}
+                {errors.plyCount ? <FieldError>{errors.plyCount.message}</FieldError> : null}
               </Field>
 
               <Field
-                data-invalid={Boolean(fieldErrors.contentMode) || undefined}
+                data-invalid={Boolean(errors.contentMode) || undefined}
                 data-disabled={disabledAll || undefined}
               >
                 <FieldLabel>Kiểu nội dung *</FieldLabel>
-                <Select
-                  items={contentItems}
-                  value={form.contentMode}
-                  onValueChange={(v) => {
-                    if (v === 'WITH_CONTENT' || v === 'BLANK') {
-                      setForm((f) => ({ ...f, contentMode: v }));
-                    }
-                  }}
-                  disabled={disabledAll}
-                >
-                  <SelectTrigger aria-label="Kiểu nội dung" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {contentItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                {fieldErrors.contentMode ? (
-                  <FieldError>{fieldErrors.contentMode}</FieldError>
+                <Controller
+                  control={form.control}
+                  name="contentMode"
+                  render={({ field }) => (
+                    <Select
+                      items={contentItems}
+                      value={field.value}
+                      onValueChange={(v) => {
+                        if (v === 'WITH_CONTENT' || v === 'BLANK') {
+                          field.onChange(v);
+                        }
+                      }}
+                      disabled={disabledAll}
+                    >
+                      <SelectTrigger aria-label="Kiểu nội dung" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {contentItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.contentMode ? (
+                  <FieldError>{errors.contentMode.message}</FieldError>
                 ) : null}
               </Field>
 
               <Field
-                data-invalid={Boolean(fieldErrors.replacesTemplateId) || undefined}
+                data-invalid={Boolean(errors.replacesTemplateId) || undefined}
                 data-disabled={disabledAll || undefined}
               >
                 <FieldLabel>Thay thế mẫu</FieldLabel>
-                <Select
-                  items={replacementItems}
-                  value={form.replacesTemplateId}
-                  onValueChange={(v) => setForm((f) => ({ ...f, replacesTemplateId: v ?? '' }))}
-                  disabled={disabledAll}
-                >
-                  <SelectTrigger aria-label="Thay thế mẫu" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {replacementItems.map((item) => (
-                        <SelectItem key={item.value || 'empty'} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                {fieldErrors.replacesTemplateId ? (
-                  <FieldError>{fieldErrors.replacesTemplateId}</FieldError>
+                <Controller
+                  control={form.control}
+                  name="replacesTemplateId"
+                  render={({ field }) => (
+                    <Select
+                      items={replacementItems}
+                      value={field.value}
+                      onValueChange={(v) => field.onChange(v ?? '')}
+                      disabled={disabledAll}
+                    >
+                      <SelectTrigger aria-label="Thay thế mẫu" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {replacementItems.map((item) => (
+                            <SelectItem key={item.value || 'empty'} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.replacesTemplateId ? (
+                  <FieldError>{errors.replacesTemplateId.message}</FieldError>
                 ) : null}
               </Field>
             </div>
@@ -1105,7 +1135,7 @@ export function TemplateFormSheet({
                         id="tpl-img-ply-number"
                         type="number"
                         min={1}
-                        max={Math.max(1, Number(form.plyCount) || 1)}
+                        max={Math.max(1, Number(plyCount) || 1)}
                         value={imgPlyNumber}
                         onChange={(e) => setImgPlyNumber(e.target.value)}
                       />

@@ -81,6 +81,14 @@ export class BasePage {
     );
   }
 
+  /**
+   * Clicks the sheet's submit button when client-side (zod) validation is expected to
+   * block the request — no API call happens, field errors render instead.
+   */
+  async submitExpectingFieldErrors(buttonName: string | RegExp): Promise<void> {
+    await this.dialog.getByRole('button', { name: buttonName }).click();
+  }
+
   /** Cancels the open sheet/dialog and waits for it to close. */
   async cancel(): Promise<void> {
     await this.cancelButton.click();

@@ -20,10 +20,9 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
 
     await shell.gotoRoute('templates');
 
-    // 1. POST 400 FluentValidation maps onto Field[data-invalid] and shows the server message
+    // 1. Empty create is blocked client-side (zod): required fields flag before any request
     await templatesPage.openCreate();
-    const createRes = await templatesPage.create();
-    expect(createRes.status()).toBe(400);
+    await templatesPage.submitExpectingFieldErrors('Tạo mẫu ấn chỉ');
     await expect(templatesPage.fieldByLabel('Mã mẫu ấn chỉ *')).toHaveAttribute('data-invalid', 'true');
     await expect(templatesPage.fieldError('Mã mẫu ấn chỉ *')).toBeVisible();
     await templatesPage.cancel();
@@ -41,9 +40,10 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     });
     trackTemplate(val1Id);
 
-    // 3. PUT 400 strips "Template." prefix and highlights Mã mẫu ấn chỉ field
-    const putInvalidRes = await templatesPage.edit(val1Code, { 'Mã mẫu ấn chỉ *': '' });
-    expect(putInvalidRes.status()).toBe(400);
+    // 3. Clearing a required field on edit is caught client-side (zod) before the PUT
+    await templatesPage.doubleClickRow(val1Code);
+    await templatesPage.input('Mã mẫu ấn chỉ *').fill('');
+    await templatesPage.submitExpectingFieldErrors('Lưu thay đổi');
     await expect(templatesPage.fieldByLabel('Mã mẫu ấn chỉ *')).toHaveAttribute('data-invalid', 'true');
     await expect(templatesPage.fieldError('Mã mẫu ấn chỉ *')).toBeVisible();
     await templatesPage.cancel();
@@ -111,7 +111,9 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     await expect(batchesPage.input('Từ seri *')).toHaveValue('AC-00050');
     await batchesPage.cancel();
 
-    expect((await batchesPage.edit(batchId, { 'Tiền tệ (3 ký tự) *': 'VN' })).status()).toBe(400);
+    await batchesPage.rowById(batchId).dblclick();
+    await batchesPage.input('Tiền tệ (3 ký tự) *').fill('VN');
+    await batchesPage.submitExpectingFieldErrors('Lưu lô in');
     await expect(batchesPage.fieldByLabel('Tiền tệ (3 ký tự) *')).toHaveAttribute('data-invalid', 'true');
     await expect(batchesPage.fieldError('Tiền tệ (3 ký tự) *')).toBeVisible();
     await batchesPage.cancel();
