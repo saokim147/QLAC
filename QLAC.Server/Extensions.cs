@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using OpenTelemetry;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
@@ -44,7 +45,8 @@ public static class Extensions
             {
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
-                    .AddRuntimeInstrumentation();
+                    .AddRuntimeInstrumentation()
+                    .AddMeter("Npgsql");
             })
             .WithTracing(tracing =>
             {
@@ -66,10 +68,30 @@ public static class Extensions
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         var useOtlpExporter = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
+        var prometheusOtlpEndpoint = builder.Configuration["PROMETHEUS_OTLP_ENDPOINT"];
+        var usePrometheusOtlp = !string.IsNullOrWhiteSpace(prometheusOtlpEndpoint);
 
         if (useOtlpExporter)
         {
-            builder.Services.AddOpenTelemetry().UseOtlpExporter();
+            builder.Services.AddOpenTelemetry()
+                .WithTracing(tracing => tracing.AddOtlpExporter())
+                .WithMetrics(metrics => metrics.AddOtlpExporter())
+                .WithLogging(logging => logging.AddOtlpExporter());
+        }
+
+        if (usePrometheusOtlp)
+        {
+            var metricsUri = new Uri($"{prometheusOtlpEndpoint!.TrimEnd('/')}/api/v1/otlp/v1/metrics");
+
+            builder.Services.AddOpenTelemetry()
+                .WithMetrics(metrics =>
+                    metrics.AddOtlpExporter("prometheus", (exporterOptions, readerOptions) =>
+                    {
+                        exporterOptions.Endpoint = metricsUri;
+                        exporterOptions.Protocol = OtlpExportProtocol.HttpProtobuf;
+                        exporterOptions.Headers = null;
+                        readerOptions.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds = 10_000;
+                    }));
         }
 
         return builder;
