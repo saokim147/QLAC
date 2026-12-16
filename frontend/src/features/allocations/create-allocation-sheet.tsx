@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Split, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
@@ -40,8 +42,14 @@ import {
   getSerialSchema,
   PACKAGING_UNITS,
 } from '@/reference-data';
+import {
+  buildAllocationFormSchema,
+  type AllocationLineValues,
+  type AllocationFormValues,
+} from '@/schema/allocationFormSchema';
 import type { PublicationTemplate } from '@/types/catalog';
 import type { CreateAllocationRequest } from '@/types/custody';
+import { applyServerFieldErrors } from '@/utils/form-errors';
 import { todayIsoDate } from '@/utils/date';
 import { formatNumber } from '@/utils/format';
 import {
@@ -58,28 +66,15 @@ interface CreateAllocationSheetProps {
   prefill: AllocateDraftPrefill | null;
 }
 
-interface AllocationLineDraft {
-  key: number;
-  templateId: string;
-  quantity: string;
-  packagingUnitId: string;
-  serialFrom: string;
-  serialTo: string;
-  multiRangeText: string;
-  multiRangeError: string | null;
-}
-
-function createEmptyLine(
-  key: number,
+function createEmptyLineValues(
   activeTemplates: PublicationTemplate[],
   prefill?: AllocateDraftPrefill | null,
-): AllocationLineDraft {
+): AllocationLineValues {
   const tpl =
     (prefill ? activeTemplates.find((t) => t.id === prefill.templateId) : undefined) ??
     activeTemplates[0];
   const isQty = tpl?.certificateDetail?.trackingMode === 'QUANTITY';
   return {
-    key,
     templateId: tpl ? String(tpl.id) : '',
     quantity: '1',
     packagingUnitId: tpl
@@ -88,7 +83,6 @@ function createEmptyLine(
     serialFrom: isQty ? '' : (prefill?.serialFrom ?? ''),
     serialTo: isQty ? '' : (prefill?.serialTo ?? ''),
     multiRangeText: '',
-    multiRangeError: null,
   };
 }
 
@@ -105,16 +99,40 @@ export function CreateAllocationSheet({
 }: CreateAllocationSheetProps) {
   const { activeCustodianId, activeUser } = useWorkspace();
   const createMutation = useCreateAllocation();
-  const activeTemplates = templates.filter((t) => t.status === 'ACTIVE');
+  const activeTemplates = useMemo(
+    () => templates.filter((t) => t.status === 'ACTIVE'),
+    [templates],
+  );
 
-  const [code, setCode] = useState('');
-  const [fromCustodianId, setFromCustodianId] = useState(String(activeCustodianId));
-  const [toCustodianId, setToCustodianId] = useState(pickDefaultRecipient(activeCustodianId));
-  const [allocatedOn, setAllocatedOn] = useState(todayIsoDate());
-  const [recordedBy, setRecordedBy] = useState(activeUser);
-  const [receivingAgentCode, setReceivingAgentCode] = useState('');
-  const [lines, setLines] = useState<AllocationLineDraft[]>([]);
-  const [nextLineKey, setNextLineKey] = useState(2);
+  const templateById = useMemo(
+    () => new Map(templates.map((t) => [String(t.id), t])),
+    [templates],
+  );
+
+  const resolverSchema = useMemo(
+    () => buildAllocationFormSchema(templateById),
+    [templateById],
+  );
+
+  const form = useForm<AllocationFormValues>({
+    resolver: zodResolver(resolverSchema),
+    defaultValues: {
+      code: '',
+      fromCustodianId: String(activeCustodianId),
+      toCustodianId: pickDefaultRecipient(activeCustodianId),
+      allocatedOn: todayIsoDate(),
+      recordedBy: activeUser,
+      receivingAgentCode: '',
+      lines: [],
+    },
+  });
+  const errors = form.formState.errors;
+  const { fields, append, remove, replace } = useFieldArray({
+    control: form.control,
+    name: 'lines',
+  });
+  const lines = form.watch('lines');
+  const fromCustodianId = form.watch('fromCustodianId');
 
   const senderStockQuery = useCustodianStock(
     open && fromCustodianId !== '' ? Number(fromCustodianId) : null,
@@ -124,37 +142,35 @@ export function CreateAllocationSheet({
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [multiRangeErrors, setMultiRangeErrors] = useState<Record<number, string | null>>({});
 
   useEffect(() => {
     if (open) {
       const initialFrom = prefill?.fromCustodianId ?? activeCustodianId;
-      setCode('');
-      setFromCustodianId(String(initialFrom));
-      setToCustodianId(pickDefaultRecipient(initialFrom));
-      setAllocatedOn(todayIsoDate());
-      setRecordedBy(activeUser);
-      setReceivingAgentCode('');
-      setLines([createEmptyLine(1, activeTemplates, prefill)]);
-      setNextLineKey(2);
+      form.reset({
+        code: '',
+        fromCustodianId: String(initialFrom),
+        toCustodianId: pickDefaultRecipient(initialFrom),
+        allocatedOn: todayIsoDate(),
+        recordedBy: activeUser,
+        receivingAgentCode: '',
+        lines: [createEmptyLineValues(activeTemplates, prefill)],
+      });
       setSubmitError(null);
-      setFieldErrors({});
+      setMultiRangeErrors({});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, prefill, activeCustodianId, activeUser]);
 
   useEffect(() => {
     if (!open || activeTemplates.length === 0) return;
-    setLines((prev) => {
-      if (prev.length === 1 && prev[0].templateId === '') {
-        return [createEmptyLine(prev[0].key, activeTemplates, prefill)];
-      }
-      return prev;
-    });
+    const first = form.getValues('lines.0');
+    if (fields.length === 1 && first?.templateId === '') {
+      replace([createEmptyLineValues(activeTemplates, prefill)]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, activeTemplates.length, prefill]);
+  }, [open, activeTemplates, prefill]);
 
-  const templateById = new Map(templates.map((t) => [String(t.id), t]));
   const custodianItems = CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel }));
   const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: u.name }));
   const templateItems = [
@@ -165,80 +181,70 @@ export function CreateAllocationSheet({
     })),
   ];
 
-  const updateLine = (key: number, updater: (l: AllocationLineDraft) => AllocationLineDraft) => {
-    setLines((prev) => prev.map((l) => (l.key === key ? updater(l) : l)));
+  const updateLine = (index: number, patch: Partial<AllocationLineValues>) => {
+    form.setValue(`lines.${index}`, { ...form.getValues(`lines.${index}`), ...patch });
   };
 
-  const handleSelectTemplate = (key: number, templateIdStr: string) => {
+  const handleSelectTemplate = (index: number, templateIdStr: string) => {
     const tpl = templateById.get(templateIdStr);
     const isQty = tpl?.certificateDetail?.trackingMode === 'QUANTITY';
-    updateLine(key, (l) => ({
-      ...l,
+    updateLine(index, {
       templateId: templateIdStr,
       packagingUnitId: tpl
         ? String(isQty ? tpl.managementUnitId : tpl.distributionUnitId)
-        : l.packagingUnitId,
-      serialFrom: isQty ? '' : l.serialFrom,
-      serialTo: isQty ? '' : l.serialTo,
-      multiRangeError: null,
-    }));
+        : form.getValues(`lines.${index}.packagingUnitId`),
+      serialFrom: isQty ? '' : form.getValues(`lines.${index}.serialFrom`),
+      serialTo: isQty ? '' : form.getValues(`lines.${index}.serialTo`),
+    });
+    setMultiRangeErrors((prev) => ({ ...prev, [index]: null }));
   };
 
-  const handleSplitMultiRange = (line: AllocationLineDraft) => {
+  const handleSplitMultiRange = (index: number) => {
+    const line = form.getValues(`lines.${index}`);
     const tpl = templateById.get(line.templateId);
     const schema = getSerialSchema(tpl?.certificateDetail?.serialSchemaId);
-    if (!schema) return;
+    if (!line || !schema) return;
 
     const result = splitMultiSerialRanges(line.multiRangeText, schema);
     if (!result.ok) {
-      updateLine(line.key, (l) => ({ ...l, multiRangeError: result.error }));
+      setMultiRangeErrors((prev) => ({ ...prev, [index]: result.error }));
       return;
     }
 
-    let cursorKey = nextLineKey;
-    const expanded: AllocationLineDraft[] = result.ranges.map((r, idx) => ({
-      key: idx === 0 ? line.key : cursorKey++,
+    const expanded: AllocationLineValues[] = result.ranges.map((r) => ({
       templateId: line.templateId,
       quantity: String(r.serialCount),
       packagingUnitId: tpl ? String(tpl.managementUnitId) : line.packagingUnitId,
       serialFrom: r.serialFrom,
       serialTo: r.serialTo,
       multiRangeText: '',
-      multiRangeError: null,
     }));
 
-    setNextLineKey(cursorKey);
-    setLines((prev) => prev.flatMap((item) => (item.key === line.key ? expanded : [item])));
+    const nextLines = form.getValues('lines').flatMap((item, i) =>
+      i === index ? expanded : [item],
+    );
+    replace(nextLines);
+    // Expanded lines shift the indices of everything below: drop stale per-line errors.
+    setMultiRangeErrors({});
   };
 
-  const handleAddLine = () => {
-    setLines((prev) => [...prev, createEmptyLine(nextLineKey, activeTemplates)]);
-    setNextLineKey((k) => k + 1);
-  };
-
-  const handleRemoveLine = (key: number) => {
-    setLines((prev) => (prev.length > 1 ? prev.filter((l) => l.key !== key) : prev));
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const handleValidSubmit = async (values: AllocationFormValues) => {
     setSubmitting(true);
     setSubmitError(null);
-    setFieldErrors({});
 
     const payload: CreateAllocationRequest = {
-      code,
-      fromCustodianId: Number(fromCustodianId),
-      toCustodianId: Number(toCustodianId),
-      allocatedOn,
-      recordedBy,
-      receivingAgentCode: receivingAgentCode || null,
-      lines: lines.map((line) => {
+      code: values.code,
+      fromCustodianId: Number(values.fromCustodianId),
+      toCustodianId: Number(values.toCustodianId),
+      allocatedOn: values.allocatedOn,
+      recordedBy: values.recordedBy,
+      receivingAgentCode: values.receivingAgentCode || null,
+      lines: values.lines.map((line) => {
         const tpl = templateById.get(line.templateId);
         const isQty = tpl?.certificateDetail?.trackingMode === 'QUANTITY';
         return {
           templateId: line.templateId !== '' ? Number(line.templateId) : 0,
-          quantity: line.quantity.trim() === '' ? 0 : Number(line.quantity),
+          quantity: Number(line.quantity),
           packagingUnitId: Number(line.packagingUnitId),
           serialFrom: isQty ? null : line.serialFrom,
           serialTo: isQty ? null : line.serialTo,
@@ -253,7 +259,7 @@ export function CreateAllocationSheet({
     } catch (err) {
       setSubmitError(err);
       if (err instanceof ApiClientError) {
-        setFieldErrors(err.fieldErrors);
+        applyServerFieldErrors(form.setError, err.fieldErrors);
       }
     } finally {
       setSubmitting(false);
@@ -271,105 +277,120 @@ export function CreateAllocationSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <form onSubmit={handleSubmit} noValidate className="flex flex-1 flex-col gap-4 px-4 pb-4">
+        <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate className="flex flex-1 flex-col gap-4 px-4 pb-4">
           <ApiErrorBanner error={submitError} />
 
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Field data-invalid={Boolean(fieldErrors.code) || undefined}>
+              <Field data-invalid={Boolean(errors.code) || undefined}>
                 <FieldLabel htmlFor="alloc-code">Mã phiếu cấp phát *</FieldLabel>
                 <Input
                   id="alloc-code"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  aria-invalid={Boolean(fieldErrors.code) || undefined}
+                  {...form.register('code')}
+                  aria-invalid={Boolean(errors.code) || undefined}
                   placeholder="VD: CP250001"
                 />
-                {fieldErrors.code ? <FieldError>{fieldErrors.code}</FieldError> : null}
+                {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
               </Field>
 
-              <Field data-invalid={Boolean(fieldErrors.fromCustodianId) || undefined}>
+              <Field data-invalid={Boolean(errors.fromCustodianId) || undefined}>
                 <FieldLabel>Đơn vị cấp *</FieldLabel>
-                <Select
-                  items={custodianItems}
-                  value={fromCustodianId}
-                  onValueChange={(v) => v && setFromCustodianId(v)}
-                >
-                  <SelectTrigger aria-label="Đơn vị cấp" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {custodianItems.map((i) => (
-                        <SelectItem key={i.value} value={i.value}>
-                          {i.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                {fieldErrors.fromCustodianId ? (
-                  <FieldError>{fieldErrors.fromCustodianId}</FieldError>
+                <Controller
+                  control={form.control}
+                  name="fromCustodianId"
+                  render={({ field }) => (
+                    <Select
+                      items={custodianItems}
+                      value={field.value}
+                      onValueChange={(v) => v && field.onChange(v)}
+                    >
+                      <SelectTrigger aria-label="Đơn vị cấp" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {custodianItems.map((i) => (
+                            <SelectItem key={i.value} value={i.value}>
+                              {i.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.fromCustodianId ? (
+                  <FieldError>{errors.fromCustodianId.message}</FieldError>
                 ) : null}
               </Field>
 
-              <Field data-invalid={Boolean(fieldErrors.toCustodianId) || undefined}>
+              <Field data-invalid={Boolean(errors.toCustodianId) || undefined}>
                 <FieldLabel>Cấp cho đơn vị *</FieldLabel>
-                <Select
-                  items={custodianItems}
-                  value={toCustodianId}
-                  onValueChange={(v) => v && setToCustodianId(v)}
-                >
-                  <SelectTrigger aria-label="Cấp cho đơn vị" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {custodianItems.map((i) => (
-                        <SelectItem key={i.value} value={i.value}>
-                          {i.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                {fieldErrors.toCustodianId ? (
-                  <FieldError>{fieldErrors.toCustodianId}</FieldError>
+                <Controller
+                  control={form.control}
+                  name="toCustodianId"
+                  render={({ field }) => (
+                    <Select
+                      items={custodianItems}
+                      value={field.value}
+                      onValueChange={(v) => v && field.onChange(v)}
+                    >
+                      <SelectTrigger aria-label="Cấp cho đơn vị" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {custodianItems.map((i) => (
+                            <SelectItem key={i.value} value={i.value}>
+                              {i.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.toCustodianId ? (
+                  <FieldError>{errors.toCustodianId.message}</FieldError>
                 ) : null}
               </Field>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Field data-invalid={Boolean(fieldErrors.allocatedOn) || undefined}>
+              <Field data-invalid={Boolean(errors.allocatedOn) || undefined}>
                 <FieldLabel htmlFor="alloc-date">Ngày cấp phát *</FieldLabel>
-                <DatePicker
-                  id="alloc-date"
-                  value={allocatedOn}
-                  onValueChange={setAllocatedOn}
-                  aria-invalid={Boolean(fieldErrors.allocatedOn) || undefined}
+                <Controller
+                  control={form.control}
+                  name="allocatedOn"
+                  render={({ field }) => (
+                    <DatePicker
+                      id="alloc-date"
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      aria-invalid={Boolean(errors.allocatedOn) || undefined}
+                    />
+                  )}
                 />
-                {fieldErrors.allocatedOn ? (
-                  <FieldError>{fieldErrors.allocatedOn}</FieldError>
+                {errors.allocatedOn ? (
+                  <FieldError>{errors.allocatedOn.message}</FieldError>
                 ) : null}
               </Field>
 
-              <Field data-invalid={Boolean(fieldErrors.recordedBy) || undefined}>
+              <Field data-invalid={Boolean(errors.recordedBy) || undefined}>
                 <FieldLabel htmlFor="alloc-recorded-by">Người lập phiếu *</FieldLabel>
                 <Input
                   id="alloc-recorded-by"
-                  value={recordedBy}
-                  onChange={(e) => setRecordedBy(e.target.value)}
-                  aria-invalid={Boolean(fieldErrors.recordedBy) || undefined}
+                  {...form.register('recordedBy')}
+                  aria-invalid={Boolean(errors.recordedBy) || undefined}
                 />
-                {fieldErrors.recordedBy ? <FieldError>{fieldErrors.recordedBy}</FieldError> : null}
+                {errors.recordedBy ? <FieldError>{errors.recordedBy.message}</FieldError> : null}
               </Field>
 
               <Field>
                 <FieldLabel htmlFor="alloc-agent-code">Mã đại lý nhận</FieldLabel>
                 <Input
                   id="alloc-agent-code"
-                  value={receivingAgentCode}
-                  onChange={(e) => setReceivingAgentCode(e.target.value)}
+                  {...form.register('receivingAgentCode')}
                   placeholder="Tùy chọn (VD: DL-AG-01)"
                 />
               </Field>
@@ -379,41 +400,48 @@ export function CreateAllocationSheet({
           <Separator />
 
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Chi tiết dòng cấp phát ({lines.length})</h2>
-            <Button type="button" variant="outline" size="sm" onClick={handleAddLine}>
+            <h2 className="text-sm font-semibold">Chi tiết dòng cấp phát ({fields.length})</h2>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => append(createEmptyLineValues(activeTemplates))}
+            >
               <Plus data-icon="inline-start" />
               Thêm dòng
             </Button>
           </div>
 
           <div className="flex flex-col gap-4">
-            {lines.map((line, index) => {
-              const tpl = templateById.get(line.templateId);
+            {fields.map((field, index) => {
+              const line = lines[index];
+              const tpl = templateById.get(line?.templateId ?? '');
               const isQty = tpl?.certificateDetail?.trackingMode === 'QUANTITY';
               const isSerialized = tpl?.certificateDetail?.trackingMode === 'SERIALIZED';
               const schema = getSerialSchema(tpl?.certificateDetail?.serialSchemaId);
-              const linePrefix = `lines[${index}]`;
+              const lineErrors = errors.lines?.[index];
+              const multiRangeError = multiRangeErrors[index] ?? null;
 
               const availableHoldings =
                 senderStock?.serialHoldings.filter(
-                  (h) => String(h.templateId) === line.templateId && h.status === 'AVAILABLE',
+                  (h) => String(h.templateId) === line?.templateId && h.status === 'AVAILABLE',
                 ) ?? [];
               const availableQtyBalance = senderStock?.quantityBalances.find(
-                (b) => String(b.templateId) === line.templateId,
+                (b) => String(b.templateId) === line?.templateId,
               );
 
               const parsedRange =
-                isSerialized && schema && (line.serialFrom || line.serialTo)
+                isSerialized && schema && (line?.serialFrom || line?.serialTo)
                   ? parseSerialRange(line.serialFrom, line.serialTo, schema)
                   : null;
               const divCheck =
-                parsedRange?.ok && line.quantity
+                parsedRange?.ok && line?.quantity
                   ? checkSerialDivisibility(parsedRange.value.serialCount, Number(line.quantity))
                   : null;
 
               return (
                 <div
-                  key={line.key}
+                  key={field.id}
                   data-testid={`alloc-line-${index}`}
                   className="flex flex-col gap-3 rounded-lg border bg-card p-3"
                 >
@@ -426,13 +454,8 @@ export function CreateAllocationSheet({
                         </Badge>
                       ) : null}
                     </div>
-                    {lines.length > 1 ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        onClick={() => handleRemoveLine(line.key)}
-                      >
+                    {fields.length > 1 ? (
+                      <Button type="button" variant="ghost" size="xs" onClick={() => remove(index)}>
                         <Trash2 data-icon="inline-start" />
                         Xóa dòng
                       </Button>
@@ -440,33 +463,37 @@ export function CreateAllocationSheet({
                   </div>
 
                   <FieldGroup>
-                    <Field
-                      data-invalid={Boolean(fieldErrors[`${linePrefix}.templateId`]) || undefined}
-                    >
+                    <Field data-invalid={Boolean(lineErrors?.templateId) || undefined}>
                       <FieldLabel>Mẫu ấn chỉ *</FieldLabel>
-                      <Select
-                        items={templateItems}
-                        value={line.templateId}
-                        onValueChange={(v) => handleSelectTemplate(line.key, v ?? '')}
-                      >
-                        <SelectTrigger
-                          aria-label={`Mẫu ấn chỉ dòng ${index + 1}`}
-                          className="w-full"
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent alignItemWithTrigger={false}>
-                          <SelectGroup>
-                            {templateItems.map((i) => (
-                              <SelectItem key={i.value || 'empty'} value={i.value}>
-                                {i.label}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                      {fieldErrors[`${linePrefix}.templateId`] ? (
-                        <FieldError>{fieldErrors[`${linePrefix}.templateId`]}</FieldError>
+                      <Controller
+                        control={form.control}
+                        name={`lines.${index}.templateId`}
+                        render={({ field: lineField }) => (
+                          <Select
+                            items={templateItems}
+                            value={lineField.value}
+                            onValueChange={(v) => handleSelectTemplate(index, v ?? '')}
+                          >
+                            <SelectTrigger
+                              aria-label={`Mẫu ấn chỉ dòng ${index + 1}`}
+                              className="w-full"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent alignItemWithTrigger={false}>
+                              <SelectGroup>
+                                {templateItems.map((i) => (
+                                  <SelectItem key={i.value || 'empty'} value={i.value}>
+                                    {i.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                      {lineErrors?.templateId ? (
+                        <FieldError>{lineErrors.templateId.message}</FieldError>
                       ) : null}
                     </Field>
 
@@ -492,11 +519,10 @@ export function CreateAllocationSheet({
                                   size="xs"
                                   variant="secondary"
                                   onClick={() =>
-                                    updateLine(line.key, (l) => ({
-                                      ...l,
+                                    updateLine(index, {
                                       serialFrom: h.serialFrom,
                                       serialTo: h.serialTo,
-                                    }))
+                                    })
                                   }
                                 >
                                   {h.serialFrom} → {h.serialTo} ({formatNumber(h.seqTo - h.seqFrom + 1)} tờ)
@@ -517,60 +543,60 @@ export function CreateAllocationSheet({
                     ) : null}
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <Field
-                        data-invalid={Boolean(fieldErrors[`${linePrefix}.quantity`]) || undefined}
-                      >
-                        <FieldLabel htmlFor={`alloc-qty-${line.key}`}>Số lượng *</FieldLabel>
+                      <Field data-invalid={Boolean(lineErrors?.quantity) || undefined}>
+                        <FieldLabel htmlFor={`alloc-qty-${field.id}`}>Số lượng *</FieldLabel>
                         <Input
-                          id={`alloc-qty-${line.key}`}
+                          id={`alloc-qty-${field.id}`}
                           aria-label={`Số lượng dòng ${index + 1}`}
                           type="number"
                           min={1}
-                          value={line.quantity}
-                          onChange={(e) =>
-                            updateLine(line.key, (l) => ({ ...l, quantity: e.target.value }))
-                          }
-                          aria-invalid={Boolean(fieldErrors[`${linePrefix}.quantity`]) || undefined}
+                          {...form.register(`lines.${index}.quantity`)}
+                          aria-invalid={Boolean(lineErrors?.quantity) || undefined}
                         />
-                        {fieldErrors[`${linePrefix}.quantity`] ? (
-                          <FieldError>{fieldErrors[`${linePrefix}.quantity`]}</FieldError>
+                        {lineErrors?.quantity ? (
+                          <FieldError>{lineErrors.quantity.message}</FieldError>
                         ) : null}
                       </Field>
 
                       <Field
                         data-disabled={isQty || undefined}
-                        data-invalid={
-                          Boolean(fieldErrors[`${linePrefix}.packagingUnitId`]) || undefined
-                        }
+                        data-invalid={Boolean(lineErrors?.packagingUnitId) || undefined}
                       >
                         <FieldLabel>Đơn vị đóng gói *</FieldLabel>
-                        <Select
-                          items={unitItems}
-                          value={line.packagingUnitId}
-                          onValueChange={(v) =>
-                            v && updateLine(line.key, (l) => ({ ...l, packagingUnitId: v }))
-                          }
-                          disabled={isQty}
-                        >
-                          <SelectTrigger
-                            aria-label={`Đơn vị đóng gói dòng ${index + 1}`}
-                            data-testid={`alloc-unit-${index}`}
-                            className="w-full"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent alignItemWithTrigger={false}>
-                            <SelectGroup>
-                              {unitItems.map((i) => (
-                                <SelectItem key={i.value} value={i.value}>
-                                  {i.label}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
+                        <Controller
+                          control={form.control}
+                          name={`lines.${index}.packagingUnitId`}
+                          render={({ field: lineField }) => (
+                            <Select
+                              items={unitItems}
+                              value={lineField.value}
+                              onValueChange={(v) => v && lineField.onChange(v)}
+                              disabled={isQty}
+                            >
+                              <SelectTrigger
+                                aria-label={`Đơn vị đóng gói dòng ${index + 1}`}
+                                data-testid={`alloc-unit-${index}`}
+                                className="w-full"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent alignItemWithTrigger={false}>
+                                <SelectGroup>
+                                  {unitItems.map((i) => (
+                                    <SelectItem key={i.value} value={i.value}>
+                                      {i.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                          )}
+                        />
                         {isQty ? (
                           <FieldDescription>Khóa theo đơn vị quản lý của mẫu QUANTITY.</FieldDescription>
+                        ) : null}
+                        {lineErrors?.packagingUnitId ? (
+                          <FieldError>{lineErrors.packagingUnitId.message}</FieldError>
                         ) : null}
                       </Field>
                     </div>
@@ -587,47 +613,29 @@ export function CreateAllocationSheet({
                         ) : null}
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <Field
-                            data-invalid={
-                              Boolean(fieldErrors[`${linePrefix}.serialFrom`]) || undefined
-                            }
-                          >
-                            <FieldLabel htmlFor={`alloc-sfrom-${line.key}`}>Từ seri *</FieldLabel>
+                          <Field data-invalid={Boolean(lineErrors?.serialFrom) || undefined}>
+                            <FieldLabel htmlFor={`alloc-sfrom-${field.id}`}>Từ seri *</FieldLabel>
                             <Input
-                              id={`alloc-sfrom-${line.key}`}
+                              id={`alloc-sfrom-${field.id}`}
                               aria-label={`Từ seri dòng ${index + 1}`}
-                              value={line.serialFrom}
-                              onChange={(e) =>
-                                updateLine(line.key, (l) => ({ ...l, serialFrom: e.target.value }))
-                              }
-                              aria-invalid={
-                                Boolean(fieldErrors[`${linePrefix}.serialFrom`]) || undefined
-                              }
+                              {...form.register(`lines.${index}.serialFrom`)}
+                              aria-invalid={Boolean(lineErrors?.serialFrom) || undefined}
                             />
-                            {fieldErrors[`${linePrefix}.serialFrom`] ? (
-                              <FieldError>{fieldErrors[`${linePrefix}.serialFrom`]}</FieldError>
+                            {lineErrors?.serialFrom ? (
+                              <FieldError>{lineErrors.serialFrom.message}</FieldError>
                             ) : null}
                           </Field>
 
-                          <Field
-                            data-invalid={
-                              Boolean(fieldErrors[`${linePrefix}.serialTo`]) || undefined
-                            }
-                          >
-                            <FieldLabel htmlFor={`alloc-sto-${line.key}`}>Đến seri *</FieldLabel>
+                          <Field data-invalid={Boolean(lineErrors?.serialTo) || undefined}>
+                            <FieldLabel htmlFor={`alloc-sto-${field.id}`}>Đến seri *</FieldLabel>
                             <Input
-                              id={`alloc-sto-${line.key}`}
+                              id={`alloc-sto-${field.id}`}
                               aria-label={`Đến seri dòng ${index + 1}`}
-                              value={line.serialTo}
-                              onChange={(e) =>
-                                updateLine(line.key, (l) => ({ ...l, serialTo: e.target.value }))
-                              }
-                              aria-invalid={
-                                Boolean(fieldErrors[`${linePrefix}.serialTo`]) || undefined
-                              }
+                              {...form.register(`lines.${index}.serialTo`)}
+                              aria-invalid={Boolean(lineErrors?.serialTo) || undefined}
                             />
-                            {fieldErrors[`${linePrefix}.serialTo`] ? (
-                              <FieldError>{fieldErrors[`${linePrefix}.serialTo`]}</FieldError>
+                            {lineErrors?.serialTo ? (
+                              <FieldError>{lineErrors.serialTo.message}</FieldError>
                             ) : null}
                           </Field>
                         </div>
@@ -657,27 +665,20 @@ export function CreateAllocationSheet({
                             <Input
                               aria-label={`Dán nhiều dải seri dòng ${index + 1}`}
                               placeholder="A-B, C-D hoặc A..B, C..D"
-                              value={line.multiRangeText}
-                              onChange={(e) =>
-                                updateLine(line.key, (l) => ({
-                                  ...l,
-                                  multiRangeText: e.target.value,
-                                  multiRangeError: null,
-                                }))
-                              }
+                              {...form.register(`lines.${index}.multiRangeText`)}
                             />
                             <Button
                               type="button"
                               variant="outline"
                               size="sm"
-                              onClick={() => handleSplitMultiRange(line)}
+                              onClick={() => handleSplitMultiRange(index)}
                             >
                               <Split data-icon="inline-start" />
                               Tách dải
                             </Button>
                           </div>
-                          {line.multiRangeError ? (
-                            <p className="text-xs text-destructive">{line.multiRangeError}</p>
+                          {multiRangeError ? (
+                            <p className="text-xs text-destructive">{multiRangeError}</p>
                           ) : null}
                         </div>
                       </div>

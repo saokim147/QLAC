@@ -1,0 +1,279 @@
+import { describe, expect, it } from 'vitest';
+import {
+  templateFormSchema,
+  type TemplateFormValues,
+} from '@/schema/templateFormSchema';
+import {
+  buildPrintBatchFormSchema,
+  type PrintBatchFormValues,
+} from '@/schema/printBatchFormSchema';
+import {
+  buildStockReceiptFormSchema,
+  type StockReceiptFormValues,
+} from '@/schema/stockReceiptFormSchema';
+import {
+  buildAllocationFormSchema,
+  type AllocationFormValues,
+} from '@/schema/allocationFormSchema';
+import type { PublicationTemplate } from '@/types/catalog';
+
+function template(overrides: Partial<PublicationTemplate> = {}): PublicationTemplate {
+  return {
+    id: 1,
+    code: 'T1',
+    version: 1,
+    name: 'Template 1',
+    itemKind: 'CERTIFICATE',
+    lineOfBusiness: null,
+    insuredObject: null,
+    insuranceProductRef: null,
+    promulgationDecision: 'QĐ-01',
+    approvedAt: '2026-01-01',
+    approvedBy: null,
+    status: 'ACTIVE',
+    ownershipScope: 'HQ_SHARED',
+    ownerUnitId: null,
+    replacesTemplateId: null,
+    distributionUnitId: 1,
+    managementUnitId: 3,
+    certificateDetail: null,
+    ...overrides,
+  };
+}
+
+const serializedTemplate = template({
+  id: 6,
+  certificateDetail: {
+    templateId: 6,
+    trackingMode: 'SERIALIZED',
+    serialSchemaId: 6, // PREFIXED AC-##### (AC-00001)
+    plyCount: 2,
+    contentMode: 'WITH_CONTENT',
+  },
+});
+
+const quantityTemplate = template({
+  id: 7,
+  certificateDetail: {
+    templateId: 7,
+    trackingMode: 'QUANTITY',
+    serialSchemaId: null,
+    plyCount: 1,
+    contentMode: 'BLANK',
+  },
+});
+
+function templateValues(overrides: Partial<TemplateFormValues> = {}): TemplateFormValues {
+  return {
+    code: 'T1',
+    version: '1',
+    name: 'Template 1',
+    promulgationDecision: 'QĐ-01',
+    approvedAt: '2026-01-01',
+    approvedBy: '',
+    lineOfBusiness: '',
+    insuredObject: '',
+    insuranceProductRef: '',
+    distributionUnitId: '1',
+    managementUnitId: '3',
+    ownershipScope: 'HQ_SHARED',
+    ownerUnitId: '',
+    trackingMode: 'SERIALIZED',
+    serialSchemaId: '6',
+    plyCount: '2',
+    contentMode: 'WITH_CONTENT',
+    replacesTemplateId: '',
+    ...overrides,
+  };
+}
+
+function batchValues(overrides: Partial<PrintBatchFormValues> = {}): PrintBatchFormValues {
+  return {
+    templateId: '6',
+    printerId: '1',
+    printedOn: '2026-01-01',
+    quantity: '100',
+    quantityUnitId: '1',
+    unitCost: '5000',
+    currency: 'VND',
+    serialFrom: 'AC-00001',
+    serialTo: 'AC-01000',
+    ...overrides,
+  };
+}
+
+describe('templateFormSchema', () => {
+  it('accepts a complete form and trims string values', () => {
+    const parsed = templateFormSchema.parse(templateValues({ code: '  T1  ' }));
+    expect(parsed.code).toBe('T1');
+  });
+
+  it('rejects empty required fields with per-field errors', () => {
+    const result = templateFormSchema.safeParse(templateValues({ code: '', name: '' }));
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const paths = result.error.issues.map((i) => i.path.join('.'));
+      expect(paths).toContain('code');
+      expect(paths).toContain('name');
+    }
+  });
+
+  it('requires owner unit for BRANCH_LOCKED and serial schema for SERIALIZED', () => {
+    const result = templateFormSchema.safeParse(
+      templateValues({ ownershipScope: 'BRANCH_LOCKED', serialSchemaId: '' }),
+    );
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const messages = result.error.issues.map((i) => `${i.path.join('.')}:${i.message}`);
+      expect(messages).toContain('ownerUnitId:Mẫu khóa theo đơn vị phải chọn đơn vị sở hữu.');
+      expect(messages).toContain('serialSchemaId:Mẫu quản lý theo seri phải chọn Serial Schema.');
+    }
+  });
+
+  it('rejects a non-positive integer version and ply count', () => {
+    expect(templateFormSchema.safeParse(templateValues({ version: '0' })).success).toBe(false);
+    expect(templateFormSchema.safeParse(templateValues({ plyCount: '1.5' })).success).toBe(false);
+  });
+});
+
+describe('buildPrintBatchFormSchema', () => {
+  const schema = buildPrintBatchFormSchema([serializedTemplate, quantityTemplate]);
+
+  it('accepts a valid serialized batch range', () => {
+    expect(schema.safeParse(batchValues()).success).toBe(true);
+  });
+
+  it('requires and validates the serial range only for SERIALIZED templates', () => {
+    const missing = schema.safeParse(batchValues({ serialFrom: '', serialTo: '' }));
+    expect(missing.success).toBe(false);
+
+    const badOrder = schema.safeParse(
+      batchValues({ serialFrom: 'AC-00100', serialTo: 'AC-00050' }),
+    );
+    expect(badOrder.success).toBe(false);
+
+    expect(
+      schema.safeParse(batchValues({ templateId: '7', serialFrom: '', serialTo: '' })).success,
+    ).toBe(true);
+  });
+
+  it('enforces a 3-character currency and non-negative unit cost', () => {
+    expect(schema.safeParse(batchValues({ currency: 'VN' })).success).toBe(false);
+    expect(schema.safeParse(batchValues({ unitCost: '-1' })).success).toBe(false);
+  });
+});
+
+describe('buildStockReceiptFormSchema', () => {
+  const templateById = new Map<string, PublicationTemplate>([
+    ['6', serializedTemplate],
+    ['7', quantityTemplate],
+  ]);
+  const schema = buildStockReceiptFormSchema(templateById);
+
+  function receiptValues(
+    overrides: Partial<StockReceiptFormValues> = {},
+    line: Partial<StockReceiptFormValues['lines'][number]> = {},
+  ): StockReceiptFormValues {
+    return {
+      code: 'PN1',
+      receivingCustodianId: '1',
+      receivedOn: '2026-01-01',
+      recordedBy: 'user',
+      attachmentRef: '',
+      lines: [
+        {
+          printBatchId: '',
+          templateId: '6',
+          quantity: '10',
+          packagingUnitId: '1',
+          unitPrice: '0',
+          serialFrom: 'AC-00001',
+          serialTo: 'AC-00100',
+          ...line,
+        },
+      ],
+      ...overrides,
+    };
+  }
+
+  it('accepts a divisible serialized line', () => {
+    expect(schema.safeParse(receiptValues()).success).toBe(true);
+  });
+
+  it('flags a non-divisible range on the quantity field', () => {
+    const result = schema.safeParse(
+      receiptValues({}, { serialFrom: 'AC-00001', serialTo: 'AC-00100', quantity: '7' }),
+    );
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0].path).toEqual(['lines', 0, 'quantity']);
+    }
+  });
+
+  it('requires serials for SERIALIZED lines and forbids them for QUANTITY lines', () => {
+    const missing = schema.safeParse(receiptValues({}, { serialFrom: '', serialTo: '' }));
+    expect(missing.success).toBe(false);
+
+    const stray = schema.safeParse(
+      receiptValues({}, { templateId: '7', serialFrom: 'AC-00001', serialTo: 'AC-00100' }),
+    );
+    expect(stray.success).toBe(false);
+  });
+
+  it('rejects an empty line array', () => {
+    expect(schema.safeParse(receiptValues({ lines: [] })).success).toBe(false);
+  });
+});
+
+describe('buildAllocationFormSchema', () => {
+  const templateById = new Map<string, PublicationTemplate>([['6', serializedTemplate]]);
+  const schema = buildAllocationFormSchema(templateById);
+
+  function allocationValues(
+    overrides: Partial<AllocationFormValues> = {},
+    line: Partial<AllocationFormValues['lines'][number]> = {},
+  ): AllocationFormValues {
+    return {
+      code: 'CP1',
+      fromCustodianId: '1',
+      toCustodianId: '2',
+      allocatedOn: '2026-01-01',
+      recordedBy: 'user',
+      receivingAgentCode: '',
+      lines: [
+        {
+          templateId: '6',
+          quantity: '10',
+          packagingUnitId: '1',
+          serialFrom: 'AC-00001',
+          serialTo: 'AC-00100',
+          multiRangeText: '',
+          ...line,
+        },
+      ],
+      ...overrides,
+    };
+  }
+
+  it('accepts a valid allocation', () => {
+    expect(schema.safeParse(allocationValues()).success).toBe(true);
+  });
+
+  it('rejects sending to the same custodian', () => {
+    const result = schema.safeParse(allocationValues({ toCustodianId: '1' }));
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0].path).toEqual(['toCustodianId']);
+    }
+  });
+
+  it('validates serial ranges per line like receipts', () => {
+    const result = schema.safeParse(
+      allocationValues({}, { serialFrom: 'XX-00001', serialTo: 'AC-00100' }),
+    );
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0].path).toEqual(['lines', 0, 'serialFrom']);
+    }
+  });
+});
