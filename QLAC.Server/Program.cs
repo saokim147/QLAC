@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.EntityFrameworkCore;
 using QLAC.Server;
 using QLAC.Server.BuildingBlocks.Endpoint;
@@ -20,6 +21,13 @@ builder.Host.UseWolverine(options =>
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
+builder.Services.AddApiVersioning(options =>
+{
+    options.DefaultApiVersion = new ApiVersion(1);
+    options.ReportApiVersions = true;
+    options.AssumeDefaultVersionWhenUnspecified = false;
+    options.ApiVersionReader = new UrlSegmentApiVersionReader();
+});
 
 builder.Services.AddDbContext<CatalogDbContext>((sp, options) =>
     options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Catalog")));
@@ -43,7 +51,14 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-var api = app.MapGroup("/api");
+var apiVersionSet = app.NewApiVersionSet()
+    .HasApiVersion(new ApiVersion(1))
+    .ReportApiVersions()
+    .Build();
+
+var api = app.MapGroup("/api/v{version:apiVersion}")
+    .WithApiVersionSet(apiVersionSet)
+    .MapToApiVersion(1);
 
 app.MapEndpoints(api);
 

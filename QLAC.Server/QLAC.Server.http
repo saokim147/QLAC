@@ -1,6 +1,142 @@
 @Server_HostAddress = http://localhost:5461
+@ApiVersion = v1
+@ApiBase = {{Server_HostAddress}}/api/{{ApiVersion}}
+@TemplateId = 1
+@BatchId = 1
+@ReceiptId = 1
+@AllocationId = 1
+@CustodianId = 1
 
-GET {{Server_HostAddress}}/api/weatherforecast/
+### Weather Forecast (smoke check)
+GET {{ApiBase}}/weatherforecast
 Accept: application/json
 
-###
+### Catalog: List certificate templates (paged)
+GET {{ApiBase}}/catalog/certificate-templates?page=1&pageSize=20&sort=id&desc=false
+Accept: application/json
+
+### Catalog: List all certificate templates
+GET {{ApiBase}}/catalog/certificate-templates/all
+Accept: application/json
+
+### Catalog: Get certificate template by id
+GET {{ApiBase}}/catalog/certificate-templates/{{TemplateId}}
+Accept: application/json
+
+### Catalog: Create certificate template
+POST {{ApiBase}}/catalog/certificate-templates
+Content-Type: application/json
+Accept: application/json
+
+{
+  "code": "GCN-DEMO-01",
+  "version": 1,
+  "name": "Demo Certificate Template",
+  "promulgationDecision": "QD-01/2026",
+  "approvedAt": "2026-01-15",
+  "ownershipScope": "HQ_SHARED",
+  "distributionUnitId": 1,
+  "managementUnitId": 3,
+  "trackingMode": "QUANTITY",
+  "plyCount": 2,
+  "contentMode": "WITH_CONTENT",
+  "approvedBy": "admin",
+  "lineOfBusiness": "BH XeCG"
+}
+
+### Catalog: Retire certificate template
+DELETE {{ApiBase}}/catalog/certificate-templates/{{TemplateId}}
+Accept: application/json
+
+### Catalog: List print batches
+GET {{ApiBase}}/catalog/print-batches
+Accept: application/json
+
+### Catalog: Get print batch by id
+GET {{ApiBase}}/catalog/print-batches/{{BatchId}}
+Accept: application/json
+
+### Catalog: Record print batch
+POST {{ApiBase}}/catalog/print-batches
+Content-Type: application/json
+Accept: application/json
+
+{
+  "printerId": 1,
+  "printedOn": "2026-02-01",
+  "quantity": 100,
+  "quantityUnitId": 1,
+  "unitCost": 2500,
+  "currency": "VND",
+  "templateId": {{TemplateId}}
+}
+
+### Custody: List stock receipts
+GET {{ApiBase}}/custody/stock-receipts
+Accept: application/json
+
+### Custody: Get stock receipt by id
+GET {{ApiBase}}/custody/stock-receipts/{{ReceiptId}}
+Accept: application/json
+
+### Custody: Record stock receipt
+POST {{ApiBase}}/custody/stock-receipts
+Content-Type: application/json
+Accept: application/json
+
+{
+  "code": "PN-DEMO-01",
+  "receivingCustodianId": 1,
+  "receivedOn": "2026-02-05",
+  "recordedBy": "hq.user",
+  "lines": [
+    {
+      "templateId": {{TemplateId}},
+      "quantity": 50,
+      "packagingUnitId": 1,
+      "unitPrice": 2500
+    }
+  ]
+}
+
+### Custody: List allocations
+GET {{ApiBase}}/custody/allocations?status=PENDING_CONFIRMATION
+Accept: application/json
+
+### Custody: Get allocation by id
+GET {{ApiBase}}/custody/allocations/{{AllocationId}}
+Accept: application/json
+
+### Custody: Create allocation
+POST {{ApiBase}}/custody/allocations
+Content-Type: application/json
+Accept: application/json
+
+{
+  "code": "CP-DEMO-01",
+  "fromCustodianId": 1,
+  "toCustodianId": 2,
+  "allocatedOn": "2026-02-06",
+  "recordedBy": "amo.user",
+  "lines": [
+    {
+      "templateId": {{TemplateId}},
+      "quantity": 10,
+      "packagingUnitId": 1
+    }
+  ]
+}
+
+### Custody: Confirm allocation receipt
+POST {{ApiBase}}/custody/allocations/{{AllocationId}}/confirm
+Content-Type: application/json
+Accept: application/json
+
+{
+  "confirmedByCustodianId": 2,
+  "confirmedBy": "branch.user"
+}
+
+### Custody: Get custodian stock
+GET {{ApiBase}}/custody/custodians/{{CustodianId}}/stock
+Accept: application/json
