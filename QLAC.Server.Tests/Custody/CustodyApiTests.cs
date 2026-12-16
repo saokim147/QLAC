@@ -87,7 +87,7 @@ public class CustodyApiTests : IAsyncLifetime
             AttachmentRef: "scan-pn-01.pdf"));
         Assert.Equal(HttpStatusCode.Created, receipt.Status);
         var receiptId = receipt.Data;
-        Assert.Equal($"/api/custody/stock-receipts/{receiptId}", receipt.Location);
+        Assert.Equal($"/api/v1/custody/stock-receipts/{receiptId}", receipt.Location);
 
         var getReceipt = await _custody.GetStockReceiptAsync(receiptId);
         Assert.Equal("PN-API-01", getReceipt.Data.Code);

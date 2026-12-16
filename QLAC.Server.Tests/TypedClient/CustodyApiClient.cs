@@ -5,11 +5,11 @@ using QLAC.Server.Modules.Custody.Queries;
 
 namespace QLAC.Server.Tests.TypedClient;
 
-/// <summary>Typed client over the Custody module HTTP API (<c>/api/custody</c>).</summary>
+/// <summary>Typed client over the Custody module HTTP API (<c>/api/v1/custody</c>).</summary>
 internal sealed class CustodyApiClient : TypedApiClient
 {
-    private const string ReceiptsUrl = "/api/custody/stock-receipts";
-    private const string AllocationsUrl = "/api/custody/allocations";
+    private const string ReceiptsUrl = "/api/v1/custody/stock-receipts";
+    private const string AllocationsUrl = "/api/v1/custody/allocations";
 
     public CustodyApiClient(HttpClient http)
         : base(http)
@@ -44,5 +44,5 @@ internal sealed class CustodyApiClient : TypedApiClient
         GetAsync<Allocation>($"{AllocationsUrl}/{id}");
 
     public Task<ApiResult<CustodianStock>> GetCustodianStockAsync(long custodianId) =>
-        GetAsync<CustodianStock>($"/api/custody/custodians/{custodianId}/stock");
+        GetAsync<CustodianStock>($"/api/v1/custody/custodians/{custodianId}/stock");
 }

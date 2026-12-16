@@ -183,6 +183,8 @@ export interface AllocationQueryFilter {
   status?: AllocationStatus | '' | null;
 }
 
+const API_BASE = '/api/v1';
+
 export const api = {
   // Catalog: Certificate Templates
   /** One page of the template management list, filtered and sorted by the server. */
@@ -199,36 +201,36 @@ export const api = {
     if (query.ownershipScope) params.set('ownershipScope', query.ownershipScope);
     if (query.status) params.set('status', query.status);
     return request<PagedList<PublicationTemplate>>(
-      `/api/catalog/certificate-templates?${params}`,
+      `${API_BASE}/catalog/certificate-templates?${params}`,
     );
   },
 
   /** Every template, retired ones included: for dropdowns and for naming rows of other lists. */
   listAllCertificateTemplates: () =>
-    request<PublicationTemplate[]>('/api/catalog/certificate-templates/all'),
+    request<PublicationTemplate[]>(`${API_BASE}/catalog/certificate-templates/all`),
 
   getCertificateTemplate: (id: number) =>
-    request<PublicationTemplate>(`/api/catalog/certificate-templates/${id}`),
+    request<PublicationTemplate>(`${API_BASE}/catalog/certificate-templates/${id}`),
 
   createCertificateTemplate: (payload: CreateCertificateTemplateRequest) =>
-    request<number>('/api/catalog/certificate-templates', {
+    request<number>(`${API_BASE}/catalog/certificate-templates`, {
       method: 'POST',
       body: JSON.stringify(sanitizeTemplatePayload(payload)),
     }),
 
   updateCertificateTemplate: (id: number, payload: CreateCertificateTemplateRequest) =>
-    request<void>(`/api/catalog/certificate-templates/${id}`, {
+    request<void>(`${API_BASE}/catalog/certificate-templates/${id}`, {
       method: 'PUT',
       body: JSON.stringify(sanitizeTemplatePayload(payload)),
     }),
 
   retireCertificateTemplate: (id: number) =>
-    request<void>(`/api/catalog/certificate-templates/${id}`, {
+    request<void>(`${API_BASE}/catalog/certificate-templates/${id}`, {
       method: 'DELETE',
     }),
 
   getTemplateImageContentUrl: (templateId: number, imageId: number) =>
-    `/api/catalog/certificate-templates/${templateId}/images/${imageId}/content`,
+    `${API_BASE}/catalog/certificate-templates/${templateId}/images/${imageId}/content`,
 
   uploadCertificateTemplateImage: (
     templateId: number,
@@ -250,7 +252,7 @@ export const api = {
       formData.set('caption', normalizedCaption);
     }
     return request<PublicationTemplateImage>(
-      `/api/catalog/certificate-templates/${templateId}/images`,
+      `${API_BASE}/catalog/certificate-templates/${templateId}/images`,
       {
         method: 'POST',
         body: formData,
@@ -259,39 +261,39 @@ export const api = {
   },
 
   deleteCertificateTemplateImage: (templateId: number, imageId: number) =>
-    request<void>(`/api/catalog/certificate-templates/${templateId}/images/${imageId}`, {
+    request<void>(`${API_BASE}/catalog/certificate-templates/${templateId}/images/${imageId}`, {
       method: 'DELETE',
     }),
 
   // Catalog: Print Batches
-  listPrintBatches: () => request<PrintBatch[]>('/api/catalog/print-batches'),
+  listPrintBatches: () => request<PrintBatch[]>(`${API_BASE}/catalog/print-batches`),
 
-  getPrintBatch: (id: number) => request<PrintBatch>(`/api/catalog/print-batches/${id}`),
+  getPrintBatch: (id: number) => request<PrintBatch>(`${API_BASE}/catalog/print-batches/${id}`),
 
   createPrintBatch: (payload: WritePrintBatchRequest) =>
-    request<number>('/api/catalog/print-batches', {
+    request<number>(`${API_BASE}/catalog/print-batches`, {
       method: 'POST',
       body: JSON.stringify(sanitizePrintBatchPayload(payload)),
     }),
 
   updatePrintBatch: (id: number, payload: WritePrintBatchRequest) =>
-    request<void>(`/api/catalog/print-batches/${id}`, {
+    request<void>(`${API_BASE}/catalog/print-batches/${id}`, {
       method: 'PUT',
       body: JSON.stringify(sanitizePrintBatchPayload(payload)),
     }),
 
   deletePrintBatch: (id: number) =>
-    request<void>(`/api/catalog/print-batches/${id}`, {
+    request<void>(`${API_BASE}/catalog/print-batches/${id}`, {
       method: 'DELETE',
     }),
 
   // Custody: Stock Receipts
-  listStockReceipts: () => request<StockReceipt[]>('/api/custody/stock-receipts'),
+  listStockReceipts: () => request<StockReceipt[]>(`${API_BASE}/custody/stock-receipts`),
 
-  getStockReceipt: (id: number) => request<StockReceipt>(`/api/custody/stock-receipts/${id}`),
+  getStockReceipt: (id: number) => request<StockReceipt>(`${API_BASE}/custody/stock-receipts/${id}`),
 
   recordStockReceipt: (payload: RecordStockReceiptRequest) =>
-    request<number>('/api/custody/stock-receipts', {
+    request<number>(`${API_BASE}/custody/stock-receipts`, {
       method: 'POST',
       body: JSON.stringify(sanitizeStockReceiptPayload(payload)),
     }),
@@ -309,19 +311,19 @@ export const api = {
       params.set('status', filter.status);
     }
     const qs = params.toString();
-    return request<Allocation[]>(`/api/custody/allocations${qs ? `?${qs}` : ''}`);
+    return request<Allocation[]>(`${API_BASE}/custody/allocations${qs ? `?${qs}` : ''}`);
   },
 
-  getAllocation: (id: number) => request<Allocation>(`/api/custody/allocations/${id}`),
+  getAllocation: (id: number) => request<Allocation>(`${API_BASE}/custody/allocations/${id}`),
 
   createAllocation: (payload: CreateAllocationRequest) =>
-    request<number>('/api/custody/allocations', {
+    request<number>(`${API_BASE}/custody/allocations`, {
       method: 'POST',
       body: JSON.stringify(sanitizeAllocationPayload(payload)),
     }),
 
   confirmAllocation: (id: number, payload: ConfirmAllocationReceiptRequest) =>
-    request<void>(`/api/custody/allocations/${id}/confirm`, {
+    request<void>(`${API_BASE}/custody/allocations/${id}/confirm`, {
       method: 'POST',
       body: JSON.stringify({
         confirmedByCustodianId: payload.confirmedByCustodianId,
@@ -331,5 +333,5 @@ export const api = {
 
   // Custody: Custodian Stock
   getCustodianStock: (custodianId: number) =>
-    request<CustodianStock>(`/api/custody/custodians/${custodianId}/stock`),
+    request<CustodianStock>(`${API_BASE}/custody/custodians/${custodianId}/stock`),
 };

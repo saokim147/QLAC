@@ -48,7 +48,7 @@ public class CatalogEndpoints : IEndpoint
         CancellationToken ct)
     {
         var id = await bus.InvokeAsync<long>(request, ct);
-        return ApiResponses.Created($"/api/catalog/certificate-templates/{id}", id, "Certificate template created.");
+        return ApiResponses.Created($"/api/v1/catalog/certificate-templates/{id}", id, "Certificate template created.");
     }
 
     private static async Task<IResult> GetCertificateTemplatesPage(
@@ -178,7 +178,7 @@ public class CatalogEndpoints : IEndpoint
         return created is null
             ? ApiResponses.NotFound("Certificate template")
             : ApiResponses.Created(
-                $"/api/catalog/certificate-templates/{id}/images/{created.Id}/content",
+                $"/api/v1/catalog/certificate-templates/{id}/images/{created.Id}/content",
                 created,
                 "Certificate template image uploaded.");
     }
@@ -231,7 +231,7 @@ public class CatalogEndpoints : IEndpoint
         CancellationToken ct)
     {
         var id = await bus.InvokeAsync<long>(request, ct);
-        return ApiResponses.Created($"/api/catalog/print-batches/{id}", id, "Print batch recorded.");
+        return ApiResponses.Created($"/api/v1/catalog/print-batches/{id}", id, "Print batch recorded.");
     }
 
     private static async Task<IResult> ListPrintBatches(

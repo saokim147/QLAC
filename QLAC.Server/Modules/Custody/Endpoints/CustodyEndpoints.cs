@@ -38,7 +38,7 @@ public sealed class CustodyEndpoints : IEndpoint
         CancellationToken ct)
     {
         var id = await bus.InvokeAsync<long>(request, ct);
-        return ApiResponses.Created($"/api/custody/stock-receipts/{id}", id, "Stock receipt recorded.");
+        return ApiResponses.Created($"/api/v1/custody/stock-receipts/{id}", id, "Stock receipt recorded.");
     }
 
     private static async Task<IResult> ListStockReceipts(
@@ -64,7 +64,7 @@ public sealed class CustodyEndpoints : IEndpoint
         CancellationToken ct)
     {
         var id = await bus.InvokeAsync<long>(request, ct);
-        return ApiResponses.Created($"/api/custody/allocations/{id}", id, "Allocation created.");
+        return ApiResponses.Created($"/api/v1/custody/allocations/{id}", id, "Allocation created.");
     }
 
     private static async Task<IResult> ConfirmAllocation(

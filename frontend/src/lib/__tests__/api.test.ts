@@ -204,10 +204,10 @@ describe('api client contract gotchas', () => {
     const bare = await api.listCertificateTemplates({ page: 1, pageSize: 20, sort: 'id', desc: false });
 
     expect(fetchMock.mock.calls[0][0]).toBe(
-      '/api/catalog/certificate-templates?page=2&pageSize=2&sort=code&desc=true&search=GCN&lineOfBusiness=BH+XeCG&trackingMode=SERIALIZED&ownershipScope=HQ_SHARED&status=ACTIVE',
+      '/api/v1/catalog/certificate-templates?page=2&pageSize=2&sort=code&desc=true&search=GCN&lineOfBusiness=BH+XeCG&trackingMode=SERIALIZED&ownershipScope=HQ_SHARED&status=ACTIVE',
     );
     expect(fetchMock.mock.calls[1][0]).toBe(
-      '/api/catalog/certificate-templates?page=1&pageSize=20&sort=id&desc=false',
+      '/api/v1/catalog/certificate-templates?page=1&pageSize=20&sort=id&desc=false',
     );
     expect(page.items.map((t) => t.id)).toEqual([3, 4]);
     expect(page.totalCount).toBe(5);
@@ -231,7 +231,7 @@ describe('api client contract gotchas', () => {
 
     const templates = await api.listAllCertificateTemplates();
 
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/catalog/certificate-templates/all');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/catalog/certificate-templates/all');
     expect(templates).toHaveLength(2);
   });
 
@@ -273,7 +273,7 @@ describe('api client contract gotchas', () => {
     });
 
     expect(uploaded.id).toBe(99);
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/catalog/certificate-templates/12/images');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/catalog/certificate-templates/12/images');
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     const headers = new Headers(init.headers);
     expect(headers.has('Content-Type')).toBe(false);
@@ -283,7 +283,7 @@ describe('api client contract gotchas', () => {
     expect(formData.get('plyNumber')).toBe('2');
     expect(formData.get('caption')).toBe('Liên 2 khách hàng');
     expect(api.getTemplateImageContentUrl(12, 99)).toBe(
-      '/api/catalog/certificate-templates/12/images/99/content',
+      '/api/v1/catalog/certificate-templates/12/images/99/content',
     );
   });
 });
