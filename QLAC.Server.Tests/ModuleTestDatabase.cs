@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using QLAC.Server.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Data;
 using Wolverine;
@@ -26,7 +27,7 @@ internal sealed class ModuleTestDatabase : IAsyncDisposable
         _custodyOptions = new DbContextOptionsBuilder<CustodyDbContext>().UseNpgsql(database.ConnectionString).Options;
     }
 
-    public static async Task<ModuleTestDatabase> CreateAsync()
+    public static async Task<ModuleTestDatabase> CreateAsync(StorageOptions? storage = null)
     {
         var database = await PostgresTestDatabase.CreateAsync();
 
@@ -40,6 +41,19 @@ internal sealed class ModuleTestDatabase : IAsyncDisposable
         });
         builder.Services.AddDbContext<CatalogDbContext>(options => options.UseNpgsql(database.ConnectionString));
         builder.Services.AddDbContext<CustodyDbContext>(options => options.UseNpgsql(database.ConnectionString));
+        if (storage is not null)
+        {
+            builder.Services.Configure<StorageOptions>(options =>
+            {
+                options.ServiceUrl = storage.ServiceUrl;
+                options.AccessKey = storage.AccessKey;
+                options.SecretKey = storage.SecretKey;
+                options.BucketName = storage.BucketName;
+                options.Region = storage.Region;
+                options.ForcePathStyle = storage.ForcePathStyle;
+            });
+            builder.Services.AddSingleton<IObjectStorage, S3ObjectStorage>();
+        }
 
         var host = builder.Build();
         await host.StartAsync();

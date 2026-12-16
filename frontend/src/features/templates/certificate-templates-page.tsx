@@ -4,6 +4,7 @@ import {
   ArrowUpDown,
   Download,
   FileSpreadsheet,
+  Image as ImageIcon,
   Pencil,
   Plus,
   RotateCcw,
@@ -65,6 +66,8 @@ import {
 import type { PagedList, PrintBatch, PublicationTemplate, TemplateSortKey } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { TemplateFormSheet } from './template-form-sheet';
+import { getTemplateImageLabel } from './template-image-helpers';
+import { TemplateImageViewerDialog } from './template-image-viewer-dialog';
 import {
   DEFAULT_TEMPLATE_PAGE_SIZE,
   MAX_TEMPLATE_PAGE_SIZE,
@@ -107,6 +110,7 @@ export function CertificateTemplatesPage() {
   const [editingTemplate, setEditingTemplate] = useState<PublicationTemplate | null>(null);
   const [retireTarget, setRetireTarget] = useState<PublicationTemplate | null>(null);
   const [retiring, setRetiring] = useState(false);
+  const [previewTemplate, setPreviewTemplate] = useState<PublicationTemplate | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -475,6 +479,7 @@ export function CertificateTemplatesPage() {
                         Tên mẫu <ArrowUpDown className="size-3.5" />
                       </button>
                     </TableHead>
+                    <TableHead>Hình ảnh</TableHead>
                     <TableHead>Nghiệp vụ / Đối tượng</TableHead>
                     <TableHead>Theo dõi &amp; Serial Schema</TableHead>
                     <TableHead>Số liên / Nội dung</TableHead>
@@ -511,6 +516,35 @@ export function CertificateTemplatesPage() {
                         <TableCell className="font-medium">{tpl.code}</TableCell>
                         <TableCell>v{tpl.version}</TableCell>
                         <TableCell className="max-w-64 truncate font-medium">{tpl.name}</TableCell>
+                        <TableCell>
+                          {tpl.images && tpl.images.length > 0 ? (
+                            <button
+                              type="button"
+                              aria-label={`Xem ${tpl.images.length} hình ảnh của ${tpl.code}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPreviewTemplate(tpl);
+                              }}
+                              onDoubleClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1.5 rounded-md border bg-background px-1.5 py-1 text-xs transition-colors hover:bg-muted"
+                            >
+                              <img
+                                src={api.getTemplateImageContentUrl(tpl.id, tpl.images[0].id)}
+                                alt={getTemplateImageLabel(
+                                  tpl.images[0].kind,
+                                  tpl.images[0].plyNumber,
+                                )}
+                                className="size-7 rounded object-cover"
+                              />
+                              <span className="inline-flex items-center gap-1 font-medium">
+                                <ImageIcon className="size-3 text-muted-foreground" />
+                                {tpl.images.length}
+                              </span>
+                            </button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <div className="flex flex-col text-xs">
                             <span>{tpl.lineOfBusiness || '—'}</span>
@@ -658,6 +692,14 @@ export function CertificateTemplatesPage() {
         hasPrintBatches={editingTemplate ? batchTemplateIds.has(editingTemplate.id) : false}
         readOnly={!isEntryMode || editingTemplate?.status === 'RETIRED'}
         onSaved={reload}
+      />
+
+      <TemplateImageViewerDialog
+        template={previewTemplate}
+        open={previewTemplate !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setPreviewTemplate(null);
+        }}
       />
 
       <AlertDialog open={Boolean(retireTarget)} onOpenChange={(o) => !o && setRetireTarget(null)}>

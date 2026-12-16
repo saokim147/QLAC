@@ -11,8 +11,10 @@ import type {
   PagedList,
   PrintBatch,
   PublicationTemplate,
+  PublicationTemplateImage,
   RecordStockReceiptRequest,
   StockReceipt,
+  TemplateImageKind,
   WritePrintBatchRequest,
 } from './types';
 
@@ -70,7 +72,11 @@ export function normalizeOptionalString(value: string | null | undefined): strin
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
-  if (init?.body !== undefined && !headers.has('Content-Type')) {
+  if (
+    init?.body !== undefined &&
+    !(init.body instanceof FormData) &&
+    !headers.has('Content-Type')
+  ) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -218,6 +224,42 @@ export const api = {
 
   retireCertificateTemplate: (id: number) =>
     request<void>(`/api/catalog/certificate-templates/${id}`, {
+      method: 'DELETE',
+    }),
+
+  getTemplateImageContentUrl: (templateId: number, imageId: number) =>
+    `/api/catalog/certificate-templates/${templateId}/images/${imageId}/content`,
+
+  uploadCertificateTemplateImage: (
+    templateId: number,
+    input: {
+      file: File;
+      kind: TemplateImageKind;
+      plyNumber?: number | null;
+      caption?: string | null;
+    },
+  ) => {
+    const formData = new FormData();
+    formData.set('file', input.file);
+    formData.set('kind', input.kind);
+    if (input.kind === 'PLY' && input.plyNumber != null) {
+      formData.set('plyNumber', String(input.plyNumber));
+    }
+    const normalizedCaption = normalizeOptionalString(input.caption);
+    if (normalizedCaption) {
+      formData.set('caption', normalizedCaption);
+    }
+    return request<PublicationTemplateImage>(
+      `/api/catalog/certificate-templates/${templateId}/images`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+    );
+  },
+
+  deleteCertificateTemplateImage: (templateId: number, imageId: number) =>
+    request<void>(`/api/catalog/certificate-templates/${templateId}/images/${imageId}`, {
       method: 'DELETE',
     }),
 

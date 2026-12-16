@@ -20,4 +20,5 @@ public sealed class PublicationTemplate
     public long DistributionUnitId { get; set; }
     public long ManagementUnitId { get; set; }
     public CertificateTemplateDetail? CertificateDetail { get; set; }
+    public List<PublicationTemplateImage> Images { get; set; } = [];
 }

@@ -52,8 +52,10 @@ public static class GetCertificateTemplatesPageHandler
     {
         var templates = db.PublicationTemplates
             .AsNoTracking()
+            .AsSplitQuery()
             .Where(x => x.ItemKind == "CERTIFICATE")
             .Include(x => x.CertificateDetail)
+            .Include(x => x.Images.OrderBy(i => i.SortOrder).ThenBy(i => i.Id))
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(query.Search))

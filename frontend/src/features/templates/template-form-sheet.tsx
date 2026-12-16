@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Eye, ImagePlus, Lock, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { DatePicker } from '@/components/shared/date-picker';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Field,
@@ -41,8 +43,18 @@ import type {
   CreateCertificateTemplateRequest,
   OwnershipScope,
   PublicationTemplate,
+  PublicationTemplateImage,
+  TemplateImageKind,
   TrackingMode,
 } from '@/lib/types';
+import {
+  ACCEPTED_TEMPLATE_IMAGE_MIME,
+  formatImageByteSize,
+  getTemplateImageLabel,
+  MAX_TEMPLATE_IMAGE_BYTES,
+  TEMPLATE_IMAGE_KIND_ITEMS,
+} from './template-image-helpers';
+import { TemplateImageViewerDialog } from './template-image-viewer-dialog';
 
 interface TemplateFormSheetProps {
   open: boolean;
@@ -125,6 +137,15 @@ function buildInitialState(template: PublicationTemplate | null): FormState {
   };
 }
 
+interface StagedTemplateImage {
+  localId: string;
+  file: File;
+  previewUrl: string;
+  kind: TemplateImageKind;
+  plyNumber: number | null;
+  caption: string | null;
+}
+
 export function TemplateFormSheet({
   open,
   onOpenChange,
@@ -139,17 +160,60 @@ export function TemplateFormSheet({
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  // Image management state
+  const [existingImages, setExistingImages] = useState<PublicationTemplateImage[]>(
+    () => editingTemplate?.images ?? [],
+  );
+  const [stagedImages, setStagedImages] = useState<StagedTemplateImage[]>([]);
+  const stagedImagesRef = useRef<StagedTemplateImage[]>([]);
+  stagedImagesRef.current = stagedImages;
+
+  const [imgKind, setImgKind] = useState<TemplateImageKind>('FRONT');
+  const [imgPlyNumber, setImgPlyNumber] = useState('1');
+  const [imgCaption, setImgCaption] = useState('');
+  const [imgFile, setImgFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [deletingImageId, setDeletingImageId] = useState<number | null>(null);
+  const [imageError, setImageError] = useState<unknown>(null);
+  const [viewerImageId, setViewerImageId] = useState<number | null>(null);
+
+  const clearStagedImages = () => {
+    for (const item of stagedImagesRef.current) {
+      URL.revokeObjectURL(item.previewUrl);
+    }
+    setStagedImages([]);
+  };
+
+  useEffect(() => {
+    return () => {
+      for (const item of stagedImagesRef.current) {
+        URL.revokeObjectURL(item.previewUrl);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (open) {
       setForm(buildInitialState(editingTemplate));
       setSubmitError(null);
       setFieldErrors({});
+      setExistingImages(editingTemplate?.images ?? []);
+      clearStagedImages();
+      setImgKind('FRONT');
+      setImgPlyNumber('1');
+      setImgCaption('');
+      setImgFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setImageError(null);
+      setViewerImageId(null);
     }
   }, [open, editingTemplate]);
 
   const isRetired = editingTemplate?.status === 'RETIRED';
   const disabledAll = readOnly || isRetired;
   const serialConfigLocked = disabledAll || (editingTemplate != null && hasPrintBatches);
+  const imagesLocked = disabledAll || (editingTemplate != null && hasPrintBatches);
 
   // Active schema claims by OTHER templates
   const claimedSchemas = new Map<number, string>();
@@ -240,8 +304,34 @@ export function TemplateFormSheet({
         await api.updateCertificateTemplate(editingTemplate.id, payload);
         toast.success(`Đã cập nhật mẫu ấn chỉ ${payload.code}.`);
       } else {
-        await api.createCertificateTemplate(payload);
-        toast.success(`Đã tạo mới mẫu ấn chỉ ${payload.code}.`);
+        const createdId = await api.createCertificateTemplate(payload);
+        if (stagedImages.length > 0) {
+          let failedCount = 0;
+          for (const staged of stagedImages) {
+            try {
+              await api.uploadCertificateTemplateImage(createdId, {
+                file: staged.file,
+                kind: staged.kind,
+                plyNumber: staged.plyNumber,
+                caption: staged.caption,
+              });
+            } catch {
+              failedCount++;
+            }
+          }
+          clearStagedImages();
+          if (failedCount > 0) {
+            toast.warning(
+              `Đã tạo mẫu ấn chỉ ${payload.code}, nhưng ${failedCount} hình ảnh tải lên thất bại. Bạn có thể mở lại mẫu để tải bổ sung.`,
+            );
+          } else {
+            toast.success(
+              `Đã tạo mới mẫu ấn chỉ ${payload.code} kèm ${stagedImages.length} hình ảnh.`,
+            );
+          }
+        } else {
+          toast.success(`Đã tạo mới mẫu ấn chỉ ${payload.code}.`);
+        }
       }
       await onSaved();
       onOpenChange(false);
@@ -253,6 +343,120 @@ export function TemplateFormSheet({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleFileSelected = (e: ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0] ?? null;
+    setImageError(null);
+    if (selected && selected.size > MAX_TEMPLATE_IMAGE_BYTES) {
+      setImageError(new Error('Dung lượng ảnh không được vượt quá 5 MB.'));
+      e.target.value = '';
+      setImgFile(null);
+      return;
+    }
+    setImgFile(selected);
+  };
+
+  const handleAddOrUploadImage = async () => {
+    if (!imgFile || imagesLocked) return;
+    setImageError(null);
+
+    const maxPly = Math.max(1, Number(form.plyCount) || 1);
+    const parsedPly = imgKind === 'PLY' ? Number(imgPlyNumber) : null;
+    if (imgKind === 'PLY') {
+      if (!parsedPly || !Number.isInteger(parsedPly) || parsedPly < 1 || parsedPly > maxPly) {
+        setImageError(new Error(`Liên thứ phải là số nguyên từ 1 đến ${maxPly}.`));
+        return;
+      }
+    }
+
+    const activeKinds = editingTemplate ? existingImages : stagedImages;
+    if (
+      (imgKind === 'FRONT' || imgKind === 'BACK') &&
+      activeKinds.some((img) => img.kind === imgKind)
+    ) {
+      setImageError(
+        new Error(
+          `Mẫu đã có ảnh ${getTemplateImageLabel(imgKind)}. Vui lòng xóa ảnh cũ trước khi tải ảnh thay thế.`,
+        ),
+      );
+      return;
+    }
+    if (
+      imgKind === 'PLY' &&
+      activeKinds.some((img) => img.kind === 'PLY' && img.plyNumber === parsedPly)
+    ) {
+      setImageError(
+        new Error(
+          `Mẫu đã có ảnh cho Liên ${parsedPly}. Vui lòng xóa ảnh cũ trước khi tải ảnh thay thế.`,
+        ),
+      );
+      return;
+    }
+
+    if (!editingTemplate) {
+      const previewUrl = URL.createObjectURL(imgFile);
+      setStagedImages((prev) => [
+        ...prev,
+        {
+          localId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          file: imgFile,
+          previewUrl,
+          kind: imgKind,
+          plyNumber: parsedPly,
+          caption: imgCaption.trim() || null,
+        },
+      ]);
+      setImgFile(null);
+      setImgCaption('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    setUploadingImage(true);
+    try {
+      await api.uploadCertificateTemplateImage(editingTemplate.id, {
+        file: imgFile,
+        kind: imgKind,
+        plyNumber: parsedPly,
+        caption: imgCaption.trim() || null,
+      });
+      const refreshed = await api.getCertificateTemplate(editingTemplate.id);
+      setExistingImages(refreshed.images ?? []);
+      setImgFile(null);
+      setImgCaption('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      toast.success('Đã tải ảnh mẫu ấn chỉ lên.');
+      await onSaved();
+    } catch (err) {
+      setImageError(err);
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleDeleteExistingImage = async (imageId: number) => {
+    if (!editingTemplate || imagesLocked) return;
+    setDeletingImageId(imageId);
+    setImageError(null);
+    try {
+      await api.deleteCertificateTemplateImage(editingTemplate.id, imageId);
+      setExistingImages((prev) => prev.filter((img) => img.id !== imageId));
+      toast.success('Đã xóa ảnh mẫu ấn chỉ.');
+      await onSaved();
+    } catch (err) {
+      setImageError(err);
+    } finally {
+      setDeletingImageId(null);
+    }
+  };
+
+  const handleRemoveStagedImage = (localId: string) => {
+    setStagedImages((prev) => {
+      const target = prev.find((item) => item.localId === localId);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((item) => item.localId !== localId);
+    });
   };
 
   return (
@@ -712,6 +916,233 @@ export function TemplateFormSheet({
             </div>
           </FieldGroup>
 
+          <div className="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-medium">Hình ảnh mẫu ấn chỉ</h3>
+                <p className="text-xs text-muted-foreground">
+                  Lưu ảnh mặt trước, mặt sau, các liên hoặc mẫu đối chiếu (PNG, JPEG, WebP · tối đa 5 MB).
+                </p>
+              </div>
+              {imagesLocked ? (
+                <Badge variant="secondary" className="gap-1">
+                  <Lock className="size-3" />
+                  {isRetired
+                    ? 'Đã ngưng sử dụng'
+                    : hasPrintBatches
+                      ? 'Đã khóa sau khi in'
+                      : 'Chế độ chỉ xem'}
+                </Badge>
+              ) : null}
+            </div>
+
+            <ApiErrorBanner error={imageError} />
+
+            {editingTemplate ? (
+              existingImages.length === 0 ? (
+                <p className="py-2 text-xs text-muted-foreground">
+                  Mẫu ấn chỉ này chưa có hình ảnh đính kèm.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {existingImages.map((img) => {
+                    const imgUrl = api.getTemplateImageContentUrl(editingTemplate.id, img.id);
+                    return (
+                      <div
+                        key={img.id}
+                        className="flex items-center gap-3 rounded-md border bg-background p-2"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setViewerImageId(img.id)}
+                          className="group relative size-14 shrink-0 overflow-hidden rounded border bg-muted"
+                          title="Xem phóng to"
+                        >
+                          <img
+                            src={imgUrl}
+                            alt={getTemplateImageLabel(img.kind, img.plyNumber)}
+                            className="size-full object-cover"
+                          />
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+                            <Eye className="size-4 text-white" />
+                          </span>
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="outline" className="text-[11px]">
+                              {getTemplateImageLabel(img.kind, img.plyNumber)}
+                            </Badge>
+                            <span className="text-[11px] text-muted-foreground">
+                              {formatImageByteSize(img.byteSize)}
+                            </span>
+                          </div>
+                          {img.caption ? (
+                            <p className="truncate text-xs font-medium">{img.caption}</p>
+                          ) : null}
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {img.fileName}
+                          </p>
+                        </div>
+                        {!imagesLocked ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Xóa ảnh ${getTemplateImageLabel(img.kind, img.plyNumber)}`}
+                            disabled={deletingImageId === img.id}
+                            onClick={() => void handleDeleteExistingImage(img.id)}
+                          >
+                            {deletingImageId === img.id ? (
+                              <Spinner />
+                            ) : (
+                              <Trash2 className="size-4 text-destructive" />
+                            )}
+                          </Button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : stagedImages.length > 0 ? (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {stagedImages.map((img) => (
+                  <div
+                    key={img.localId}
+                    className="flex items-center gap-3 rounded-md border bg-background p-2"
+                  >
+                    <img
+                      src={img.previewUrl}
+                      alt={getTemplateImageLabel(img.kind, img.plyNumber)}
+                      className="size-14 shrink-0 rounded border object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="outline" className="text-[11px]">
+                          {getTemplateImageLabel(img.kind, img.plyNumber)}
+                        </Badge>
+                        <span className="text-[11px] text-muted-foreground">
+                          {formatImageByteSize(img.file.size)}
+                        </span>
+                      </div>
+                      {img.caption ? (
+                        <p className="truncate text-xs font-medium">{img.caption}</p>
+                      ) : null}
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {img.file.name} (sẽ tải lên khi tạo mẫu)
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Bỏ ảnh ${img.file.name}`}
+                      onClick={() => handleRemoveStagedImage(img.localId)}
+                    >
+                      <Trash2 className="size-4 text-destructive" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {!imagesLocked ? (
+              <div className="grid grid-cols-1 gap-2.5 border-t pt-3 sm:grid-cols-12">
+                <div className={imgKind === 'PLY' ? 'sm:col-span-4' : 'sm:col-span-5'}>
+                  <Field>
+                    <FieldLabel>Phân loại ảnh</FieldLabel>
+                    <Select
+                      items={TEMPLATE_IMAGE_KIND_ITEMS.map((i) => ({
+                        value: i.value,
+                        label: i.label,
+                      }))}
+                      value={imgKind}
+                      onValueChange={(v) => {
+                        if (
+                          v === 'FRONT' ||
+                          v === 'BACK' ||
+                          v === 'PLY' ||
+                          v === 'SPECIMEN'
+                        ) {
+                          setImgKind(v);
+                        }
+                      }}
+                    >
+                      <SelectTrigger aria-label="Phân loại ảnh" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {TEMPLATE_IMAGE_KIND_ITEMS.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </div>
+
+                {imgKind === 'PLY' ? (
+                  <div className="sm:col-span-2">
+                    <Field>
+                      <FieldLabel htmlFor="tpl-img-ply-number">Liên thứ *</FieldLabel>
+                      <Input
+                        id="tpl-img-ply-number"
+                        type="number"
+                        min={1}
+                        max={Math.max(1, Number(form.plyCount) || 1)}
+                        value={imgPlyNumber}
+                        onChange={(e) => setImgPlyNumber(e.target.value)}
+                      />
+                    </Field>
+                  </div>
+                ) : null}
+
+                <div className={imgKind === 'PLY' ? 'sm:col-span-6' : 'sm:col-span-7'}>
+                  <Field>
+                    <FieldLabel htmlFor="tpl-img-caption">Ghi chú ảnh</FieldLabel>
+                    <Input
+                      id="tpl-img-caption"
+                      value={imgCaption}
+                      onChange={(e) => setImgCaption(e.target.value)}
+                      placeholder="VD: Bản mẫu ban hành kèm QĐ"
+                    />
+                  </Field>
+                </div>
+
+                <div className="flex flex-col gap-2 sm:col-span-12 sm:flex-row sm:items-end">
+                  <div className="flex-1">
+                    <Field>
+                      <FieldLabel htmlFor="tpl-img-file">Tệp hình ảnh</FieldLabel>
+                      <Input
+                        ref={fileInputRef}
+                        id="tpl-img-file"
+                        type="file"
+                        accept={ACCEPTED_TEMPLATE_IMAGE_MIME}
+                        onChange={handleFileSelected}
+                      />
+                    </Field>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={!imgFile || uploadingImage}
+                    onClick={() => void handleAddOrUploadImage()}
+                  >
+                    {uploadingImage ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <ImagePlus data-icon="inline-start" />
+                    )}
+                    {editingTemplate ? 'Tải ảnh lên' : 'Đính kèm ảnh'}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           <SheetFooter className="mt-auto px-0 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {disabledAll ? 'Đóng' : 'Hủy'}
@@ -725,6 +1156,18 @@ export function TemplateFormSheet({
           </SheetFooter>
         </form>
       </SheetContent>
+
+      {editingTemplate ? (
+        <TemplateImageViewerDialog
+          template={editingTemplate}
+          images={existingImages}
+          initialImageId={viewerImageId}
+          open={viewerImageId !== null}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setViewerImageId(null);
+          }}
+        />
+      ) : null}
     </Sheet>
   );
 }
