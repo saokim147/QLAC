@@ -20,7 +20,7 @@ Wolverine discovers public `*Handler` classes with `Handle` or `HandleAsync` met
 
 For modules that persist changes:
 
-- Handlers are static `Handle(command, repository, ct)` methods; repositories save through the module's scoped `DbContext` (the unit of work). If a handler takes a concrete module context, use `options.CodeGeneration.AlwaysUseServiceLocationFor<MyDbContext>()`.
+- Command and query handlers are static `Handle(message, dbContext, ...)` methods under `Modules/<Module>/Commands/` and `Modules/<Module>/Queries/`, operating directly on the module's scoped `DbContext` (the unit of work). Register `options.CodeGeneration.AlwaysUseServiceLocationFor<MyDbContext>()` for each module context. Cross-module reads go through `IMessageBus`.
 - FluentValidation failures surface as `ValidationException`; endpoint filters map them (and module conflict exceptions) to the `ApiResponse` envelope.
 - If an outbox is needed later, use Wolverine's EF Core outbox rather than hand-rolled infrastructure.
 

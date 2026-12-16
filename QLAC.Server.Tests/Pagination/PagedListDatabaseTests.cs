@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using QLAC.Server.BuildingBlocks.Pagination;
+using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using Xunit;
 
@@ -7,33 +8,32 @@ namespace QLAC.Server.Tests.Pagination;
 
 public class PagedListDatabaseTests : IAsyncLifetime
 {
-    private RepositoryTestDatabase _database = null!;
+    private ModuleTestDatabase _database = null!;
     private long _templateId;
     private long _printerId;
     private long _unitId;
 
     public async Task InitializeAsync()
     {
-        _database = await RepositoryTestDatabase.CreateAsync();
+        _database = await ModuleTestDatabase.CreateAsync();
         var unit = new PackagingUnit { Name = "Sheet" };
         var printer = new Printer { Name = "Printer", TaxCode = "123" };
         await _database.SeedCatalogAsync(unit, printer);
 
-        await using (var uow = _database.CreateUnitOfWork())
+        await using (var scope = _database.CreateScope())
         {
-            _templateId = await uow.Catalog.CreateCertificateTemplateAsync(new PublicationTemplate
-            {
-                Code = "PAGE",
-                Version = 1,
-                Name = "Paged certificate",
-                ItemKind = "CERTIFICATE",
-                Status = "ACTIVE",
-                ApprovedAt = new(2026, 12, 10),
-                PromulgationDecision = "QD-01",
-                OwnershipScope = "HQ_SHARED",
-                DistributionUnitId = unit.Id,
-                ManagementUnitId = unit.Id
-            }, new CertificateTemplateDetail { TrackingMode = "QUANTITY", PlyCount = 1, ContentMode = "BLANK" });
+            _templateId = await scope.InvokeAsync<long>(new CreateCertificateTemplateRequest(
+                Code: "PAGE",
+                Version: 1,
+                Name: "Paged certificate",
+                PromulgationDecision: "QD-01",
+                ApprovedAt: new DateOnly(2026, 12, 10),
+                OwnershipScope: "HQ_SHARED",
+                DistributionUnitId: unit.Id,
+                ManagementUnitId: unit.Id,
+                TrackingMode: "QUANTITY",
+                PlyCount: 1,
+                ContentMode: "BLANK"));
         }
 
         _printerId = printer.Id;
@@ -42,7 +42,10 @@ public class PagedListDatabaseTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        if (_database is not null) await _database.DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
     }
 
     [Fact]

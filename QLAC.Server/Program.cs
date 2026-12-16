@@ -2,9 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using QLAC.Server;
 using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.Modules.Catalog.Data;
-using QLAC.Server.Modules.Catalog.Repository;
 using QLAC.Server.Modules.Custody.Data;
-using QLAC.Server.Modules.Custody.Repository;
 using Wolverine;
 using Wolverine.FluentValidation;
 
@@ -13,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.Host.UseWolverine(options =>
 {
+    options.ApplicationAssembly = typeof(Program).Assembly;
     options.UseFluentValidation();
     options.CodeGeneration.AlwaysUseServiceLocationFor<CatalogDbContext>();
     options.CodeGeneration.AlwaysUseServiceLocationFor<CustodyDbContext>();
@@ -25,8 +24,6 @@ builder.Services.AddDbContext<CatalogDbContext>((sp, options) =>
     options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Catalog")));
 builder.Services.AddDbContext<CustodyDbContext>((sp, options) =>
     options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Catalog")));
-builder.Services.AddScoped<ICatalogRepository, CatalogRepository>();
-builder.Services.AddScoped<ICustodyRepository, CustodyRepository>();
 builder.Services.AddEndpoints(typeof(Program).Assembly);
 
 var app = builder.Build();
