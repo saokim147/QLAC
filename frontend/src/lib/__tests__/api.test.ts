@@ -1,15 +1,62 @@
+import { AxiosError, AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   api,
   ApiClientError,
   buildFieldErrorMap,
+  httpClient,
   normalizeErrorField,
   normalizeOptionalString,
 } from '../api';
 
+const originalAdapter = httpClient.defaults.adapter;
+
+/**
+ * Replaces the httpClient transport with a mock so tests can assert on the exact
+ * url/method/params/data axios would send, without any network.
+ */
+function stubTransport(
+  respond: (config: InternalAxiosRequestConfig) => { status: number; data?: unknown } | AxiosError,
+) {
+  const transport = vi.fn(async (config: InternalAxiosRequestConfig) => {
+    const result = respond(config);
+    if (result instanceof AxiosError) throw result;
+    return {
+      data: result.data,
+      status: result.status,
+      statusText: '',
+      headers: new AxiosHeaders({ 'content-type': 'application/json' }),
+      config,
+    };
+  });
+  httpClient.defaults.adapter = transport as AxiosAdapter;
+  return transport;
+}
+
+function httpError(
+  config: InternalAxiosRequestConfig,
+  status: number,
+  data: unknown,
+): AxiosError {
+  return new AxiosError(
+    `Request failed with status code ${status}`,
+    AxiosError.ERR_BAD_RESPONSE,
+    config,
+    undefined,
+    {
+      data,
+      status,
+      statusText: String(status),
+      headers: new AxiosHeaders({ 'content-type': 'application/json' }),
+      config,
+    },
+  );
+}
+
 describe('api client contract gotchas', () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    httpClient.defaults.adapter = originalAdapter;
+    vi.restoreAllMocks();
   });
 
   it('normalizes PUT wrapper prefixes (Template., Batch.) and PascalCase nested paths', () => {
@@ -38,17 +85,8 @@ describe('api client contract gotchas', () => {
     expect(normalizeOptionalString('  250000001  ')).toBe('250000001');
   });
 
-  it('returns undefined on 204 No Content without attempting JSON parse', async () => {
-    const jsonSpy = vi.fn(() => Promise.reject(new Error('should not parse body')));
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 204,
-        headers: new Headers(),
-        json: jsonSpy,
-      }),
-    );
+  it('returns undefined on 204 No Content without unwrapping any envelope', async () => {
+    const transport = stubTransport(() => ({ status: 204, data: '' }));
 
     const result = await api.confirmAllocation(42, {
       confirmedByCustodianId: 2,
@@ -56,25 +94,19 @@ describe('api client contract gotchas', () => {
     });
 
     expect(result).toBeUndefined();
-    expect(jsonSpy).not.toHaveBeenCalled();
+    const config = transport.mock.calls[0][0];
+    expect(config.method).toBe('post');
+    expect(config.url).toBe('/custody/allocations/42/confirm');
   });
 
   it('surfaces 400 validation errors with normalized fieldErrors and 409 conflicts cleanly', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValueOnce({
-        ok: false,
-        status: 400,
-        headers: new Headers({ 'content-type': 'application/json' }),
-        json: async () => ({
-          statusCode: 400,
-          message: 'Validation failed.',
-          data: null,
-          success: false,
-          errors: [
-            { field: 'Template.Code', code: 'NotEmpty', message: 'Code must not be empty.' },
-          ],
-        }),
+    stubTransport((config) =>
+      httpError(config, 400, {
+        statusCode: 400,
+        message: 'Validation failed.',
+        data: null,
+        success: false,
+        errors: [{ field: 'Template.Code', code: 'NotEmpty', message: 'Code must not be empty.' }],
       }),
     );
 
@@ -100,19 +132,13 @@ describe('api client contract gotchas', () => {
       );
     });
 
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValueOnce({
-        ok: false,
-        status: 409,
-        headers: new Headers({ 'content-type': 'application/json' }),
-        json: async () => ({
-          statusCode: 409,
-          message: 'The serial schema is already used by an active certificate template.',
-          data: null,
-          success: false,
-          errors: null,
-        }),
+    stubTransport((config) =>
+      httpError(config, 409, {
+        statusCode: 409,
+        message: 'The serial schema is already used by an active certificate template.',
+        data: null,
+        success: false,
+        errors: null,
       }),
     );
 
@@ -127,20 +153,27 @@ describe('api client contract gotchas', () => {
     });
   });
 
+  it('reports network failures (no response) as ApiClientError with status 0', async () => {
+    stubTransport((config) =>
+      new AxiosError('Network Error', AxiosError.ERR_NETWORK, config),
+    );
+
+    await expect(api.listPrintBatches()).rejects.toSatisfy((err: unknown) => {
+      return err instanceof ApiClientError && err.statusCode === 0;
+    });
+  });
+
   it('serializes blank optional serials as null on stock receipt and allocation writes', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
+    const transport = stubTransport(() => ({
       status: 201,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      json: async () => ({
+      data: {
         statusCode: 201,
         message: 'Created',
         data: 10,
         errors: null,
         success: true,
-      }),
-    });
-    vi.stubGlobal('fetch', fetchMock);
+      },
+    }));
 
     const id = await api.recordStockReceipt({
       code: 'PN001',
@@ -161,18 +194,17 @@ describe('api client contract gotchas', () => {
     });
 
     expect(id).toBe(10);
-    const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+    // axios's transformRequest JSON-stringifies object payloads before the adapter.
+    const body = JSON.parse(transport.mock.calls[0][0].data as string) as Record<string, unknown>;
     expect(body.attachmentRef).toBeNull();
-    expect(body.lines[0].serialFrom).toBeNull();
-    expect(body.lines[0].serialTo).toBeNull();
+    expect((body.lines as Array<Record<string, unknown>>)[0].serialFrom).toBeNull();
+    expect((body.lines as Array<Record<string, unknown>>)[0].serialTo).toBeNull();
   });
 
-  it('puts every paging and filter option in the query string and returns the page', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
+  it('puts every paging and filter option in the request params and returns the page', async () => {
+    const transport = stubTransport(() => ({
       status: 200,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      json: async () => ({
+      data: {
         statusCode: 200,
         message: 'OK',
         data: {
@@ -186,9 +218,8 @@ describe('api client contract gotchas', () => {
         },
         errors: null,
         success: true,
-      }),
-    });
-    vi.stubGlobal('fetch', fetchMock);
+      },
+    }));
 
     const page = await api.listCertificateTemplates({
       page: 2,
@@ -203,44 +234,48 @@ describe('api client contract gotchas', () => {
     });
     const bare = await api.listCertificateTemplates({ page: 1, pageSize: 20, sort: 'id', desc: false });
 
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      '/api/v1/catalog/certificate-templates?page=2&pageSize=2&sort=code&desc=true&search=GCN&lineOfBusiness=BH+XeCG&trackingMode=SERIALIZED&ownershipScope=HQ_SHARED&status=ACTIVE',
-    );
-    expect(fetchMock.mock.calls[1][0]).toBe(
-      '/api/v1/catalog/certificate-templates?page=1&pageSize=20&sort=id&desc=false',
-    );
+    const full = transport.mock.calls[0][0];
+    expect(full.url).toBe('/catalog/certificate-templates');
+    expect(full.params).toEqual({
+      page: 2,
+      pageSize: 2,
+      sort: 'code',
+      desc: true,
+      search: 'GCN',
+      lineOfBusiness: 'BH XeCG',
+      trackingMode: 'SERIALIZED',
+      ownershipScope: 'HQ_SHARED',
+      status: 'ACTIVE',
+    });
+    const bareParams = transport.mock.calls[1][0].params as Record<string, unknown>;
+    expect(bareParams).toEqual({ page: 1, pageSize: 20, sort: 'id', desc: false });
     expect(page.items.map((t) => t.id)).toEqual([3, 4]);
     expect(page.totalCount).toBe(5);
     expect(bare.hasNextPage).toBe(true);
   });
 
   it('reads every template from the unpaged list', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
+    const transport = stubTransport(() => ({
       status: 200,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      json: async () => ({
+      data: {
         statusCode: 200,
         message: 'OK',
         data: [{ id: 1 }, { id: 2 }],
         errors: null,
         success: true,
-      }),
-    });
-    vi.stubGlobal('fetch', fetchMock);
+      },
+    }));
 
     const templates = await api.listAllCertificateTemplates();
 
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/catalog/certificate-templates/all');
+    expect(transport.mock.calls[0][0].url).toBe('/catalog/certificate-templates/all');
     expect(templates).toHaveLength(2);
   });
 
   it('sends multipart FormData without overriding Content-Type on template image upload', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
+    const transport = stubTransport(() => ({
       status: 201,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      json: async () => ({
+      data: {
         statusCode: 201,
         message: 'Created',
         data: {
@@ -258,9 +293,8 @@ describe('api client contract gotchas', () => {
         },
         errors: null,
         success: true,
-      }),
-    });
-    vi.stubGlobal('fetch', fetchMock);
+      },
+    }));
 
     const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'ply2.png', {
       type: 'image/png',
@@ -273,12 +307,13 @@ describe('api client contract gotchas', () => {
     });
 
     expect(uploaded.id).toBe(99);
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/catalog/certificate-templates/12/images');
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
-    const headers = new Headers(init.headers);
-    expect(headers.has('Content-Type')).toBe(false);
-    expect(init.body).toBeInstanceOf(FormData);
-    const formData = init.body as FormData;
+    const config = transport.mock.calls[0][0];
+    expect(config.url).toBe('/catalog/certificate-templates/12/images');
+    expect(config.headers).toBeInstanceOf(AxiosHeaders);
+    // Explicit boundary-less multipart; the fetch adapter strips it so fetch sets the boundary.
+    expect(config.headers.get('Content-Type')).toBe('multipart/form-data');
+    expect(config.data).toBeInstanceOf(FormData);
+    const formData = config.data as FormData;
     expect(formData.get('kind')).toBe('PLY');
     expect(formData.get('plyNumber')).toBe('2');
     expect(formData.get('caption')).toBe('Liên 2 khách hàng');
