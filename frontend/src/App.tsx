@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import {
+  createHashHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+  useNavigate,
+  useRouterState,
+} from '@tanstack/react-router';
 import { AppShell, type AppRoute } from '@/components/layout/app-shell';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -17,52 +26,84 @@ const VALID_ROUTES: Record<AppRoute, true> = {
   'print-batches': true,
 };
 
-function parseHashRoute(hash: string): AppRoute {
-  const cleaned = hash.replace(/^#\/?/, '').split('?')[0];
+function parseRoute(pathname: string): AppRoute {
+  const cleaned = pathname.replace(/^\//, '').split('?')[0];
   return cleaned in VALID_ROUTES ? (cleaned as AppRoute) : 'stock';
 }
 
-function AppContent() {
-  const [route, setRoute] = useState<AppRoute>(() => parseHashRoute(window.location.hash));
-
-  useEffect(() => {
-    const onHashChange = () => {
-      setRoute(parseHashRoute(window.location.hash));
-    };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
-
-  const navigate = useCallback((next: AppRoute) => {
-    const targetHash = `#/${next}`;
-    if (window.location.hash !== targetHash) {
-      window.location.hash = targetHash;
-    }
-    setRoute(next);
-  }, []);
-
+/** Sidebar keeps highlighting "stock" when no route matches (unknown-hash fallback). */
+function ShellLayout() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
   return (
-    <AppShell route={route} onNavigate={navigate}>
-      {route === 'stock' ? (
-        <CustodianStockPage onNavigateToAllocations={() => navigate('allocations')} />
-      ) : route === 'receipts' ? (
-        <StockReceiptsPage />
-      ) : route === 'allocations' ? (
-        <AllocationsPage />
-      ) : route === 'templates' ? (
-        <CertificateTemplatesPage />
-      ) : (
-        <PrintBatchesPage />
-      )}
+    <AppShell route={parseRoute(pathname)} onNavigate={(next) => navigate({ to: `/${next}` })}>
+      <Outlet />
     </AppShell>
   );
+}
+
+function StockPage() {
+  const navigate = useNavigate();
+  return <CustodianStockPage onNavigateToAllocations={() => navigate({ to: '/allocations' })} />;
+}
+
+const rootRoute = createRootRoute({
+  component: ShellLayout,
+  // Unknown hash falls back to the stock route instead of a blank page
+  notFoundComponent: StockPage,
+});
+
+const stockRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/stock',
+  component: StockPage,
+});
+
+const receiptsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/receipts',
+  component: StockReceiptsPage,
+});
+
+const allocationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/allocations',
+  component: AllocationsPage,
+});
+
+const templatesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/templates',
+  component: CertificateTemplatesPage,
+});
+
+const printBatchesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/print-batches',
+  component: PrintBatchesPage,
+});
+
+const routeTree = rootRoute.addChildren([
+  stockRoute,
+  receiptsRoute,
+  allocationsRoute,
+  templatesRoute,
+  printBatchesRoute,
+]);
+
+const router = createRouter({ routeTree, history: createHashHistory() });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
 }
 
 export default function App() {
   return (
     <TooltipProvider>
       <WorkspaceProvider>
-        <AppContent />
+        <RouterProvider router={router} />
         <Toaster theme="light" richColors position="bottom-right" />
       </WorkspaceProvider>
     </TooltipProvider>
