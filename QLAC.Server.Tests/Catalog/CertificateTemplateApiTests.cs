@@ -1,33 +1,33 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
-using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
+using QLAC.Server.Modules.Catalog.Queries;
+using QLAC.Server.Tests.TypedClient;
 using Xunit;
 
 namespace QLAC.Server.Tests.Catalog;
 
 public class CertificateTemplateApiTests : IAsyncLifetime
 {
-    private const string ListUrl = "/api/catalog/certificate-templates";
-
     private PostgresTestDatabase _testDb = null!;
     private WebApplicationFactory<Program> _factory = null!;
-    private HttpClient _client = null!;
+    private HttpClient _http = null!;
+    private CatalogApiClient _catalog = null!;
 
     public async Task InitializeAsync()
     {
         _testDb = await PostgresTestDatabase.CreateAsync();
         _factory = ApiTestFactory.Create(_testDb.ConnectionString);
-        _client = _factory.CreateClient();
+        _http = _factory.CreateClient();
+        _catalog = new CatalogApiClient(_http);
     }
 
     public async Task DisposeAsync()
     {
-        _client?.Dispose();
+        _http?.Dispose();
         if (_factory is not null) await _factory.DisposeAsync();
         if (_testDb is not null) await _testDb.DisposeAsync();
     }
@@ -37,7 +37,7 @@ public class CertificateTemplateApiTests : IAsyncLifetime
     {
         await CreateTemplatesAsync("ZZPAGE-A", "ZZPAGE-B", "ZZPAGE-C", "ZZPAGE-D", "ZZPAGE-E");
 
-        var page = await GetPageAsync("?search=zzpage&sort=code&pageSize=2&page=2");
+        var page = await GetPageAsync(new CertificateTemplateQuery(Search: "zzpage", Sort: "code", PageSize: 2, Page: 2));
 
         Assert.Equal(["ZZPAGE-C", "ZZPAGE-D"], page.Items.Select(t => t.Code));
         Assert.Equal((2, 2, 5, 3, true, true),
@@ -49,7 +49,7 @@ public class CertificateTemplateApiTests : IAsyncLifetime
     {
         await CreateTemplatesAsync("ZZPAGE-A", "ZZPAGE-B", "ZZPAGE-C");
 
-        var page = await GetPageAsync("?search=zzpage&sort=code&desc=true&pageSize=2");
+        var page = await GetPageAsync(new CertificateTemplateQuery(Search: "zzpage", Sort: "code", Desc: true, PageSize: 2));
 
         Assert.Equal(["ZZPAGE-C", "ZZPAGE-B"], page.Items.Select(t => t.Code));
         Assert.False(page.HasPreviousPage);
@@ -60,10 +60,10 @@ public class CertificateTemplateApiTests : IAsyncLifetime
     public async Task Template_list_filters_by_status()
     {
         var ids = await CreateTemplatesAsync("ZZPAGE-A", "ZZPAGE-B");
-        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync($"{ListUrl}/{ids[0]}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, await _catalog.RetireTemplateAsync(ids[0]));
 
-        var retired = await GetPageAsync("?search=zzpage&status=RETIRED");
-        var active = await GetPageAsync("?search=zzpage&status=ACTIVE");
+        var retired = await GetPageAsync(new CertificateTemplateQuery(Search: "zzpage", Status: "RETIRED"));
+        var active = await GetPageAsync(new CertificateTemplateQuery(Search: "zzpage", Status: "ACTIVE"));
 
         Assert.Equal(["ZZPAGE-A"], retired.Items.Select(t => t.Code));
         Assert.Equal(["ZZPAGE-B"], active.Items.Select(t => t.Code));
@@ -72,7 +72,7 @@ public class CertificateTemplateApiTests : IAsyncLifetime
     [Fact]
     public async Task Template_list_matching_nothing_is_an_empty_first_page()
     {
-        var page = await GetPageAsync("?search=no-such-template");
+        var page = await GetPageAsync(new CertificateTemplateQuery(Search: "no-such-template"));
 
         Assert.Empty(page.Items);
         Assert.Equal((1, 0, 0, false, false), (page.Page, page.TotalCount, page.TotalPages, page.HasPreviousPage, page.HasNextPage));
@@ -82,10 +82,10 @@ public class CertificateTemplateApiTests : IAsyncLifetime
     public async Task Template_list_defaults_to_the_first_page_and_clamps_the_page_size()
     {
         await CreateTemplatesAsync("ZZPAGE-A");
-        var all = (await _client.GetFromJsonAsync<ApiResponse<PublicationTemplate[]>>(ListUrl + "/all"))!.Data!;
+        var all = (await _catalog.ListAllTemplatesAsync()).Data;
 
-        var byDefault = await GetPageAsync("");
-        var clamped = await GetPageAsync("?page=0&pageSize=5000");
+        var byDefault = await GetPageAsync(new CertificateTemplateQuery());
+        var clamped = await GetPageAsync(new CertificateTemplateQuery(Page: 0, PageSize: 5000));
 
         Assert.Equal((1, 20), (byDefault.Page, byDefault.PageSize));
         Assert.Equal((1, 100), (clamped.Page, clamped.PageSize));
@@ -97,7 +97,7 @@ public class CertificateTemplateApiTests : IAsyncLifetime
     [Fact]
     public async Task Template_list_serializes_the_page_in_camel_case()
     {
-        var response = await _client.GetAsync(ListUrl);
+        var response = await _http.GetAsync(CatalogApiClient.TemplatesUrl);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -117,7 +117,7 @@ public class CertificateTemplateApiTests : IAsyncLifetime
     [InlineData("?desc=maybe")]
     public async Task Template_list_reports_unreadable_query_values_as_client_errors(string queryString)
     {
-        var response = await _client.GetAsync(ListUrl + queryString);
+        var response = await _http.GetAsync(CatalogApiClient.TemplatesUrl + queryString);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -127,23 +127,22 @@ public class CertificateTemplateApiTests : IAsyncLifetime
     [Fact]
     public async Task Template_list_rejects_an_unknown_sort_key()
     {
-        var response = await _client.GetAsync(ListUrl + "?sort=bogus");
+        var result = await _catalog.GetTemplatesPageAsync(new CertificateTemplateQuery(Sort: "bogus"));
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<ApiResponse<object>>();
-        Assert.Equal("Validation failed.", body!.Message);
-        Assert.Contains(body.Errors!, e => e.Message.Contains("id, code, name, status"));
+        Assert.Equal(HttpStatusCode.BadRequest, result.Status);
+        Assert.Equal("Validation failed.", result.Message);
+        Assert.Contains(result.Errors!, e => e.Message.Contains("id, code, name, status"));
     }
 
-    private async Task<PagedList<PublicationTemplate>> GetPageAsync(string queryString) =>
-        (await _client.GetFromJsonAsync<ApiResponse<PagedList<PublicationTemplate>>>(ListUrl + queryString))!.Data!;
+    private async Task<PagedList<PublicationTemplate>> GetPageAsync(CertificateTemplateQuery query) =>
+        (await _catalog.GetTemplatesPageAsync(query)).Data;
 
     private async Task<long[]> CreateTemplatesAsync(params string[] codes)
     {
         var ids = new List<long>();
         foreach (var code in codes)
         {
-            var response = await _client.PostAsJsonAsync(ListUrl, new CreateCertificateTemplateRequest(
+            var result = await _catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
                 Code: code,
                 Version: 1,
                 Name: $"Paged template {code}",
@@ -156,8 +155,8 @@ public class CertificateTemplateApiTests : IAsyncLifetime
                 PlyCount: 1,
                 ContentMode: "BLANK",
                 SerialSchemaId: null));
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            ids.Add((await response.Content.ReadFromJsonAsync<ApiResponse<long>>())!.Data);
+            Assert.Equal(HttpStatusCode.Created, result.Status);
+            ids.Add(result.Data);
         }
         return [.. ids];
     }

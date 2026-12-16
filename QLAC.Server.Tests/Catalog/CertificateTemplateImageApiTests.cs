@@ -1,19 +1,14 @@
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
-using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
+using QLAC.Server.Tests.TypedClient;
 using Xunit;
 
 namespace QLAC.Server.Tests.Catalog;
 
 public class CertificateTemplateImageApiTests : IAsyncLifetime
 {
-    private const string TemplatesUrl = "/api/catalog/certificate-templates";
-    private const string BatchesUrl = "/api/catalog/print-batches";
-
     private static readonly byte[] ValidPng =
     [
         0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
@@ -46,19 +41,21 @@ public class CertificateTemplateImageApiTests : IAsyncLifetime
     private PostgresTestDatabase _testDb = null!;
     private MinioTestStorage _minio = null!;
     private WebApplicationFactory<Program> _factory = null!;
-    private HttpClient _client = null!;
+    private HttpClient _http = null!;
+    private CatalogApiClient _catalog = null!;
 
     public async Task InitializeAsync()
     {
         _testDb = await PostgresTestDatabase.CreateAsync();
         _minio = await MinioTestStorage.CreateAsync();
         _factory = ApiTestFactory.Create(_testDb.ConnectionString, _minio.Options);
-        _client = _factory.CreateClient();
+        _http = _factory.CreateClient();
+        _catalog = new CatalogApiClient(_http);
     }
 
     public async Task DisposeAsync()
     {
-        _client?.Dispose();
+        _http?.Dispose();
         if (_factory is not null)
         {
             await _factory.DisposeAsync();
@@ -84,28 +81,24 @@ public class CertificateTemplateImageApiTests : IAsyncLifetime
         var ply2 = await UploadImageAsync(templateId, "PLY", "lien-2.webp", ValidWebp, plyNumber: 2, caption: "Liên 2 khách hàng");
         var front = await UploadImageAsync(templateId, "FRONT", "mat-truoc.png", ValidPng, caption: "Mặt trước ấn chỉ");
 
-        var fetched = (await _client.GetFromJsonAsync<ApiResponse<PublicationTemplate>>($"{TemplatesUrl}/{templateId}"))!.Data!;
+        var fetched = (await _catalog.GetTemplateAsync(templateId)).Data;
         Assert.Equal([front.Id, back.Id, ply2.Id], fetched.Images.Select(i => i.Id));
         Assert.Equal(["FRONT", "BACK", "PLY"], fetched.Images.Select(i => i.Kind));
         Assert.Equal(2, fetched.Images[2].PlyNumber);
 
-        var contentUrl = $"{TemplatesUrl}/{templateId}/images/{front.Id}/content";
-        var contentResponse = await _client.GetAsync(contentUrl);
-        Assert.Equal(HttpStatusCode.OK, contentResponse.StatusCode);
-        Assert.Equal("image/png", contentResponse.Content.Headers.ContentType?.MediaType);
-        Assert.Equal(ValidPng, await contentResponse.Content.ReadAsByteArrayAsync());
-        Assert.NotNull(contentResponse.Headers.ETag);
+        var content = await _catalog.GetTemplateImageContentAsync(templateId, front.Id);
+        Assert.Equal(HttpStatusCode.OK, content.Status);
+        Assert.Equal("image/png", content.ContentType);
+        Assert.Equal(ValidPng, content.Bytes);
+        Assert.NotNull(content.ETag);
 
-        using var cachedRequest = new HttpRequestMessage(HttpMethod.Get, contentUrl);
-        cachedRequest.Headers.IfNoneMatch.Add(contentResponse.Headers.ETag!);
-        var cachedResponse = await _client.SendAsync(cachedRequest);
-        Assert.Equal(HttpStatusCode.NotModified, cachedResponse.StatusCode);
+        var cached = await _catalog.GetTemplateImageContentAsync(templateId, front.Id, content.ETag);
+        Assert.Equal(HttpStatusCode.NotModified, cached.Status);
 
-        var deleteResponse = await _client.DeleteAsync($"{TemplatesUrl}/{templateId}/images/{front.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, await _catalog.DeleteTemplateImageAsync(templateId, front.Id));
 
-        var afterDelete = await _client.GetAsync(contentUrl);
-        Assert.Equal(HttpStatusCode.NotFound, afterDelete.StatusCode);
+        var afterDelete = await _catalog.GetTemplateImageContentAsync(templateId, front.Id);
+        Assert.Equal(HttpStatusCode.NotFound, afterDelete.Status);
 
         // Replacing FRONT after deleting the previous one succeeds.
         var replacementFront = await UploadImageAsync(templateId, "FRONT", "mat-truoc-v2.png", ValidPng);
@@ -117,25 +110,16 @@ public class CertificateTemplateImageApiTests : IAsyncLifetime
     {
         var templateId = await CreateTemplateAsync("IMG-API-02", plyCount: 2);
 
-        using (var fakeForm = BuildMultipart("FRONT", "fake.png", "not-an-image"u8.ToArray()))
-        {
-            var fakeResponse = await _client.PostAsync($"{TemplatesUrl}/{templateId}/images", fakeForm);
-            Assert.Equal(HttpStatusCode.BadRequest, fakeResponse.StatusCode);
-        }
+        var fakeResponse = await _catalog.UploadTemplateImageAsync(templateId, "FRONT", "fake.png", "not-an-image"u8.ToArray());
+        Assert.Equal(HttpStatusCode.BadRequest, fakeResponse.Status);
 
         await UploadImageAsync(templateId, "FRONT", "front.png", ValidPng);
 
-        using (var duplicateForm = BuildMultipart("FRONT", "front-2.png", ValidPng))
-        {
-            var duplicateResponse = await _client.PostAsync($"{TemplatesUrl}/{templateId}/images", duplicateForm);
-            Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
-        }
+        var duplicateResponse = await _catalog.UploadTemplateImageAsync(templateId, "FRONT", "front-2.png", ValidPng);
+        Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.Status);
 
-        using (var invalidPlyForm = BuildMultipart("PLY", "ply-3.png", ValidPng, plyNumber: 3))
-        {
-            var invalidPlyResponse = await _client.PostAsync($"{TemplatesUrl}/{templateId}/images", invalidPlyForm);
-            Assert.Equal(HttpStatusCode.Conflict, invalidPlyResponse.StatusCode);
-        }
+        var invalidPlyResponse = await _catalog.UploadTemplateImageAsync(templateId, "PLY", "ply-3.png", ValidPng, plyNumber: 3);
+        Assert.Equal(HttpStatusCode.Conflict, invalidPlyResponse.Status);
     }
 
     [Fact]
@@ -144,7 +128,7 @@ public class CertificateTemplateImageApiTests : IAsyncLifetime
         var templateId = await CreateTemplateAsync("IMG-API-03", plyCount: 2);
         var front = await UploadImageAsync(templateId, "FRONT", "front.png", ValidPng);
 
-        var batchResponse = await _client.PostAsJsonAsync(BatchesUrl, new WritePrintBatchRequest(
+        var batchResponse = await _catalog.RecordPrintBatchAsync(new WritePrintBatchRequest(
             PrinterId: 1,
             PrintedOn: new DateOnly(2026, 12, 16),
             Quantity: 100,
@@ -152,20 +136,16 @@ public class CertificateTemplateImageApiTests : IAsyncLifetime
             UnitCost: 1500m,
             Currency: "VND",
             TemplateId: templateId));
-        Assert.Equal(HttpStatusCode.Created, batchResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, batchResponse.Status);
 
-        using (var backForm = BuildMultipart("BACK", "back.jpg", ValidJpeg))
-        {
-            var uploadAfterPrint = await _client.PostAsync($"{TemplatesUrl}/{templateId}/images", backForm);
-            Assert.Equal(HttpStatusCode.Conflict, uploadAfterPrint.StatusCode);
-        }
+        var uploadAfterPrint = await _catalog.UploadTemplateImageAsync(templateId, "BACK", "back.jpg", ValidJpeg);
+        Assert.Equal(HttpStatusCode.Conflict, uploadAfterPrint.Status);
 
-        var deleteAfterPrint = await _client.DeleteAsync($"{TemplatesUrl}/{templateId}/images/{front.Id}");
-        Assert.Equal(HttpStatusCode.Conflict, deleteAfterPrint.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, await _catalog.DeleteTemplateImageAsync(templateId, front.Id));
 
         // Existing image remains readable after lock.
-        var readResponse = await _client.GetAsync($"{TemplatesUrl}/{templateId}/images/{front.Id}/content");
-        Assert.Equal(HttpStatusCode.OK, readResponse.StatusCode);
+        var readResponse = await _catalog.GetTemplateImageContentAsync(templateId, front.Id);
+        Assert.Equal(HttpStatusCode.OK, readResponse.Status);
     }
 
     [Fact]
@@ -174,25 +154,20 @@ public class CertificateTemplateImageApiTests : IAsyncLifetime
         var templateId = await CreateTemplateAsync("IMG-API-04", plyCount: 2);
         var front = await UploadImageAsync(templateId, "FRONT", "front.png", ValidPng);
 
-        var retireResponse = await _client.DeleteAsync($"{TemplatesUrl}/{templateId}");
-        Assert.Equal(HttpStatusCode.NoContent, retireResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, await _catalog.RetireTemplateAsync(templateId));
 
-        using (var backForm = BuildMultipart("BACK", "back.jpg", ValidJpeg))
-        {
-            var uploadRetired = await _client.PostAsync($"{TemplatesUrl}/{templateId}/images", backForm);
-            Assert.Equal(HttpStatusCode.Conflict, uploadRetired.StatusCode);
-        }
+        var uploadRetired = await _catalog.UploadTemplateImageAsync(templateId, "BACK", "back.jpg", ValidJpeg);
+        Assert.Equal(HttpStatusCode.Conflict, uploadRetired.Status);
 
-        var deleteRetired = await _client.DeleteAsync($"{TemplatesUrl}/{templateId}/images/{front.Id}");
-        Assert.Equal(HttpStatusCode.Conflict, deleteRetired.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, await _catalog.DeleteTemplateImageAsync(templateId, front.Id));
 
-        var readResponse = await _client.GetAsync($"{TemplatesUrl}/{templateId}/images/{front.Id}/content");
-        Assert.Equal(HttpStatusCode.OK, readResponse.StatusCode);
+        var readResponse = await _catalog.GetTemplateImageContentAsync(templateId, front.Id);
+        Assert.Equal(HttpStatusCode.OK, readResponse.Status);
     }
 
     private async Task<long> CreateTemplateAsync(string code, int plyCount)
     {
-        var response = await _client.PostAsJsonAsync(TemplatesUrl, new CreateCertificateTemplateRequest(
+        var result = await _catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: code,
             Version: 1,
             Name: $"Mẫu {code}",
@@ -204,8 +179,8 @@ public class CertificateTemplateImageApiTests : IAsyncLifetime
             TrackingMode: "QUANTITY",
             PlyCount: plyCount,
             ContentMode: "WITH_CONTENT"));
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<ApiResponse<long>>())!.Data;
+        Assert.Equal(HttpStatusCode.Created, result.Status);
+        return result.Data;
     }
 
     private async Task<PublicationTemplateImage> UploadImageAsync(
@@ -216,34 +191,8 @@ public class CertificateTemplateImageApiTests : IAsyncLifetime
         int? plyNumber = null,
         string? caption = null)
     {
-        using var form = BuildMultipart(kind, fileName, content, plyNumber, caption);
-        var response = await _client.PostAsync($"{TemplatesUrl}/{templateId}/images", form);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<ApiResponse<PublicationTemplateImage>>())!.Data!;
-    }
-
-    private static MultipartFormDataContent BuildMultipart(
-        string kind,
-        string fileName,
-        byte[] content,
-        int? plyNumber = null,
-        string? caption = null)
-    {
-        var form = new MultipartFormDataContent();
-        var fileContent = new ByteArrayContent(content);
-        fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-        form.Add(fileContent, "file", fileName);
-        form.Add(new StringContent(kind), "kind");
-        if (plyNumber.HasValue)
-        {
-            form.Add(new StringContent(plyNumber.Value.ToString()), "plyNumber");
-        }
-
-        if (!string.IsNullOrWhiteSpace(caption))
-        {
-            form.Add(new StringContent(caption), "caption");
-        }
-
-        return form;
+        var result = await _catalog.UploadTemplateImageAsync(templateId, kind, fileName, content, plyNumber, caption);
+        Assert.Equal(HttpStatusCode.Created, result.Status);
+        return result.Data;
     }
 }

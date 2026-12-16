@@ -1,0 +1,48 @@
+using System.Net;
+using QLAC.Server.Modules.Custody.Commands;
+using QLAC.Server.Modules.Custody.Data;
+using QLAC.Server.Modules.Custody.Queries;
+
+namespace QLAC.Server.Tests.TypedClient;
+
+/// <summary>Typed client over the Custody module HTTP API (<c>/api/custody</c>).</summary>
+internal sealed class CustodyApiClient : TypedApiClient
+{
+    private const string ReceiptsUrl = "/api/custody/stock-receipts";
+    private const string AllocationsUrl = "/api/custody/allocations";
+
+    public CustodyApiClient(HttpClient http)
+        : base(http)
+    {
+    }
+
+    public Task<ApiResult<long>> RecordStockReceiptAsync(RecordStockReceiptRequest request) =>
+        PostAsync<long>(ReceiptsUrl, request);
+
+    public Task<ApiResult<StockReceipt[]>> ListStockReceiptsAsync() =>
+        GetAsync<StockReceipt[]>(ReceiptsUrl);
+
+    public Task<ApiResult<StockReceipt>> GetStockReceiptAsync(long id) =>
+        GetAsync<StockReceipt>($"{ReceiptsUrl}/{id}");
+
+    public Task<ApiResult<long>> CreateAllocationAsync(CreateAllocationRequest request) =>
+        PostAsync<long>(AllocationsUrl, request);
+
+    public Task<HttpStatusCode> ConfirmAllocationAsync(long id, ConfirmAllocationReceiptRequest request) =>
+        PostForStatusAsync($"{AllocationsUrl}/{id}/confirm", request);
+
+    public Task<ApiResult<Allocation[]>> ListAllocationsAsync(ListAllocations? query = null)
+    {
+        query ??= new ListAllocations();
+        return GetAsync<Allocation[]>(AllocationsUrl + QueryString(
+            ("fromCustodianId", query.FromCustodianId?.ToString()),
+            ("toCustodianId", query.ToCustodianId?.ToString()),
+            ("status", query.Status)));
+    }
+
+    public Task<ApiResult<Allocation>> GetAllocationAsync(long id) =>
+        GetAsync<Allocation>($"{AllocationsUrl}/{id}");
+
+    public Task<ApiResult<CustodianStock>> GetCustodianStockAsync(long custodianId) =>
+        GetAsync<CustodianStock>($"/api/custody/custodians/{custodianId}/stock");
+}
