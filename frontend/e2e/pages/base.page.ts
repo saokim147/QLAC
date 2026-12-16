@@ -19,20 +19,43 @@ export interface CsvDownloadResult {
 }
 
 export class BasePage {
+  // --- Locators ---
   readonly page: Page;
+  /** The topmost open dialog or sheet. */
+  readonly dialog: Locator;
+  /** The "Hủy" button of the open dialog. */
+  readonly cancelButton: Locator;
+  /** The most recently rendered API error banner. */
+  readonly apiErrorBanner: Locator;
 
   constructor(page: Page) {
     this.page = page;
+    this.dialog = page.getByRole('dialog').last();
+    this.cancelButton = this.dialog.getByRole('button', { name: 'Hủy' });
+    this.apiErrorBanner = page.getByTestId('api-error-banner').last();
   }
 
-  dialog(): Locator {
-    return this.page.getByRole('dialog').last();
-  }
+  // --- Parameterized locators ---
 
   /** Input inside the open sheet/dialog addressed by its accessible label. */
   input(label: string): Locator {
-    return this.dialog().getByLabel(label, { exact: true });
+    return this.dialog.getByLabel(label, { exact: true });
   }
+
+  /** The Field addressed by `label`, whatever control it renders. */
+  fieldByLabel(label: string | RegExp): Locator {
+    return this.page
+      .locator('[data-slot="field"]')
+      .filter({ has: this.page.locator('[data-slot="field-label"]', { hasText: label }) })
+      .first();
+  }
+
+  /** Visible error message rendered under the Field addressed by `label`. */
+  fieldError(label: string | RegExp): Locator {
+    return this.fieldByLabel(label).locator('[data-slot="field-error"]');
+  }
+
+  // --- Actions ---
 
   /**
    * Runs `action` (usually a submit click) and returns the first `/api/v1` response whose URL
@@ -54,15 +77,14 @@ export class BasePage {
   /** Clicks a button inside the open sheet and returns the API response the click triggers. */
   clickForResponse(buttonName: string, method: string, urlPart: string): Promise<Response> {
     return this.waitForApi(method, urlPart, () =>
-      this.dialog().getByRole('button', { name: buttonName }).click(),
+      this.dialog.getByRole('button', { name: buttonName }).click(),
     );
   }
 
   /** Cancels the open sheet/dialog and waits for it to close. */
   async cancel(): Promise<void> {
-    const dlg = this.dialog();
-    await dlg.getByRole('button', { name: 'Hủy' }).click();
-    await expect(dlg).toBeHidden();
+    await this.cancelButton.click();
+    await expect(this.dialog).toBeHidden();
   }
 
   /**
@@ -77,22 +99,6 @@ export class BasePage {
     await expect(option).toBeVisible();
     await option.click();
     await expect(listbox).toBeHidden();
-  }
-
-  apiErrorBanner(): Locator {
-    return this.page.getByTestId('api-error-banner').last();
-  }
-
-  fieldByLabel(label: string | RegExp): Locator {
-    return this.page
-      .locator('[data-slot="field"]')
-      .filter({ has: this.page.locator('[data-slot="field-label"]', { hasText: label }) })
-      .first();
-  }
-
-  /** Visible error message rendered under the Field addressed by `label`. */
-  fieldError(label: string | RegExp): Locator {
-    return this.fieldByLabel(label).locator('[data-slot="field-error"]');
   }
 
   async triggerCsvDownload(button: Locator): Promise<CsvDownloadResult> {

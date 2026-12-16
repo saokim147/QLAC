@@ -17,6 +17,35 @@ var minio = builder.AddContainer("minio", "chainguard/minio")
     .WithHttpHealthCheck("/minio/health/live", endpointName: "api");
 var minioApi = minio.GetEndpoint("api");
 
+var prometheus = builder.AddContainer("prometheus", "prom/prometheus", "v3.2.1")
+    .WithBindMount("./prometheus", "/etc/prometheus", isReadOnly: true)
+    .WithVolume("qlac-prometheus-data", "/prometheus")
+    .WithArgs(
+        "--config.file=/etc/prometheus/prometheus.yml",
+        "--storage.tsdb.path=/prometheus",
+        "--web.enable-otlp-receiver",
+        "--web.enable-lifecycle")
+    .WithHttpEndpoint(targetPort: 9090, name: "http")
+    .WithHttpHealthCheck("/-/ready");
+var prometheusEndpoint = prometheus.GetEndpoint("http");
+
+var grafanaUser = builder.AddParameter("grafana-user", "admin");
+var grafanaPassword = builder.AddParameter("grafana-password", "admin123", secret: true);
+var grafana = builder.AddContainer("grafana", "grafana/grafana", "11.5.2")
+    .WithBindMount("./grafana/provisioning", "/etc/grafana/provisioning", isReadOnly: true)
+    .WithBindMount("./grafana/dashboards", "/etc/grafana/dashboards", isReadOnly: true)
+    .WithVolume("qlac-grafana-data", "/var/lib/grafana")
+    .WithEnvironment("GF_SECURITY_ADMIN_USER", grafanaUser)
+    .WithEnvironment("GF_SECURITY_ADMIN_PASSWORD", grafanaPassword)
+    .WithEnvironment("GF_AUTH_ANONYMOUS_ENABLED", "true")
+    .WithEnvironment("GF_AUTH_ANONYMOUS_ORG_ROLE", "Admin")
+    .WithEnvironment("GF_USERS_ALLOW_SIGN_UP", "false")
+    .WithEnvironment("GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH", "/etc/grafana/dashboards/qlac-overview.json")
+    .WithEnvironment("PROMETHEUS_URL", prometheusEndpoint)
+    .WithHttpEndpoint(targetPort: 3000, name: "http")
+    .WithHttpHealthCheck("/api/health")
+    .WaitFor(prometheus);
+
 var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.csproj")
     .WithReference(catalogDb)
     .WaitFor(catalogDb)
@@ -27,6 +56,7 @@ var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.cspr
     .WithEnvironment("Storage__SecretKey", minioPassword)
     .WithEnvironment("Storage__BucketName", "catalog-images")
     .WithEnvironment("Storage__ForcePathStyle", "true")
+    .WithEnvironment("PROMETHEUS_OTLP_ENDPOINT", prometheusEndpoint)
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints();
 

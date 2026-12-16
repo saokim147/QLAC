@@ -13,9 +13,28 @@ export interface CreatePrintBatchInput {
 }
 
 export class PrintBatchesPage extends BasePage {
+  // --- Locators ---
+  readonly createButton = this.page.getByRole('button', { name: 'Thêm lô in' });
+  readonly sheetHeading = this.page.getByRole('heading', { name: 'Thêm lô in ấn chỉ' });
+  readonly deleteButton = this.page.getByRole('button', { name: 'Xóa', exact: true });
+  readonly deleteConfirmButton = this.page.getByRole('button', { name: 'Xác nhận xóa' });
+
+  // --- Parameterized locators ---
+  deleteConfirmHeading(id: number): Locator {
+    return this.page.getByRole('heading', { name: `Xóa lô in #${id}?` });
+  }
+
+  rowById(id: number): Locator {
+    return this.page
+      .getByRole('row')
+      .filter({ has: this.page.getByRole('cell', { name: `#${id}`, exact: true }) })
+      .first();
+  }
+
+  // --- Actions ---
   async openCreate(): Promise<void> {
-    await this.page.getByRole('button', { name: 'Thêm lô in' }).click();
-    await expect(this.page.getByRole('heading', { name: 'Thêm lô in ấn chỉ' })).toBeVisible();
+    await this.createButton.click();
+    await expect(this.sheetHeading).toBeVisible();
   }
 
   async createBatch(input: CreatePrintBatchInput): Promise<number> {
@@ -24,34 +43,30 @@ export class PrintBatchesPage extends BasePage {
     const response = await this.create();
     expect(response.status()).toBe(201);
     const batchId = idFromEnvelope(await response.json());
-    await expect(this.page.getByRole('heading', { name: 'Thêm lô in ấn chỉ' })).toBeHidden();
+    await expect(this.sheetHeading).toBeHidden();
     await expect(this.rowById(batchId)).toBeVisible();
     return batchId;
   }
 
   /** Fills the open sheet from `input` (everything except the template select is optional). */
   async fillForm(input: CreatePrintBatchInput): Promise<void> {
-    const dlg = this.dialog();
-    await this.selectOption(
-      dlg.getByLabel('Mẫu ấn chỉ', { exact: true }),
-      new RegExp(input.templateCode),
-    );
+    await this.selectOption(this.input('Mẫu ấn chỉ'), new RegExp(input.templateCode));
     if (input.printerLabel) {
-      await this.selectOption(dlg.getByLabel('Nhà in', { exact: true }), input.printerLabel);
+      await this.selectOption(this.input('Nhà in'), input.printerLabel);
     }
-    await dlg.getByLabel('Số lượng *', { exact: true }).fill(String(input.quantity));
+    await this.input('Số lượng *').fill(String(input.quantity));
     if (input.unitLabel) {
-      await this.selectOption(dlg.getByLabel('Đơn vị tính', { exact: true }), input.unitLabel);
+      await this.selectOption(this.input('Đơn vị tính'), input.unitLabel);
     }
-    await dlg.getByLabel('Đơn giá in *', { exact: true }).fill(String(input.unitCost));
+    await this.input('Đơn giá in *').fill(String(input.unitCost));
     if (input.currency !== undefined) {
-      await dlg.getByLabel('Tiền tệ (3 ký tự) *', { exact: true }).fill(input.currency);
+      await this.input('Tiền tệ (3 ký tự) *').fill(input.currency);
     }
     if (input.serialFrom !== undefined) {
-      await dlg.getByLabel('Từ seri *', { exact: true }).fill(input.serialFrom);
+      await this.input('Từ seri *').fill(input.serialFrom);
     }
     if (input.serialTo !== undefined) {
-      await dlg.getByLabel('Đến seri *', { exact: true }).fill(input.serialTo);
+      await this.input('Đến seri *').fill(input.serialTo);
     }
   }
 
@@ -63,9 +78,8 @@ export class PrintBatchesPage extends BasePage {
   /** Opens the Edit sheet on `id` (double-click) and returns the PUT response of saving it. */
   async edit(id: number, patch: Record<string, string>): Promise<Response> {
     await this.rowById(id).dblclick();
-    const dlg = this.dialog();
     for (const [label, value] of Object.entries(patch)) {
-      await dlg.getByLabel(label, { exact: true }).fill(value);
+      await this.input(label).fill(value);
     }
     return this.clickForResponse('Lưu lô in', 'PUT', `${API_BASE}/catalog/print-batches/`);
   }
@@ -73,19 +87,10 @@ export class PrintBatchesPage extends BasePage {
   /** Selects the row, confirms the AlertDialog and returns the DELETE response. */
   async delete(id: number): Promise<Response> {
     await this.rowById(id).click();
-    await this.page.getByRole('button', { name: 'Xóa', exact: true }).click();
-    await expect(
-      this.page.getByRole('heading', { name: `Xóa lô in #${id}?` }),
-    ).toBeVisible();
+    await this.deleteButton.click();
+    await expect(this.deleteConfirmHeading(id)).toBeVisible();
     return this.waitForApi('DELETE', `${API_BASE}/catalog/print-batches/${id}`, () =>
-      this.page.getByRole('button', { name: 'Xác nhận xóa' }).click(),
+      this.deleteConfirmButton.click(),
     );
-  }
-
-  rowById(id: number): Locator {
-    return this.page
-      .getByRole('row')
-      .filter({ has: this.page.getByRole('cell', { name: `#${id}`, exact: true }) })
-      .first();
   }
 }

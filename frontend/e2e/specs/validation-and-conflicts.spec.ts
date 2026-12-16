@@ -63,8 +63,8 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
       trackingMode: 'QUANTITY',
     });
     expect((await templatesPage.create()).status()).toBe(409);
-    await expect(templatesPage.apiErrorBanner()).toContainText(CONFLICT_HEADING);
-    await expect(templatesPage.apiErrorBanner()).toContainText('already in use');
+    await expect(templatesPage.apiErrorBanner).toContainText(CONFLICT_HEADING);
+    await expect(templatesPage.apiErrorBanner).toContainText('already in use');
     await templatesPage.cancel();
 
     // 4b. 409 when reusing an active template's serial_schema_id (inputs preserved)
@@ -78,8 +78,8 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
       serialSchemaLabel: /#6 PREFIXED \(AC-00001\)/,
     });
     expect((await templatesPage.create()).status()).toBe(409);
-    await expect(templatesPage.apiErrorBanner()).toContainText(CONFLICT_HEADING);
-    await expect(templatesPage.apiErrorBanner()).toContainText('already used by an active');
+    await expect(templatesPage.apiErrorBanner).toContainText(CONFLICT_HEADING);
+    await expect(templatesPage.apiErrorBanner).toContainText('already used by an active');
     await expect(templatesPage.input('Mã mẫu ấn chỉ *')).toHaveValue(val2Code);
     await templatesPage.cancel();
 
@@ -106,8 +106,8 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
       serialTo: 'AC-00150',
     });
     expect((await batchesPage.create()).status()).toBe(409);
-    await expect(batchesPage.apiErrorBanner()).toContainText(CONFLICT_HEADING);
-    await expect(batchesPage.apiErrorBanner()).toContainText('overlaps another print batch');
+    await expect(batchesPage.apiErrorBanner).toContainText(CONFLICT_HEADING);
+    await expect(batchesPage.apiErrorBanner).toContainText('overlaps another print batch');
     await expect(batchesPage.input('Từ seri *')).toHaveValue('AC-00050');
     await batchesPage.cancel();
 
@@ -163,8 +163,8 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     });
     await expect(page.getByTestId('branch-lock-warning-0')).toBeVisible();
     expect((await receiptsPage.submit()).status()).toBe(409);
-    await expect(receiptsPage.apiErrorBanner()).toContainText(CONFLICT_HEADING);
-    await expect(receiptsPage.apiErrorBanner()).toContainText('owner unit');
+    await expect(receiptsPage.apiErrorBanner).toContainText(CONFLICT_HEADING);
+    await expect(receiptsPage.apiErrorBanner).toContainText('owner unit');
     await expect(receiptsPage.input('Mã phiếu nhập *')).toHaveValue(branchReceiptCode);
     await receiptsPage.cancel();
     await expect(receiptsPage.receiptRow(branchReceiptCode)).toHaveCount(0);

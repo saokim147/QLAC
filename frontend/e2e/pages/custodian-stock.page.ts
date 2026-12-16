@@ -2,46 +2,31 @@ import type { Locator } from '@playwright/test';
 import { BasePage, type CsvDownloadResult } from './base.page';
 
 export class CustodianStockPage extends BasePage {
-  async selectTab(tab: 'serial' | 'quantity'): Promise<void> {
-    const label =
-      tab === 'serial' ? /Ấn chỉ quản lý theo Seri/ : /Ấn chỉ quản lý theo Số lượng/;
-    await this.page.getByRole('tab', { name: label }).click();
-  }
+  // --- Locators ---
+  readonly serialTab = this.page.getByRole('tab', { name: /Ấn chỉ quản lý theo Seri/ });
+  readonly quantityTab = this.page.getByRole('tab', { name: /Ấn chỉ quản lý theo Số lượng/ });
+  readonly serialSearchInput = this.page.getByLabel('Tìm theo số seri');
+  readonly templateFilter = this.page.getByLabel('Lọc mẫu ấn chỉ tồn kho');
+  readonly holdingRows = this.page.getByTestId('serial-holding-row');
+  readonly quantityRows = this.page.getByTestId('quantity-balance-row');
+  readonly exportCsvButton = this.page.getByRole('button', { name: 'Xuất CSV' });
 
-  async searchSerial(serial: string): Promise<void> {
-    await this.page.getByLabel('Tìm theo số seri').fill(serial);
-  }
-
-  async filterByTemplate(templateCode: string): Promise<void> {
-    await this.selectOption(
-      this.page.getByLabel('Lọc mẫu ấn chỉ tồn kho'),
-      new RegExp(templateCode),
-    );
-  }
-
+  // --- Parameterized locators ---
   kpi(
     name: 'available-serials' | 'intransit-serials' | 'available-quantity' | 'held-templates',
   ): Locator {
     return this.page.getByTestId(`kpi-${name}`);
   }
 
-  holdingRows(): Locator {
-    return this.page.getByTestId('serial-holding-row');
-  }
-
   /** `templateCode` disambiguates ranges that other runs on a shared DB may hold identically. */
   holdingRow(serialFrom: string, serialTo: string, templateCode?: string): Locator {
-    let rows = this.holdingRows().filter({ hasText: serialFrom }).filter({ hasText: serialTo });
+    let rows = this.holdingRows.filter({ hasText: serialFrom }).filter({ hasText: serialTo });
     if (templateCode) rows = rows.filter({ hasText: templateCode });
     return rows.first();
   }
 
-  quantityRows(): Locator {
-    return this.page.getByTestId('quantity-balance-row');
-  }
-
   quantityRow(templateCode: string): Locator {
-    return this.quantityRows().filter({ hasText: templateCode }).first();
+    return this.quantityRows.filter({ hasText: templateCode }).first();
   }
 
   /** The Khả dụng, Đang giao nhận and Tổng cộng cells of a QUANTITY balance row. */
@@ -50,6 +35,18 @@ export class CustodianStockPage extends BasePage {
     return [cells.nth(2), cells.nth(3), cells.nth(4)];
   }
 
+  // --- Actions ---
+  async selectTab(tab: 'serial' | 'quantity'): Promise<void> {
+    await (tab === 'serial' ? this.serialTab : this.quantityTab).click();
+  }
+
+  async searchSerial(serial: string): Promise<void> {
+    await this.serialSearchInput.fill(serial);
+  }
+
+  async filterByTemplate(templateCode: string): Promise<void> {
+    await this.selectOption(this.templateFilter, new RegExp(templateCode));
+  }
 
   async clickAllocateRange(serialFrom: string, serialTo: string): Promise<void> {
     await this.holdingRow(serialFrom, serialTo)
@@ -58,6 +55,6 @@ export class CustodianStockPage extends BasePage {
   }
 
   async exportCsv(): Promise<CsvDownloadResult> {
-    return this.triggerCsvDownload(this.page.getByRole('button', { name: 'Xuất CSV' }));
+    return this.triggerCsvDownload(this.exportCsvButton);
   }
 }

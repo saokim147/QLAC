@@ -73,7 +73,7 @@ test.describe('Serialized certificate full lifecycle', () => {
     // 4. Custodian 1 stock & launch "Cấp phát dải này" shortcut
     await shell.navigateViaSidebar('stock');
     await stockPage.filterByTemplate(tplCode);
-    await expect(stockPage.holdingRows()).toHaveCount(1);
+    await expect(stockPage.holdingRows).toHaveCount(1);
     await expect(stockPage.holdingRow('250000001', '250002000')).toContainText('AVAILABLE');
     const baseAvailable = parse(await stockPage.kpi('available-serials').innerText());
     const baseInTransit = parse(await stockPage.kpi('intransit-serials').innerText());
@@ -99,15 +99,15 @@ test.describe('Serialized certificate full lifecycle', () => {
     await expect(alloc1).toContainText('PENDING_CONFIRMATION');
     await expect(alloc1.getByRole('button', { name: 'Xác nhận nhận' })).toHaveCount(0);
     await allocationsPage.expandAllocation(alloc1Code);
-    const group = allocationsPage.level2Rows().filter({ hasText: tplCode }).first();
+    const group = allocationsPage.level2Rows.filter({ hasText: tplCode }).first();
     await expect(group).toContainText('20');
     await allocationsPage.expandTemplateGroup(alloc1Code, tplCode);
-    await expect(allocationsPage.level3Rows().filter({ hasText: '250000101' })).toBeVisible();
+    await expect(allocationsPage.level3Rows.filter({ hasText: '250000101' })).toBeVisible();
 
     // 6. Verify 3-way split on Custodian 1 stock
     await shell.navigateViaSidebar('stock');
     await stockPage.filterByTemplate(tplCode);
-    await expect(stockPage.holdingRows()).toHaveCount(3);
+    await expect(stockPage.holdingRows).toHaveCount(3);
     await expect(stockPage.holdingRow('250000001', '250000100')).toContainText('AVAILABLE');
     await expect(stockPage.holdingRow('250000101', '250000300')).toContainText('IN_TRANSIT');
     await expect(stockPage.holdingRow('250000301', '250002000')).toContainText('AVAILABLE');
@@ -133,14 +133,14 @@ test.describe('Serialized certificate full lifecycle', () => {
 
     await shell.navigateViaSidebar('stock');
     await stockPage.filterByTemplate(tplCode);
-    await expect(stockPage.holdingRows()).toHaveCount(1);
+    await expect(stockPage.holdingRows).toHaveCount(1);
     await expect(stockPage.holdingRow('250000101', '250000300')).toContainText('AVAILABLE');
 
     // Custodian 1 released the in-transit slice: two available ranges remain
     await shell.switchCustodian(/Kho TSC \(#1\)/);
     await shell.setActiveUser('kt.tsc');
-    await expect(stockPage.holdingRows()).toHaveCount(2);
-    await expect(stockPage.holdingRows().filter({ hasText: 'IN_TRANSIT' })).toHaveCount(0);
+    await expect(stockPage.holdingRows).toHaveCount(2);
+    await expect(stockPage.holdingRows.filter({ hasText: 'IN_TRANSIT' })).toHaveCount(0);
     await expect(stockPage.kpi('available-serials')).toHaveText(fmt(baseAvailable - 200));
     await expect(stockPage.kpi('intransit-serials')).toHaveText(fmt(baseInTransit));
     await expect(stockPage.holdingRow('250000001', '250000100')).toContainText('AVAILABLE');
@@ -172,7 +172,7 @@ test.describe('Serialized certificate full lifecycle', () => {
 
     await shell.navigateViaSidebar('stock');
     await stockPage.filterByTemplate(tplCode);
-    await expect(stockPage.holdingRows()).toHaveCount(1);
+    await expect(stockPage.holdingRows).toHaveCount(1);
     await expect(stockPage.holdingRow('250000101', '250000400')).toContainText('AVAILABLE');
   });
 });

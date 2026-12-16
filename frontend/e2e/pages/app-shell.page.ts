@@ -12,39 +12,41 @@ const ROUTE_LABELS: Record<ShellRoute, string> = {
 };
 
 export class AppShellPage extends BasePage {
+  // --- Locators ---
+  readonly mainNav = this.page.getByRole('navigation', { name: 'Điều hướng chính' });
+  readonly activeCustodianSelect = this.page.getByTestId('active-custodian-select');
+  readonly activeUserInput = this.page.getByTestId('active-user-input');
+  readonly pendingBadge = this.page.getByTestId('pending-confirm-badge');
+  readonly entryModeToggle = this.page.getByRole('button', { name: 'Nhập liệu' });
+  readonly leadershipModeToggle = this.page.getByRole('button', { name: 'Lãnh đạo / Xem báo cáo' });
+  /** Rows of the pending tab of the allocations screen; drives the sidebar badge parity check. */
+  readonly pendingAllocationRows = this.page.getByTestId('allocation-level1-row');
+
+  // --- Parameterized locators ---
+  roleModeToggle(mode: 'entry' | 'leadership'): Locator {
+    return mode === 'entry' ? this.entryModeToggle : this.leadershipModeToggle;
+  }
+
+  // --- Actions ---
   async gotoRoute(route: ShellRoute): Promise<void> {
     await this.page.goto(`/#/${route}`);
-    await expect(this.page.getByRole('navigation', { name: 'Điều hướng chính' })).toBeVisible();
+    await expect(this.mainNav).toBeVisible();
   }
 
   async navigateViaSidebar(route: ShellRoute): Promise<void> {
-    await this.page
-      .getByRole('navigation', { name: 'Điều hướng chính' })
-      .getByRole('link', { name: ROUTE_LABELS[route] })
-      .click();
+    await this.mainNav.getByRole('link', { name: ROUTE_LABELS[route] }).click();
   }
 
   async switchCustodian(label: string | RegExp): Promise<void> {
-    const trigger = this.page.getByTestId('active-custodian-select');
-    await this.selectOption(trigger, label);
+    await this.selectOption(this.activeCustodianSelect, label);
   }
 
   async setActiveUser(username: string): Promise<void> {
-    const input = this.page.getByTestId('active-user-input');
-    await input.fill(username);
+    await this.activeUserInput.fill(username);
   }
 
   async setRoleMode(mode: 'entry' | 'leadership'): Promise<void> {
     await this.roleModeToggle(mode).click();
-  }
-
-  roleModeToggle(mode: 'entry' | 'leadership'): Locator {
-    const label = mode === 'entry' ? 'Nhập liệu' : 'Lãnh đạo / Xem báo cáo';
-    return this.page.getByRole('button', { name: label });
-  }
-
-  pendingBadge(): Locator {
-    return this.page.getByTestId('pending-confirm-badge');
   }
 
   /**
@@ -52,16 +54,8 @@ export class AppShellPage extends BasePage {
    * (hidden when empty). Call while that tab is showing and its own allocation has rendered.
    */
   async expectPendingBadgeMatchesRows(): Promise<void> {
-    const rows = await this.page.getByTestId('allocation-level1-row').count();
-    if (rows === 0) await expect(this.pendingBadge()).toBeHidden();
-    else await expect(this.pendingBadge()).toHaveText(String(rows));
-  }
-
-  activeCustodianTrigger(): Locator {
-    return this.page.getByTestId('active-custodian-select');
-  }
-
-  activeUserInput(): Locator {
-    return this.page.getByTestId('active-user-input');
+    const rows = await this.pendingAllocationRows.count();
+    if (rows === 0) await expect(this.pendingBadge).toBeHidden();
+    else await expect(this.pendingBadge).toHaveText(String(rows));
   }
 }
