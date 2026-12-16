@@ -28,15 +28,12 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
-import { api, ApiClientError } from '@/lib/api';
-import {
-  getSerialSchema,
-  PACKAGING_UNITS,
-  PRINTERS,
-  todayIsoDate,
-} from '@/lib/reference-data';
-import { describeSerialPattern } from '@/lib/serial-range';
-import type { PrintBatch, PublicationTemplate, WritePrintBatchRequest } from '@/lib/types';
+import { ApiClientError } from '@/api/client';
+import { useCreatePrintBatch, useUpdatePrintBatch } from '@/hooks/catalog';
+import { getSerialSchema, PACKAGING_UNITS, PRINTERS } from '@/reference-data';
+import type { PrintBatch, PublicationTemplate, WritePrintBatchRequest } from '@/types/catalog';
+import { todayIsoDate } from '@/utils/date';
+import { describeSerialPattern } from '@/utils/serial-range';
 
 interface BatchFormSheetProps {
   open: boolean;
@@ -44,7 +41,6 @@ interface BatchFormSheetProps {
   editingBatch: PrintBatch | null;
   templates: PublicationTemplate[];
   readOnly?: boolean;
-  onSaved: () => Promise<void>;
 }
 
 interface BatchFormState {
@@ -96,8 +92,9 @@ export function BatchFormSheet({
   editingBatch,
   templates,
   readOnly = false,
-  onSaved,
 }: BatchFormSheetProps) {
+  const createMutation = useCreatePrintBatch();
+  const updateMutation = useUpdatePrintBatch();
   const selectableTemplates = templates.filter(
     (t) => t.status === 'ACTIVE' || t.id === editingBatch?.templateId,
   );
@@ -157,13 +154,12 @@ export function BatchFormSheet({
 
     try {
       if (editingBatch) {
-        await api.updatePrintBatch(editingBatch.id, payload);
+        await updateMutation.mutateAsync({ id: editingBatch.id, payload });
         toast.success(`Đã cập nhật lô in #${editingBatch.id}.`);
       } else {
-        const newId = await api.createPrintBatch(payload);
+        const newId = await createMutation.mutateAsync(payload);
         toast.success(`Đã ghi nhận lô in #${newId}.`);
       }
-      await onSaved();
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);

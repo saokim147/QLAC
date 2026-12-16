@@ -2,13 +2,11 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react';
-import { api } from '@/lib/api';
-import { CUSTODIANS } from '@/lib/reference-data';
+import { CUSTODIANS } from '@/reference-data';
 
 export type RoleMode = 'entry' | 'leadership';
 
@@ -27,8 +25,6 @@ interface WorkspaceContextValue {
   roleMode: RoleMode;
   setRoleMode: (mode: RoleMode) => void;
   isEntryMode: boolean;
-  pendingConfirmCount: number;
-  refreshPendingCount: () => Promise<void>;
   allocatePrefill: AllocateDraftPrefill | null;
   setAllocatePrefill: (prefill: AllocateDraftPrefill | null) => void;
 }
@@ -78,7 +74,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     readInitialUser(readInitialCustodian()),
   );
   const [roleMode, setRoleModeState] = useState<RoleMode>(readInitialRole);
-  const [pendingConfirmCount, setPendingConfirmCount] = useState<number>(0);
   const [allocatePrefill, setAllocatePrefill] = useState<AllocateDraftPrefill | null>(null);
 
   const setActiveCustodianId = useCallback((id: number) => {
@@ -108,22 +103,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const refreshPendingCount = useCallback(async () => {
-    try {
-      const pending = await api.listAllocations({
-        toCustodianId: activeCustodianId,
-        status: 'PENDING_CONFIRMATION',
-      });
-      setPendingConfirmCount(pending.length);
-    } catch {
-      // Keep previous badge count on transient errors
-    }
-  }, [activeCustodianId]);
-
-  useEffect(() => {
-    void refreshPendingCount();
-  }, [refreshPendingCount]);
-
   const value = useMemo<WorkspaceContextValue>(
     () => ({
       activeCustodianId,
@@ -133,8 +112,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       roleMode,
       setRoleMode,
       isEntryMode: roleMode === 'entry',
-      pendingConfirmCount,
-      refreshPendingCount,
       allocatePrefill,
       setAllocatePrefill,
     }),
@@ -145,8 +122,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setActiveUser,
       roleMode,
       setRoleMode,
-      pendingConfirmCount,
-      refreshPendingCount,
       allocatePrefill,
     ],
   );

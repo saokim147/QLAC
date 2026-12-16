@@ -32,29 +32,30 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useWorkspace, type AllocateDraftPrefill } from '@/context/workspace-context';
-import { api, ApiClientError } from '@/lib/api';
+import { useCreateAllocation, useCustodianStock } from '@/hooks/custody';
+import { ApiClientError } from '@/api/client';
 import {
   CUSTODIANS,
-  formatNumber,
   getPackagingUnitName,
   getSerialSchema,
   PACKAGING_UNITS,
-  todayIsoDate,
-} from '@/lib/reference-data';
+} from '@/reference-data';
+import type { PublicationTemplate } from '@/types/catalog';
+import type { CreateAllocationRequest } from '@/types/custody';
+import { todayIsoDate } from '@/utils/date';
+import { formatNumber } from '@/utils/format';
 import {
   checkSerialDivisibility,
   describeSerialPattern,
   parseSerialRange,
   splitMultiSerialRanges,
-} from '@/lib/serial-range';
-import type { CreateAllocationRequest, CustodianStock, PublicationTemplate } from '@/lib/types';
+} from '@/utils/serial-range';
 
 interface CreateAllocationSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   templates: PublicationTemplate[];
   prefill: AllocateDraftPrefill | null;
-  onSaved: () => Promise<void>;
 }
 
 interface AllocationLineDraft {
@@ -101,9 +102,9 @@ export function CreateAllocationSheet({
   onOpenChange,
   templates,
   prefill,
-  onSaved,
 }: CreateAllocationSheetProps) {
-  const { activeCustodianId, activeUser, refreshPendingCount } = useWorkspace();
+  const { activeCustodianId, activeUser } = useWorkspace();
+  const createMutation = useCreateAllocation();
   const activeTemplates = templates.filter((t) => t.status === 'ACTIVE');
 
   const [code, setCode] = useState('');
@@ -115,8 +116,11 @@ export function CreateAllocationSheet({
   const [lines, setLines] = useState<AllocationLineDraft[]>([]);
   const [nextLineKey, setNextLineKey] = useState(2);
 
-  const [senderStock, setSenderStock] = useState<CustodianStock | null>(null);
-  const [loadingStock, setLoadingStock] = useState(false);
+  const senderStockQuery = useCustodianStock(
+    open && fromCustodianId !== '' ? Number(fromCustodianId) : null,
+  );
+  const senderStock = senderStockQuery.data ?? null;
+  const loadingStock = senderStockQuery.isPending;
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -149,26 +153,6 @@ export function CreateAllocationSheet({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, activeTemplates.length, prefill]);
-
-  useEffect(() => {
-    if (!open || !fromCustodianId) return;
-    let cancelled = false;
-    setLoadingStock(true);
-    api
-      .getCustodianStock(Number(fromCustodianId))
-      .then((data) => {
-        if (!cancelled) setSenderStock(data);
-      })
-      .catch(() => {
-        if (!cancelled) setSenderStock(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingStock(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, fromCustodianId]);
 
   const templateById = new Map(templates.map((t) => [String(t.id), t]));
   const custodianItems = CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel }));
@@ -263,9 +247,8 @@ export function CreateAllocationSheet({
     };
 
     try {
-      const id = await api.createAllocation(payload);
+      const id = await createMutation.mutateAsync(payload);
       toast.success(`Đã lập phiếu cấp phát ${payload.code} (#${id}) — chờ đơn vị nhận xác nhận.`);
-      await Promise.all([onSaved(), refreshPendingCount()]);
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);

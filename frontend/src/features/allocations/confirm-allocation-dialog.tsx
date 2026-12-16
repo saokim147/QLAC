@@ -14,28 +14,26 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useWorkspace } from '@/context/workspace-context';
-import { api, ApiClientError } from '@/lib/api';
-import {
-  formatNumber,
-  getCustodianShortLabel,
-  getPackagingUnitName,
-} from '@/lib/reference-data';
-import type { Allocation, PublicationTemplate } from '@/lib/types';
+import { useConfirmAllocation } from '@/hooks/custody';
+import { ApiClientError } from '@/api/client';
+import { getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
+import type { PublicationTemplate } from '@/types/catalog';
+import type { Allocation } from '@/types/custody';
+import { formatNumber } from '@/utils/format';
 
 interface ConfirmAllocationDialogProps {
   allocation: Allocation | null;
   templates: PublicationTemplate[];
   onOpenChange: (open: boolean) => void;
-  onConfirmed: () => Promise<void>;
 }
 
 export function ConfirmAllocationDialog({
   allocation,
   templates,
   onOpenChange,
-  onConfirmed,
 }: ConfirmAllocationDialogProps) {
-  const { activeUser, refreshPendingCount } = useWorkspace();
+  const { activeUser } = useWorkspace();
+  const confirmMutation = useConfirmAllocation();
   const [confirmedBy, setConfirmedBy] = useState(activeUser);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -60,12 +58,11 @@ export function ConfirmAllocationDialog({
     setFieldErrors({});
 
     try {
-      await api.confirmAllocation(allocation.id, {
-        confirmedByCustodianId: allocation.toCustodianId,
-        confirmedBy,
+      await confirmMutation.mutateAsync({
+        id: allocation.id,
+        payload: { confirmedByCustodianId: allocation.toCustodianId, confirmedBy },
       });
       toast.success(`Đã xác nhận nhận phiếu cấp phát ${allocation.code}.`);
-      await Promise.all([onConfirmed(), refreshPendingCount()]);
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);

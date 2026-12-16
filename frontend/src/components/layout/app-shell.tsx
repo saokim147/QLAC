@@ -23,8 +23,9 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useWorkspace, type RoleMode } from '@/context/workspace-context';
-import { CUSTODIANS } from '@/lib/reference-data';
-import { cn } from '@/lib/utils';
+import { usePendingAllocationCount } from '@/hooks/custody';
+import { CUSTODIANS } from '@/reference-data';
+import { cn } from '@/utils/cn';
 
 export type AppRoute = 'stock' | 'receipts' | 'allocations' | 'templates' | 'print-batches';
 
@@ -49,8 +50,9 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
     setActiveUser,
     roleMode,
     setRoleMode,
-    pendingConfirmCount,
   } = useWorkspace();
+
+  const { data: pendingConfirmCount } = usePendingAllocationCount(activeCustodianId);
 
   const custodianItems = CUSTODIANS.map((c) => ({
     value: String(c.id),

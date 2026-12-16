@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, PackageCheck, Plus, RotateCcw } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { DatePicker } from '@/components/shared/date-picker';
@@ -26,16 +26,12 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useWorkspace } from '@/context/workspace-context';
-import { api } from '@/lib/api';
-import { downloadCsv } from '@/lib/csv';
-import {
-  CUSTODIANS,
-  formatCurrency,
-  formatNumber,
-  getCustodianShortLabel,
-  getPackagingUnitName,
-} from '@/lib/reference-data';
-import type { PrintBatch, PublicationTemplate, StockReceipt, StockReceiptLine } from '@/lib/types';
+import { useAllCertificateTemplates, usePrintBatches } from '@/hooks/catalog';
+import { useStockReceipts } from '@/hooks/custody';
+import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
+import type { StockReceiptLine } from '@/types/custody';
+import { downloadCsv } from '@/utils/csv';
+import { formatCurrency, formatNumber } from '@/utils/format';
 import { CreateReceiptSheet } from './create-receipt-sheet';
 
 interface TemplateRollup {
@@ -68,11 +64,14 @@ function groupReceiptLinesByTemplate(lines: StockReceiptLine[]): TemplateRollup[
 export function StockReceiptsPage() {
   const { isEntryMode } = useWorkspace();
 
-  const [receipts, setReceipts] = useState<StockReceipt[]>([]);
-  const [templates, setTemplates] = useState<PublicationTemplate[]>([]);
-  const [batches, setBatches] = useState<PrintBatch[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<unknown>(null);
+  const receiptsQuery = useStockReceipts();
+  const templatesQuery = useAllCertificateTemplates();
+  const batchesQuery = usePrintBatches();
+  const receipts = useMemo(() => receiptsQuery.data ?? [], [receiptsQuery.data]);
+  const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
+  const batches = batchesQuery.data ?? [];
+  const loading = receiptsQuery.isPending || templatesQuery.isPending || batchesQuery.isPending;
+  const loadError = receiptsQuery.error ?? templatesQuery.error ?? batchesQuery.error;
 
   // Filters
   const [codeFilter, setCodeFilter] = useState('');
@@ -86,29 +85,6 @@ export function StockReceiptsPage() {
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   const [sheetOpen, setSheetOpen] = useState(false);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const [receiptList, templateList, batchList] = await Promise.all([
-        api.listStockReceipts(),
-        api.listAllCertificateTemplates(),
-        api.listPrintBatches(),
-      ]);
-      setReceipts(receiptList);
-      setTemplates(templateList);
-      setBatches(batchList);
-    } catch (err) {
-      setLoadError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
 
   const templateById = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
 
@@ -504,7 +480,6 @@ export function StockReceiptsPage() {
         onOpenChange={setSheetOpen}
         templates={templates}
         batches={batches}
-        onSaved={loadData}
       />
     </div>
   );
