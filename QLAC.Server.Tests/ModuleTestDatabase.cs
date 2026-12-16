@@ -1,16 +1,65 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using QLAC.Server.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Data;
 using Wolverine;
 using Wolverine.FluentValidation;
+using Xunit;
 
 namespace QLAC.Server.Tests;
 
 /// <summary>
-/// A migrated, isolated database and headless Wolverine host for CQRS command and query tests.
+/// Per-class headless Wolverine host so handler discovery and runtime codegen happen once per test class
+/// while each test still executes against its own isolated PostgreSQL database.
+/// </summary>
+public sealed class ModuleTestHost : IAsyncLifetime
+{
+    private IHost _host = null!;
+    private string _connectionString = string.Empty;
+    private IObjectStorage? _currentStorage;
+
+    public async Task InitializeAsync()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        builder.UseWolverine(options =>
+        {
+            options.ApplicationAssembly = typeof(Program).Assembly;
+            options.UseFluentValidation();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<CatalogDbContext>();
+            options.CodeGeneration.AlwaysUseServiceLocationFor<CustodyDbContext>();
+        });
+        builder.Services.AddDbContext<CatalogDbContext>((_, options) => options.UseNpgsql(_connectionString));
+        builder.Services.AddDbContext<CustodyDbContext>((_, options) => options.UseNpgsql(_connectionString));
+        builder.Services.AddSingleton<IObjectStorage>(new SwitchableObjectStorage(() => _currentStorage));
+
+        _host = builder.Build();
+        await _host.StartAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_host is not null)
+        {
+            await _host.StopAsync();
+            _host.Dispose();
+        }
+    }
+
+    internal async Task<ModuleTestDatabase> CreateDatabaseAsync(IObjectStorage? storage = null)
+    {
+        var database = await PostgresTestDatabase.CreateAsync();
+        _connectionString = database.ConnectionString;
+        _currentStorage = storage;
+        return new ModuleTestDatabase(database, _host);
+    }
+}
+
+/// <summary>
+/// A migrated, isolated database paired with the class-level headless Wolverine host for CQRS command and query tests.
 /// </summary>
 internal sealed class ModuleTestDatabase : IAsyncDisposable
 {
@@ -19,57 +68,12 @@ internal sealed class ModuleTestDatabase : IAsyncDisposable
     private readonly DbContextOptions<CatalogDbContext> _catalogOptions;
     private readonly DbContextOptions<CustodyDbContext> _custodyOptions;
 
-    private ModuleTestDatabase(PostgresTestDatabase database, IHost host)
+    internal ModuleTestDatabase(PostgresTestDatabase database, IHost host)
     {
         _database = database;
         _host = host;
         _catalogOptions = new DbContextOptionsBuilder<CatalogDbContext>().UseNpgsql(database.ConnectionString).Options;
         _custodyOptions = new DbContextOptionsBuilder<CustodyDbContext>().UseNpgsql(database.ConnectionString).Options;
-    }
-
-    public static async Task<ModuleTestDatabase> CreateAsync(StorageOptions? storage = null)
-    {
-        var database = await PostgresTestDatabase.CreateAsync();
-
-        var builder = Host.CreateApplicationBuilder();
-        builder.UseWolverine(options =>
-        {
-            options.ApplicationAssembly = typeof(Program).Assembly;
-            options.UseFluentValidation();
-            options.CodeGeneration.AlwaysUseServiceLocationFor<CatalogDbContext>();
-            options.CodeGeneration.AlwaysUseServiceLocationFor<CustodyDbContext>();
-        });
-        builder.Services.AddDbContext<CatalogDbContext>(options => options.UseNpgsql(database.ConnectionString));
-        builder.Services.AddDbContext<CustodyDbContext>(options => options.UseNpgsql(database.ConnectionString));
-        if (storage is not null)
-        {
-            builder.Services.Configure<StorageOptions>(options =>
-            {
-                options.ServiceUrl = storage.ServiceUrl;
-                options.AccessKey = storage.AccessKey;
-                options.SecretKey = storage.SecretKey;
-                options.BucketName = storage.BucketName;
-                options.Region = storage.Region;
-                options.ForcePathStyle = storage.ForcePathStyle;
-            });
-            builder.Services.AddSingleton<IObjectStorage, S3ObjectStorage>();
-        }
-
-        var host = builder.Build();
-        await host.StartAsync();
-
-        var instance = new ModuleTestDatabase(database, host);
-        await using (var catalog = instance.CreateCatalogContext())
-        {
-            await catalog.Database.MigrateAsync();
-        }
-
-        await using (var custody = instance.CreateCustodyContext())
-        {
-            await custody.Database.MigrateAsync();
-        }
-
-        return instance;
     }
 
     /// <summary>Seeds reference rows (units, printers, serial schemas) that commands do not create.</summary>
@@ -87,12 +91,7 @@ internal sealed class ModuleTestDatabase : IAsyncDisposable
     /// <summary>Creates a fresh DI scope so nothing tracked carries over between phases.</summary>
     public ModuleTestScope CreateScope() => new(_host.Services.CreateAsyncScope());
 
-    public async ValueTask DisposeAsync()
-    {
-        await _host.StopAsync();
-        _host.Dispose();
-        await _database.DisposeAsync();
-    }
+    public ValueTask DisposeAsync() => _database.DisposeAsync();
 }
 
 internal sealed class ModuleTestScope(AsyncServiceScope scope) : IAsyncDisposable

@@ -5,11 +5,11 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Catalog;
 
-public class CatalogSeederTests : IAsyncLifetime
+public class CatalogSeederTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, IAsyncLifetime
 {
     private ModuleTestDatabase _database = null!;
 
-    public async Task InitializeAsync() => _database = await ModuleTestDatabase.CreateAsync();
+    public async Task InitializeAsync() => _database = await host.CreateDatabaseAsync();
 
     public async Task DisposeAsync() => await _database.DisposeAsync();
 

@@ -1,27 +1,33 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
 namespace QLAC.Server.Tests;
 
-public class ApiVersioningTests : IAsyncLifetime
+public class ApiVersioningTests(ApiVersioningTests.Fixture fixture) : IClassFixture<ApiVersioningTests.Fixture>
 {
-    private PostgresTestDatabase _testDb = null!;
-    private WebApplicationFactory<Program> _factory = null!;
-    private HttpClient _http = null!;
-
-    public async Task InitializeAsync()
+    public sealed class Fixture : IAsyncLifetime
     {
-        _testDb = await PostgresTestDatabase.CreateAsync();
-        _factory = ApiTestFactory.Create(_testDb.ConnectionString);
-        _http = _factory.CreateClient();
-    }
+        private readonly ApiTestHost _host = new();
+        private PostgresTestDatabase _testDb = null!;
 
-    public async Task DisposeAsync()
-    {
-        _http?.Dispose();
-        if (_factory is not null) await _factory.DisposeAsync();
-        if (_testDb is not null) await _testDb.DisposeAsync();
+        public HttpClient Http { get; private set; } = null!;
+
+        public async Task InitializeAsync()
+        {
+            await _host.InitializeAsync();
+            _testDb = await PostgresTestDatabase.CreateSeededAsync();
+            Http = _host.UseDatabase(_testDb);
+        }
+
+        public async Task DisposeAsync()
+        {
+            Http?.Dispose();
+            await _host.DisposeAsync();
+            if (_testDb is not null)
+            {
+                await _testDb.DisposeAsync();
+            }
+        }
     }
 
     [Theory]
@@ -32,7 +38,7 @@ public class ApiVersioningTests : IAsyncLifetime
     [InlineData("/api/v1/weatherforecast")]
     public async Task V1_endpoints_respond_and_report_supported_versions(string path)
     {
-        using var response = await _http.GetAsync(path);
+        using var response = await fixture.Http.GetAsync(path);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.TryGetValues("api-supported-versions", out var versions));
@@ -45,7 +51,7 @@ public class ApiVersioningTests : IAsyncLifetime
     [InlineData("/api/weatherforecast")]
     public async Task Unversioned_api_routes_are_not_found(string path)
     {
-        using var response = await _http.GetAsync(path);
+        using var response = await fixture.Http.GetAsync(path);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -53,7 +59,7 @@ public class ApiVersioningTests : IAsyncLifetime
     [Fact]
     public async Task Unsupported_api_version_is_rejected()
     {
-        using var response = await _http.GetAsync("/api/v2/catalog/certificate-templates");
+        using var response = await fixture.Http.GetAsync("/api/v2/catalog/certificate-templates");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }

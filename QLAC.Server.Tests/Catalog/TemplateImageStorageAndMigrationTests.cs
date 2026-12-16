@@ -7,7 +7,7 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Catalog;
 
-public class TemplateImageStorageAndMigrationTests : IAsyncLifetime
+public class TemplateImageStorageAndMigrationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, IAsyncLifetime
 {
     private static readonly byte[] SamplePngBytes =
     [
@@ -29,7 +29,7 @@ public class TemplateImageStorageAndMigrationTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _minio = await MinioTestStorage.CreateAsync();
-        _database = await ModuleTestDatabase.CreateAsync(_minio.Options);
+        _database = await host.CreateDatabaseAsync(_minio.Storage);
 
         var unit = new PackagingUnit { Name = "Sheet" };
         var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "IMG-", SequenceLength = 4 };
