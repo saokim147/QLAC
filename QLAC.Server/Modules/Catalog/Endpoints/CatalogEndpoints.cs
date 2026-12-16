@@ -19,40 +19,21 @@ public class CatalogEndpoints : IEndpoint
         var templates = catalog.MapGroup("/certificate-templates");
         templates.MapPost("", CreateCertificateTemplate)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
-
-        templates.MapGet("", async ([AsParameters] CertificateTemplateQuery query, IMessageBus bus, CancellationToken ct) =>
-                ApiResponses.Ok(await bus.InvokeAsync<PagedList<PublicationTemplate>>(query, ct)))
+        templates.MapGet("", GetCertificateTemplatesPage)
             .Produces<ApiResponse<PagedList<PublicationTemplate>>>();
-
-        templates.MapGet("/all", async (IMessageBus bus, CancellationToken ct) =>
-                ApiResponses.Ok(await bus.InvokeAsync<PublicationTemplate[]>(new ListCertificateTemplates(), ct)))
+        templates.MapGet("/all", ListCertificateTemplates)
             .Produces<ApiResponse<PublicationTemplate[]>>();
-
-        templates.MapGet("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
-            ApiResponses.Found(await bus.InvokeAsync<PublicationTemplate?>(new GetCertificateTemplate(id), ct), "Certificate template"));
-
-        templates.MapPut("/{id:long}", async (long id, CreateCertificateTemplateRequest request, IMessageBus bus, CancellationToken ct) =>
-            ApiResponses.Changed(await bus.InvokeAsync<bool>(new UpdateCertificateTemplate(id, request), ct), "Certificate template"));
-
-        templates.MapDelete("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
-            ApiResponses.Changed(await bus.InvokeAsync<bool>(new RetireCertificateTemplate(id), ct), "Certificate template"));
+        templates.MapGet("/{id:long}", GetCertificateTemplate);
+        templates.MapPut("/{id:long}", UpdateCertificateTemplate);
+        templates.MapDelete("/{id:long}", RetireCertificateTemplate);
 
         var batches = catalog.MapGroup("/print-batches");
-
         batches.MapPost("", RecordPrintBatch)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
-
-        batches.MapGet("", async (IMessageBus bus, CancellationToken ct) =>
-            ApiResponses.Ok(await bus.InvokeAsync<PrintBatch[]>(new ListPrintBatches(), ct)));
-
-        batches.MapGet("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
-            ApiResponses.Found(await bus.InvokeAsync<PrintBatch?>(new GetPrintBatch(id), ct), "Print batch"));
-
-        batches.MapPut("/{id:long}", async (long id, WritePrintBatchRequest request, IMessageBus bus, CancellationToken ct) =>
-            ApiResponses.Changed(await bus.InvokeAsync<bool>(new UpdatePrintBatch(id, request), ct), "Print batch"));
-
-        batches.MapDelete("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
-            ApiResponses.Changed(await bus.InvokeAsync<bool>(new DeletePrintBatch(id), ct), "Print batch"));
+        batches.MapGet("", ListPrintBatches);
+        batches.MapGet("/{id:long}", GetPrintBatch);
+        batches.MapPut("/{id:long}", UpdatePrintBatch);
+        batches.MapDelete("/{id:long}", DeletePrintBatch);
     }
 
     private static async Task<IResult> CreateCertificateTemplate(
@@ -64,6 +45,51 @@ public class CatalogEndpoints : IEndpoint
         return ApiResponses.Created($"/api/catalog/certificate-templates/{id}", id, "Certificate template created.");
     }
 
+    private static async Task<IResult> GetCertificateTemplatesPage(
+        [AsParameters] CertificateTemplateQuery query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var page = await bus.InvokeAsync<PagedList<PublicationTemplate>>(query, ct);
+        return ApiResponses.Ok(page);
+    }
+
+    private static async Task<IResult> ListCertificateTemplates(
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var items = await bus.InvokeAsync<PublicationTemplate[]>(new Queries.ListCertificateTemplates(), ct);
+        return ApiResponses.Ok(items);
+    }
+
+    private static async Task<IResult> GetCertificateTemplate(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var template = await bus.InvokeAsync<PublicationTemplate?>(new Queries.GetCertificateTemplate(id), ct);
+        return ApiResponses.Found(template, "Certificate template");
+    }
+
+    private static async Task<IResult> UpdateCertificateTemplate(
+        long id,
+        CreateCertificateTemplateRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var updated = await bus.InvokeAsync<bool>(new Commands.UpdateCertificateTemplate(id, request), ct);
+        return ApiResponses.Changed(updated, "Certificate template");
+    }
+
+    private static async Task<IResult> RetireCertificateTemplate(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var retired = await bus.InvokeAsync<bool>(new Commands.RetireCertificateTemplate(id), ct);
+        return ApiResponses.Changed(retired, "Certificate template");
+    }
+
     private static async Task<IResult> RecordPrintBatch(
         WritePrintBatchRequest request,
         IMessageBus bus,
@@ -71,6 +97,42 @@ public class CatalogEndpoints : IEndpoint
     {
         var id = await bus.InvokeAsync<long>(request, ct);
         return ApiResponses.Created($"/api/catalog/print-batches/{id}", id, "Print batch recorded.");
+    }
+
+    private static async Task<IResult> ListPrintBatches(
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var batches = await bus.InvokeAsync<PrintBatch[]>(new Queries.ListPrintBatches(), ct);
+        return ApiResponses.Ok(batches);
+    }
+
+    private static async Task<IResult> GetPrintBatch(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var batch = await bus.InvokeAsync<PrintBatch?>(new Queries.GetPrintBatch(id), ct);
+        return ApiResponses.Found(batch, "Print batch");
+    }
+
+    private static async Task<IResult> UpdatePrintBatch(
+        long id,
+        WritePrintBatchRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var updated = await bus.InvokeAsync<bool>(new Commands.UpdatePrintBatch(id, request), ct);
+        return ApiResponses.Changed(updated, "Print batch");
+    }
+
+    private static async Task<IResult> DeletePrintBatch(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var deleted = await bus.InvokeAsync<bool>(new Commands.DeletePrintBatch(id), ct);
+        return ApiResponses.Changed(deleted, "Print batch");
     }
 
     private static async ValueTask<object?> MapCatalogErrors(
