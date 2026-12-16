@@ -1,5 +1,5 @@
 import { expect, type Locator, type Response } from '@playwright/test';
-import { BasePage, idFromEnvelope } from './base.page';
+import { API_BASE, BasePage, idFromEnvelope } from './base.page';
 
 export interface CreatePrintBatchInput {
   templateCode: string;
@@ -57,7 +57,7 @@ export class PrintBatchesPage extends BasePage {
 
   /** Submits the open sheet and returns the POST response. */
   create(): Promise<Response> {
-    return this.clickForResponse('Ghi nhận lô in', 'POST', '/api/catalog/print-batches');
+    return this.clickForResponse('Ghi nhận lô in', 'POST', `${API_BASE}/catalog/print-batches`);
   }
 
   /** Opens the Edit sheet on `id` (double-click) and returns the PUT response of saving it. */
@@ -67,7 +67,7 @@ export class PrintBatchesPage extends BasePage {
     for (const [label, value] of Object.entries(patch)) {
       await dlg.getByLabel(label, { exact: true }).fill(value);
     }
-    return this.clickForResponse('Lưu lô in', 'PUT', '/api/catalog/print-batches/');
+    return this.clickForResponse('Lưu lô in', 'PUT', `${API_BASE}/catalog/print-batches/`);
   }
 
   /** Selects the row, confirms the AlertDialog and returns the DELETE response. */
@@ -77,7 +77,7 @@ export class PrintBatchesPage extends BasePage {
     await expect(
       this.page.getByRole('heading', { name: `Xóa lô in #${id}?` }),
     ).toBeVisible();
-    return this.waitForApi('DELETE', `/api/catalog/print-batches/${id}`, () =>
+    return this.waitForApi('DELETE', `${API_BASE}/catalog/print-batches/${id}`, () =>
       this.page.getByRole('button', { name: 'Xác nhận xóa' }).click(),
     );
   }

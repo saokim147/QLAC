@@ -1,8 +1,9 @@
-# .NET build output
+# .NET build & test output
 bin/
 obj/
 artifacts/
 publish/
+TestResults/
 *.user
 *.suo
 

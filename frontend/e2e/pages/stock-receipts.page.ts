@@ -1,5 +1,5 @@
 import { expect, type Locator, type Response } from '@playwright/test';
-import { BasePage } from './base.page';
+import { API_BASE, BasePage } from './base.page';
 
 export interface ReceiptLineFill {
   printBatchId?: number;
@@ -79,7 +79,7 @@ export class StockReceiptsPage extends BasePage {
 
   /** Submits the open sheet and returns the POST response. */
   submit(): Promise<Response> {
-    return this.clickForResponse('Ghi nhận nhập kho', 'POST', '/api/custody/stock-receipts');
+    return this.clickForResponse('Ghi nhận nhập kho', 'POST', `${API_BASE}/custody/stock-receipts`);
   }
 
   receiptRow(code: string): Locator {

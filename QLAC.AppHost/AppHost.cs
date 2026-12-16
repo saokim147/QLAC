@@ -5,8 +5,9 @@ var catalogDb = postgres.AddDatabase("Catalog");
 
 var minioUser = builder.AddParameter("minio-user", "minioadmin");
 var minioPassword = builder.AddParameter("minio-password", "minioadmin123", secret: true);
-var minio = builder.AddContainer("minio", "chainguard/minio", "latest")
+var minio = builder.AddContainer("minio", "chainguard/minio")
     .WithImageRegistry("cgr.dev")
+    .WithImageSHA256("28f164c066f5ed71e8735361910308da83c38782dd239e9a1218f515063a4f9c")
     .WithArgs("server", "/data", "--console-address", ":9001")
     .WithEnvironment("MINIO_ROOT_USER", minioUser)
     .WithEnvironment("MINIO_ROOT_PASSWORD", minioPassword)

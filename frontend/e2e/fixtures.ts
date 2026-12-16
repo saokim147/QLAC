@@ -1,6 +1,6 @@
 import { expect, test as base, type APIResponse, type Page, type TestInfo } from '@playwright/test';
 import { AllocationsPage } from './pages/allocations.page';
-import { idFromEnvelope } from './pages/base.page';
+import { API_BASE, idFromEnvelope } from './pages/base.page';
 import { AppShellPage } from './pages/app-shell.page';
 import { CustodianStockPage } from './pages/custodian-stock.page';
 import { PrintBatchesPage } from './pages/print-batches.page';
@@ -76,7 +76,7 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
       if (!ids.includes(id)) ids.push(id);
     });
     for (const id of ids) {
-      const res = await request.delete(`/api/catalog/certificate-templates/${id}`);
+      const res = await request.delete(`${API_BASE}/catalog/certificate-templates/${id}`);
       if (res.status() !== 204) {
         console.warn(
           `[cleanup] Retiring template #${id} failed with HTTP ${res.status()}; its serial schema stays taken.`,
@@ -93,7 +93,7 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
     await use({
       post,
       createTemplate: async (fields) => {
-        const res = await post('/api/catalog/certificate-templates', fields, 201);
+        const res = await post(`${API_BASE}/catalog/certificate-templates`, fields, 201);
         return idFromEnvelope(await res.json());
       },
     });

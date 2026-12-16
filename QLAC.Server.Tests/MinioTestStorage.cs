@@ -6,6 +6,8 @@ namespace QLAC.Server.Tests;
 
 internal sealed class MinioTestStorage : IAsyncDisposable
 {
+    private const string MinioImage =
+        "cgr.dev/chainguard/minio@sha256:28f164c066f5ed71e8735361910308da83c38782dd239e9a1218f515063a4f9c";
     private const ushort ApiPort = 9000;
     private const string AccessKey = "minioadmin";
     private const string SecretKey = "minioadmin123";
@@ -48,7 +50,7 @@ internal sealed class MinioTestStorage : IAsyncDisposable
 
     private static async Task<IContainer> StartContainerAsync()
     {
-        var container = new ContainerBuilder("cgr.dev/chainguard/minio:latest")
+        var container = new ContainerBuilder(MinioImage)
             .WithCommand("server", "/tmp/minio-data")
             .WithEnvironment("MINIO_ROOT_USER", AccessKey)
             .WithEnvironment("MINIO_ROOT_PASSWORD", SecretKey)

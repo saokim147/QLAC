@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures';
+import { API_BASE } from '../pages/base.page';
 
 // KPI totals are custodian-wide and the DB is shared across runs, so they are asserted as deltas
 // against a baseline read before this test creates anything.
@@ -46,7 +47,7 @@ test.describe('3-level grid rollup, serial containment, Leadership mode & UTF-8 
     });
     trackTemplate(tplId);
 
-    await api.post('/api/custody/stock-receipts', {
+    await api.post(`${API_BASE}/custody/stock-receipts`, {
       code: receiptCode,
       receivingCustodianId: 4,
       receivedOn: '2026-01-15',
@@ -115,7 +116,7 @@ test.describe('3-level grid rollup, serial containment, Leadership mode & UTF-8 
     await shell.setRoleMode('entry');
 
     // 4. Pending allocation: the sender cannot confirm, the recipient can
-    await api.post('/api/custody/allocations', {
+    await api.post(`${API_BASE}/custody/allocations`, {
       code: allocCode,
       fromCustodianId: 4,
       toCustodianId: 3,

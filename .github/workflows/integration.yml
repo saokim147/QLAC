@@ -4,6 +4,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
   pull-requests: read
@@ -20,6 +24,7 @@ jobs:
         with:
           filters: |
             shared: &shared
+              - '.editorconfig'
               - 'QLAC.slnx'
               - 'Directory.Build.props'
               - 'Directory.Build.targets'
@@ -30,6 +35,7 @@ jobs:
               - '.github/workflows/integration.yml'
             backend:
               - *shared
+              - 'scripts/**'
               - 'QLAC.Server/**'
               - 'QLAC.Server.Tests/**'
             apphost:
@@ -47,13 +53,32 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Cache NuGet packages
+        if: steps.changes.outputs.backend == 'true' || steps.changes.outputs.apphost == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', '**/Directory.Packages.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
       - name: Build AppHost
         if: steps.changes.outputs.apphost == 'true'
-        run: dotnet build QLAC.AppHost/QLAC.AppHost.csproj --configuration Release
+        run: dotnet build QLAC.AppHost/QLAC.AppHost.csproj --configuration Release -warnaserror
 
       - name: Run integration tests (Docker required)
+        id: integration_tests
         if: steps.changes.outputs.backend == 'true'
-        run: dotnet test QLAC.Server.Tests/QLAC.Server.Tests.csproj --configuration Release -- RunConfiguration.TreatNoTestsAsError=true
+        run: dotnet test QLAC.Server.Tests/QLAC.Server.Tests.csproj --configuration Release -warnaserror --logger "trx" --results-directory TestResults -- RunConfiguration.TreatNoTestsAsError=true
+
+      - name: Upload test results (.trx)
+        if: failure() && steps.integration_tests.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-test-results
+          path: TestResults/**/*.trx
+          if-no-files-found: warn
+          retention-days: 7
 
   frontend:
     name: Frontend lint, build & logic tests
@@ -88,14 +113,22 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
 
       - name: Install dependencies
+        id: install
         if: steps.changes.outputs.frontend == 'true'
         working-directory: frontend
         run: pnpm install --frozen-lockfile
 
-      - name: Lint, typecheck, build & logic tests
-        if: steps.changes.outputs.frontend == 'true'
+      - name: Lint
+        if: steps.install.outcome == 'success'
         working-directory: frontend
-        run: |
-          pnpm lint
-          pnpm build
-          pnpm test:logic
+        run: pnpm lint
+
+      - name: Typecheck & build
+        if: (!cancelled()) && steps.install.outcome == 'success'
+        working-directory: frontend
+        run: pnpm build
+
+      - name: Run logic tests
+        if: (!cancelled()) && steps.install.outcome == 'success'
+        working-directory: frontend
+        run: pnpm test:logic
