@@ -1,4 +1,4 @@
-import type { SerialSchemaRef } from './reference-data';
+import type { SerialSchemaRef } from '@/reference-data';
 
 export type SerialSchemaLike = Pick<SerialSchemaRef, 'prefix' | 'suffix' | 'sequenceLength'>;
 

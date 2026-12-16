@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SERIAL_SCHEMAS } from '../reference-data';
+import { SERIAL_SCHEMAS } from '@/reference-data';
 import {
   checkSerialDivisibility,
   formatSerialSequence,

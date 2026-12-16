@@ -1,0 +1,156 @@
+import { API_BASE, normalizeOptionalString, request } from '@/api/client';
+import type { PagedList } from '@/types/api';
+import type {
+  CertificateTemplateQuery,
+  CreateCertificateTemplateRequest,
+  PrintBatch,
+  PublicationTemplate,
+  PublicationTemplateImage,
+  TemplateImageKind,
+  WritePrintBatchRequest,
+} from '@/types/catalog';
+
+function sanitizeTemplatePayload(
+  input: CreateCertificateTemplateRequest,
+): CreateCertificateTemplateRequest {
+  return {
+    ...input,
+    code: input.code.trim(),
+    name: input.name.trim(),
+    promulgationDecision: input.promulgationDecision.trim(),
+    serialSchemaId: input.trackingMode === 'SERIALIZED' ? (input.serialSchemaId ?? null) : null,
+    ownerUnitId: input.ownershipScope === 'BRANCH_LOCKED' ? (input.ownerUnitId ?? null) : null,
+    approvedBy: normalizeOptionalString(input.approvedBy),
+    replacesTemplateId: input.replacesTemplateId ?? null,
+    lineOfBusiness: normalizeOptionalString(input.lineOfBusiness),
+    insuredObject: normalizeOptionalString(input.insuredObject),
+    insuranceProductRef: input.insuranceProductRef ?? null,
+  };
+}
+
+function sanitizePrintBatchPayload(input: WritePrintBatchRequest): WritePrintBatchRequest {
+  return {
+    ...input,
+    currency: input.currency.trim().toUpperCase(),
+    templateId: input.templateId ?? null,
+    serialFrom: normalizeOptionalString(input.serialFrom),
+    serialTo: normalizeOptionalString(input.serialTo),
+  };
+}
+
+// Certificate Templates
+
+/** One page of the template management list, filtered and sorted by the server. */
+export function listCertificateTemplates(query: CertificateTemplateQuery) {
+  return request<PagedList<PublicationTemplate>>({
+    url: '/catalog/certificate-templates',
+    params: {
+      page: query.page,
+      pageSize: query.pageSize,
+      sort: query.sort,
+      desc: query.desc,
+      search: query.search || undefined,
+      lineOfBusiness: query.lineOfBusiness || undefined,
+      trackingMode: query.trackingMode || undefined,
+      ownershipScope: query.ownershipScope || undefined,
+      status: query.status || undefined,
+    },
+  });
+}
+
+/** Every template, retired ones included: for dropdowns and for naming rows of other lists. */
+export function listAllCertificateTemplates() {
+  return request<PublicationTemplate[]>({ url: '/catalog/certificate-templates/all' });
+}
+
+export function getCertificateTemplate(id: number) {
+  return request<PublicationTemplate>({ url: `/catalog/certificate-templates/${id}` });
+}
+
+export function createCertificateTemplate(payload: CreateCertificateTemplateRequest) {
+  return request<number>({
+    url: '/catalog/certificate-templates',
+    method: 'POST',
+    data: sanitizeTemplatePayload(payload),
+  });
+}
+
+export function updateCertificateTemplate(id: number, payload: CreateCertificateTemplateRequest) {
+  return request<void>({
+    url: `/catalog/certificate-templates/${id}`,
+    method: 'PUT',
+    data: sanitizeTemplatePayload(payload),
+  });
+}
+
+export function retireCertificateTemplate(id: number) {
+  return request<void>({ url: `/catalog/certificate-templates/${id}`, method: 'DELETE' });
+}
+
+export function getTemplateImageContentUrl(templateId: number, imageId: number) {
+  return `${API_BASE}/catalog/certificate-templates/${templateId}/images/${imageId}/content`;
+}
+
+export function uploadCertificateTemplateImage(
+  templateId: number,
+  input: {
+    file: File;
+    kind: TemplateImageKind;
+    plyNumber?: number | null;
+    caption?: string | null;
+  },
+) {
+  const formData = new FormData();
+  formData.set('file', input.file);
+  formData.set('kind', input.kind);
+  if (input.kind === 'PLY' && input.plyNumber != null) {
+    formData.set('plyNumber', String(input.plyNumber));
+  }
+  const normalizedCaption = normalizeOptionalString(input.caption);
+  if (normalizedCaption) {
+    formData.set('caption', normalizedCaption);
+  }
+  return request<PublicationTemplateImage>({
+    url: `/catalog/certificate-templates/${templateId}/images`,
+    method: 'POST',
+    data: formData,
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+}
+
+export function deleteCertificateTemplateImage(templateId: number, imageId: number) {
+  return request<void>({
+    url: `/catalog/certificate-templates/${templateId}/images/${imageId}`,
+    method: 'DELETE',
+  });
+}
+
+// Print Batches
+
+export function listPrintBatches() {
+  return request<PrintBatch[]>({ url: '/catalog/print-batches' });
+}
+
+export function getPrintBatch(id: number) {
+  return request<PrintBatch>({ url: `/catalog/print-batches/${id}` });
+}
+
+export function createPrintBatch(payload: WritePrintBatchRequest) {
+  return request<number>({
+    url: '/catalog/print-batches',
+    method: 'POST',
+    data: sanitizePrintBatchPayload(payload),
+  });
+}
+
+export function updatePrintBatch(id: number, payload: WritePrintBatchRequest) {
+  return request<void>({
+    url: `/catalog/print-batches/${id}`,
+    method: 'PUT',
+    data: sanitizePrintBatchPayload(payload),
+  });
+}
+
+export function deletePrintBatch(id: number) {
+  return request<void>({ url: `/catalog/print-batches/${id}`, method: 'DELETE' });
+}
