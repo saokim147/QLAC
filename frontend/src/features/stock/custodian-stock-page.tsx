@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Download, RotateCcw, Warehouse } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { StatusFooter } from '@/components/shared/status-footer';
@@ -26,17 +26,18 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useWorkspace } from '@/context/workspace-context';
-import { api } from '@/lib/api';
-import { downloadCsv } from '@/lib/csv';
+import { useAllCertificateTemplates } from '@/hooks/catalog';
+import { useCustodianStock } from '@/hooks/custody';
 import {
   CUSTODIANS,
-  formatNumber,
   getCustodianShortLabel,
   getPackagingUnitName,
   getSerialSchema,
-} from '@/lib/reference-data';
-import { isSerialWithinRange } from '@/lib/serial-range';
-import type { CustodianStock, PublicationTemplate, SerialHolding } from '@/lib/types';
+} from '@/reference-data';
+import type { SerialHolding } from '@/types/custody';
+import { downloadCsv } from '@/utils/csv';
+import { formatNumber } from '@/utils/format';
+import { isSerialWithinRange } from '@/utils/serial-range';
 
 interface CustodianStockPageProps {
   onNavigateToAllocations: () => void;
@@ -46,10 +47,6 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
   const { activeCustodianId, isEntryMode, setAllocatePrefill } = useWorkspace();
 
   const [selectedCustodianId, setSelectedCustodianId] = useState<number>(activeCustodianId);
-  const [stock, setStock] = useState<CustodianStock | null>(null);
-  const [templates, setTemplates] = useState<PublicationTemplate[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<unknown>(null);
 
   // Filters
   const [templateFilter, setTemplateFilter] = useState('ALL');
@@ -61,26 +58,12 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     setSelectedCustodianId(activeCustodianId);
   }, [activeCustodianId]);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const [stockData, tplList] = await Promise.all([
-        api.getCustodianStock(selectedCustodianId),
-        api.listAllCertificateTemplates(),
-      ]);
-      setStock(stockData);
-      setTemplates(tplList);
-    } catch (err) {
-      setLoadError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedCustodianId]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  const stockQuery = useCustodianStock(selectedCustodianId);
+  const templatesQuery = useAllCertificateTemplates();
+  const stock = stockQuery.data ?? null;
+  const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
+  const loading = stockQuery.isPending || templatesQuery.isPending;
+  const loadError = stockQuery.error ?? templatesQuery.error;
 
   const templateById = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
 

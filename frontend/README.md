@@ -16,6 +16,22 @@ SERVER_HTTP=http://localhost:5461 pnpm run dev
 
 When run through `aspire run` from the repo root, no manual env vars are needed.
 
+## Source layout
+
+Layers mirror the server's modules (`Catalog`, `Custody`):
+
+```
+src/
+  api/        HTTP access: client.ts (transport + error mapping), catalog.ts, custody.ts
+  hooks/      TanStack Query hooks per server module (queries + mutations with invalidation)
+  types/      api.ts (response envelope), catalog.ts, custody.ts — per server module
+  utils/      pure helpers (csv, pagination, serial-range, date, format, cn)
+  reference-data.ts  frontend mirror of scripts/seed-catalog-refs.sql (ids resolved statically)
+  features/   one folder per screen family; unit tests co-located in __tests__/
+  components/ ui/ (shadcn primitives), shared/, layout/
+  context/    workspace state (active custodian, role mode)
+```
+
 ## Commands
 
 ```bash

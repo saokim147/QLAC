@@ -1,6 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { createServer } from 'node:http';
-import { api, httpClient } from '../api';
+import { uploadCertificateTemplateImage } from '../catalog';
+import { confirmAllocation } from '../custody';
+import { httpClient } from '../client';
 
 // Real-transport verification (no adapter mock): the fetch adapter must send
 // FormData as multipart/form-data WITH a boundary, and JSON posts as application/json,
@@ -24,14 +26,14 @@ describe('real fetch-adapter transport', () => {
     httpClient.defaults.baseURL = `http://127.0.0.1:${port}`;
 
     const file = new File([new Uint8Array([1, 2, 3])], 'ply.png', { type: 'image/png' });
-    await api.uploadCertificateTemplateImage(12, {
+    await uploadCertificateTemplateImage(12, {
       file,
       kind: 'PLY',
       plyNumber: 2,
       caption: 'Liên 2',
     });
 
-    await api.confirmAllocation(42, {
+    await confirmAllocation(42, {
       confirmedByCustodianId: 2,
       confirmedBy: 'kt.tsc',
     });

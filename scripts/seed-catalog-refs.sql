@@ -1,7 +1,7 @@
 -- Seed reference tables required by CatalogDbContext foreign keys
 -- Idempotent: safe to run multiple times after QLAC.Server applies EF Core migrations
 -- Also embedded in QLAC.Server and executed by CatalogSeeder on startup; keep the ids in
--- sync with frontend/src/lib/reference-data.ts, which resolves them statically
+-- sync with frontend/src/reference-data.ts, which resolves them statically
 
 INSERT INTO packaging_unit (id, name) OVERRIDING SYSTEM VALUE VALUES
     (1, 'Quyển'),

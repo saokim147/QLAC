@@ -1,4 +1,4 @@
-import type { CertificateTemplateQuery, TemplateSortKey } from '@/lib/types';
+import type { CertificateTemplateQuery, TemplateSortKey } from '@/types/catalog';
 
 export const ALL = 'ALL';
 

@@ -10,9 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { api } from '@/lib/api';
-import type { PublicationTemplate, PublicationTemplateImage } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import { getTemplateImageContentUrl } from '@/api/catalog';
+import type { PublicationTemplate, PublicationTemplateImage } from '@/types/catalog';
+import { cn } from '@/utils/cn';
 import { formatImageByteSize, getTemplateImageLabel } from './template-image-helpers';
 
 interface TemplateImageViewerDialogProps {
@@ -53,7 +53,7 @@ export function TemplateImageViewerDialog({
     return null;
   }
 
-  const activeUrl = api.getTemplateImageContentUrl(template.id, activeImage.id);
+  const activeUrl = getTemplateImageContentUrl(template.id, activeImage.id);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -114,7 +114,7 @@ export function TemplateImageViewerDialog({
         {images.length > 1 ? (
           <div className="flex gap-2 overflow-x-auto pb-1">
             {images.map((img, idx) => {
-              const thumbUrl = api.getTemplateImageContentUrl(template.id, img.id);
+              const thumbUrl = getTemplateImageContentUrl(template.id, img.id);
               const isCurrent = idx === safeIndex;
               return (
                 <button

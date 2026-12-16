@@ -1,13 +1,21 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  api,
+  getTemplateImageContentUrl,
+  listAllCertificateTemplates,
+  listCertificateTemplates,
+  listPrintBatches,
+  updateCertificateTemplate,
+  uploadCertificateTemplateImage,
+} from '../catalog';
+import { confirmAllocation, recordStockReceipt } from '../custody';
+import {
   ApiClientError,
   buildFieldErrorMap,
   httpClient,
   normalizeErrorField,
   normalizeOptionalString,
-} from '../api';
+} from '../client';
 
 const originalAdapter = httpClient.defaults.adapter;
 
@@ -88,7 +96,7 @@ describe('api client contract gotchas', () => {
   it('returns undefined on 204 No Content without unwrapping any envelope', async () => {
     const transport = stubTransport(() => ({ status: 204, data: '' }));
 
-    const result = await api.confirmAllocation(42, {
+    const result = await confirmAllocation(42, {
       confirmedByCustodianId: 2,
       confirmedBy: 'qldl.angiang',
     });
@@ -111,7 +119,7 @@ describe('api client contract gotchas', () => {
     );
 
     await expect(
-      api.updateCertificateTemplate(1, {
+      updateCertificateTemplate(1, {
         code: '',
         version: 1,
         name: 'Test',
@@ -143,7 +151,7 @@ describe('api client contract gotchas', () => {
     );
 
     await expect(
-      api.listCertificateTemplates({ page: 1, pageSize: 20, sort: 'id', desc: false }),
+      listCertificateTemplates({ page: 1, pageSize: 20, sort: 'id', desc: false }),
     ).rejects.toSatisfy((err: unknown) => {
       return (
         err instanceof ApiClientError &&
@@ -158,7 +166,7 @@ describe('api client contract gotchas', () => {
       new AxiosError('Network Error', AxiosError.ERR_NETWORK, config),
     );
 
-    await expect(api.listPrintBatches()).rejects.toSatisfy((err: unknown) => {
+    await expect(listPrintBatches()).rejects.toSatisfy((err: unknown) => {
       return err instanceof ApiClientError && err.statusCode === 0;
     });
   });
@@ -175,7 +183,7 @@ describe('api client contract gotchas', () => {
       },
     }));
 
-    const id = await api.recordStockReceipt({
+    const id = await recordStockReceipt({
       code: 'PN001',
       receivingCustodianId: 1,
       receivedOn: '2026-01-15',
@@ -221,7 +229,7 @@ describe('api client contract gotchas', () => {
       },
     }));
 
-    const page = await api.listCertificateTemplates({
+    const page = await listCertificateTemplates({
       page: 2,
       pageSize: 2,
       sort: 'code',
@@ -232,7 +240,7 @@ describe('api client contract gotchas', () => {
       ownershipScope: 'HQ_SHARED',
       status: 'ACTIVE',
     });
-    const bare = await api.listCertificateTemplates({ page: 1, pageSize: 20, sort: 'id', desc: false });
+    const bare = await listCertificateTemplates({ page: 1, pageSize: 20, sort: 'id', desc: false });
 
     const full = transport.mock.calls[0][0];
     expect(full.url).toBe('/catalog/certificate-templates');
@@ -266,7 +274,7 @@ describe('api client contract gotchas', () => {
       },
     }));
 
-    const templates = await api.listAllCertificateTemplates();
+    const templates = await listAllCertificateTemplates();
 
     expect(transport.mock.calls[0][0].url).toBe('/catalog/certificate-templates/all');
     expect(templates).toHaveLength(2);
@@ -299,7 +307,7 @@ describe('api client contract gotchas', () => {
     const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'ply2.png', {
       type: 'image/png',
     });
-    const uploaded = await api.uploadCertificateTemplateImage(12, {
+    const uploaded = await uploadCertificateTemplateImage(12, {
       file,
       kind: 'PLY',
       plyNumber: 2,
@@ -317,7 +325,7 @@ describe('api client contract gotchas', () => {
     expect(formData.get('kind')).toBe('PLY');
     expect(formData.get('plyNumber')).toBe('2');
     expect(formData.get('caption')).toBe('Liên 2 khách hàng');
-    expect(api.getTemplateImageContentUrl(12, 99)).toBe(
+    expect(getTemplateImageContentUrl(12, 99)).toBe(
       '/api/v1/catalog/certificate-templates/12/images/99/content',
     );
   });

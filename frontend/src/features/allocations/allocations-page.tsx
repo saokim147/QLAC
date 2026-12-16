@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   CheckCircle2,
@@ -35,20 +35,17 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useWorkspace, type AllocateDraftPrefill } from '@/context/workspace-context';
-import { api } from '@/lib/api';
-import { downloadCsv } from '@/lib/csv';
-import {
-  CUSTODIANS,
-  formatNumber,
-  getCustodianShortLabel,
-  getPackagingUnitName,
-} from '@/lib/reference-data';
+import { useAllCertificateTemplates } from '@/hooks/catalog';
+import { useAllocations, usePendingAllocationCount } from '@/hooks/custody';
+import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
 import type {
   Allocation,
   AllocationLine,
   AllocationStatus,
-  PublicationTemplate,
-} from '@/lib/types';
+  AllocationQueryFilter,
+} from '@/types/custody';
+import { downloadCsv } from '@/utils/csv';
+import { formatNumber } from '@/utils/format';
 import { ConfirmAllocationDialog } from './confirm-allocation-dialog';
 import { CreateAllocationSheet } from './create-allocation-sheet';
 
@@ -77,20 +74,12 @@ function groupAllocationLines(lines: AllocationLine[]): AllocationTemplateRollup
 }
 
 export function AllocationsPage() {
-  const {
-    activeCustodianId,
-    isEntryMode,
-    pendingConfirmCount,
-    refreshPendingCount,
-    allocatePrefill,
-    setAllocatePrefill,
-  } = useWorkspace();
+  const { activeCustodianId, isEntryMode, allocatePrefill, setAllocatePrefill } = useWorkspace();
+
+  const { data: pendingCount } = usePendingAllocationCount(activeCustodianId);
+  const pendingConfirmCount = pendingCount ?? 0;
 
   const [modeTab, setModeTab] = useState<'all' | 'pending'>('all');
-  const [allocations, setAllocations] = useState<Allocation[]>([]);
-  const [templates, setTemplates] = useState<PublicationTemplate[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<unknown>(null);
 
   // Filters (All tab)
   const [fromFilter, setFromFilter] = useState('ALL');
@@ -109,6 +98,30 @@ export function AllocationsPage() {
   const [activePrefill, setActivePrefill] = useState<AllocateDraftPrefill | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<Allocation | null>(null);
 
+  // Mirrors custodyKeys.pendingConfirmations so the badge and the pending tab share one cache entry.
+  const allocationFilter = useMemo<AllocationQueryFilter>(
+    () =>
+      modeTab === 'pending'
+        ? {
+            fromCustodianId: null,
+            toCustodianId: activeCustodianId,
+            status: 'PENDING_CONFIRMATION',
+          }
+        : {
+            fromCustodianId: fromFilter !== 'ALL' ? Number(fromFilter) : null,
+            toCustodianId: toFilter !== 'ALL' ? Number(toFilter) : null,
+            status: statusFilter !== 'ALL' ? statusFilter : null,
+          },
+    [modeTab, activeCustodianId, fromFilter, toFilter, statusFilter],
+  );
+
+  const allocationsQuery = useAllocations(allocationFilter);
+  const templatesQuery = useAllCertificateTemplates();
+  const allocations = useMemo(() => allocationsQuery.data ?? [], [allocationsQuery.data]);
+  const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
+  const loading = allocationsQuery.isPending || templatesQuery.isPending;
+  const loadError = allocationsQuery.error ?? templatesQuery.error;
+
   useEffect(() => {
     if (allocatePrefill && templates.length > 0) {
       setActivePrefill(allocatePrefill);
@@ -116,40 +129,6 @@ export function AllocationsPage() {
       setAllocatePrefill(null);
     }
   }, [allocatePrefill, templates.length, setAllocatePrefill]);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const filter =
-        modeTab === 'pending'
-          ? { toCustodianId: activeCustodianId, status: 'PENDING_CONFIRMATION' as const }
-          : {
-              fromCustodianId: fromFilter !== 'ALL' ? Number(fromFilter) : null,
-              toCustodianId: toFilter !== 'ALL' ? Number(toFilter) : null,
-              status: statusFilter !== 'ALL' ? statusFilter : null,
-            };
-
-      const [allocList, tplList] = await Promise.all([
-        api.listAllocations(filter),
-        api.listAllCertificateTemplates(),
-      ]);
-      setAllocations(allocList);
-      setTemplates(tplList);
-    } catch (err) {
-      setLoadError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [modeTab, activeCustodianId, fromFilter, toFilter, statusFilter]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
-
-  useEffect(() => {
-    void refreshPendingCount();
-  }, [refreshPendingCount]);
 
   const templateById = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
 
@@ -610,14 +589,12 @@ export function AllocationsPage() {
         }}
         templates={templates}
         prefill={activePrefill}
-        onSaved={loadData}
       />
 
       <ConfirmAllocationDialog
         allocation={confirmTarget}
         templates={templates}
         onOpenChange={(o) => !o && setConfirmTarget(null)}
-        onConfirmed={loadData}
       />
     </div>
   );

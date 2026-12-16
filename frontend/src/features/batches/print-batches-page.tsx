@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Download, Pencil, Plus, Printer, RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
@@ -36,26 +36,16 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useWorkspace } from '@/context/workspace-context';
-import { api } from '@/lib/api';
-import { downloadCsv } from '@/lib/csv';
-import {
-  formatCurrency,
-  formatNumber,
-  getPackagingUnitName,
-  getPrinterName,
-  PRINTERS,
-} from '@/lib/reference-data';
-import type { PrintBatch, PublicationTemplate } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import { useAllCertificateTemplates, useDeletePrintBatch, usePrintBatches } from '@/hooks/catalog';
+import { getPackagingUnitName, getPrinterName, PRINTERS } from '@/reference-data';
+import type { PrintBatch } from '@/types/catalog';
+import { cn } from '@/utils/cn';
+import { downloadCsv } from '@/utils/csv';
+import { formatCurrency, formatNumber } from '@/utils/format';
 import { BatchFormSheet } from './batch-form-sheet';
 
 export function PrintBatchesPage() {
   const { isEntryMode } = useWorkspace();
-
-  const [batches, setBatches] = useState<PrintBatch[]>([]);
-  const [templates, setTemplates] = useState<PublicationTemplate[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<unknown>(null);
 
   const [templateFilter, setTemplateFilter] = useState('ALL');
   const [printerFilter, setPrinterFilter] = useState('ALL');
@@ -68,26 +58,13 @@ export function PrintBatchesPage() {
   const [deleteTarget, setDeleteTarget] = useState<PrintBatch | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const [batchList, tplList] = await Promise.all([
-        api.listPrintBatches(),
-        api.listAllCertificateTemplates(),
-      ]);
-      setBatches(batchList);
-      setTemplates(tplList);
-    } catch (err) {
-      setLoadError(err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  const deleteMutation = useDeletePrintBatch();
+  const batchesQuery = usePrintBatches();
+  const templatesQuery = useAllCertificateTemplates();
+  const batches = useMemo(() => batchesQuery.data ?? [], [batchesQuery.data]);
+  const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
+  const loading = batchesQuery.isPending || templatesQuery.isPending;
+  const loadError = deleteMutation.error ?? batchesQuery.error ?? templatesQuery.error;
 
   const templateById = useMemo(
     () => new Map(templates.map((t) => [t.id, t])),
@@ -167,15 +144,12 @@ export function PrintBatchesPage() {
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
-    setLoadError(null);
     try {
-      await api.deletePrintBatch(deleteTarget.id);
+      await deleteMutation.mutateAsync(deleteTarget.id);
       toast.success(`Đã xóa lô in #${deleteTarget.id}.`);
       setDeleteTarget(null);
       setSelectedId(null);
-      await loadData();
-    } catch (err) {
-      setLoadError(err);
+    } catch {
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -420,7 +394,6 @@ export function PrintBatchesPage() {
         editingBatch={editingBatch}
         templates={templates}
         readOnly={!isEntryMode}
-        onSaved={loadData}
       />
 
       <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>

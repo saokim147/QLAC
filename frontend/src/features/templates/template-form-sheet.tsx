@@ -30,14 +30,20 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
-import { api, ApiClientError } from '@/lib/api';
+import { getCertificateTemplate, getTemplateImageContentUrl } from '@/api/catalog';
+import { ApiClientError } from '@/api/client';
+import {
+  useCreateCertificateTemplate,
+  useDeleteCertificateTemplateImage,
+  useUpdateCertificateTemplate,
+  useUploadCertificateTemplateImage,
+} from '@/hooks/catalog';
 import {
   CUSTODIANS,
   getSerialSchemaLabel,
   PACKAGING_UNITS,
   SERIAL_SCHEMAS,
-  todayIsoDate,
-} from '@/lib/reference-data';
+} from '@/reference-data';
 import type {
   ContentMode,
   CreateCertificateTemplateRequest,
@@ -46,7 +52,8 @@ import type {
   PublicationTemplateImage,
   TemplateImageKind,
   TrackingMode,
-} from '@/lib/types';
+} from '@/types/catalog';
+import { todayIsoDate } from '@/utils/date';
 import {
   ACCEPTED_TEMPLATE_IMAGE_MIME,
   formatImageByteSize,
@@ -63,7 +70,6 @@ interface TemplateFormSheetProps {
   allTemplates: PublicationTemplate[];
   hasPrintBatches: boolean;
   readOnly?: boolean;
-  onSaved: () => Promise<void>;
 }
 
 interface FormState {
@@ -153,8 +159,12 @@ export function TemplateFormSheet({
   allTemplates,
   hasPrintBatches,
   readOnly = false,
-  onSaved,
 }: TemplateFormSheetProps) {
+  const createMutation = useCreateCertificateTemplate();
+  const updateMutation = useUpdateCertificateTemplate();
+  const uploadImageMutation = useUploadCertificateTemplateImage();
+  const deleteImageMutation = useDeleteCertificateTemplateImage();
+
   const [form, setForm] = useState<FormState>(() => buildInitialState(editingTemplate));
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -301,19 +311,22 @@ export function TemplateFormSheet({
 
     try {
       if (editingTemplate) {
-        await api.updateCertificateTemplate(editingTemplate.id, payload);
+        await updateMutation.mutateAsync({ id: editingTemplate.id, payload });
         toast.success(`Đã cập nhật mẫu ấn chỉ ${payload.code}.`);
       } else {
-        const createdId = await api.createCertificateTemplate(payload);
+        const createdId = await createMutation.mutateAsync(payload);
         if (stagedImages.length > 0) {
           let failedCount = 0;
           for (const staged of stagedImages) {
             try {
-              await api.uploadCertificateTemplateImage(createdId, {
-                file: staged.file,
-                kind: staged.kind,
-                plyNumber: staged.plyNumber,
-                caption: staged.caption,
+              await uploadImageMutation.mutateAsync({
+                templateId: createdId,
+                input: {
+                  file: staged.file,
+                  kind: staged.kind,
+                  plyNumber: staged.plyNumber,
+                  caption: staged.caption,
+                },
               });
             } catch {
               failedCount++;
@@ -333,7 +346,6 @@ export function TemplateFormSheet({
           toast.success(`Đã tạo mới mẫu ấn chỉ ${payload.code}.`);
         }
       }
-      await onSaved();
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);
@@ -415,19 +427,21 @@ export function TemplateFormSheet({
 
     setUploadingImage(true);
     try {
-      await api.uploadCertificateTemplateImage(editingTemplate.id, {
-        file: imgFile,
-        kind: imgKind,
-        plyNumber: parsedPly,
-        caption: imgCaption.trim() || null,
+      await uploadImageMutation.mutateAsync({
+        templateId: editingTemplate.id,
+        input: {
+          file: imgFile,
+          kind: imgKind,
+          plyNumber: parsedPly,
+          caption: imgCaption.trim() || null,
+        },
       });
-      const refreshed = await api.getCertificateTemplate(editingTemplate.id);
+      const refreshed = await getCertificateTemplate(editingTemplate.id);
       setExistingImages(refreshed.images ?? []);
       setImgFile(null);
       setImgCaption('');
       if (fileInputRef.current) fileInputRef.current.value = '';
       toast.success('Đã tải ảnh mẫu ấn chỉ lên.');
-      await onSaved();
     } catch (err) {
       setImageError(err);
     } finally {
@@ -440,10 +454,9 @@ export function TemplateFormSheet({
     setDeletingImageId(imageId);
     setImageError(null);
     try {
-      await api.deleteCertificateTemplateImage(editingTemplate.id, imageId);
+      await deleteImageMutation.mutateAsync({ templateId: editingTemplate.id, imageId });
       setExistingImages((prev) => prev.filter((img) => img.id !== imageId));
       toast.success('Đã xóa ảnh mẫu ấn chỉ.');
-      await onSaved();
     } catch (err) {
       setImageError(err);
     } finally {
@@ -946,7 +959,7 @@ export function TemplateFormSheet({
               ) : (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {existingImages.map((img) => {
-                    const imgUrl = api.getTemplateImageContentUrl(editingTemplate.id, img.id);
+                    const imgUrl = getTemplateImageContentUrl(editingTemplate.id, img.id);
                     return (
                       <div
                         key={img.id}

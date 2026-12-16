@@ -1,4 +1,4 @@
-import type { TemplateImageKind } from '@/lib/types';
+import type { TemplateImageKind } from '@/types/catalog';
 
 export const ACCEPTED_TEMPLATE_IMAGE_MIME = 'image/png,image/jpeg,image/webp';
 export const MAX_TEMPLATE_IMAGE_BYTES = 5 * 1024 * 1024;

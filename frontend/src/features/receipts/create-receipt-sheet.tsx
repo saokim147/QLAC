@@ -33,32 +33,29 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useWorkspace } from '@/context/workspace-context';
-import { api, ApiClientError } from '@/lib/api';
+import { ApiClientError } from '@/api/client';
+import { useRecordStockReceipt } from '@/hooks/custody';
 import {
   CUSTODIANS,
-  formatNumber,
   getCustodianShortLabel,
   getSerialSchema,
   PACKAGING_UNITS,
-  todayIsoDate,
-} from '@/lib/reference-data';
+} from '@/reference-data';
+import type { PrintBatch, PublicationTemplate } from '@/types/catalog';
+import type { RecordStockReceiptRequest } from '@/types/custody';
+import { todayIsoDate } from '@/utils/date';
+import { formatNumber } from '@/utils/format';
 import {
   checkSerialDivisibility,
   describeSerialPattern,
   parseSerialRange,
-} from '@/lib/serial-range';
-import type {
-  PrintBatch,
-  PublicationTemplate,
-  RecordStockReceiptRequest,
-} from '@/lib/types';
+} from '@/utils/serial-range';
 
 interface CreateReceiptSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   templates: PublicationTemplate[];
   batches: PrintBatch[];
-  onSaved: () => Promise<void>;
 }
 
 interface ReceiptLineDraft {
@@ -94,9 +91,9 @@ export function CreateReceiptSheet({
   onOpenChange,
   templates,
   batches,
-  onSaved,
 }: CreateReceiptSheetProps) {
   const { activeCustodianId, activeUser } = useWorkspace();
+  const recordStockReceipt = useRecordStockReceipt();
   const activeTemplates = templates.filter((t) => t.status === 'ACTIVE');
 
   const [code, setCode] = useState('');
@@ -231,9 +228,8 @@ export function CreateReceiptSheet({
     };
 
     try {
-      const id = await api.recordStockReceipt(payload);
+      const id = await recordStockReceipt.mutateAsync(payload);
       toast.success(`Đã ghi nhận phiếu nhập kho ${payload.code} (#${id}).`);
-      await onSaved();
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);

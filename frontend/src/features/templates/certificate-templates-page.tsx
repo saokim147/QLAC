@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
   ArrowUpDown,
@@ -54,17 +54,23 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useWorkspace } from '@/context/workspace-context';
-import { api } from '@/lib/api';
-import { downloadCsv } from '@/lib/csv';
-import { buildPageNumbers } from '@/lib/pagination';
+import {
+  useAllCertificateTemplates,
+  useCertificateTemplatesPage,
+  usePrintBatches,
+  useRetireCertificateTemplate,
+} from '@/hooks/catalog';
+import { getTemplateImageContentUrl, listCertificateTemplates } from '@/api/catalog';
 import {
   getCustodianShortLabel,
   getPackagingUnitName,
   getSerialSchema,
   getSerialSchemaLabel,
-} from '@/lib/reference-data';
-import type { PagedList, PrintBatch, PublicationTemplate, TemplateSortKey } from '@/lib/types';
-import { cn } from '@/lib/utils';
+} from '@/reference-data';
+import type { PublicationTemplate, TemplateSortKey } from '@/types/catalog';
+import { cn } from '@/utils/cn';
+import { downloadCsv } from '@/utils/csv';
+import { buildPageNumbers } from '@/utils/pagination';
 import { TemplateFormSheet } from './template-form-sheet';
 import { getTemplateImageLabel } from './template-image-helpers';
 import { TemplateImageViewerDialog } from './template-image-viewer-dialog';
@@ -94,13 +100,19 @@ export function CertificateTemplatesPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_TEMPLATE_PAGE_SIZE);
 
-  const [result, setResult] = useState<PagedList<PublicationTemplate> | null>(null);
-  const [allTemplates, setAllTemplates] = useState<PublicationTemplate[]>([]);
-  const [batches, setBatches] = useState<PrintBatch[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<unknown>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const latestRequest = useRef(0);
+  const [actionError, setActionError] = useState<unknown>(null);
+
+  const pageQuery = useCertificateTemplatesPage(
+    toTemplateQuery(applied, sortKey, sortDir === 'desc', page, pageSize),
+  );
+  const allTemplatesQuery = useAllCertificateTemplates();
+  const batchesQuery = usePrintBatches();
+
+  const result = pageQuery.data ?? null;
+  const allTemplates = allTemplatesQuery.data ?? [];
+  const batches = useMemo(() => batchesQuery.data ?? [], [batchesQuery.data]);
+  const loading = pageQuery.isPending || allTemplatesQuery.isPending || batchesQuery.isPending;
+  const loadError = pageQuery.error ?? allTemplatesQuery.error ?? batchesQuery.error ?? actionError;
 
   // Selection
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -120,38 +132,11 @@ export function CertificateTemplatesPage() {
     return () => clearTimeout(timer);
   }, [filters]);
 
-  const loadPage = useCallback(async () => {
-    const requestId = ++latestRequest.current;
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const [pageData, everyTemplate, printBatches] = await Promise.all([
-        api.listCertificateTemplates(
-          toTemplateQuery(applied, sortKey, sortDir === 'desc', page, pageSize),
-        ),
-        api.listAllCertificateTemplates(),
-        api.listPrintBatches(),
-      ]);
-      if (requestId !== latestRequest.current) return;
-      setResult(pageData);
-      setAllTemplates(everyTemplate);
-      setBatches(printBatches);
-    } catch (err) {
-      if (requestId === latestRequest.current) setLoadError(err);
-    } finally {
-      if (requestId === latestRequest.current) setLoading(false);
-    }
-  }, [applied, sortKey, sortDir, page, pageSize]);
-
-  useEffect(() => {
-    void loadPage();
-  }, [loadPage, reloadKey]);
-
   /** Every row matching the current filters and sort, read page by page. */
   const loadFilteredTemplates = async () => {
     const rows: PublicationTemplate[] = [];
     for (let next = 1; ; next++) {
-      const chunk = await api.listCertificateTemplates(
+      const chunk = await listCertificateTemplates(
         toTemplateQuery(applied, sortKey, sortDir === 'desc', next, MAX_TEMPLATE_PAGE_SIZE),
       );
       rows.push(...chunk.items);
@@ -159,10 +144,7 @@ export function CertificateTemplatesPage() {
     }
   };
 
-  const reload = async () => {
-    setPage(1);
-    setReloadKey((key) => key + 1);
-  };
+  const retireMutation = useRetireCertificateTemplate();
 
   const batchTemplateIds = useMemo(
     () => new Set(batches.map((b) => b.templateId).filter((id): id is number => id != null)),
@@ -207,6 +189,7 @@ export function CertificateTemplatesPage() {
 
   const handleExportCsv = async () => {
     try {
+      setActionError(null);
       const rows = await loadFilteredTemplates();
       downloadCsv(
         'danh-muc-mau-an-chi.csv',
@@ -251,7 +234,7 @@ export function CertificateTemplatesPage() {
         }),
       );
     } catch (err) {
-      setLoadError(err);
+      setActionError(err);
     }
   };
 
@@ -259,12 +242,12 @@ export function CertificateTemplatesPage() {
     if (!retireTarget) return;
     setRetiring(true);
     try {
-      await api.retireCertificateTemplate(retireTarget.id);
+      setActionError(null);
+      await retireMutation.mutateAsync(retireTarget.id);
       toast.success(`Đã ngưng sử dụng mẫu ấn chỉ ${retireTarget.code}.`);
       setRetireTarget(null);
-      reload();
     } catch (err) {
-      setLoadError(err);
+      setActionError(err);
     } finally {
       setRetiring(false);
     }
@@ -529,7 +512,7 @@ export function CertificateTemplatesPage() {
                               className="inline-flex items-center gap-1.5 rounded-md border bg-background px-1.5 py-1 text-xs transition-colors hover:bg-muted"
                             >
                               <img
-                                src={api.getTemplateImageContentUrl(tpl.id, tpl.images[0].id)}
+                                src={getTemplateImageContentUrl(tpl.id, tpl.images[0].id)}
                                 alt={getTemplateImageLabel(
                                   tpl.images[0].kind,
                                   tpl.images[0].plyNumber,
@@ -691,7 +674,6 @@ export function CertificateTemplatesPage() {
         allTemplates={allTemplates}
         hasPrintBatches={editingTemplate ? batchTemplateIds.has(editingTemplate.id) : false}
         readOnly={!isEntryMode || editingTemplate?.status === 'RETIRED'}
-        onSaved={reload}
       />
 
       <TemplateImageViewerDialog
