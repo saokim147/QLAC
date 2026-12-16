@@ -18,26 +18,18 @@ public sealed class CustodyEndpoints : IEndpoint
         var receipts = custody.MapGroup("/stock-receipts");
         receipts.MapPost("", RecordStockReceipt)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
-        receipts.MapGet("", async (IMessageBus bus, CancellationToken ct) =>
-            ApiResponses.Ok(await bus.InvokeAsync<StockReceipt[]>(new ListStockReceipts(), ct)));
-        receipts.MapGet("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
-            ApiResponses.Found(await bus.InvokeAsync<StockReceipt?>(new GetStockReceipt(id), ct), "Stock receipt"));
+        receipts.MapGet("", ListStockReceipts);
+        receipts.MapGet("/{id:long}", GetStockReceipt);
 
         var allocations = custody.MapGroup("/allocations");
         allocations.MapPost("", CreateAllocation)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         allocations.MapPost("/{id:long}/confirm", ConfirmAllocation)
             .Produces(StatusCodes.Status204NoContent);
-        allocations.MapGet("", async ([AsParameters] ListAllocations query, IMessageBus bus, CancellationToken ct) =>
-            ApiResponses.Ok(await bus.InvokeAsync<Allocation[]>(query, ct)));
-        allocations.MapGet("/{id:long}", async (long id, IMessageBus bus, CancellationToken ct) =>
-            ApiResponses.Found(await bus.InvokeAsync<Allocation?>(new GetAllocation(id), ct), "Allocation"));
+        allocations.MapGet("", ListAllocations);
+        allocations.MapGet("/{id:long}", GetAllocation);
 
-        custody.MapGet("/custodians/{custodianId:long}/stock", async (
-            long custodianId,
-            IMessageBus bus,
-            CancellationToken ct) =>
-            ApiResponses.Ok(await bus.InvokeAsync<CustodianStock>(new GetCustodianStock(custodianId), ct)));
+        custody.MapGet("/custodians/{custodianId:long}/stock", GetCustodianStock);
     }
 
     private static async Task<IResult> RecordStockReceipt(
@@ -47,6 +39,23 @@ public sealed class CustodyEndpoints : IEndpoint
     {
         var id = await bus.InvokeAsync<long>(request, ct);
         return ApiResponses.Created($"/api/custody/stock-receipts/{id}", id, "Stock receipt recorded.");
+    }
+
+    private static async Task<IResult> ListStockReceipts(
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var receipts = await bus.InvokeAsync<StockReceipt[]>(new Queries.ListStockReceipts(), ct);
+        return ApiResponses.Ok(receipts);
+    }
+
+    private static async Task<IResult> GetStockReceipt(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var receipt = await bus.InvokeAsync<StockReceipt?>(new Queries.GetStockReceipt(id), ct);
+        return ApiResponses.Found(receipt, "Stock receipt");
     }
 
     private static async Task<IResult> CreateAllocation(
@@ -67,6 +76,33 @@ public sealed class CustodyEndpoints : IEndpoint
         var found = await bus.InvokeAsync<bool>(
             new ConfirmAllocationReceipt(id, request.ConfirmedByCustodianId, request.ConfirmedBy), ct);
         return ApiResponses.Changed(found, "Allocation");
+    }
+
+    private static async Task<IResult> ListAllocations(
+        [AsParameters] Queries.ListAllocations query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var allocations = await bus.InvokeAsync<Allocation[]>(query, ct);
+        return ApiResponses.Ok(allocations);
+    }
+
+    private static async Task<IResult> GetAllocation(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var allocation = await bus.InvokeAsync<Allocation?>(new Queries.GetAllocation(id), ct);
+        return ApiResponses.Found(allocation, "Allocation");
+    }
+
+    private static async Task<IResult> GetCustodianStock(
+        long custodianId,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var stock = await bus.InvokeAsync<CustodianStock>(new Queries.GetCustodianStock(custodianId), ct);
+        return ApiResponses.Ok(stock);
     }
 
     private static async ValueTask<object?> MapCustodyErrors(
