@@ -1,3 +1,4 @@
+import axios, { AxiosError, type AxiosRequestConfig } from 'axios';
 import type {
   Allocation,
   AllocationStatus,
@@ -70,52 +71,62 @@ export function normalizeOptionalString(value: string | null | undefined): strin
   return trimmed.length === 0 ? null : trimmed;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
-  if (
-    init?.body !== undefined &&
-    !(init.body instanceof FormData) &&
-    !headers.has('Content-Type')
-  ) {
-    headers.set('Content-Type', 'application/json');
+const API_BASE = '/api/v1';
+
+/**
+ * Single configured Axios instance every API call goes through (service-layer entry point).
+ *
+ * Uses the fetch adapter: since axios >= 1.21 dispatchRequest force-sets
+ * `Content-Type: application/x-www-form-urlencoded` on body-carrying requests without an
+ * explicit content type, FormData uploads need the fetch adapter's boundary-less
+ * multipart header stripping (see axios PR #11351) combined with an explicit
+ * `multipart/form-data` header on the upload call below.
+ */
+export const httpClient = axios.create({
+  baseURL: API_BASE,
+  headers: { Accept: 'application/json' },
+  adapter: 'fetch',
+});
+
+function toApiClientError(error: unknown): unknown {
+  if (!(error instanceof AxiosError)) return error;
+
+  const response = error.response;
+  if (!response) {
+    return new ApiClientError(0, 'Không thể kết nối tới máy chủ.');
   }
 
-  const response = await fetch(path, {
-    ...init,
-    headers,
-  });
+  const record: Record<string, unknown> | null =
+    response.data && typeof response.data === 'object'
+      ? (response.data as Record<string, unknown>)
+      : null;
+  const message =
+    (typeof record?.message === 'string' && record.message) ||
+    (typeof record?.detail === 'string' && record.detail) ||
+    (typeof record?.title === 'string' && record.title) ||
+    `Yêu cầu thất bại (HTTP ${response.status}).`;
+  const errors = Array.isArray(record?.errors) ? (record.errors as ApiError[]) : [];
+  return new ApiClientError(response.status, message, errors);
+}
 
-  if (response.status === 204) {
-    return undefined as T;
-  }
+/** Sends the request, unwraps the ApiResponse envelope, and maps failures to ApiClientError. */
+async function request<T>(config: AxiosRequestConfig): Promise<T> {
+  try {
+    const response = await httpClient.request<ApiResponse<T>>(config);
 
-  let payload: ApiResponse<T> | null = null;
-  const contentType = response.headers.get('content-type') ?? '';
-  if (contentType.includes('application/json') || contentType.includes('+json')) {
-    try {
-      payload = (await response.json()) as ApiResponse<T>;
-    } catch {
-      payload = null;
+    if (response.status === 204) {
+      return undefined as T;
     }
-  }
 
-  if (!response.ok) {
-    const record: Record<string, unknown> | null =
-      payload && typeof payload === 'object' ? (payload as unknown as Record<string, unknown>) : null;
-    const message =
-      (typeof record?.message === 'string' && record.message) ||
-      (typeof record?.detail === 'string' && record.detail) ||
-      (typeof record?.title === 'string' && record.title) ||
-      `Yêu cầu thất bại (HTTP ${response.status}).`;
-    const errors = Array.isArray(payload?.errors) ? payload.errors : [];
-    throw new ApiClientError(response.status, message, errors);
-  }
+    const payload = response.data;
+    if (payload && typeof payload === 'object' && 'data' in payload) {
+      return payload.data as T;
+    }
 
-  if (payload && typeof payload === 'object' && 'data' in payload) {
-    return payload.data as T;
+    return undefined as T;
+  } catch (error) {
+    throw toApiClientError(error);
   }
-
-  return undefined as T;
 }
 
 function sanitizeTemplatePayload(
@@ -183,51 +194,48 @@ export interface AllocationQueryFilter {
   status?: AllocationStatus | '' | null;
 }
 
-const API_BASE = '/api/v1';
-
 export const api = {
   // Catalog: Certificate Templates
   /** One page of the template management list, filtered and sorted by the server. */
-  listCertificateTemplates: (query: CertificateTemplateQuery) => {
-    const params = new URLSearchParams({
-      page: String(query.page),
-      pageSize: String(query.pageSize),
-      sort: query.sort,
-      desc: String(query.desc),
-    });
-    if (query.search) params.set('search', query.search);
-    if (query.lineOfBusiness) params.set('lineOfBusiness', query.lineOfBusiness);
-    if (query.trackingMode) params.set('trackingMode', query.trackingMode);
-    if (query.ownershipScope) params.set('ownershipScope', query.ownershipScope);
-    if (query.status) params.set('status', query.status);
-    return request<PagedList<PublicationTemplate>>(
-      `${API_BASE}/catalog/certificate-templates?${params}`,
-    );
-  },
+  listCertificateTemplates: (query: CertificateTemplateQuery) =>
+    request<PagedList<PublicationTemplate>>({
+      url: '/catalog/certificate-templates',
+      params: {
+        page: query.page,
+        pageSize: query.pageSize,
+        sort: query.sort,
+        desc: query.desc,
+        search: query.search || undefined,
+        lineOfBusiness: query.lineOfBusiness || undefined,
+        trackingMode: query.trackingMode || undefined,
+        ownershipScope: query.ownershipScope || undefined,
+        status: query.status || undefined,
+      },
+    }),
 
   /** Every template, retired ones included: for dropdowns and for naming rows of other lists. */
   listAllCertificateTemplates: () =>
-    request<PublicationTemplate[]>(`${API_BASE}/catalog/certificate-templates/all`),
+    request<PublicationTemplate[]>({ url: '/catalog/certificate-templates/all' }),
 
   getCertificateTemplate: (id: number) =>
-    request<PublicationTemplate>(`${API_BASE}/catalog/certificate-templates/${id}`),
+    request<PublicationTemplate>({ url: `/catalog/certificate-templates/${id}` }),
 
   createCertificateTemplate: (payload: CreateCertificateTemplateRequest) =>
-    request<number>(`${API_BASE}/catalog/certificate-templates`, {
+    request<number>({
+      url: '/catalog/certificate-templates',
       method: 'POST',
-      body: JSON.stringify(sanitizeTemplatePayload(payload)),
+      data: sanitizeTemplatePayload(payload),
     }),
 
   updateCertificateTemplate: (id: number, payload: CreateCertificateTemplateRequest) =>
-    request<void>(`${API_BASE}/catalog/certificate-templates/${id}`, {
+    request<void>({
+      url: `/catalog/certificate-templates/${id}`,
       method: 'PUT',
-      body: JSON.stringify(sanitizeTemplatePayload(payload)),
+      data: sanitizeTemplatePayload(payload),
     }),
 
   retireCertificateTemplate: (id: number) =>
-    request<void>(`${API_BASE}/catalog/certificate-templates/${id}`, {
-      method: 'DELETE',
-    }),
+    request<void>({ url: `/catalog/certificate-templates/${id}`, method: 'DELETE' }),
 
   getTemplateImageContentUrl: (templateId: number, imageId: number) =>
     `${API_BASE}/catalog/certificate-templates/${templateId}/images/${imageId}/content`,
@@ -251,87 +259,85 @@ export const api = {
     if (normalizedCaption) {
       formData.set('caption', normalizedCaption);
     }
-    return request<PublicationTemplateImage>(
-      `${API_BASE}/catalog/certificate-templates/${templateId}/images`,
-      {
-        method: 'POST',
-        body: formData,
-      },
-    );
+    return request<PublicationTemplateImage>({
+      url: `/catalog/certificate-templates/${templateId}/images`,
+      method: 'POST',
+      data: formData,
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
   },
 
   deleteCertificateTemplateImage: (templateId: number, imageId: number) =>
-    request<void>(`${API_BASE}/catalog/certificate-templates/${templateId}/images/${imageId}`, {
+    request<void>({
+      url: `/catalog/certificate-templates/${templateId}/images/${imageId}`,
       method: 'DELETE',
     }),
 
   // Catalog: Print Batches
-  listPrintBatches: () => request<PrintBatch[]>(`${API_BASE}/catalog/print-batches`),
+  listPrintBatches: () => request<PrintBatch[]>({ url: '/catalog/print-batches' }),
 
-  getPrintBatch: (id: number) => request<PrintBatch>(`${API_BASE}/catalog/print-batches/${id}`),
+  getPrintBatch: (id: number) => request<PrintBatch>({ url: `/catalog/print-batches/${id}` }),
 
   createPrintBatch: (payload: WritePrintBatchRequest) =>
-    request<number>(`${API_BASE}/catalog/print-batches`, {
+    request<number>({
+      url: '/catalog/print-batches',
       method: 'POST',
-      body: JSON.stringify(sanitizePrintBatchPayload(payload)),
+      data: sanitizePrintBatchPayload(payload),
     }),
 
   updatePrintBatch: (id: number, payload: WritePrintBatchRequest) =>
-    request<void>(`${API_BASE}/catalog/print-batches/${id}`, {
+    request<void>({
+      url: `/catalog/print-batches/${id}`,
       method: 'PUT',
-      body: JSON.stringify(sanitizePrintBatchPayload(payload)),
+      data: sanitizePrintBatchPayload(payload),
     }),
 
   deletePrintBatch: (id: number) =>
-    request<void>(`${API_BASE}/catalog/print-batches/${id}`, {
-      method: 'DELETE',
-    }),
+    request<void>({ url: `/catalog/print-batches/${id}`, method: 'DELETE' }),
 
   // Custody: Stock Receipts
-  listStockReceipts: () => request<StockReceipt[]>(`${API_BASE}/custody/stock-receipts`),
+  listStockReceipts: () => request<StockReceipt[]>({ url: '/custody/stock-receipts' }),
 
-  getStockReceipt: (id: number) => request<StockReceipt>(`${API_BASE}/custody/stock-receipts/${id}`),
+  getStockReceipt: (id: number) => request<StockReceipt>({ url: `/custody/stock-receipts/${id}` }),
 
   recordStockReceipt: (payload: RecordStockReceiptRequest) =>
-    request<number>(`${API_BASE}/custody/stock-receipts`, {
+    request<number>({
+      url: '/custody/stock-receipts',
       method: 'POST',
-      body: JSON.stringify(sanitizeStockReceiptPayload(payload)),
+      data: sanitizeStockReceiptPayload(payload),
     }),
 
   // Custody: Allocations
-  listAllocations: (filter?: AllocationQueryFilter) => {
-    const params = new URLSearchParams();
-    if (filter?.fromCustodianId != null) {
-      params.set('fromCustodianId', String(filter.fromCustodianId));
-    }
-    if (filter?.toCustodianId != null) {
-      params.set('toCustodianId', String(filter.toCustodianId));
-    }
-    if (filter?.status) {
-      params.set('status', filter.status);
-    }
-    const qs = params.toString();
-    return request<Allocation[]>(`${API_BASE}/custody/allocations${qs ? `?${qs}` : ''}`);
-  },
+  listAllocations: (filter?: AllocationQueryFilter) =>
+    request<Allocation[]>({
+      url: '/custody/allocations',
+      params: {
+        fromCustodianId: filter?.fromCustodianId ?? undefined,
+        toCustodianId: filter?.toCustodianId ?? undefined,
+        status: filter?.status || undefined,
+      },
+    }),
 
-  getAllocation: (id: number) => request<Allocation>(`${API_BASE}/custody/allocations/${id}`),
+  getAllocation: (id: number) => request<Allocation>({ url: `/custody/allocations/${id}` }),
 
   createAllocation: (payload: CreateAllocationRequest) =>
-    request<number>(`${API_BASE}/custody/allocations`, {
+    request<number>({
+      url: '/custody/allocations',
       method: 'POST',
-      body: JSON.stringify(sanitizeAllocationPayload(payload)),
+      data: sanitizeAllocationPayload(payload),
     }),
 
   confirmAllocation: (id: number, payload: ConfirmAllocationReceiptRequest) =>
-    request<void>(`${API_BASE}/custody/allocations/${id}/confirm`, {
+    request<void>({
+      url: `/custody/allocations/${id}/confirm`,
       method: 'POST',
-      body: JSON.stringify({
+      data: {
         confirmedByCustodianId: payload.confirmedByCustodianId,
         confirmedBy: payload.confirmedBy.trim(),
-      }),
+      },
     }),
 
   // Custody: Custodian Stock
   getCustodianStock: (custodianId: number) =>
-    request<CustodianStock>(`${API_BASE}/custody/custodians/${custodianId}/stock`),
+    request<CustodianStock>({ url: `/custody/custodians/${custodianId}/stock` }),
 };
