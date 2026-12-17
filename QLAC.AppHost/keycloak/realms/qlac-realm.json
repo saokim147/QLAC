@@ -171,6 +171,39 @@
   ],
   "users": [
     {
+      "username": "qlac.system",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Hệ thống",
+      "lastName": "QLAC",
+      "email": "qlac.system@qlac.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Qlac@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "catalog_editor",
+        "custody_operator"
+      ],
+      "attributes": {
+        "custodian_id": [
+          "1"
+        ],
+        "allowed_custodian_ids": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "101",
+          "102",
+          "201"
+        ]
+      }
+    },
+    {
       "username": "kt.tsc",
       "enabled": true,
       "emailVerified": true,

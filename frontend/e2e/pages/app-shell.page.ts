@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { BasePage } from './base.page';
+import { API_BASE, BasePage } from './base.page';
 
 export type ShellRoute = 'stock' | 'receipts' | 'allocations' | 'templates' | 'print-batches';
 
@@ -12,6 +12,12 @@ const ROUTE_LABELS: Record<ShellRoute, string> = {
 };
 
 export class AppShellPage extends BasePage {
+  /**
+   * Seeded system account (all custodians allowed) that business specs implicitly act
+   * as when they jump straight to a route without logging in first; single-custodian
+   * users cannot drive custodian switching. Auth specs log in explicitly.
+   */
+  readonly systemUser = 'qlac.system';
   // --- Locators ---
   readonly mainNav = this.page.getByRole('navigation', { name: 'Điều hướng chính' });
   readonly activeCustodianBadge = this.page.getByTestId('active-custodian-badge');
@@ -27,7 +33,49 @@ export class AppShellPage extends BasePage {
   // --- Actions ---
   async gotoRoute(route: ShellRoute): Promise<void> {
     await this.page.goto(`/#/${route}`);
+    if (await this.isAnonymous()) {
+      await this.loginWithKeycloak(this.systemUser);
+      await this.page.goto(`/#/${route}`);
+    }
     await expect(this.mainNav).toBeVisible();
+  }
+
+  /**
+   * Ensures the browser holds an authenticated session, logging in as the seeded
+   * system account when anonymous. No-op when already signed in (auth specs).
+   */
+  async ensureSession(): Promise<void> {
+    if (await this.isAnonymous()) {
+      await this.loginWithKeycloak(this.systemUser);
+    }
+  }
+
+  /**
+   * Signs the browser in as the system account whatever the current session state —
+   * used by teardowns: retiring HQ-shared templates needs an HQ-scoped actor, and a
+   * test may end signed in as a branch user (or signed out).
+   */
+  async actAsSystem(): Promise<void> {
+    if (await this.isAnonymous()) {
+      await this.loginWithKeycloak(this.systemUser);
+      return;
+    }
+
+    const body = await this.fetchMe();
+    if (body?.data?.username !== this.systemUser) {
+      await this.setActiveUser(this.systemUser);
+    }
+  }
+
+  private async fetchMe(): Promise<{ data?: { isAuthenticated?: boolean; username?: string } } | null> {
+    const me = await this.page.request.get(`${API_BASE}/auth/me`);
+    if (!me.ok()) return null;
+    return (await me.json().catch(() => null)) as { data?: { isAuthenticated?: boolean; username?: string } } | null;
+  }
+
+  private async isAnonymous(): Promise<boolean> {
+    const body = await this.fetchMe();
+    return body?.data?.isAuthenticated !== true;
   }
 
   async loginWithKeycloak(username: string, password = 'Qlac@123'): Promise<void> {
@@ -63,7 +111,20 @@ export class AppShellPage extends BasePage {
     await this.mainNav.getByRole('link', { name: ROUTE_LABELS[route] }).click();
   }
 
+  /**
+   * Multi-custodian users pick from the select; single-custodian users see a fixed
+   * badge instead — there the scope must already match `label` or the step fails.
+   */
   async switchCustodian(label: string | RegExp): Promise<void> {
+    const badgeFirst = await this.activeCustodianBadge
+      .waitFor({ state: 'visible', timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    if (badgeFirst) {
+      await expect(this.activeCustodianBadge).toContainText(label);
+      return;
+    }
+
     await this.selectOption(this.activeCustodianSelect, label);
   }
 

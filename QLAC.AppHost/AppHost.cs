@@ -50,9 +50,13 @@ var keycloakAdminUser = builder.AddParameter("keycloak-admin-user", "admin");
 var keycloakAdminPassword = builder.AddParameter("keycloak-admin-password", "admin123", secret: true);
 var keycloakClientSecret = builder.AddParameter("keycloak-client-secret", "qlac-bff-dev-secret", secret: true);
 
+// Plain-HTTP endpoint on a pinned free host port: the integration's default host port 8080
+// is commonly taken by other local containers (e.g. SearXNG), and its HTTPS endpoint uses a
+// self-signed cert that browsers and curl reject, which would break OIDC in browser e2e.
 var keycloak = builder.AddKeycloak("keycloak", 8080, keycloakAdminUser, keycloakAdminPassword)
     .WithDataVolume("qlac-keycloak-data")
-    .WithRealmImport("./keycloak/realms");
+    .WithRealmImport("./keycloak/realms")
+    .WithHttpEndpoint(name: "bff", port: 8180, targetPort: 8080);
 
 var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.csproj")
     .WithReference(catalogDb)
@@ -61,7 +65,7 @@ var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.cspr
     .WaitFor(minio)
     .WithReference(keycloak)
     .WaitFor(keycloak)
-    .WithEnvironment("Auth__Authority", keycloak.GetEndpoint("http"))
+    .WithEnvironment("Auth__Authority", "http://localhost:8180")
     .WithEnvironment("Auth__Realm", "qlac")
     .WithEnvironment("Auth__ClientId", "qlac-bff")
     .WithEnvironment("Auth__ClientSecret", keycloakClientSecret)

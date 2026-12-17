@@ -77,11 +77,14 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
     const tag = `${Date.now().toString(36).slice(-5)}${Math.floor(Math.random() * 100)}`;
     await use(tag.toUpperCase());
   },
-  trackTemplate: async ({ page }, use) => {
+  trackTemplate: async ({ page, shell }, use) => {
     const ids: number[] = [];
     await use((id: number) => {
       if (!ids.includes(id)) ids.push(id);
     });
+    // Retiring HQ-shared templates needs an HQ-scoped actor; the test may have ended
+    // signed in as a branch user, which would leave exclusive serial schemas taken.
+    await shell.actAsSystem();
     const csrf = await fetchCsrfToken(page);
     for (const id of ids) {
       const res = await page.request.delete(`${API_BASE}/catalog/certificate-templates/${id}`, {
@@ -94,7 +97,9 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
       }
     }
   },
-  api: async ({ page }, use) => {
+  api: async ({ page, shell }, use) => {
+    // Specs may arrange data before touching any screen; bootstrap a session first.
+    await shell.ensureSession();
     const post = async (path: string, data: unknown, status: number) => {
       const csrf = await fetchCsrfToken(page);
       const res = await page.request.post(path, {
