@@ -1,4 +1,5 @@
 using FluentValidation;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Data;
 
 namespace QLAC.Server.Modules.Catalog.Commands;
@@ -41,11 +42,12 @@ public static class RecordPrintBatchHandler
     public static async Task<long> Handle(
         WritePrintBatchRequest command,
         CatalogDbContext db,
+        ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
         var batch = command.ToBatch();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await CatalogCommandRules.ValidateBatchTemplateAsync(db, batch, null, ct);
+        await CatalogCommandRules.ValidateBatchTemplateAsync(db, batch, null, actorAccessor.Current, ct);
         batch.Status = "COMPLETED";
         db.PrintBatches.Add(batch);
         await db.SaveChangesAsync(ct);

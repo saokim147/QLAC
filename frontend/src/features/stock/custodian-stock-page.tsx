@@ -44,7 +44,7 @@ interface CustodianStockPageProps {
 }
 
 export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPageProps) {
-  const { activeCustodianId, isEntryMode, setAllocatePrefill } = useWorkspace();
+  const { activeCustodianId, canOperateCustody, setAllocatePrefill } = useWorkspace();
 
   const [selectedCustodianId, setSelectedCustodianId] = useState<number>(activeCustodianId);
 
@@ -403,7 +403,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                       const tpl = templateById.get(h.templateId);
                       const count = h.seqTo - h.seqFrom + 1;
                       const canAllocate =
-                        isEntryMode &&
+                        canOperateCustody &&
                         h.status === 'AVAILABLE' &&
                         h.custodianId === activeCustodianId;
 

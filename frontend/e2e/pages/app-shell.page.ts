@@ -1,5 +1,5 @@
-import { expect, type Locator } from '@playwright/test';
-import { BasePage } from './base.page';
+import { expect } from '@playwright/test';
+import { API_BASE, BasePage } from './base.page';
 
 export type ShellRoute = 'stock' | 'receipts' | 'allocations' | 'templates' | 'print-batches';
 
@@ -12,24 +12,98 @@ const ROUTE_LABELS: Record<ShellRoute, string> = {
 };
 
 export class AppShellPage extends BasePage {
+  /**
+   * Seeded system account (all custodians allowed) that business specs implicitly act
+   * as when they jump straight to a route without logging in first; single-custodian
+   * users cannot drive custodian switching. Auth specs log in explicitly.
+   */
+  readonly systemUser = 'qlac.system';
   // --- Locators ---
   readonly mainNav = this.page.getByRole('navigation', { name: 'Điều hướng chính' });
+  readonly activeCustodianBadge = this.page.getByTestId('active-custodian-badge');
   readonly activeCustodianSelect = this.page.getByTestId('active-custodian-select');
-  readonly activeUserInput = this.page.getByTestId('active-user-input');
+  readonly authenticatedUser = this.page.getByTestId('authenticated-user');
+  readonly logoutButton = this.page.getByTestId('logout-button');
   readonly pendingBadge = this.page.getByTestId('pending-confirm-badge');
-  readonly entryModeToggle = this.page.getByRole('button', { name: 'Nhập liệu' });
-  readonly leadershipModeToggle = this.page.getByRole('button', { name: 'Lãnh đạo / Xem báo cáo' });
+  readonly ssoLoginLink = this.page.getByTestId('sso-login-link');
+  readonly ssoRegisterLink = this.page.getByTestId('sso-register-link');
   /** Rows of the pending tab of the allocations screen; drives the sidebar badge parity check. */
   readonly pendingAllocationRows = this.page.getByTestId('allocation-level1-row');
-
-  // --- Parameterized locators ---
-  roleModeToggle(mode: 'entry' | 'leadership'): Locator {
-    return mode === 'entry' ? this.entryModeToggle : this.leadershipModeToggle;
-  }
 
   // --- Actions ---
   async gotoRoute(route: ShellRoute): Promise<void> {
     await this.page.goto(`/#/${route}`);
+    if (await this.isAnonymous()) {
+      await this.loginWithKeycloak(this.systemUser);
+      await this.page.goto(`/#/${route}`);
+    }
+    await expect(this.mainNav).toBeVisible();
+  }
+
+  /**
+   * Ensures the browser holds an authenticated session, logging in as the seeded
+   * system account when anonymous. No-op when already signed in (auth specs).
+   */
+  async ensureSession(): Promise<void> {
+    if (await this.isAnonymous()) {
+      await this.loginWithKeycloak(this.systemUser);
+    }
+  }
+
+  /**
+   * Signs the browser in as the system account whatever the current session state —
+   * used by teardowns: retiring HQ-shared templates needs an HQ-scoped actor, and a
+   * test may end signed in as a branch user (or signed out).
+   */
+  async actAsSystem(): Promise<void> {
+    if (await this.isAnonymous()) {
+      await this.loginWithKeycloak(this.systemUser);
+      return;
+    }
+
+    const body = await this.fetchMe();
+    if (body?.data?.username !== this.systemUser) {
+      await this.setActiveUser(this.systemUser);
+    }
+  }
+
+  private async fetchMe(): Promise<{ data?: { isAuthenticated?: boolean; username?: string } } | null> {
+    const me = await this.page.request.get(`${API_BASE}/auth/me`);
+    if (!me.ok()) return null;
+    return (await me.json().catch(() => null)) as { data?: { isAuthenticated?: boolean; username?: string } } | null;
+  }
+
+  private async isAnonymous(): Promise<boolean> {
+    const body = await this.fetchMe();
+    return body?.data?.isAuthenticated !== true;
+  }
+
+  async loginWithKeycloak(username: string, password = 'Qlac@123'): Promise<void> {
+    await this.page.goto('/');
+    await expect(this.ssoLoginLink).toBeVisible();
+    await this.ssoLoginLink.click();
+    await this.page.locator('#username').fill(username);
+    await this.page.locator('#password').fill(password);
+    await this.page.locator('#kc-login').click();
+    await expect(this.mainNav).toBeVisible();
+    await expect(this.authenticatedUser).toContainText(username);
+  }
+
+  async logout(): Promise<void> {
+    await this.logoutButton.click();
+    await expect(this.ssoLoginLink).toBeVisible();
+  }
+
+  /**
+   * Switches the active Keycloak session to `username`: signs out, signs back in with the
+   * default test password, and returns to the current hash route so the caller's page
+   * context (stock, allocations, ...) stays valid after the switch.
+   */
+  async setActiveUser(username: string): Promise<void> {
+    const returnUrl = this.page.url();
+    await this.logout();
+    await this.loginWithKeycloak(username);
+    await this.page.goto(returnUrl);
     await expect(this.mainNav).toBeVisible();
   }
 
@@ -37,16 +111,21 @@ export class AppShellPage extends BasePage {
     await this.mainNav.getByRole('link', { name: ROUTE_LABELS[route] }).click();
   }
 
+  /**
+   * Multi-custodian users pick from the select; single-custodian users see a fixed
+   * badge instead — there the scope must already match `label` or the step fails.
+   */
   async switchCustodian(label: string | RegExp): Promise<void> {
+    const badgeFirst = await this.activeCustodianBadge
+      .waitFor({ state: 'visible', timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    if (badgeFirst) {
+      await expect(this.activeCustodianBadge).toContainText(label);
+      return;
+    }
+
     await this.selectOption(this.activeCustodianSelect, label);
-  }
-
-  async setActiveUser(username: string): Promise<void> {
-    await this.activeUserInput.fill(username);
-  }
-
-  async setRoleMode(mode: 'entry' | 'leadership'): Promise<void> {
-    await this.roleModeToggle(mode).click();
   }
 
   /**

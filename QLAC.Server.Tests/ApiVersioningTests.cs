@@ -35,7 +35,7 @@ public class ApiVersioningTests(ApiVersioningTests.Fixture fixture) : IClassFixt
     [InlineData("/api/v1/catalog/print-batches")]
     [InlineData("/api/v1/custody/stock-receipts")]
     [InlineData("/api/v1/custody/allocations")]
-    [InlineData("/api/v1/weatherforecast")]
+    [InlineData("/api/v1/auth/me")]
     public async Task V1_endpoints_respond_and_report_supported_versions(string path)
     {
         using var response = await fixture.Http.GetAsync(path);

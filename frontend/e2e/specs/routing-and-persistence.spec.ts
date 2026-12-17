@@ -1,13 +1,11 @@
 import { expect, test } from '../fixtures';
 
-test.describe('Hash routing and workspace persistence across hard reloads', () => {
-  test('preserves hash route, active custodian, active username and role mode after page.reload()', async ({
+test.describe('Hash routing and authenticated workspace persistence across hard reloads', () => {
+  test('preserves hash route, authenticated user, and custodian scope after page.reload()', async ({
     shell,
     page,
   }) => {
-    await shell.gotoRoute('stock');
-    await shell.switchCustodian(/BM Bình Dương \(#3\)/);
-    await shell.setActiveUser('qa.binhduong');
+    await shell.loginWithKeycloak('qldl.binhduong');
 
     await shell.navigateViaSidebar('allocations');
     await expect(page).toHaveURL(/#\/allocations$/);
@@ -20,18 +18,8 @@ test.describe('Hash routing and workspace persistence across hard reloads', () =
     await expect(
       page.getByRole('heading', { name: 'Cấp phát & Xác nhận giao nhận' }),
     ).toBeVisible();
-    await expect(shell.activeCustodianSelect).toContainText('BM Bình Dương (#3)');
-    await expect(shell.activeUserInput).toHaveValue('qa.binhduong');
-
-    // Leadership mode is a write guard: it must survive a reload too
-    await shell.setRoleMode('leadership');
-    await shell.navigateViaSidebar('templates');
-    await page.reload();
-    await expect(page).toHaveURL(/#\/templates$/);
-    await expect(page.getByRole('heading', { name: 'Danh mục Mẫu ấn chỉ' })).toBeVisible();
-    await expect(shell.roleModeToggle('leadership')).toHaveAttribute('aria-pressed', 'true');
-    await expect(shell.activeCustodianSelect).toContainText('BM Bình Dương (#3)');
-    await expect(shell.activeUserInput).toHaveValue('qa.binhduong');
+    await expect(shell.activeCustodianBadge).toContainText('BM Bình Dương (#3)');
+    await expect(shell.authenticatedUser).toContainText('qldl.binhduong');
 
     // Cold load of a deep link served by QLAC.Server's UseFileServer()
     await shell.gotoRoute('print-batches');

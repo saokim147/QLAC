@@ -137,8 +137,8 @@ test.describe('Serialized certificate full lifecycle', () => {
     await expect(stockPage.holdingRow('250000101', '250000300')).toContainText('AVAILABLE');
 
     // Custodian 1 released the in-transit slice: two available ranges remain
-    await shell.switchCustodian(/Kho TSC \(#1\)/);
     await shell.setActiveUser('kt.tsc');
+    await shell.switchCustodian(/Kho TSC \(#1\)/);
     await expect(stockPage.holdingRows).toHaveCount(2);
     await expect(stockPage.holdingRows.filter({ hasText: 'IN_TRANSIT' })).toHaveCount(0);
     await expect(stockPage.kpi('available-serials')).toHaveText(fmt(baseAvailable - 200));
@@ -163,8 +163,8 @@ test.describe('Serialized certificate full lifecycle', () => {
     });
     expect((await allocationsPage.submit()).status()).toBe(201);
 
-    await shell.switchCustodian(/BM An Giang \(#2\)/);
     await shell.setActiveUser('qldl.angiang');
+    await shell.switchCustodian(/BM An Giang \(#2\)/);
     await allocationsPage.selectTab('pending');
     await allocationsPage.confirmAllocation(alloc2Code);
     await expect(allocationsPage.allocationRow(alloc2Code)).toHaveCount(0);

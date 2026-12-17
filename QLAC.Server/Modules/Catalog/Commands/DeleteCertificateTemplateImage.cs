@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 
@@ -22,6 +23,7 @@ public static class DeleteCertificateTemplateImageHandler
         DeleteCertificateTemplateImage command,
         CatalogDbContext db,
         IObjectStorage storage,
+        ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
         var template = await db.PublicationTemplates
@@ -32,6 +34,11 @@ public static class DeleteCertificateTemplateImageHandler
         {
             return false;
         }
+
+        CatalogCommandRules.EnsureActorCanMutateTemplate(
+            actorAccessor.Current,
+            template.OwnershipScope,
+            template.OwnerUnitId);
 
         var image = await db.PublicationTemplateImages
             .SingleOrDefaultAsync(x => x.TemplateId == command.TemplateId && x.Id == command.ImageId, ct);

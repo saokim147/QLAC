@@ -35,10 +35,11 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
 
     await shell.gotoRoute('stock');
     await shell.switchCustodian(SENDER);
-    await shell.setActiveUser('qldl.vungtau');
     await stockPage.selectTab('quantity');
     const baseAvailable = parse(await stockPage.kpi('available-quantity').innerText());
 
+    // HQ_SHARED templates may only be created by an HQ-scoped editor (the system
+    // account), so create it before switching to the branch user.
     await shell.navigateViaSidebar('templates');
     const templateId = await templatesPage.createTemplate({
       code: tplCode,
@@ -54,6 +55,7 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
       contentMode: 'WITH_CONTENT',
     });
     trackTemplate(templateId);
+    await shell.setActiveUser('qldl.vungtau');
 
     // Stock Receipt: verify serial inputs hidden & unit selector locked
     await shell.navigateViaSidebar('receipts');
@@ -106,8 +108,8 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     expect(csv.text).toContain(tplCode);
 
     // Confirm as Custodian 3
-    await shell.switchCustodian(RECIPIENT);
     await shell.setActiveUser('qldl.binhduong');
+    await shell.switchCustodian(RECIPIENT);
     const base3Available = parse(await stockPage.kpi('available-quantity').innerText());
     await expect(stockPage.quantityRow(tplCode)).toHaveCount(0);
 
@@ -126,6 +128,8 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await expectBalance(stockPage, tplCode, ['150', '0', '150']);
     await expect(stockPage.kpi('available-quantity')).toHaveText(fmt(base3Available + 150));
 
+    // Back on the sender's books: switch identity (qldl.binhduong cannot see #4).
+    await shell.setActiveUser('qldl.vungtau');
     await shell.switchCustodian(SENDER);
     await expectBalance(stockPage, tplCode, ['350', '0', '350']);
   });

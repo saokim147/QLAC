@@ -46,11 +46,30 @@ var grafana = builder.AddContainer("grafana", "grafana/grafana", "11.5.2")
     .WithHttpHealthCheck("/api/health")
     .WaitFor(prometheus);
 
+var keycloakAdminUser = builder.AddParameter("keycloak-admin-user", "admin");
+var keycloakAdminPassword = builder.AddParameter("keycloak-admin-password", "admin123", secret: true);
+var keycloakClientSecret = builder.AddParameter("keycloak-client-secret", "qlac-bff-dev-secret", secret: true);
+
+// Plain-HTTP endpoint on a pinned free host port: the integration's default host port 8080
+// is commonly taken by other local containers (e.g. SearXNG), and its HTTPS endpoint uses a
+// self-signed cert that browsers and curl reject, which would break OIDC in browser e2e.
+var keycloak = builder.AddKeycloak("keycloak", 8080, keycloakAdminUser, keycloakAdminPassword)
+    .WithDataVolume("qlac-keycloak-data")
+    .WithRealmImport("./keycloak/realms")
+    .WithHttpEndpoint(name: "bff", port: 8180, targetPort: 8080);
+
 var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.csproj")
     .WithReference(catalogDb)
     .WaitFor(catalogDb)
     .WithReference(minioApi)
     .WaitFor(minio)
+    .WithReference(keycloak)
+    .WaitFor(keycloak)
+    .WithEnvironment("Auth__Authority", "http://localhost:8180")
+    .WithEnvironment("Auth__Realm", "qlac")
+    .WithEnvironment("Auth__ClientId", "qlac-bff")
+    .WithEnvironment("Auth__ClientSecret", keycloakClientSecret)
+    .WithEnvironment("Auth__RequireHttpsMetadata", "false")
     .WithEnvironment("Storage__ServiceUrl", minioApi)
     .WithEnvironment("Storage__AccessKey", minioUser)
     .WithEnvironment("Storage__SecretKey", minioPassword)

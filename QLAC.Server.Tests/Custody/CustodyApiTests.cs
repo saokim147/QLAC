@@ -186,10 +186,10 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
         Assert.Contains(badAlloc.Errors!, e => e.Field == "ToCustodianId");
         Assert.Contains(badAlloc.Errors!, e => e.Field.Contains("SerialFrom", StringComparison.Ordinal));
 
-        // 3. FluentValidation 400 on ConfirmAllocation (blank ConfirmedBy)
+        // 3. FluentValidation 400 on ConfirmAllocation (invalid ConfirmedByCustodianId)
         Assert.Equal(HttpStatusCode.BadRequest, await _custody.ConfirmAllocationAsync(
             1,
-            new ConfirmAllocationReceiptRequest(ConfirmedByCustodianId: 2, ConfirmedBy: "")));
+            new ConfirmAllocationReceiptRequest(ConfirmedByCustodianId: 0)));
 
         // 4. 404 Not Found for unknown receipts and allocations
         Assert.Equal(HttpStatusCode.NotFound, (await _custody.GetStockReceiptAsync(9999)).Status);

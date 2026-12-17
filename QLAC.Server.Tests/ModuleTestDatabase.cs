@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Data;
@@ -29,9 +30,11 @@ public sealed class ModuleTestHost : IAsyncLifetime
         {
             options.ApplicationAssembly = typeof(Program).Assembly;
             options.UseFluentValidation();
+            options.Policies.AddMiddleware<ActorPropagationWolverineMiddleware>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<CatalogDbContext>();
             options.CodeGeneration.AlwaysUseServiceLocationFor<CustodyDbContext>();
         });
+        builder.Services.AddScoped<ICurrentActorAccessor, ScopedCurrentActorAccessor>();
         builder.Services.AddDbContext<CatalogDbContext>((_, options) => options.UseNpgsql(_connectionString));
         builder.Services.AddDbContext<CustodyDbContext>((_, options) => options.UseNpgsql(_connectionString));
         builder.Services.AddSingleton<IObjectStorage>(new SwitchableObjectStorage(() => _currentStorage));
@@ -89,7 +92,12 @@ internal sealed class ModuleTestDatabase : IAsyncDisposable
     public CustodyDbContext CreateCustodyContext() => new(_custodyOptions);
 
     /// <summary>Creates a fresh DI scope so nothing tracked carries over between phases.</summary>
-    public ModuleTestScope CreateScope() => new(_host.Services.CreateAsyncScope());
+    public ModuleTestScope CreateScope(ActorContext? actor = null)
+    {
+        var scope = _host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ICurrentActorAccessor>().Current = actor ?? ActorContext.System;
+        return new ModuleTestScope(scope);
+    }
 
     public ValueTask DisposeAsync() => _database.DisposeAsync();
 }

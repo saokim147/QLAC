@@ -90,7 +90,7 @@ type SortKey = TemplateSortKey;
 const FILTER_DEBOUNCE_MS = 300;
 
 export function CertificateTemplatesPage() {
-  const { isEntryMode } = useWorkspace();
+  const { canEditCatalog } = useWorkspace();
 
   // The server filters, sorts and pages the list; the page only keeps the request and its result.
   const [filters, setFilters] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
@@ -281,7 +281,7 @@ export function CertificateTemplatesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isEntryMode ? (
+          {canEditCatalog ? (
             <>
               <Button
                 onClick={() => {
@@ -673,7 +673,7 @@ export function CertificateTemplatesPage() {
         editingTemplate={editingTemplate}
         allTemplates={allTemplates}
         hasPrintBatches={editingTemplate ? batchTemplateIds.has(editingTemplate.id) : false}
-        readOnly={!isEntryMode || editingTemplate?.status === 'RETIRED'}
+        readOnly={!canEditCatalog || editingTemplate?.status === 'RETIRED'}
       />
 
       <TemplateImageViewerDialog

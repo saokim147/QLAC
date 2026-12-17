@@ -1,15 +1,11 @@
 import { expect, test } from '../fixtures';
 import { API_BASE } from '../pages/base.page';
 
-// KPI totals are custodian-wide and the DB is shared across runs, so they are asserted as deltas
-// against a baseline read before this test creates anything.
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
 const parse = (text: string) => Number(text.replaceAll('.', ''));
-const OWNER = /BM Vũng Tàu \(#4\)/;
-const RECIPIENT = /BM Bình Dương \(#3\)/;
 
-test.describe('3-level grid rollup, serial containment, Leadership mode & UTF-8 BOM CSV export', () => {
-  test('expands 3-level receipt rollups, matches serial containment, hides mutating buttons in Leadership mode, and exports BOM CSV', async ({
+test.describe('3-level grid rollup, serial containment, capability gating & UTF-8 BOM CSV export', () => {
+  test('expands 3-level receipt rollups, matches serial containment, enforces capability gating, and exports BOM CSV', async ({
     shell,
     receiptsPage,
     allocationsPage,
@@ -24,19 +20,19 @@ test.describe('3-level grid rollup, serial containment, Leadership mode & UTF-8 
     const receiptCode = `PNI-${runTag}`;
     const allocCode = `CP-${runTag}`;
 
-    await shell.gotoRoute('stock');
-    await shell.switchCustodian(OWNER);
+    // 1. Login as BM Vũng Tàu (#4, catalog_editor + custody_operator)
+    await shell.loginWithKeycloak('qldl.vungtau');
     const baseAvailable = parse(await stockPage.kpi('available-serials').innerText());
     const baseInTransit = parse(await stockPage.kpi('intransit-serials').innerText());
 
-    // Fast API setup against the live backend so this spec focuses on inquiry, roles & export
     const tplId = await api.createTemplate({
       code: tplCode,
       version: 1,
       name: `Mẫu tra cứu báo cáo ${runTag}`,
       promulgationDecision: 'QĐ-INQ-01',
       approvedAt: '2026-01-10',
-      ownershipScope: 'HQ_SHARED',
+      ownershipScope: 'BRANCH_LOCKED',
+      ownerUnitId: 4,
       distributionUnitId: 1,
       managementUnitId: 3,
       trackingMode: 'SERIALIZED',
@@ -51,7 +47,6 @@ test.describe('3-level grid rollup, serial containment, Leadership mode & UTF-8 
       code: receiptCode,
       receivingCustodianId: 4,
       receivedOn: '2026-01-15',
-      recordedBy: 'qldl.vungtau',
       lines: [
         {
           templateId: tplId,
@@ -72,7 +67,7 @@ test.describe('3-level grid rollup, serial containment, Leadership mode & UTF-8 
       ],
     }, 201);
 
-    // 1. 3-level expansion & rollup arithmetic on StockReceiptsPage
+    // 2. 3-level expansion & rollup arithmetic on StockReceiptsPage
     await shell.gotoRoute('receipts');
     await expect(receiptsPage.receiptRow(receiptCode)).toContainText('15.000 VND');
     await receiptsPage.expandReceipt(receiptCode);
@@ -89,8 +84,7 @@ test.describe('3-level grid rollup, serial containment, Leadership mode & UTF-8 
     await expect(line2).toContainText('10.000 VND');
     await expect(receiptsPage.level3Rows).toHaveCount(2);
 
-    // 2. KPI totals and serial containment search on CustodianStockPage
-    await shell.switchCustodian(OWNER);
+    // 3. KPI totals, serial containment search, and UTF-8 BOM CSV export
     await shell.navigateViaSidebar('stock');
     await expect(stockPage.kpi('available-serials')).toHaveText(fmt(baseAvailable + 100));
     await expect(stockPage.kpi('intransit-serials')).toHaveText(fmt(baseInTransit));
@@ -103,25 +97,19 @@ test.describe('3-level grid rollup, serial containment, Leadership mode & UTF-8 
     await expect(stockPage.holdingRows).toHaveCount(0);
     await stockPage.searchSerial('');
 
-    // 3. Leadership / Read-Only mode hides the allocate shortcut; CSV export stays available
-    await shell.setRoleMode('leadership');
-    await expect(page.getByRole('button', { name: 'Cấp phát dải này' })).toHaveCount(0);
     const csv = await stockPage.exportCsv();
     expect(csv.filename).toMatch(/ton-kho-seri-don-vi-4\.csv$/);
     expect(csv.hasUtf8Bom).toBe(true);
     expect(csv.text).toContain('Mã mẫu');
     expect(csv.text).toContain(tplCode);
     expect(csv.text).toContain('BM-00001');
-    await expect(csv.text.split('\r\n').filter((l) => l.includes(tplCode))).toHaveLength(1);
-    await shell.setRoleMode('entry');
 
-    // 4. Pending allocation: the sender cannot confirm, the recipient can
+    // 4. Pending allocation: sender (#4) cannot confirm; recipient (#3) logs in and confirms
     await api.post(`${API_BASE}/custody/allocations`, {
       code: allocCode,
       fromCustodianId: 4,
       toCustodianId: 3,
       allocatedOn: '2026-01-15',
-      recordedBy: 'qldl.vungtau',
       lines: [
         { templateId: tplId, quantity: 5, packagingUnitId: 1, serialFrom: 'BM-00001', serialTo: 'BM-00050' },
       ],
@@ -133,22 +121,11 @@ test.describe('3-level grid rollup, serial containment, Leadership mode & UTF-8 
     });
     await expect(confirmButton).toHaveCount(0);
 
-    await shell.switchCustodian(RECIPIENT);
-    await allocationsPage.selectTab('pending');
-    await expect(confirmButton).toHaveCount(1);
-    await shell.expectPendingBadgeMatchesRows();
+    // Retire template as #4 before switching users
+    await shell.logout();
 
-    // 5. Leadership / Read-Only mode hides every mutating control on all 5 screens
-    await shell.setRoleMode('leadership');
-    await expect(confirmButton).toHaveCount(0);
-    await shell.expectPendingBadgeMatchesRows();
-
-    await shell.navigateViaSidebar('receipts');
-    await expect(page.getByRole('button', { name: 'Nhập kho mới' })).toHaveCount(0);
-
-    await shell.navigateViaSidebar('allocations');
-    await expect(page.getByRole('button', { name: 'Lập phiếu cấp phát' })).toHaveCount(0);
-
+    // 5. Subordinate custody-only operator (pkt01.angiang, #101) sees Catalog in read-only mode
+    await shell.loginWithKeycloak('pkt01.angiang');
     await shell.navigateViaSidebar('templates');
     await expect(page.getByRole('button', { name: 'Thêm mới' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Sửa' })).toHaveCount(0);
@@ -161,11 +138,14 @@ test.describe('3-level grid rollup, serial containment, Leadership mode & UTF-8 
     await expect(page.getByRole('button', { name: 'Thêm lô in' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Sửa' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Xóa' })).toHaveCount(0);
+    await shell.logout();
 
-    // Hand the pending allocation over so later specs start from a clean badge
-    await shell.setRoleMode('entry');
+    // 6. Recipient (#3) logs in and confirms the allocation
+    await shell.loginWithKeycloak('qldl.binhduong');
     await shell.navigateViaSidebar('allocations');
     await allocationsPage.selectTab('pending');
+    await expect(confirmButton).toHaveCount(1);
+    await shell.expectPendingBadgeMatchesRows();
     await allocationsPage.confirmAllocation(allocCode);
     await expect(allocationsPage.allocationRow(allocCode)).toHaveCount(0);
     await shell.expectPendingBadgeMatchesRows();

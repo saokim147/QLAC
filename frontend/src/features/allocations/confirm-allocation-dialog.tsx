@@ -133,9 +133,9 @@ export function ConfirmAllocationDialog({
                 <Input
                   id="confirm-by-input"
                   value={confirmedBy}
-                  onChange={(e) => setConfirmedBy(e.target.value)}
+                  readOnly
+                  disabled
                   aria-invalid={Boolean(fieldErrors.confirmedBy) || undefined}
-                  placeholder="VD: qldl.angiang"
                 />
                 {fieldErrors.confirmedBy ? (
                   <FieldError>{fieldErrors.confirmedBy}</FieldError>

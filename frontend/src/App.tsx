@@ -11,7 +11,7 @@ import {
 import { AppShell, type AppRoute } from '@/components/layout/app-shell';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { WorkspaceProvider } from '@/context/workspace-context';
+import { AuthGate } from '@/features/auth/auth-gate';
 import { AllocationsPage } from '@/features/allocations/allocations-page';
 import { PrintBatchesPage } from '@/features/batches/print-batches-page';
 import { StockReceiptsPage } from '@/features/receipts/stock-receipts-page';
@@ -101,10 +101,10 @@ declare module '@tanstack/react-router' {
 export default function App() {
   return (
     <TooltipProvider>
-      <WorkspaceProvider>
+      <AuthGate>
         <RouterProvider router={router} />
-        <Toaster theme="light" richColors position="bottom-right" />
-      </WorkspaceProvider>
+      </AuthGate>
+      <Toaster theme="light" richColors position="bottom-right" />
     </TooltipProvider>
   );
 }

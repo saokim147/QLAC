@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 
@@ -49,6 +50,7 @@ public static class UploadCertificateTemplateImageHandler
         UploadCertificateTemplateImage command,
         CatalogDbContext db,
         IObjectStorage storage,
+        ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
         var template = await db.PublicationTemplates
@@ -61,6 +63,11 @@ public static class UploadCertificateTemplateImageHandler
         {
             return null;
         }
+
+        CatalogCommandRules.EnsureActorCanMutateTemplate(
+            actorAccessor.Current,
+            template.OwnershipScope,
+            template.OwnerUnitId);
 
         if (template.Status == "RETIRED")
         {

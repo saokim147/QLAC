@@ -21,6 +21,8 @@ export class AllocationsPage extends BasePage {
   readonly allTab = this.page.getByRole('tab', { name: 'Tất cả phiếu cấp phát' });
   readonly pendingTab = this.page.getByRole('tab', { name: /Chờ đơn vị tôi xác nhận/ });
   readonly createButton = this.page.getByRole('button', { name: 'Lập phiếu cấp phát' });
+  /** Status filter on the All tab; backs the synthetic `confirmed` tab. */
+  readonly statusFilterSelect = this.page.getByLabel('Lọc trạng thái cấp phát');
   readonly sheetHeading = this.page.getByRole('heading', { name: 'Lập phiếu cấp phát ấn chỉ' });
   readonly allocationRows = this.page.getByTestId('allocation-level1-row');
   readonly level2Rows = this.page.getByTestId('allocation-level2-row');
@@ -39,7 +41,19 @@ export class AllocationsPage extends BasePage {
   }
 
   // --- Actions ---
-  async selectTab(tab: 'all' | 'pending'): Promise<void> {
+  /**
+   * `confirmed` is the All tab scoped by its "Đã xác nhận (CONFIRMED)" status filter;
+   * the product keeps filters on the All tab rather than a dedicated tab.
+   * Leaves the status filter set — switch back via `selectTab('pending')` (filters do
+   * not apply there) or reset the filter explicitly.
+   */
+  async selectTab(tab: 'all' | 'pending' | 'confirmed'): Promise<void> {
+    if (tab === 'confirmed') {
+      await this.allTab.click();
+      await this.selectOption(this.statusFilterSelect, 'Đã xác nhận (CONFIRMED)');
+      return;
+    }
+
     await (tab === 'all' ? this.allTab : this.pendingTab).click();
   }
 

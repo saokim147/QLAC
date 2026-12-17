@@ -1,10 +1,12 @@
 using Asp.Versioning;
 using Microsoft.EntityFrameworkCore;
 using QLAC.Server;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Data;
+using QLAC.Server.Modules.Identity;
 using Wolverine;
 using Wolverine.FluentValidation;
 
@@ -15,6 +17,7 @@ builder.Host.UseWolverine(options =>
 {
     options.ApplicationAssembly = typeof(Program).Assembly;
     options.UseFluentValidation();
+    options.Policies.AddMiddleware<ActorPropagationWolverineMiddleware>();
     options.CodeGeneration.AlwaysUseServiceLocationFor<CatalogDbContext>();
     options.CodeGeneration.AlwaysUseServiceLocationFor<CustodyDbContext>();
 });
@@ -33,6 +36,7 @@ builder.Services.AddDbContext<CatalogDbContext>((sp, options) =>
     options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Catalog")));
 builder.Services.AddDbContext<CustodyDbContext>((sp, options) =>
     options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Catalog")));
+builder.Services.AddQlacAuthentication(builder.Configuration);
 builder.Services.AddObjectStorage(builder.Configuration);
 builder.Services.AddEndpoints(typeof(Program).Assembly);
 
@@ -42,6 +46,7 @@ app.UseExceptionHandler();
 
 using (var scope = app.Services.CreateScope())
 {
+    scope.ServiceProvider.GetRequiredService<ICurrentActorAccessor>().Current = ActorContext.System;
     await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<CustodyDbContext>().Database.MigrateAsync();
 
@@ -51,6 +56,10 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseQlacActorHydration();
+
 var apiVersionSet = app.NewApiVersionSet()
     .HasApiVersion(new ApiVersion(1))
     .ReportApiVersions()
@@ -58,15 +67,10 @@ var apiVersionSet = app.NewApiVersionSet()
 
 var api = app.MapGroup("/api/v{version:apiVersion}")
     .WithApiVersionSet(apiVersionSet)
-    .MapToApiVersion(1);
+    .MapToApiVersion(1)
+    .AddEndpointFilter<CsrfValidationFilter>();
 
 app.MapEndpoints(api);
-
-api.MapGet("weatherforecast", () =>
-{
-    return "Hello World";
-})
-.WithName("GetWeatherForecast");
 
 app.MapDefaultEndpoints();
 
