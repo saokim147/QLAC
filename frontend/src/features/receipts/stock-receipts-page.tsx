@@ -62,7 +62,7 @@ function groupReceiptLinesByTemplate(lines: StockReceiptLine[]): TemplateRollup[
 }
 
 export function StockReceiptsPage() {
-  const { isEntryMode } = useWorkspace();
+  const { canOperateCustody } = useWorkspace();
 
   const receiptsQuery = useStockReceipts();
   const templatesQuery = useAllCertificateTemplates();
@@ -210,7 +210,7 @@ export function StockReceiptsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isEntryMode ? (
+          {canOperateCustody ? (
             <Button onClick={() => setSheetOpen(true)}>
               <Plus data-icon="inline-start" />
               Nhập kho mới

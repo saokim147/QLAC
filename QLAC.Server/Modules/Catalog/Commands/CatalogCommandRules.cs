@@ -1,12 +1,51 @@
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Data;
 
 namespace QLAC.Server.Modules.Catalog.Commands;
 
 internal static class CatalogCommandRules
 {
+    public static void EnsureActorCanMutateTemplate(
+        ActorContext actor,
+        string ownershipScope,
+        long? ownerUnitId)
+    {
+        if (!actor.CanEditCatalog)
+        {
+            throw new ForbiddenAccessException("Catalog editing permission is required.");
+        }
+
+        if (actor.IsSystemActor)
+        {
+            return;
+        }
+
+        if (ownershipScope == "HQ_SHARED")
+        {
+            if (!actor.CanAccessCustodian(ActorContext.HeadquartersCustodianId))
+            {
+                throw new ForbiddenAccessException("Only Headquarters (#1) catalog editors can modify HQ-shared templates.");
+            }
+
+            return;
+        }
+
+        if (ownershipScope == "BRANCH_LOCKED")
+        {
+            if (ownerUnitId is not { } unitId || !actor.CanAccessCustodian(unitId))
+            {
+                throw new ForbiddenAccessException("You can only modify branch-locked templates owned by your assigned custodian.");
+            }
+
+            return;
+        }
+
+        throw new ForbiddenAccessException("Unsupported template ownership scope.");
+    }
+
     public static async Task EnsureSerialSchemaAvailableAsync(
         CatalogDbContext db,
         CertificateTemplateDetail detail,
@@ -25,8 +64,24 @@ internal static class CatalogCommandRules
         CatalogDbContext db,
         PrintBatch batch,
         PrintBatch? existing,
+        ActorContext actor,
         CancellationToken ct)
     {
+        if (!actor.CanEditCatalog)
+        {
+            throw new ForbiddenAccessException("Catalog editing permission is required.");
+        }
+
+        if (existing?.TemplateId is { } existingTemplateId && existingTemplateId != batch.TemplateId)
+        {
+            var existingTemplate = await db.PublicationTemplates.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.Id == existingTemplateId, ct);
+            if (existingTemplate is not null)
+            {
+                EnsureActorCanMutateTemplate(actor, existingTemplate.OwnershipScope, existingTemplate.OwnerUnitId);
+            }
+        }
+
         if (batch.TemplateId is not { } templateId)
         {
             return;
@@ -36,6 +91,8 @@ internal static class CatalogCommandRules
             .Include(x => x.CertificateDetail)
             .SingleOrDefaultAsync(x => x.Id == templateId, ct)
             ?? throw new ValidationException([new ValidationFailure(nameof(batch.TemplateId), "Unknown template.")]);
+
+        EnsureActorCanMutateTemplate(actor, template.OwnershipScope, template.OwnerUnitId);
 
         if (template.Status == "RETIRED" && existing?.TemplateId != templateId)
         {

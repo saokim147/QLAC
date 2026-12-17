@@ -1,0 +1,182 @@
+using System.Globalization;
+using System.Security.Claims;
+
+namespace QLAC.Server.BuildingBlocks.Auth;
+
+public static class QlacRoles
+{
+    public const string CatalogEditor = "catalog_editor";
+    public const string CustodyOperator = "custody_operator";
+}
+
+public static class QlacClaimTypes
+{
+    public const string Subject = "sub";
+    public const string Username = "preferred_username";
+    public const string DisplayName = "name";
+    public const string Email = "email";
+    public const string Role = "roles";
+    public const string CustodianId = "custodian_id";
+    public const string AllowedCustodianIds = "allowed_custodian_ids";
+    public const string SessionId = "sid";
+    public const string Expiration = "exp";
+}
+
+public sealed record ActorContext(
+    bool IsAuthenticated,
+    string? UserId,
+    string? Username,
+    string? DisplayName,
+    string? Email,
+    IReadOnlySet<string> Roles,
+    long? PrimaryCustodianId,
+    IReadOnlySet<long> AllowedCustodianIds,
+    DateTimeOffset? AccessTokenExpiresAt = null,
+    DateTimeOffset? RefreshTokenExpiresAt = null,
+    bool IsSystemActor = false)
+{
+    public const long HeadquartersCustodianId = 1;
+
+    public static ActorContext Anonymous { get; } = new(
+        IsAuthenticated: false,
+        UserId: null,
+        Username: null,
+        DisplayName: null,
+        Email: null,
+        Roles: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+        PrimaryCustodianId: null,
+        AllowedCustodianIds: new HashSet<long>());
+
+    public static ActorContext System { get; } = new(
+        IsAuthenticated: true,
+        UserId: "system",
+        Username: "system",
+        DisplayName: "System",
+        Email: null,
+        Roles: new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            QlacRoles.CatalogEditor,
+            QlacRoles.CustodyOperator
+        },
+        PrimaryCustodianId: HeadquartersCustodianId,
+        AllowedCustodianIds: new HashSet<long> { HeadquartersCustodianId },
+        IsSystemActor: true);
+
+    public bool IsOnboarded =>
+        IsSystemActor ||
+        (IsAuthenticated &&
+         AllowedCustodianIds.Count > 0 &&
+         (Roles.Contains(QlacRoles.CatalogEditor) || Roles.Contains(QlacRoles.CustodyOperator)));
+
+    public bool CanEditCatalog => IsSystemActor || (IsOnboarded && Roles.Contains(QlacRoles.CatalogEditor));
+
+    public bool CanOperateCustody => IsSystemActor || (IsOnboarded && Roles.Contains(QlacRoles.CustodyOperator));
+
+    public bool CanAccessCustodian(long custodianId) =>
+        IsSystemActor || AllowedCustodianIds.Contains(custodianId);
+
+    public string RequireUsername() =>
+        !string.IsNullOrWhiteSpace(Username)
+            ? Username
+            : throw new ForbiddenAccessException("Authenticated principal is missing a username claim.");
+}
+
+public interface ICurrentActorAccessor
+{
+    ActorContext Current { get; set; }
+}
+
+public sealed class ScopedCurrentActorAccessor : ICurrentActorAccessor
+{
+    private static readonly AsyncLocal<ActorContext?> AmbientActor = new();
+
+    public ActorContext Current
+    {
+        get => AmbientActor.Value ?? ActorContext.Anonymous;
+        set => AmbientActor.Value = value;
+    }
+}
+
+public static class ActorContextFactory
+{
+    public static ActorContext FromPrincipal(
+        ClaimsPrincipal? principal,
+        DateTimeOffset? accessTokenExpiresAt = null,
+        DateTimeOffset? refreshTokenExpiresAt = null)
+    {
+        if (principal?.Identity is not { IsAuthenticated: true })
+        {
+            return ActorContext.Anonymous;
+        }
+
+        var userId = FindFirstValue(principal, QlacClaimTypes.Subject, ClaimTypes.NameIdentifier);
+        var username = FindFirstValue(principal, QlacClaimTypes.Username, ClaimTypes.Name, "username");
+        var displayName = FindFirstValue(principal, QlacClaimTypes.DisplayName, "given_name") ?? username;
+        var email = FindFirstValue(principal, QlacClaimTypes.Email, ClaimTypes.Email);
+
+        var roles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var claim in principal.Claims)
+        {
+            if ((string.Equals(claim.Type, QlacClaimTypes.Role, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(claim.Type, ClaimTypes.Role, StringComparison.OrdinalIgnoreCase)) &&
+                (string.Equals(claim.Value, QlacRoles.CatalogEditor, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(claim.Value, QlacRoles.CustodyOperator, StringComparison.OrdinalIgnoreCase)))
+            {
+                roles.Add(claim.Value.Trim().ToLowerInvariant());
+            }
+        }
+
+        var allowedCustodianIds = new HashSet<long>();
+        foreach (var claim in principal.FindAll(QlacClaimTypes.AllowedCustodianIds))
+        {
+            if (long.TryParse(claim.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
+            {
+                allowedCustodianIds.Add(parsed);
+            }
+        }
+
+        long? primaryCustodianId = null;
+        var primaryRaw = principal.FindFirst(QlacClaimTypes.CustodianId)?.Value;
+        if (long.TryParse(primaryRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var primaryParsed) && primaryParsed > 0)
+        {
+            primaryCustodianId = primaryParsed;
+            allowedCustodianIds.Add(primaryParsed);
+        }
+        else if (allowedCustodianIds.Count > 0)
+        {
+            primaryCustodianId = allowedCustodianIds.Min();
+        }
+
+        if (accessTokenExpiresAt is null &&
+            long.TryParse(principal.FindFirst(QlacClaimTypes.Expiration)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var expSeconds))
+        {
+            accessTokenExpiresAt = DateTimeOffset.FromUnixTimeSeconds(expSeconds);
+        }
+
+        return new ActorContext(
+            IsAuthenticated: true,
+            UserId: userId,
+            Username: username,
+            DisplayName: displayName,
+            Email: email,
+            Roles: roles,
+            PrimaryCustodianId: primaryCustodianId,
+            AllowedCustodianIds: allowedCustodianIds,
+            AccessTokenExpiresAt: accessTokenExpiresAt,
+            RefreshTokenExpiresAt: refreshTokenExpiresAt);
+    }
+
+    private static string? FindFirstValue(ClaimsPrincipal principal, params string[] claimTypes)
+    {
+        foreach (var claimType in claimTypes)
+        {
+            var value = principal.FindFirst(claimType)?.Value;
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value;
+            }
+        }
+
+        return null;
+    }
+}

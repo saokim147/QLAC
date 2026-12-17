@@ -74,7 +74,7 @@ function groupAllocationLines(lines: AllocationLine[]): AllocationTemplateRollup
 }
 
 export function AllocationsPage() {
-  const { activeCustodianId, isEntryMode, allocatePrefill, setAllocatePrefill } = useWorkspace();
+  const { activeCustodianId, canOperateCustody, allocatePrefill, setAllocatePrefill } = useWorkspace();
 
   const { data: pendingCount } = usePendingAllocationCount(activeCustodianId);
   const pendingConfirmCount = pendingCount ?? 0;
@@ -280,7 +280,7 @@ export function AllocationsPage() {
             const isOpen = expandedAllocs.has(alloc.id);
             const groups = isOpen ? groupAllocationLines(alloc.lines) : [];
             const canConfirm =
-              isEntryMode &&
+              canOperateCustody &&
               alloc.status === 'PENDING_CONFIRMATION' &&
               alloc.toCustodianId === activeCustodianId;
 
@@ -431,7 +431,7 @@ export function AllocationsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isEntryMode ? (
+          {canOperateCustody ? (
             <Button
               onClick={() => {
                 setActivePrefill(null);

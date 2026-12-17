@@ -1,4 +1,5 @@
 using FluentValidation;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Data;
 
 namespace QLAC.Server.Modules.Catalog.Commands;
@@ -15,6 +16,7 @@ public static class UpdatePrintBatchHandler
     public static async Task<bool> Handle(
         UpdatePrintBatch command,
         CatalogDbContext db,
+        ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -25,7 +27,7 @@ public static class UpdatePrintBatchHandler
         }
 
         var replacement = command.Batch.ToBatch();
-        await CatalogCommandRules.ValidateBatchTemplateAsync(db, replacement, batch, ct);
+        await CatalogCommandRules.ValidateBatchTemplateAsync(db, replacement, batch, actorAccessor.Current, ct);
         replacement.Id = command.Id;
         replacement.Status = batch.Status;
         db.Entry(batch).CurrentValues.SetValues(replacement);

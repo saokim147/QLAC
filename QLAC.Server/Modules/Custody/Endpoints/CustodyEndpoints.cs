@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
@@ -13,18 +14,23 @@ public sealed class CustodyEndpoints : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        var custody = app.MapGroup("/custody").AddEndpointFilter(MapCustodyErrors);
+        var custody = app.MapGroup("/custody")
+            .RequireAuthorization(AuthPolicies.OnboardedUser)
+            .AddEndpointFilter(MapCustodyErrors);
 
         var receipts = custody.MapGroup("/stock-receipts");
         receipts.MapPost("", RecordStockReceipt)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         receipts.MapGet("", ListStockReceipts);
         receipts.MapGet("/{id:long}", GetStockReceipt);
 
         var allocations = custody.MapGroup("/allocations");
         allocations.MapPost("", CreateAllocation)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         allocations.MapPost("/{id:long}/confirm", ConfirmAllocation)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
             .Produces(StatusCodes.Status204NoContent);
         allocations.MapGet("", ListAllocations);
         allocations.MapGet("/{id:long}", GetAllocation);
@@ -117,6 +123,10 @@ public sealed class CustodyEndpoints : IEndpoint
         {
             return ApiResponses.Error(StatusCodes.Status400BadRequest, "Validation failed.",
                 [.. ex.Errors.Select(e => new ApiError(e.PropertyName, e.ErrorCode, e.ErrorMessage))]);
+        }
+        catch (ForbiddenAccessException ex)
+        {
+            return ApiResponses.Error(StatusCodes.Status403Forbidden, ex.Message);
         }
         catch (CustodyConflictException ex)
         {

@@ -45,7 +45,7 @@ import { formatCurrency, formatNumber } from '@/utils/format';
 import { BatchFormSheet } from './batch-form-sheet';
 
 export function PrintBatchesPage() {
-  const { isEntryMode } = useWorkspace();
+  const { canEditCatalog } = useWorkspace();
 
   const [templateFilter, setTemplateFilter] = useState('ALL');
   const [printerFilter, setPrinterFilter] = useState('ALL');
@@ -176,7 +176,7 @@ export function PrintBatchesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isEntryMode ? (
+          {canEditCatalog ? (
             <>
               <Button
                 onClick={() => {
@@ -393,7 +393,7 @@ export function PrintBatchesPage() {
         onOpenChange={setSheetOpen}
         editingBatch={editingBatch}
         templates={templates}
-        readOnly={!isEntryMode}
+        readOnly={!canEditCatalog}
       />
 
       <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>

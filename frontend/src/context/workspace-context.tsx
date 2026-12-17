@@ -6,9 +6,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { CUSTODIANS } from '@/reference-data';
-
-export type RoleMode = 'entry' | 'leadership';
+import { useLogout } from '@/hooks/auth';
+import type { CurrentUser } from '@/types/auth';
 
 export interface AllocateDraftPrefill {
   templateId: number;
@@ -20,108 +19,104 @@ export interface AllocateDraftPrefill {
 interface WorkspaceContextValue {
   activeCustodianId: number;
   setActiveCustodianId: (id: number) => void;
+  allowedCustodianIds: readonly number[];
   activeUser: string;
-  setActiveUser: (username: string) => void;
-  roleMode: RoleMode;
-  setRoleMode: (mode: RoleMode) => void;
-  isEntryMode: boolean;
+  displayName: string;
+  canEditCatalog: boolean;
+  canOperateCustody: boolean;
+  accessTokenExpiresAt: string | null;
+  refreshTokenExpiresAt: string | null;
+  logout: () => void;
+  isLoggingOut: boolean;
   allocatePrefill: AllocateDraftPrefill | null;
   setAllocatePrefill: (prefill: AllocateDraftPrefill | null) => void;
 }
 
 const STORAGE_CUSTODIAN_KEY = 'qlac.activeCustodianId';
-const STORAGE_USER_KEY = 'qlac.activeUser';
-const STORAGE_ROLE_KEY = 'qlac.roleMode';
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
-function readInitialCustodian(): number {
+function resolveInitialCustodian(user: CurrentUser): number {
+  const allowed = user.allowedCustodianIds;
   try {
     const raw = window.localStorage.getItem(STORAGE_CUSTODIAN_KEY);
     if (raw) {
       const parsed = Number(raw);
-      if (Number.isInteger(parsed) && parsed > 0) return parsed;
+      if (Number.isInteger(parsed) && allowed.includes(parsed)) return parsed;
     }
   } catch {
     // ignore storage errors
   }
-  return 1;
+  return user.primaryCustodianId ?? allowed[0] ?? 1;
 }
 
-function readInitialUser(custodianId: number): string {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_USER_KEY);
-    if (raw && raw.trim().length > 0) return raw;
-  } catch {
-    // ignore storage errors
-  }
-  return CUSTODIANS.find((c) => c.id === custodianId)?.defaultUser ?? 'kt.tsc';
-}
-
-function readInitialRole(): RoleMode {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_ROLE_KEY);
-    if (raw === 'entry' || raw === 'leadership') return raw;
-  } catch {
-    // ignore storage errors
-  }
-  return 'entry';
-}
-
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [activeCustodianId, setActiveCustodianIdState] = useState<number>(readInitialCustodian);
-  const [activeUser, setActiveUserState] = useState<string>(() =>
-    readInitialUser(readInitialCustodian()),
+export function WorkspaceProvider({
+  user,
+  children,
+}: {
+  user: CurrentUser;
+  children: ReactNode;
+}) {
+  const [selectedCustodianId, setSelectedCustodianId] = useState<number>(() =>
+    resolveInitialCustodian(user),
   );
-  const [roleMode, setRoleModeState] = useState<RoleMode>(readInitialRole);
   const [allocatePrefill, setAllocatePrefill] = useState<AllocateDraftPrefill | null>(null);
+  const logoutMutation = useLogout();
 
-  const setActiveCustodianId = useCallback((id: number) => {
-    setActiveCustodianIdState(id);
-    try {
-      window.localStorage.setItem(STORAGE_CUSTODIAN_KEY, String(id));
-    } catch {
-      // ignore storage errors
+  const activeCustodianId = useMemo(() => {
+    if (user.allowedCustodianIds.includes(selectedCustodianId)) {
+      return selectedCustodianId;
     }
-  }, []);
+    return user.primaryCustodianId ?? user.allowedCustodianIds[0] ?? 1;
+  }, [selectedCustodianId, user.allowedCustodianIds, user.primaryCustodianId]);
 
-  const setActiveUser = useCallback((username: string) => {
-    setActiveUserState(username);
-    try {
-      window.localStorage.setItem(STORAGE_USER_KEY, username);
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+  const setActiveCustodianId = useCallback(
+    (id: number) => {
+      if (!user.allowedCustodianIds.includes(id)) {
+        return;
+      }
+      setSelectedCustodianId(id);
+      try {
+        window.localStorage.setItem(STORAGE_CUSTODIAN_KEY, String(id));
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [user.allowedCustodianIds],
+  );
 
-  const setRoleMode = useCallback((mode: RoleMode) => {
-    setRoleModeState(mode);
-    try {
-      window.localStorage.setItem(STORAGE_ROLE_KEY, mode);
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+  const logout = useCallback(() => {
+    logoutMutation.mutate();
+  }, [logoutMutation]);
 
   const value = useMemo<WorkspaceContextValue>(
     () => ({
       activeCustodianId,
       setActiveCustodianId,
-      activeUser,
-      setActiveUser,
-      roleMode,
-      setRoleMode,
-      isEntryMode: roleMode === 'entry',
+      allowedCustodianIds: user.allowedCustodianIds,
+      activeUser: user.username ?? '',
+      displayName: user.displayName ?? user.username ?? '',
+      canEditCatalog: user.canEditCatalog,
+      canOperateCustody: user.canOperateCustody,
+      accessTokenExpiresAt: user.accessTokenExpiresAt,
+      refreshTokenExpiresAt: user.refreshTokenExpiresAt,
+      logout,
+      isLoggingOut: logoutMutation.isPending,
       allocatePrefill,
       setAllocatePrefill,
     }),
     [
       activeCustodianId,
       setActiveCustodianId,
-      activeUser,
-      setActiveUser,
-      roleMode,
-      setRoleMode,
+      user.allowedCustodianIds,
+      user.username,
+      user.displayName,
+      user.canEditCatalog,
+      user.canOperateCustody,
+      user.accessTokenExpiresAt,
+      user.refreshTokenExpiresAt,
+      logout,
+      logoutMutation.isPending,
       allocatePrefill,
     ],
   );

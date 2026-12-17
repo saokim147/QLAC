@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Data;
 
 namespace QLAC.Server.Modules.Catalog.Commands;
@@ -10,6 +11,7 @@ public static class RetireCertificateTemplateHandler
     public static async Task<bool> Handle(
         RetireCertificateTemplate command,
         CatalogDbContext db,
+        ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
         var template = await db.PublicationTemplates.SingleOrDefaultAsync(
@@ -18,6 +20,11 @@ public static class RetireCertificateTemplateHandler
         {
             return false;
         }
+
+        CatalogCommandRules.EnsureActorCanMutateTemplate(
+            actorAccessor.Current,
+            template.OwnershipScope,
+            template.OwnerUnitId);
 
         template.Status = "RETIRED";
         await db.SaveChangesAsync(ct);

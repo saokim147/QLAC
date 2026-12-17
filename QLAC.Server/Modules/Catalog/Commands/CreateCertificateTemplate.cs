@@ -1,4 +1,5 @@
 using FluentValidation;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Data;
 
 namespace QLAC.Server.Modules.Catalog.Commands;
@@ -39,8 +40,14 @@ public static class CreateCertificateTemplateHandler
     public static async Task<long> Handle(
         CreateCertificateTemplateRequest command,
         CatalogDbContext db,
+        ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
+        CatalogCommandRules.EnsureActorCanMutateTemplate(
+            actorAccessor.Current,
+            command.OwnershipScope,
+            command.OwnerUnitId);
+
         if (command.ApprovedAt == default || string.IsNullOrWhiteSpace(command.PromulgationDecision))
         {
             throw new ArgumentException(

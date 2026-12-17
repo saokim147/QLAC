@@ -3,6 +3,20 @@ import type { ApiError, ApiResponse } from '@/types/api';
 
 const API_BASE = '/api/v1';
 
+let currentCsrfToken: string | null = null;
+const unauthorizedListeners = new Set<() => void>();
+
+export function setCsrfToken(token: string | null): void {
+  currentCsrfToken = token;
+}
+
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
 /**
  * Single configured Axios instance every API call goes through (service-layer entry point).
  *
@@ -16,6 +30,19 @@ export const httpClient = axios.create({
   baseURL: API_BASE,
   headers: { Accept: 'application/json' },
   adapter: 'fetch',
+});
+
+httpClient.interceptors.request.use((config) => {
+  const method = (config.method ?? 'get').toUpperCase();
+  if (
+    currentCsrfToken &&
+    method !== 'GET' &&
+    method !== 'HEAD' &&
+    method !== 'OPTIONS'
+  ) {
+    config.headers.set('X-CSRF-TOKEN', currentCsrfToken);
+  }
+  return config;
 });
 
 export class ApiClientError extends Error {
@@ -107,7 +134,14 @@ async function request<T>(config: AxiosRequestConfig): Promise<T> {
 
     return undefined as T;
   } catch (error) {
-    throw toApiClientError(error);
+    const mapped = toApiClientError(error);
+    if (mapped instanceof ApiClientError && mapped.statusCode === 401) {
+      currentCsrfToken = null;
+      for (const listener of unauthorizedListeners) {
+        listener();
+      }
+    }
+    throw mapped;
   }
 }
 

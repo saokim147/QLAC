@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Queries;
@@ -21,7 +22,7 @@ public sealed record RecordStockReceiptRequest(
     string Code,
     long ReceivingCustodianId,
     DateOnly ReceivedOn,
-    string RecordedBy,
+    string? RecordedBy,
     IReadOnlyList<StockReceiptLineInput> Lines,
     string? AttachmentRef = null)
 {
@@ -30,7 +31,7 @@ public sealed record RecordStockReceiptRequest(
         Code = Code,
         ReceivingCustodianId = ReceivingCustodianId,
         ReceivedOn = ReceivedOn,
-        RecordedBy = RecordedBy,
+        RecordedBy = RecordedBy ?? string.Empty,
         AttachmentRef = AttachmentRef,
         Lines = [.. Lines.Select(l => new StockReceiptLine
         {
@@ -68,7 +69,6 @@ public sealed class RecordStockReceiptValidator : AbstractValidator<RecordStockR
         RuleFor(x => x.Code).NotEmpty();
         RuleFor(x => x.ReceivingCustodianId).GreaterThan(0);
         RuleFor(x => x.ReceivedOn).NotEmpty();
-        RuleFor(x => x.RecordedBy).NotEmpty();
         RuleFor(x => x.Lines).NotEmpty();
         RuleForEach(x => x.Lines).SetValidator(new StockReceiptLineInputValidator());
     }
@@ -80,10 +80,23 @@ public static class RecordStockReceiptHandler
         RecordStockReceiptRequest command,
         CustodyDbContext db,
         IMessageBus bus,
+        ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
+        var actor = actorAccessor.Current;
+        if (!actor.CanOperateCustody)
+        {
+            throw new ForbiddenAccessException("Custody operator permission is required.");
+        }
+
+        if (!actor.CanAccessCustodian(command.ReceivingCustodianId))
+        {
+            throw new ForbiddenAccessException("You can only record stock receipts for your assigned custodian.");
+        }
+
         var receipt = command.ToReceipt();
+        receipt.RecordedBy = actor.RequireUsername();
 
         if (receipt.Lines.Count == 0)
         {

@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using Npgsql;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Catalog.Commands;
@@ -15,31 +16,41 @@ public class CatalogEndpoints : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        var catalog = app.MapGroup("/catalog").AddEndpointFilter(MapCatalogErrors);
+        var catalog = app.MapGroup("/catalog")
+            .RequireAuthorization(AuthPolicies.OnboardedUser)
+            .AddEndpointFilter(MapCatalogErrors);
 
         var templates = catalog.MapGroup("/certificate-templates");
         templates.MapPost("", CreateCertificateTemplate)
+            .RequireAuthorization(AuthPolicies.CatalogWrite)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         templates.MapGet("", GetCertificateTemplatesPage)
             .Produces<ApiResponse<PagedList<PublicationTemplate>>>();
         templates.MapGet("/all", ListCertificateTemplates)
             .Produces<ApiResponse<PublicationTemplate[]>>();
         templates.MapGet("/{id:long}", GetCertificateTemplate);
-        templates.MapPut("/{id:long}", UpdateCertificateTemplate);
-        templates.MapDelete("/{id:long}", RetireCertificateTemplate);
+        templates.MapPut("/{id:long}", UpdateCertificateTemplate)
+            .RequireAuthorization(AuthPolicies.CatalogWrite);
+        templates.MapDelete("/{id:long}", RetireCertificateTemplate)
+            .RequireAuthorization(AuthPolicies.CatalogWrite);
         templates.MapPost("/{id:long}/images", UploadCertificateTemplateImage)
+            .RequireAuthorization(AuthPolicies.CatalogWrite)
             .DisableAntiforgery()
             .Produces<ApiResponse<PublicationTemplateImage>>(StatusCodes.Status201Created);
         templates.MapGet("/{id:long}/images/{imageId:long}/content", GetCertificateTemplateImageContent);
-        templates.MapDelete("/{id:long}/images/{imageId:long}", DeleteCertificateTemplateImage);
+        templates.MapDelete("/{id:long}/images/{imageId:long}", DeleteCertificateTemplateImage)
+            .RequireAuthorization(AuthPolicies.CatalogWrite);
 
         var batches = catalog.MapGroup("/print-batches");
         batches.MapPost("", RecordPrintBatch)
+            .RequireAuthorization(AuthPolicies.CatalogWrite)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         batches.MapGet("", ListPrintBatches);
         batches.MapGet("/{id:long}", GetPrintBatch);
-        batches.MapPut("/{id:long}", UpdatePrintBatch);
-        batches.MapDelete("/{id:long}", DeletePrintBatch);
+        batches.MapPut("/{id:long}", UpdatePrintBatch)
+            .RequireAuthorization(AuthPolicies.CatalogWrite);
+        batches.MapDelete("/{id:long}", DeletePrintBatch)
+            .RequireAuthorization(AuthPolicies.CatalogWrite);
     }
 
     private static async Task<IResult> CreateCertificateTemplate(
@@ -282,6 +293,10 @@ public class CatalogEndpoints : IEndpoint
         {
             return ApiResponses.Error(StatusCodes.Status400BadRequest, "Validation failed.",
                 [.. ex.Errors.Select(e => new ApiError(e.PropertyName, e.ErrorCode, e.ErrorMessage))]);
+        }
+        catch (ForbiddenAccessException ex)
+        {
+            return ApiResponses.Error(StatusCodes.Status403Forbidden, ex.Message);
         }
         catch (CatalogConflictException ex)
         {

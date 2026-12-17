@@ -73,3 +73,6 @@ aspire publish
 - Pattern: fresh `DbContext` per phase (seed → act → assert with a separate reader context); assert on exception **and** post-state.
 - CI (`.github/workflows/integration.yml`) runs the test project on PRs to main only; no frontend lint/typecheck job.
 - Filter: `dotnet test --filter "FullyQualifiedName~PrintBatchTests"`.
+
+## External Docs
+https://wolverinefx.net/llms-full.txt

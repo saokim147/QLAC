@@ -1,0 +1,270 @@
+using System.Net;
+using QLAC.Server.Modules.Catalog.Commands;
+using QLAC.Server.Modules.Catalog.Data;
+using QLAC.Server.Modules.Custody.Commands;
+using QLAC.Server.Tests.TypedClient;
+using Xunit;
+
+namespace QLAC.Server.Tests.Auth;
+
+public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsyncLifetime
+{
+    private PostgresTestDatabase _testDb = null!;
+
+    public async Task InitializeAsync() => _testDb = await PostgresTestDatabase.CreateSeededAsync();
+
+    public async Task DisposeAsync()
+    {
+        if (_testDb is not null)
+        {
+            await _testDb.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Anonymous_requests_to_business_endpoints_return_401_json_without_redirect_while_health_and_me_return_200()
+    {
+        using var anon = host.CreateAnonymousClient(_testDb);
+
+        var health = await anon.GetAsync("/health");
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+
+        var me = await anon.GetAsync("/api/v1/auth/me");
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+        var meBody = await me.Content.ReadAsStringAsync();
+        Assert.Contains("\"isAuthenticated\":false", meBody);
+
+        var endpoints = new[]
+        {
+            (HttpMethod.Get, "/api/v1/catalog/certificate-templates"),
+            (HttpMethod.Get, "/api/v1/catalog/print-batches"),
+            (HttpMethod.Get, "/api/v1/custody/stock-receipts"),
+            (HttpMethod.Get, "/api/v1/custody/allocations"),
+            (HttpMethod.Get, "/api/v1/custody/custodians/1/stock"),
+        };
+
+        foreach (var (method, path) in endpoints)
+        {
+            using var req = new HttpRequestMessage(method, path);
+            var res = await anon.SendAsync(req);
+            Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+            var json = await res.Content.ReadAsStringAsync();
+            Assert.Contains("\"statusCode\":401", json);
+        }
+    }
+
+    [Fact]
+    public async Task Unonboarded_user_is_blocked_from_all_catalog_and_custody_endpoints_with_403()
+    {
+        using var client = host.CreateActorClient(_testDb, TestActors.UnonboardedUser);
+
+        var getTemplates = await client.GetAsync("/api/v1/catalog/certificate-templates");
+        Assert.Equal(HttpStatusCode.Forbidden, getTemplates.StatusCode);
+
+        var getStock = await client.GetAsync("/api/v1/custody/custodians/1/stock");
+        Assert.Equal(HttpStatusCode.Forbidden, getStock.StatusCode);
+
+        var catalog = new CatalogApiClient(client);
+        var createTpl = await catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
+            Code: "UNONB-01",
+            Version: 1,
+            Name: "Blocked",
+            PromulgationDecision: "QD-01",
+            ApprovedAt: new DateOnly(2026, 12, 1),
+            OwnershipScope: "HQ_SHARED",
+            DistributionUnitId: 1,
+            ManagementUnitId: 1,
+            TrackingMode: "QUANTITY",
+            PlyCount: 1,
+            ContentMode: "BLANK"));
+        Assert.Equal(HttpStatusCode.Forbidden, createTpl.Status);
+    }
+
+    [Fact]
+    public async Task Branch_operator_and_subordinate_custody_operator_enforce_scope_anti_spoofing_and_cross_module_reads()
+    {
+        long unitId, schemaId, hqTemplateId;
+        await using (var db = _testDb.CreateCatalogContext())
+        {
+            var unit = new PackagingUnit { Name = "Quyển-Auth" };
+            var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "AUTH-", SequenceLength = 4 };
+            db.PackagingUnits.Add(unit);
+            db.SerialSchemas.Add(schema);
+            await db.SaveChangesAsync();
+            unitId = unit.Id;
+            schemaId = schema.Id;
+        }
+
+        using var hqClient = host.CreateActorClient(_testDb, TestActors.HqOfficer);
+        using var branch2Client = host.CreateActorClient(_testDb, TestActors.Branch2Operator);
+        using var branch3Client = host.CreateActorClient(_testDb, TestActors.Branch3Operator);
+        using var sub101Client = host.CreateActorClient(_testDb, TestActors.SubDept101Operator);
+
+        var hqCatalog = new CatalogApiClient(hqClient);
+        var hqCustody = new CustodyApiClient(hqClient);
+        var branch2Catalog = new CatalogApiClient(branch2Client);
+        var branch2Custody = new CustodyApiClient(branch2Client);
+        var sub101Custody = new CustodyApiClient(sub101Client);
+
+        // 1. HQ Officer (#1) creates HQ_SHARED template; Branch #2 cannot modify it or create HQ_SHARED
+        var createdHqTpl = await hqCatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
+            Code: "HQ-AUTH-01",
+            Version: 1,
+            Name: "HQ Auth Template",
+            PromulgationDecision: "QD-HQ-01",
+            ApprovedAt: new DateOnly(2026, 12, 1),
+            OwnershipScope: "HQ_SHARED",
+            DistributionUnitId: unitId,
+            ManagementUnitId: unitId,
+            TrackingMode: "SERIALIZED",
+            PlyCount: 2,
+            ContentMode: "WITH_CONTENT",
+            SerialSchemaId: schemaId));
+        Assert.Equal(HttpStatusCode.Created, createdHqTpl.Status);
+        hqTemplateId = createdHqTpl.Data;
+
+        var branch2CreateHq = await branch2Catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
+            Code: "BR2-HQ-FAIL",
+            Version: 1,
+            Name: "Should Fail",
+            PromulgationDecision: "QD-FAIL",
+            ApprovedAt: new DateOnly(2026, 12, 1),
+            OwnershipScope: "HQ_SHARED",
+            DistributionUnitId: unitId,
+            ManagementUnitId: unitId,
+            TrackingMode: "QUANTITY",
+            PlyCount: 1,
+            ContentMode: "BLANK"));
+        Assert.Equal(HttpStatusCode.Forbidden, branch2CreateHq.Status);
+
+        // Branch #2 CAN create BRANCH_LOCKED owned by #2, but NOT owned by #3
+        var branch2Own = await branch2Catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
+            Code: "BR2-OWN-01",
+            Version: 1,
+            Name: "Branch 2 Locked",
+            PromulgationDecision: "QD-BR2",
+            ApprovedAt: new DateOnly(2026, 12, 1),
+            OwnershipScope: "BRANCH_LOCKED",
+            DistributionUnitId: unitId,
+            ManagementUnitId: unitId,
+            TrackingMode: "QUANTITY",
+            PlyCount: 1,
+            ContentMode: "BLANK",
+            OwnerUnitId: 2));
+        Assert.Equal(HttpStatusCode.Created, branch2Own.Status);
+
+        var branch2Other = await branch2Catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
+            Code: "BR2-OWN-03",
+            Version: 1,
+            Name: "Branch 3 Locked Attempt",
+            PromulgationDecision: "QD-BR3",
+            ApprovedAt: new DateOnly(2026, 12, 1),
+            OwnershipScope: "BRANCH_LOCKED",
+            DistributionUnitId: unitId,
+            ManagementUnitId: unitId,
+            TrackingMode: "QUANTITY",
+            PlyCount: 1,
+            ContentMode: "BLANK",
+            OwnerUnitId: 3));
+        Assert.Equal(HttpStatusCode.Forbidden, branch2Other.Status);
+
+        // 2. Anti-spoofing: HQ receives into #1 with spoofed RecordedBy -> server stamps "kt.tsc"
+        var receipt = await hqCustody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
+            Code: "PN-AUTH-01",
+            ReceivingCustodianId: 1,
+            ReceivedOn: new DateOnly(2026, 12, 2),
+            RecordedBy: "spoofed.admin",
+            Lines:
+            [
+                new StockReceiptLineInput(
+                    TemplateId: hqTemplateId,
+                    Quantity: 5,
+                    PackagingUnitId: unitId,
+                    UnitPrice: 1000m,
+                    SerialFrom: "AUTH-0001",
+                    SerialTo: "AUTH-0050")
+            ]));
+        Assert.Equal(HttpStatusCode.Created, receipt.Status);
+        var loadedReceipt = await hqCustody.GetStockReceiptAsync(receipt.Data);
+        Assert.Equal("kt.tsc", loadedReceipt.Data.RecordedBy);
+
+        // Branch #2 cannot receive into #1
+        var forbiddenReceipt = await branch2Custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
+            Code: "PN-AUTH-FAIL",
+            ReceivingCustodianId: 1,
+            ReceivedOn: new DateOnly(2026, 12, 2),
+            RecordedBy: "qldl.angiang",
+            Lines:
+            [
+                new StockReceiptLineInput(
+                    TemplateId: hqTemplateId,
+                    Quantity: 1,
+                    PackagingUnitId: unitId,
+                    UnitPrice: 1000m,
+                    SerialFrom: "AUTH-0051",
+                    SerialTo: "AUTH-0060")
+            ]));
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenReceipt.Status);
+
+        // 3. HQ allocates #1 -> #2; HQ cannot confirm #2's allocation; Branch #3 cannot view it
+        var alloc1To2 = await hqCustody.CreateAllocationAsync(new CreateAllocationRequest(
+            Code: "CP-AUTH-1-2",
+            FromCustodianId: 1,
+            ToCustodianId: 2,
+            AllocatedOn: new DateOnly(2026, 12, 3),
+            RecordedBy: "spoofed",
+            Lines:
+            [
+                new AllocationLineInput(hqTemplateId, 2, unitId, "AUTH-0001", "AUTH-0020")
+            ]));
+        Assert.Equal(HttpStatusCode.Created, alloc1To2.Status);
+
+        var hqSelfConfirm = await hqCustody.ConfirmAllocationAsync(
+            alloc1To2.Data,
+            new ConfirmAllocationReceiptRequest(2, "kt.tsc"));
+        Assert.Equal(HttpStatusCode.Forbidden, hqSelfConfirm);
+
+        var branch3Read = await branch3Client.GetAsync($"/api/v1/custody/allocations/{alloc1To2.Data}");
+        Assert.Equal(HttpStatusCode.Forbidden, branch3Read.StatusCode);
+
+        var branch3Stock = await branch3Client.GetAsync("/api/v1/custody/custodians/2/stock");
+        Assert.Equal(HttpStatusCode.Forbidden, branch3Stock.StatusCode);
+
+        // Branch #2 confirms #1 -> #2 with spoofed ConfirmedBy -> server stamps "qldl.angiang"
+        var branch2Confirm = await branch2Custody.ConfirmAllocationAsync(
+            alloc1To2.Data,
+            new ConfirmAllocationReceiptRequest(2, "spoofed.confirm"));
+        Assert.Equal(HttpStatusCode.NoContent, branch2Confirm);
+
+        var confirmed1To2 = await branch2Custody.GetAllocationAsync(alloc1To2.Data);
+        Assert.Equal("CONFIRMED", confirmed1To2.Data.Status);
+        Assert.Equal("qldl.angiang", confirmed1To2.Data.ConfirmedBy);
+
+        // 4. Cross-module blast radius: Branch #2 allocates to SubDept #101;
+        //    pkt01.angiang (custody_operator ONLY, zero catalog_editor) cannot mutate Catalog,
+        //    yet confirming the serialized allocation succeeds through internal GetTemplateSnapshot!
+        var subCatalogAttempt = await sub101Client.DeleteAsync($"/api/v1/catalog/certificate-templates/{hqTemplateId}");
+        Assert.Equal(HttpStatusCode.Forbidden, subCatalogAttempt.StatusCode);
+
+        var alloc2To101 = await branch2Custody.CreateAllocationAsync(new CreateAllocationRequest(
+            Code: "CP-AUTH-2-101",
+            FromCustodianId: 2,
+            ToCustodianId: 101,
+            AllocatedOn: new DateOnly(2026, 12, 4),
+            RecordedBy: "qldl.angiang",
+            Lines:
+            [
+                new AllocationLineInput(hqTemplateId, 1, unitId, "AUTH-0001", "AUTH-0010")
+            ]));
+        Assert.Equal(HttpStatusCode.Created, alloc2To101.Status);
+
+        var subConfirm = await sub101Custody.ConfirmAllocationAsync(
+            alloc2To101.Data,
+            new ConfirmAllocationReceiptRequest(101, "spoofed"));
+        Assert.Equal(HttpStatusCode.NoContent, subConfirm);
+
+        var subStock = await sub101Custody.GetCustodianStockAsync(101);
+        var holding = Assert.Single(subStock.Data.SerialHoldings);
+        Assert.Equal(("AUTH-0001", "AUTH-0010", "AVAILABLE"), (holding.SerialFrom, holding.SerialTo, holding.Status));
+    }
+}

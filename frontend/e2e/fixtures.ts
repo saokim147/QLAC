@@ -21,13 +21,20 @@ interface AppFixtures {
    * serial_schema_id constraints never leak across test runs, even after mid-test failures.
    */
   trackTemplate: (id: number) => void;
-  /** Helpers for arranging data directly through the live backend. */
+  /** Helpers for arranging data directly through the live backend using the active session cookie + CSRF. */
   api: {
-    /** POSTs a JSON body, asserts `status` and returns the response. */
+    /** POSTs a JSON body with CSRF header, asserts `status` and returns the response. */
     post: (path: string, data: unknown, status: number) => Promise<APIResponse>;
     /** Creates a certificate template through the API and returns its ID. */
     createTemplate: (fields: Record<string, unknown>) => Promise<number>;
   };
+}
+
+async function fetchCsrfToken(page: Page): Promise<string | null> {
+  const meRes = await page.request.get(`${API_BASE}/auth/me`);
+  if (!meRes.ok()) return null;
+  const envelope = (await meRes.json()) as { data?: { csrfToken?: string | null } };
+  return envelope.data?.csrfToken ?? null;
 }
 
 /** Fails a passing test when the browser reported uncaught exceptions. */
@@ -70,13 +77,16 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
     const tag = `${Date.now().toString(36).slice(-5)}${Math.floor(Math.random() * 100)}`;
     await use(tag.toUpperCase());
   },
-  trackTemplate: async ({ request }, use) => {
+  trackTemplate: async ({ page }, use) => {
     const ids: number[] = [];
     await use((id: number) => {
       if (!ids.includes(id)) ids.push(id);
     });
+    const csrf = await fetchCsrfToken(page);
     for (const id of ids) {
-      const res = await request.delete(`${API_BASE}/catalog/certificate-templates/${id}`);
+      const res = await page.request.delete(`${API_BASE}/catalog/certificate-templates/${id}`, {
+        headers: csrf ? { 'X-CSRF-TOKEN': csrf } : undefined,
+      });
       if (res.status() !== 204) {
         console.warn(
           `[cleanup] Retiring template #${id} failed with HTTP ${res.status()}; its serial schema stays taken.`,
@@ -84,9 +94,13 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
       }
     }
   },
-  api: async ({ request }, use) => {
+  api: async ({ page }, use) => {
     const post = async (path: string, data: unknown, status: number) => {
-      const res = await request.post(path, { data });
+      const csrf = await fetchCsrfToken(page);
+      const res = await page.request.post(path, {
+        data,
+        headers: csrf ? { 'X-CSRF-TOKEN': csrf } : undefined,
+      });
       expect(res.status(), `POST ${path}`).toBe(status);
       return res;
     };

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Custody.Data;
 
 namespace QLAC.Server.Modules.Custody.Queries;
@@ -13,9 +14,23 @@ public static class ListAllocationsHandler
     public static Task<Allocation[]> Handle(
         ListAllocations query,
         CustodyDbContext db,
+        ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
+        var actor = actorAccessor.Current;
+        if (!actor.IsOnboarded)
+        {
+            throw new ForbiddenAccessException("Unit assignment is required to view allocations.");
+        }
+
         IQueryable<Allocation> allocations = db.Allocations.AsNoTracking().Include(a => a.Lines);
+        if (!actor.IsSystemActor)
+        {
+            allocations = allocations.Where(a =>
+                actor.AllowedCustodianIds.Contains(a.FromCustodianId) ||
+                actor.AllowedCustodianIds.Contains(a.ToCustodianId));
+        }
+
         if (query.FromCustodianId is { } fromId)
         {
             allocations = allocations.Where(a => a.FromCustodianId == fromId);

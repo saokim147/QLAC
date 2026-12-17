@@ -1,0 +1,332 @@
+{
+  "id": "qlac",
+  "realm": "qlac",
+  "displayName": "QLAC - Quản lý Ấn chỉ Bảo hiểm",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": false,
+  "rememberMe": true,
+  "verifyEmail": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "clientSessionIdleTimeout": 1800,
+  "clientSessionMaxLifespan": 28800,
+  "revokeRefreshToken": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "catalog_editor",
+        "description": "Create, update, retire, and manage print batches for owned certificate templates."
+      },
+      {
+        "name": "custody_operator",
+        "description": "Record stock receipts, create allocations, and confirm incoming allocations for assigned custodians."
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-qlac",
+    "description": "${role_default-roles}",
+    "composite": true,
+    "clientRole": false
+  },
+  "clients": [
+    {
+      "clientId": "qlac-bff",
+      "name": "QLAC BFF Server",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "qlac-bff-dev-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:*/api/auth/signin-oidc",
+        "https://localhost:*/api/auth/signin-oidc",
+        "http://127.0.0.1:*/api/auth/signin-oidc",
+        "https://127.0.0.1:*/api/auth/signin-oidc",
+        "https://qlac.dev.localhost:*/api/auth/signin-oidc",
+        "http://qlac.dev.localhost:*/api/auth/signin-oidc",
+        "*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        {
+          "name": "qlac-realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "roles",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "qlac-custodian-id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "custodian_id",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "custodian_id",
+            "jsonType.label": "long"
+          }
+        },
+        {
+          "name": "qlac-allowed-custodian-ids",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "user.attribute": "allowed_custodian_ids",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "allowed_custodian_ids",
+            "jsonType.label": "long"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "qlac-api-cli",
+      "name": "QLAC Direct API / CLI Client",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "qlac-api-cli-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "qlac-realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "roles",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "qlac-custodian-id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "custodian_id",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "custodian_id",
+            "jsonType.label": "long"
+          }
+        },
+        {
+          "name": "qlac-allowed-custodian-ids",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "user.attribute": "allowed_custodian_ids",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "allowed_custodian_ids",
+            "jsonType.label": "long"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "kt.tsc",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Kế toán",
+      "lastName": "Trụ sở chính",
+      "email": "kt.tsc@qlac.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Qlac@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "catalog_editor",
+        "custody_operator"
+      ],
+      "attributes": {
+        "custodian_id": ["1"],
+        "allowed_custodian_ids": ["1"]
+      }
+    },
+    {
+      "username": "qldl.angiang",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "QLĐL",
+      "lastName": "BM An Giang",
+      "email": "qldl.angiang@qlac.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Qlac@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "catalog_editor",
+        "custody_operator"
+      ],
+      "attributes": {
+        "custodian_id": ["2"],
+        "allowed_custodian_ids": ["2"]
+      }
+    },
+    {
+      "username": "qldl.binhduong",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "QLĐL",
+      "lastName": "BM Bình Dương",
+      "email": "qldl.binhduong@qlac.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Qlac@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "catalog_editor",
+        "custody_operator"
+      ],
+      "attributes": {
+        "custodian_id": ["3"],
+        "allowed_custodian_ids": ["3"]
+      }
+    },
+    {
+      "username": "qldl.vungtau",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "QLĐL",
+      "lastName": "BM Vũng Tàu",
+      "email": "qldl.vungtau@qlac.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Qlac@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "catalog_editor",
+        "custody_operator"
+      ],
+      "attributes": {
+        "custodian_id": ["4"],
+        "allowed_custodian_ids": ["4"]
+      }
+    },
+    {
+      "username": "pkt01.angiang",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Phòng Khai thác 01",
+      "lastName": "BM An Giang",
+      "email": "pkt01.angiang@qlac.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Qlac@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "custody_operator"
+      ],
+      "attributes": {
+        "custodian_id": ["101"],
+        "allowed_custodian_ids": ["101"]
+      }
+    },
+    {
+      "username": "pkt02.binhduong",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Phòng Khai thác 02",
+      "lastName": "BM Bình Dương",
+      "email": "pkt02.binhduong@qlac.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Qlac@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "custody_operator"
+      ],
+      "attributes": {
+        "custodian_id": ["102"],
+        "allowed_custodian_ids": ["102"]
+      }
+    },
+    {
+      "username": "ktv.nguyenvana",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Nguyễn Văn A",
+      "lastName": "Khai thác viên",
+      "email": "ktv.nguyenvana@qlac.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Qlac@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "custody_operator"
+      ],
+      "attributes": {
+        "custodian_id": ["201"],
+        "allowed_custodian_ids": ["201"]
+      }
+    }
+  ]
+}

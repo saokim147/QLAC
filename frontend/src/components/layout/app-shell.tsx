@@ -2,16 +2,15 @@ import type { ReactNode } from 'react';
 import {
   ArrowLeftRight,
   Building2,
-  Eye,
   FileSpreadsheet,
+  LogOut,
   PackageCheck,
-  PenLine,
   Printer,
   User,
   Warehouse,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -21,10 +20,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { useWorkspace, type RoleMode } from '@/context/workspace-context';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useWorkspace } from '@/context/workspace-context';
 import { usePendingAllocationCount } from '@/hooks/custody';
-import { CUSTODIANS } from '@/reference-data';
+import { CUSTODIANS, getCustodianShortLabel } from '@/reference-data';
 import { cn } from '@/utils/cn';
 
 export type AppRoute = 'stock' | 'receipts' | 'allocations' | 'templates' | 'print-batches';
@@ -42,19 +41,29 @@ interface NavItem {
   badgeCount?: number;
 }
 
+function formatExpiryShort(iso: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleTimeString('vi-VN');
+}
+
 export function AppShell({ route, onNavigate, children }: AppShellProps) {
   const {
     activeCustodianId,
     setActiveCustodianId,
+    allowedCustodianIds,
     activeUser,
-    setActiveUser,
-    roleMode,
-    setRoleMode,
+    canEditCatalog,
+    canOperateCustody,
+    accessTokenExpiresAt,
+    refreshTokenExpiresAt,
+    logout,
+    isLoggingOut,
   } = useWorkspace();
 
   const { data: pendingConfirmCount } = usePendingAllocationCount(activeCustodianId);
 
-  const custodianItems = CUSTODIANS.map((c) => ({
+  const custodianItems = CUSTODIANS.filter((c) => allowedCustodianIds.includes(c.id)).map((c) => ({
     value: String(c.id),
     label: c.shortLabel,
   }));
@@ -172,71 +181,76 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
             <div className="flex items-center gap-2">
               <Building2 className="size-4 text-muted-foreground" />
               <span className="text-xs font-medium text-muted-foreground">Đơn vị làm việc</span>
-              <Select
-                items={custodianItems}
-                value={String(activeCustodianId)}
-                onValueChange={(value) => {
-                  if (!value) return;
-                  const nextId = Number(value);
-                  if (Number.isInteger(nextId) && nextId > 0) {
-                    setActiveCustodianId(nextId);
-                  }
-                }}
-              >
-                <SelectTrigger
-                  aria-label="Đơn vị làm việc"
-                  data-testid="active-custodian-select"
-                  className="w-60"
+              {custodianItems.length > 1 ? (
+                <Select
+                  items={custodianItems}
+                  value={String(activeCustodianId)}
+                  onValueChange={(value) => {
+                    if (!value) return;
+                    const nextId = Number(value);
+                    if (Number.isInteger(nextId) && nextId > 0) {
+                      setActiveCustodianId(nextId);
+                    }
+                  }}
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent alignItemWithTrigger={false}>
-                  <SelectGroup>
-                    {custodianItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <User className="size-4 text-muted-foreground" />
-              <Input
-                aria-label="Người thao tác"
-                data-testid="active-user-input"
-                value={activeUser}
-                onChange={(e) => setActiveUser(e.target.value)}
-                placeholder="Tài khoản (VD: kt.tsc)"
-                className="w-40"
-              />
+                  <SelectTrigger
+                    aria-label="Đơn vị làm việc"
+                    data-testid="active-custodian-select"
+                    className="w-60"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent alignItemWithTrigger={false}>
+                    <SelectGroup>
+                      {custodianItems.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Badge variant="secondary" data-testid="active-custodian-badge" className="font-medium">
+                  {getCustodianShortLabel(activeCustodianId)}
+                </Badge>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <ToggleGroup
-              aria-label="Chế độ vai trò"
-              value={[roleMode]}
+          <div className="flex items-center gap-2.5">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <div
+                    className="flex items-center gap-2 rounded-md border bg-muted/40 px-2.5 py-1 text-xs"
+                    data-testid="authenticated-user"
+                  >
+                    <User className="size-3.5 text-muted-foreground" />
+                    <span className="font-medium">{activeUser}</span>
+                    {canEditCatalog ? <Badge variant="outline">Danh mục</Badge> : null}
+                    {canOperateCustody ? <Badge variant="outline">Ấn chỉ</Badge> : null}
+                  </div>
+                }
+              />
+              <TooltipContent>
+                <div className="space-y-0.5 text-xs">
+                  <div>Access token hết hạn: {formatExpiryShort(accessTokenExpiresAt)}</div>
+                  <div>Phiên (refresh) hết hạn: {formatExpiryShort(refreshTokenExpiresAt)}</div>
+                </div>
+              </TooltipContent>
+            </Tooltip>
+
+            <Button
               variant="outline"
               size="sm"
-              onValueChange={(values) => {
-                const next = values[0] as RoleMode | undefined;
-                if (next === 'entry' || next === 'leadership') {
-                  setRoleMode(next);
-                }
-              }}
+              onClick={logout}
+              disabled={isLoggingOut}
+              data-testid="logout-button"
             >
-              <ToggleGroupItem value="entry" aria-label="Nhập liệu">
-                <PenLine className="size-3.5" />
-                Nhập liệu
-              </ToggleGroupItem>
-              <ToggleGroupItem value="leadership" aria-label="Lãnh đạo / Xem báo cáo">
-                <Eye className="size-3.5" />
-                Lãnh đạo / Xem báo cáo
-              </ToggleGroupItem>
-            </ToggleGroup>
+              <LogOut className="size-3.5" />
+              Đăng xuất
+            </Button>
           </div>
         </header>
 

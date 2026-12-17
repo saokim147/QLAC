@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Queries;
@@ -20,7 +21,7 @@ public sealed record CreateAllocationRequest(
     long FromCustodianId,
     long ToCustodianId,
     DateOnly AllocatedOn,
-    string RecordedBy,
+    string? RecordedBy,
     IReadOnlyList<AllocationLineInput> Lines,
     string? ReceivingAgentCode = null)
 {
@@ -32,7 +33,7 @@ public sealed record CreateAllocationRequest(
         ReceivingAgentCode = ReceivingAgentCode,
         AllocatedOn = AllocatedOn,
         Status = "PENDING_CONFIRMATION",
-        RecordedBy = RecordedBy,
+        RecordedBy = RecordedBy ?? string.Empty,
         Lines = [.. Lines.Select(l => new AllocationLine
         {
             TemplateId = l.TemplateId,
@@ -69,7 +70,6 @@ public sealed class CreateAllocationValidator : AbstractValidator<CreateAllocati
             .NotEqual(x => x.FromCustodianId)
             .WithMessage("Recipient custodian must differ from sender custodian.");
         RuleFor(x => x.AllocatedOn).NotEmpty();
-        RuleFor(x => x.RecordedBy).NotEmpty();
         RuleFor(x => x.Lines).NotEmpty();
         RuleForEach(x => x.Lines).SetValidator(new AllocationLineInputValidator());
     }
@@ -81,10 +81,23 @@ public static class CreateAllocationHandler
         CreateAllocationRequest command,
         CustodyDbContext db,
         IMessageBus bus,
+        ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
+        var actor = actorAccessor.Current;
+        if (!actor.CanOperateCustody)
+        {
+            throw new ForbiddenAccessException("Custody operator permission is required.");
+        }
+
+        if (!actor.CanAccessCustodian(command.FromCustodianId))
+        {
+            throw new ForbiddenAccessException("You can only allocate stock from your assigned custodian.");
+        }
+
         var allocation = command.ToAllocation();
+        allocation.RecordedBy = actor.RequireUsername();
 
         if (allocation.FromCustodianId == allocation.ToCustodianId)
         {

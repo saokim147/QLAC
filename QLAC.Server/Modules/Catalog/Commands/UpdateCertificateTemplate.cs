@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Data;
 
 namespace QLAC.Server.Modules.Catalog.Commands;
@@ -21,8 +22,15 @@ public static class UpdateCertificateTemplateHandler
     public static async Task<bool> Handle(
         UpdateCertificateTemplate command,
         CatalogDbContext db,
+        ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
+        var actor = actorAccessor.Current;
+        CatalogCommandRules.EnsureActorCanMutateTemplate(
+            actor,
+            command.Template.OwnershipScope,
+            command.Template.OwnerUnitId);
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var template = await db.PublicationTemplates
             .Where(x => x.ItemKind == "CERTIFICATE")
@@ -32,6 +40,8 @@ public static class UpdateCertificateTemplateHandler
         {
             return false;
         }
+
+        CatalogCommandRules.EnsureActorCanMutateTemplate(actor, template.OwnershipScope, template.OwnerUnitId);
 
         if (template.Status == "RETIRED")
         {

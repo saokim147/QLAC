@@ -46,11 +46,26 @@ var grafana = builder.AddContainer("grafana", "grafana/grafana", "11.5.2")
     .WithHttpHealthCheck("/api/health")
     .WaitFor(prometheus);
 
+var keycloakAdminUser = builder.AddParameter("keycloak-admin-user", "admin");
+var keycloakAdminPassword = builder.AddParameter("keycloak-admin-password", "admin123", secret: true);
+var keycloakClientSecret = builder.AddParameter("keycloak-client-secret", "qlac-bff-dev-secret", secret: true);
+
+var keycloak = builder.AddKeycloak("keycloak", 8080, keycloakAdminUser, keycloakAdminPassword)
+    .WithDataVolume("qlac-keycloak-data")
+    .WithRealmImport("./keycloak/realms");
+
 var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.csproj")
     .WithReference(catalogDb)
     .WaitFor(catalogDb)
     .WithReference(minioApi)
     .WaitFor(minio)
+    .WithReference(keycloak)
+    .WaitFor(keycloak)
+    .WithEnvironment("Auth__Authority", keycloak.GetEndpoint("http"))
+    .WithEnvironment("Auth__Realm", "qlac")
+    .WithEnvironment("Auth__ClientId", "qlac-bff")
+    .WithEnvironment("Auth__ClientSecret", keycloakClientSecret)
+    .WithEnvironment("Auth__RequireHttpsMetadata", "false")
     .WithEnvironment("Storage__ServiceUrl", minioApi)
     .WithEnvironment("Storage__AccessKey", minioUser)
     .WithEnvironment("Storage__SecretKey", minioPassword)

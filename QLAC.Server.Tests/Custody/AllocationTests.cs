@@ -1,4 +1,5 @@
 using FluentValidation;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody;
@@ -628,8 +629,9 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                         SerialTo: "S-0024")
                 ]);
 
+            var systemActor = new ScopedCurrentActorAccessor { Current = ActorContext.System };
             await Assert.ThrowsAsync<CustodyConflictException>(() =>
-                CreateAllocationHandler.Handle(failedAllocation, custodyDb, scope.Bus, default));
+                CreateAllocationHandler.Handle(failedAllocation, custodyDb, scope.Bus, systemActor, default));
             Assert.Empty(custodyDb.ChangeTracker.Entries());
 
             recoveredAllocationId = await CreateAllocationHandler.Handle(new CreateAllocationRequest(
@@ -646,7 +648,7 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                         PackagingUnitId: bookUnitId,
                         SerialFrom: "S-0001",
                         SerialTo: "S-0010")
-                ]), custodyDb, scope.Bus, default);
+                ]), custodyDb, scope.Bus, systemActor, default);
         }
 
         // Wrong custodian confirmation rejected in its own scope

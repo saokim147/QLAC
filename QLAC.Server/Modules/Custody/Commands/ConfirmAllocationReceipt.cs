@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Queries;
 using QLAC.Server.Modules.Custody.Data;
@@ -9,12 +10,12 @@ namespace QLAC.Server.Modules.Custody.Commands;
 
 public sealed record ConfirmAllocationReceiptRequest(
     long ConfirmedByCustodianId,
-    string ConfirmedBy);
+    string? ConfirmedBy = null);
 
 public sealed record ConfirmAllocationReceipt(
     long AllocationId,
     long ConfirmedByCustodianId,
-    string ConfirmedBy);
+    string? ConfirmedBy = null);
 
 public sealed class ConfirmAllocationReceiptValidator : AbstractValidator<ConfirmAllocationReceipt>
 {
@@ -22,7 +23,6 @@ public sealed class ConfirmAllocationReceiptValidator : AbstractValidator<Confir
     {
         RuleFor(x => x.AllocationId).GreaterThan(0);
         RuleFor(x => x.ConfirmedByCustodianId).GreaterThan(0);
-        RuleFor(x => x.ConfirmedBy).NotEmpty();
     }
 }
 
@@ -32,12 +32,16 @@ public static class ConfirmAllocationReceiptHandler
         ConfirmAllocationReceipt command,
         CustodyDbContext db,
         IMessageBus bus,
+        ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(command.ConfirmedBy))
+        var actor = actorAccessor.Current;
+        if (!actor.CanOperateCustody)
         {
-            throw CustodyStockLedger.Invalid(nameof(command.ConfirmedBy), "ConfirmedBy is required.");
+            throw new ForbiddenAccessException("Custody operator permission is required.");
         }
+
+        var confirmedBy = actor.RequireUsername();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
@@ -53,6 +57,11 @@ public static class ConfirmAllocationReceiptHandler
             if (allocation.Status == "CONFIRMED")
             {
                 throw new CustodyConflictException("Allocation receipt has already been confirmed.");
+            }
+
+            if (!actor.CanAccessCustodian(allocation.ToCustodianId))
+            {
+                throw new ForbiddenAccessException("You can only confirm allocations addressed to your assigned custodian.");
             }
 
             if (allocation.ToCustodianId != command.ConfirmedByCustodianId)
@@ -123,7 +132,7 @@ public static class ConfirmAllocationReceiptHandler
             }
 
             allocation.Status = "CONFIRMED";
-            allocation.ConfirmedBy = command.ConfirmedBy;
+            allocation.ConfirmedBy = confirmedBy;
             allocation.ConfirmedAt = DateTimeOffset.UtcNow;
 
             await db.SaveChangesAsync(ct);

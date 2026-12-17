@@ -1,4 +1,4 @@
-import { expect, type Locator } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { BasePage } from './base.page';
 
 export type ShellRoute = 'stock' | 'receipts' | 'allocations' | 'templates' | 'print-batches';
@@ -14,23 +14,36 @@ const ROUTE_LABELS: Record<ShellRoute, string> = {
 export class AppShellPage extends BasePage {
   // --- Locators ---
   readonly mainNav = this.page.getByRole('navigation', { name: 'Điều hướng chính' });
+  readonly activeCustodianBadge = this.page.getByTestId('active-custodian-badge');
   readonly activeCustodianSelect = this.page.getByTestId('active-custodian-select');
-  readonly activeUserInput = this.page.getByTestId('active-user-input');
+  readonly authenticatedUser = this.page.getByTestId('authenticated-user');
+  readonly logoutButton = this.page.getByTestId('logout-button');
   readonly pendingBadge = this.page.getByTestId('pending-confirm-badge');
-  readonly entryModeToggle = this.page.getByRole('button', { name: 'Nhập liệu' });
-  readonly leadershipModeToggle = this.page.getByRole('button', { name: 'Lãnh đạo / Xem báo cáo' });
+  readonly ssoLoginLink = this.page.getByTestId('sso-login-link');
+  readonly ssoRegisterLink = this.page.getByTestId('sso-register-link');
   /** Rows of the pending tab of the allocations screen; drives the sidebar badge parity check. */
   readonly pendingAllocationRows = this.page.getByTestId('allocation-level1-row');
-
-  // --- Parameterized locators ---
-  roleModeToggle(mode: 'entry' | 'leadership'): Locator {
-    return mode === 'entry' ? this.entryModeToggle : this.leadershipModeToggle;
-  }
 
   // --- Actions ---
   async gotoRoute(route: ShellRoute): Promise<void> {
     await this.page.goto(`/#/${route}`);
     await expect(this.mainNav).toBeVisible();
+  }
+
+  async loginWithKeycloak(username: string, password = 'Qlac@123'): Promise<void> {
+    await this.page.goto('/');
+    await expect(this.ssoLoginLink).toBeVisible();
+    await this.ssoLoginLink.click();
+    await this.page.locator('#username').fill(username);
+    await this.page.locator('#password').fill(password);
+    await this.page.locator('#kc-login').click();
+    await expect(this.mainNav).toBeVisible();
+    await expect(this.authenticatedUser).toContainText(username);
+  }
+
+  async logout(): Promise<void> {
+    await this.logoutButton.click();
+    await expect(this.ssoLoginLink).toBeVisible();
   }
 
   async navigateViaSidebar(route: ShellRoute): Promise<void> {
@@ -39,14 +52,6 @@ export class AppShellPage extends BasePage {
 
   async switchCustodian(label: string | RegExp): Promise<void> {
     await this.selectOption(this.activeCustodianSelect, label);
-  }
-
-  async setActiveUser(username: string): Promise<void> {
-    await this.activeUserInput.fill(username);
-  }
-
-  async setRoleMode(mode: 'entry' | 'leadership'): Promise<void> {
-    await this.roleModeToggle(mode).click();
   }
 
   /**
