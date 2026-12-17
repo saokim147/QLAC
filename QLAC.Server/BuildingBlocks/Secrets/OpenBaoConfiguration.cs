@@ -34,8 +34,8 @@ public static class OpenBaoConfigurationExtensions
 
         var client = new VaultClient(settings);
         var secret = await client.V1.Secrets.KeyValue.V2.ReadSecretAsync(
-            path: section["SecretPath"] ,
-            mountPoint: section["MountPoint"]);
+            path: string.IsNullOrWhiteSpace(section["SecretPath"]) ? "qlac/server" : section["SecretPath"],
+            mountPoint: string.IsNullOrWhiteSpace(section["MountPoint"]) ? "secret" : section["MountPoint"]);
 
         var values = secret.Data.Data.ToDictionary(
             kv => kv.Key.Replace("__", ":", StringComparison.Ordinal),
