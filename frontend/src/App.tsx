@@ -49,7 +49,6 @@ function StockPage() {
 
 const rootRoute = createRootRoute({
   component: ShellLayout,
-  // Unknown hash falls back to the stock route instead of a blank page
   notFoundComponent: StockPage,
 });
 
