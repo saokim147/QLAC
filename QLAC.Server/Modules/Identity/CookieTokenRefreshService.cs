@@ -5,8 +5,9 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.Options;
+using QLAC.Server.BuildingBlocks.Auth;
 
-namespace QLAC.Server.BuildingBlocks.Auth;
+namespace QLAC.Server.Modules.Identity;
 
 /// <summary>
 /// Enforces BFF cookie access-token and refresh-token expiry using <see cref="TimeProvider"/>
@@ -32,7 +33,7 @@ public sealed class CookieTokenRefreshService(
         var now = timeProvider.GetUtcNow();
         var options = authOptions.CurrentValue;
 
-        if (TryGetTimestamp(context.Properties, AuthTokenProperties.RefreshExpiresAt, out var refreshExpiresAt) &&
+        if (AuthTokenProperties.TryGetTimestamp(context.Properties, AuthTokenProperties.RefreshExpiresAt, out var refreshExpiresAt) &&
             now >= refreshExpiresAt)
         {
             logger.LogInformation("Rejecting BFF session because refresh token expired at {RefreshExpiresAt}.", refreshExpiresAt);
@@ -40,7 +41,7 @@ public sealed class CookieTokenRefreshService(
             return;
         }
 
-        if (!TryGetTimestamp(context.Properties, AuthTokenProperties.ExpiresAt, out var accessExpiresAt))
+        if (!AuthTokenProperties.TryGetTimestamp(context.Properties, AuthTokenProperties.ExpiresAt, out var accessExpiresAt))
         {
             return;
         }
@@ -123,21 +124,6 @@ public sealed class CookieTokenRefreshService(
                 context.RejectPrincipal();
             }
         }
-    }
-
-    public static bool TryGetTimestamp(AuthenticationProperties? properties, string key, out DateTimeOffset timestamp)
-    {
-        timestamp = default;
-        if (properties is null)
-        {
-            return false;
-        }
-
-        var raw = (properties.Items.TryGetValue(key, out var itemValue) ? itemValue : null)
-            ?? properties.GetTokenValue(key);
-
-        return !string.IsNullOrWhiteSpace(raw) &&
-               DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out timestamp);
     }
 
     private static void RefreshPrincipalClaimsFromAccessToken(CookieValidatePrincipalContext context, string accessToken)

@@ -2,9 +2,10 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.BuildingBlocks.Endpoint;
 
-namespace QLAC.Server.BuildingBlocks.Auth;
+namespace QLAC.Server.Modules.Identity.Endpoints;
 
 public sealed record CurrentUserResponse(
     bool IsAuthenticated,

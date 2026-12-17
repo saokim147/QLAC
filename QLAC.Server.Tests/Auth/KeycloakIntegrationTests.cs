@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using QLAC.Server.BuildingBlocks.Auth;
+using QLAC.Server.Modules.Identity.Endpoints;
 using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;

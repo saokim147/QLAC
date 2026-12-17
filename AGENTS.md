@@ -5,7 +5,7 @@ QLAC is an insurance certificate/print management system: a .NET 10 modular-mono
 
 ## Architecture & Data Flow
 - **Aspire AppHost** boots two resources: the server project and a Vite app (pnpm). Dev dashboard at `qlac.dev.localhost` (HTTPS 17017). Publish flattens to one container (`PublishWithContainerFiles`).
-- **Modular monolith**: feature modules live in `QLAC.Server/Modules/<Module>/`; shared endpoint helpers in `QLAC.Server/BuildingBlocks/Endpoint/`. Currently one module: `Modules/Catalog/`.
+- **Modular monolith**: feature modules live in `QLAC.Server/Modules/<Module>/`; shared endpoint helpers in `QLAC.Server/BuildingBlocks/Endpoint/`. Currently three modules: `Modules/Catalog/`, `Modules/Custody/`, `Modules/Identity/` (BFF auth endpoints + Keycloak token lifecycle; middleware stays in `BuildingBlocks/Auth/`).
 - **CQRS-lite request flow**:
   1. HTTP request hits a minimal-API route on an `IEndpoint` implementation (`Endpoint/EndpointExtensions` reflection-scans and maps them).
   2. **Reads** call `ICatalogRepository` directly (EF Core, `AsNoTracking`).

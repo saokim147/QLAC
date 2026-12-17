@@ -6,6 +6,7 @@ using QLAC.Server.BuildingBlocks.Endpoint;
 using QLAC.Server.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Data;
+using QLAC.Server.Modules.Identity;
 using Wolverine;
 using Wolverine.FluentValidation;
 

@@ -1,3 +1,6 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Authentication;
+
 namespace QLAC.Server.BuildingBlocks.Auth;
 
 public static class AuthSchemes
@@ -23,23 +26,19 @@ public static class AuthTokenProperties
     public const string ExpiresAt = "expires_at";
     public const string RefreshExpiresAt = "refresh_expires_at";
     public const string RegisterFlag = "kc_register";
-}
 
-public sealed class AuthOptions
-{
-    public const string SectionName = "Auth";
+    public static bool TryGetTimestamp(AuthenticationProperties? properties, string key, out DateTimeOffset timestamp)
+    {
+        timestamp = default;
+        if (properties is null)
+        {
+            return false;
+        }
 
-    public string Authority { get; set; } = string.Empty;
-    public string Realm { get; set; } = "qlac";
-    public string ClientId { get; set; } = "qlac-bff";
-    public string ClientSecret { get; set; } = string.Empty;
-    public bool RequireHttpsMetadata { get; set; } = true;
-    public int RefreshLeadTimeSeconds { get; set; } = 60;
-    public int ClockSkewSeconds { get; set; } = 30;
-    public string CookieName { get; set; } = ".QLAC.Session";
+        var raw = (properties.Items.TryGetValue(key, out var itemValue) ? itemValue : null)
+            ?? properties.GetTokenValue(key);
 
-    public string RealmAuthority =>
-        string.IsNullOrWhiteSpace(Authority)
-            ? string.Empty
-            : $"{Authority.TrimEnd('/')}/realms/{Realm.Trim('/')}";
+        return !string.IsNullOrWhiteSpace(raw) &&
+               DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out timestamp);
+    }
 }

@@ -3,37 +3,25 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
+using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.BuildingBlocks.Endpoint;
 
-namespace QLAC.Server.BuildingBlocks.Auth;
+namespace QLAC.Server.Modules.Identity;
 
-public static class AuthExtensions
+public static class IdentityExtensions
 {
     public static IServiceCollection AddQlacAuthentication(
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.TryAddSingleton(TimeProvider.System);
-        services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
-        services.AddHttpContextAccessor();
-        services.AddScoped<ICurrentActorAccessor, ScopedCurrentActorAccessor>();
-        services.AddScoped<CookieTokenRefreshService>();
-        services.AddScoped<CsrfValidationFilter>();
-        services.AddHttpClient(CookieTokenRefreshService.HttpClientName);
+        services.AddQlacActorServices();
 
-        services.AddAntiforgery(options =>
-        {
-            options.HeaderName = "X-CSRF-TOKEN";
-            options.Cookie.Name = ".QLAC.Antiforgery";
-            options.Cookie.HttpOnly = true;
-            options.Cookie.SameSite = SameSiteMode.Lax;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-        });
+        services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
+        services.AddScoped<CookieTokenRefreshService>();
+        services.AddHttpClient(CookieTokenRefreshService.HttpClientName);
 
         services.AddAuthentication(options =>
         {
@@ -205,64 +193,6 @@ public static class AuthExtensions
                 };
             });
 
-        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ApiAuthorizationMiddlewareResultHandler>();
-
-        services.AddAuthorizationBuilder()
-            .AddPolicy(AuthPolicies.OnboardedUser, policy =>
-            {
-                policy.RequireAuthenticatedUser();
-                policy.RequireAssertion(ctx => ActorContextFactory.FromPrincipal(ctx.User).IsOnboarded);
-            })
-            .AddPolicy(AuthPolicies.CatalogWrite, policy =>
-            {
-                policy.RequireAuthenticatedUser();
-                policy.RequireAssertion(ctx => ActorContextFactory.FromPrincipal(ctx.User).CanEditCatalog);
-            })
-            .AddPolicy(AuthPolicies.CustodyWrite, policy =>
-            {
-                policy.RequireAuthenticatedUser();
-                policy.RequireAssertion(ctx => ActorContextFactory.FromPrincipal(ctx.User).CanOperateCustody);
-            });
-
         return services;
-    }
-
-    public static IApplicationBuilder UseQlacActorHydration(this IApplicationBuilder app)
-    {
-        return app.Use(async (context, next) =>
-        {
-            var accessor = context.RequestServices.GetRequiredService<ICurrentActorAccessor>();
-            DateTimeOffset? accessExpiresAt = null;
-            DateTimeOffset? refreshExpiresAt = null;
-
-            if (context.User.Identity is { IsAuthenticated: true })
-            {
-                var isBearer = context.Request.Headers.Authorization.Any(h =>
-                    h is not null && h.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase));
-                if (!isBearer)
-                {
-                    var authResult = await context.AuthenticateAsync(AuthSchemes.Cookie);
-                    if (CookieTokenRefreshService.TryGetTimestamp(authResult.Properties, AuthTokenProperties.ExpiresAt, out var parsedAccess))
-                    {
-                        accessExpiresAt = parsedAccess;
-                    }
-
-                    if (CookieTokenRefreshService.TryGetTimestamp(authResult.Properties, AuthTokenProperties.RefreshExpiresAt, out var parsedRefresh))
-                    {
-                        refreshExpiresAt = parsedRefresh;
-                    }
-                }
-            }
-
-            accessor.Current = ActorContextFactory.FromPrincipal(context.User, accessExpiresAt, refreshExpiresAt);
-            try
-            {
-                await next();
-            }
-            finally
-            {
-                accessor.Current = ActorContext.Anonymous;
-            }
-        });
     }
 }
