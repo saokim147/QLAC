@@ -46,6 +46,19 @@ export class AppShellPage extends BasePage {
     await expect(this.ssoLoginLink).toBeVisible();
   }
 
+  /**
+   * Switches the active Keycloak session to `username`: signs out, signs back in with the
+   * default test password, and returns to the current hash route so the caller's page
+   * context (stock, allocations, ...) stays valid after the switch.
+   */
+  async setActiveUser(username: string): Promise<void> {
+    const returnUrl = this.page.url();
+    await this.logout();
+    await this.loginWithKeycloak(username);
+    await this.page.goto(returnUrl);
+    await expect(this.mainNav).toBeVisible();
+  }
+
   async navigateViaSidebar(route: ShellRoute): Promise<void> {
     await this.mainNav.getByRole('link', { name: ROUTE_LABELS[route] }).click();
   }
