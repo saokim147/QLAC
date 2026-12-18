@@ -34,9 +34,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useWorkspace, type AllocateDraftPrefill } from '@/context/workspace-context';
+import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useAllocations, usePendingAllocationCount } from '@/hooks/custody';
+import { useWorkspaceStore, type AllocateDraftPrefill } from '@/stores/workspace-store';
 import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
 import type {
   Allocation,
@@ -74,7 +75,10 @@ function groupAllocationLines(lines: AllocationLine[]): AllocationTemplateRollup
 }
 
 export function AllocationsPage() {
-  const { activeCustodianId, canOperateCustody, allocatePrefill, setAllocatePrefill } = useWorkspace();
+  const activeCustodianId = useActiveCustodianId();
+  const canOperateCustody = useCanOperateCustody();
+  const allocatePrefill = useWorkspaceStore((s) => s.allocatePrefill);
+  const consumeAllocatePrefill = useWorkspaceStore((s) => s.consumeAllocatePrefill);
 
   const { data: pendingCount } = usePendingAllocationCount(activeCustodianId);
   const pendingConfirmCount = pendingCount ?? 0;
@@ -124,11 +128,13 @@ export function AllocationsPage() {
 
   useEffect(() => {
     if (allocatePrefill && templates.length > 0) {
-      setActivePrefill(allocatePrefill);
-      setCreateOpen(true);
-      setAllocatePrefill(null);
+      const draft = consumeAllocatePrefill();
+      if (draft) {
+        setActivePrefill(draft);
+        setCreateOpen(true);
+      }
     }
-  }, [allocatePrefill, templates.length, setAllocatePrefill]);
+  }, [allocatePrefill, templates.length, consumeAllocatePrefill]);
 
   const templateById = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
 

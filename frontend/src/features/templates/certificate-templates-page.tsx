@@ -53,7 +53,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useWorkspace } from '@/context/workspace-context';
+import { useCanEditCatalog } from '@/hooks/auth';
 import {
   useAllCertificateTemplates,
   useCertificateTemplatesPage,
@@ -90,7 +90,7 @@ type SortKey = TemplateSortKey;
 const FILTER_DEBOUNCE_MS = 300;
 
 export function CertificateTemplatesPage() {
-  const { canEditCatalog } = useWorkspace();
+  const canEditCatalog = useCanEditCatalog();
 
   // The server filters, sorts and pages the list; the page only keeps the request and its result.
   const [filters, setFilters] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);

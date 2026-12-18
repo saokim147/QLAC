@@ -33,9 +33,10 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
-import { useWorkspace, type AllocateDraftPrefill } from '@/context/workspace-context';
+import { useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
 import { useCreateAllocation, useCustodianStock } from '@/hooks/custody';
 import { ApiClientError } from '@/api/client';
+import type { AllocateDraftPrefill } from '@/stores/workspace-store';
 import {
   CUSTODIANS,
   getPackagingUnitName,
@@ -97,7 +98,8 @@ export function CreateAllocationSheet({
   templates,
   prefill,
 }: CreateAllocationSheetProps) {
-  const { activeCustodianId, activeUser } = useWorkspace();
+  const activeCustodianId = useActiveCustodianId();
+  const activeUser = useActiveUsername();
   const createMutation = useCreateAllocation();
   const activeTemplates = useMemo(
     () => templates.filter((t) => t.status === 'ACTIVE'),

@@ -25,9 +25,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useWorkspace } from '@/context/workspace-context';
+import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useCustodianStock } from '@/hooks/custody';
+import { useWorkspaceStore } from '@/stores/workspace-store';
 import {
   CUSTODIANS,
   getCustodianShortLabel,
@@ -44,7 +45,9 @@ interface CustodianStockPageProps {
 }
 
 export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPageProps) {
-  const { activeCustodianId, canOperateCustody, setAllocatePrefill } = useWorkspace();
+  const activeCustodianId = useActiveCustodianId();
+  const canOperateCustody = useCanOperateCustody();
+  const setAllocatePrefill = useWorkspaceStore((s) => s.setAllocatePrefill);
 
   const [selectedCustodianId, setSelectedCustodianId] = useState<number>(activeCustodianId);
 

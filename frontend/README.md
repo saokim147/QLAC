@@ -29,7 +29,7 @@ src/
   reference-data.ts  frontend mirror of scripts/seed-catalog-refs.sql (ids resolved statically)
   features/   one folder per screen family; unit tests co-located in __tests__/
   components/ ui/ (shadcn primitives), shared/, layout/
-  context/    workspace state (active custodian, role mode)
+  stores/     Zustand client-state stores (see ZUSTAND.md)
 ```
 
 ## Commands

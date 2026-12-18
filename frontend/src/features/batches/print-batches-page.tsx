@@ -35,7 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useWorkspace } from '@/context/workspace-context';
+import { useCanEditCatalog } from '@/hooks/auth';
 import { useAllCertificateTemplates, useDeletePrintBatch, usePrintBatches } from '@/hooks/catalog';
 import { getPackagingUnitName, getPrinterName, PRINTERS } from '@/reference-data';
 import type { PrintBatch } from '@/types/catalog';
@@ -45,7 +45,7 @@ import { formatCurrency, formatNumber } from '@/utils/format';
 import { BatchFormSheet } from './batch-form-sheet';
 
 export function PrintBatchesPage() {
-  const { canEditCatalog } = useWorkspace();
+  const canEditCatalog = useCanEditCatalog();
 
   const [templateFilter, setTemplateFilter] = useState('ALL');
   const [printerFilter, setPrinterFilter] = useState('ALL');
