@@ -15,7 +15,6 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import { WorkspaceProvider } from '@/context/workspace-context';
 import { AUTH_ME_QUERY_KEY, useCurrentUser, useLogout } from '@/hooks/auth';
 
 function formatExpiry(iso: string | null): string {
@@ -186,5 +185,5 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
 
-  return <WorkspaceProvider user={user}>{children}</WorkspaceProvider>;
+  return <>{children}</>;
 }

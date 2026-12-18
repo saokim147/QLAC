@@ -34,8 +34,8 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
-import { useWorkspace } from '@/context/workspace-context';
 import { ApiClientError } from '@/api/client';
+import { useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
 import { useRecordStockReceipt } from '@/hooks/custody';
 import {
   CUSTODIANS,
@@ -88,7 +88,8 @@ export function CreateReceiptSheet({
   templates,
   batches,
 }: CreateReceiptSheetProps) {
-  const { activeCustodianId, activeUser } = useWorkspace();
+  const activeCustodianId = useActiveCustodianId();
+  const activeUser = useActiveUsername();
   const recordStockReceipt = useRecordStockReceipt();
   const activeTemplates = useMemo(
     () => templates.filter((t) => t.status === 'ACTIVE'),

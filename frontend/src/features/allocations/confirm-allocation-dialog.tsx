@@ -13,7 +13,7 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
-import { useWorkspace } from '@/context/workspace-context';
+import { useActiveUsername } from '@/hooks/auth';
 import { useConfirmAllocation } from '@/hooks/custody';
 import { ApiClientError } from '@/api/client';
 import { getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
@@ -32,7 +32,7 @@ export function ConfirmAllocationDialog({
   templates,
   onOpenChange,
 }: ConfirmAllocationDialogProps) {
-  const { activeUser } = useWorkspace();
+  const activeUser = useActiveUsername();
   const confirmMutation = useConfirmAllocation();
   const [confirmedBy, setConfirmedBy] = useState(activeUser);
   const [submitting, setSubmitting] = useState(false);

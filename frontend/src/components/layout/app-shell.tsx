@@ -21,9 +21,10 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useWorkspace } from '@/context/workspace-context';
+import { useActiveCustodianId, useCurrentUser, useLogout } from '@/hooks/auth';
 import { usePendingAllocationCount } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel } from '@/reference-data';
+import { useWorkspaceStore } from '@/stores/workspace-store';
 import { cn } from '@/utils/cn';
 
 export type AppRoute = 'stock' | 'receipts' | 'allocations' | 'templates' | 'print-batches';
@@ -48,18 +49,17 @@ function formatExpiryShort(iso: string | null): string {
 }
 
 export function AppShell({ route, onNavigate, children }: AppShellProps) {
-  const {
-    activeCustodianId,
-    setActiveCustodianId,
-    allowedCustodianIds,
-    activeUser,
-    canEditCatalog,
-    canOperateCustody,
-    accessTokenExpiresAt,
-    refreshTokenExpiresAt,
-    logout,
-    isLoggingOut,
-  } = useWorkspace();
+  const { data: user } = useCurrentUser();
+  const logoutMutation = useLogout();
+  const activeCustodianId = useActiveCustodianId();
+  const selectCustodian = useWorkspaceStore((s) => s.selectCustodian);
+
+  const allowedCustodianIds = user?.allowedCustodianIds ?? [];
+  const activeUser = user?.username ?? '';
+  const canEditCatalog = user?.canEditCatalog ?? false;
+  const canOperateCustody = user?.canOperateCustody ?? false;
+  const accessTokenExpiresAt = user?.accessTokenExpiresAt ?? null;
+  const refreshTokenExpiresAt = user?.refreshTokenExpiresAt ?? null;
 
   const { data: pendingConfirmCount } = usePendingAllocationCount(activeCustodianId);
 
@@ -188,8 +188,8 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
                   onValueChange={(value) => {
                     if (!value) return;
                     const nextId = Number(value);
-                    if (Number.isInteger(nextId) && nextId > 0) {
-                      setActiveCustodianId(nextId);
+                    if (allowedCustodianIds.includes(nextId)) {
+                      selectCustodian(nextId);
                     }
                   }}
                 >
@@ -244,8 +244,8 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
             <Button
               variant="outline"
               size="sm"
-              onClick={logout}
-              disabled={isLoggingOut}
+              onClick={() => logoutMutation.mutate()}
+              disabled={logoutMutation.isPending}
               data-testid="logout-button"
             >
               <LogOut className="size-3.5" />

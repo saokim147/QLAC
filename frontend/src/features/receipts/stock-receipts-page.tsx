@@ -25,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useWorkspace } from '@/context/workspace-context';
+import { useCanOperateCustody } from '@/hooks/auth';
 import { useAllCertificateTemplates, usePrintBatches } from '@/hooks/catalog';
 import { useStockReceipts } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
@@ -62,7 +62,7 @@ function groupReceiptLinesByTemplate(lines: StockReceiptLine[]): TemplateRollup[
 }
 
 export function StockReceiptsPage() {
-  const { canOperateCustody } = useWorkspace();
+  const canOperateCustody = useCanOperateCustody();
 
   const receiptsQuery = useStockReceipts();
   const templatesQuery = useAllCertificateTemplates();

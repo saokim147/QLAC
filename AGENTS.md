@@ -56,6 +56,7 @@ aspire publish
 - `QLAC.Server/Program.cs` — entry point (Wolverine, ProblemDetails, `/api` group, `UseFileServer`)
 - `QLAC.Server/Extensions.cs` — OTel/service defaults, `/health` `/alive` endpoints
 - `QLAC.Server/README.md` — authoritative messaging/persistence conventions (read before adding modules)
+- `docs/ZUSTAND.md` — authoritative frontend state & Zustand conventions (read before adding or editing Zustand stores, persisting UI preferences, or managing cross-route client state)
 - `QLAC.AppHost/AppHost.cs` — resource graph, health check, frontend wiring
 - `QLAC.Server/Modules/Catalog/Data/CatalogDbContext.cs` — schema model
 - `QLAC.Server/Modules/Catalog/Repository/CatalogRepository.cs` — conflict rules (serial overlap, retired templates, schema exclusivity)
