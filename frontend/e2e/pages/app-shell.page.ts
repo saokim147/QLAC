@@ -25,8 +25,21 @@ export class AppShellPage extends BasePage {
   readonly authenticatedUser = this.page.getByTestId('authenticated-user');
   readonly logoutButton = this.page.getByTestId('logout-button');
   readonly pendingBadge = this.page.getByTestId('pending-confirm-badge');
-  readonly ssoLoginLink = this.page.getByTestId('sso-login-link');
-  readonly ssoRegisterLink = this.page.getByTestId('sso-register-link');
+  readonly authSigninCard = this.page.getByTestId('auth-signin-card');
+  readonly authTabLogin = this.page.getByTestId('auth-tab-login');
+  readonly authTabRegister = this.page.getByTestId('auth-tab-register');
+  readonly loginForm = this.page.getByTestId('login-form');
+  readonly loginUsernameInput = this.page.getByTestId('login-username-input');
+  readonly loginPasswordInput = this.page.getByTestId('login-password-input');
+  readonly loginSubmitButton = this.page.getByTestId('login-submit-button');
+  readonly registerForm = this.page.getByTestId('register-form');
+  readonly registerLastNameInput = this.page.getByTestId('register-lastname-input');
+  readonly registerFirstNameInput = this.page.getByTestId('register-firstname-input');
+  readonly registerUsernameInput = this.page.getByTestId('register-username-input');
+  readonly registerEmailInput = this.page.getByTestId('register-email-input');
+  readonly registerPasswordInput = this.page.getByTestId('register-password-input');
+  readonly registerConfirmPasswordInput = this.page.getByTestId('register-confirm-password-input');
+  readonly registerSubmitButton = this.page.getByTestId('register-submit-button');
   /** Rows of the pending tab of the allocations screen; drives the sidebar badge parity check. */
   readonly pendingAllocationRows = this.page.getByTestId('allocation-level1-row');
 
@@ -80,18 +93,20 @@ export class AppShellPage extends BasePage {
 
   async loginWithKeycloak(username: string, password = 'Qlac@123'): Promise<void> {
     await this.page.goto('/');
-    await expect(this.ssoLoginLink).toBeVisible();
-    await this.ssoLoginLink.click();
-    await this.page.locator('#username').fill(username);
-    await this.page.locator('#password').fill(password);
-    await this.page.locator('#kc-login').click();
+    await expect(this.authSigninCard).toBeVisible();
+    if (!(await this.loginForm.isVisible())) {
+      await this.authTabLogin.click();
+    }
+    await this.loginUsernameInput.fill(username);
+    await this.loginPasswordInput.fill(password);
+    await this.loginSubmitButton.click();
     await expect(this.mainNav).toBeVisible();
     await expect(this.authenticatedUser).toContainText(username);
   }
 
   async logout(): Promise<void> {
     await this.logoutButton.click();
-    await expect(this.ssoLoginLink).toBeVisible();
+    await expect(this.authSigninCard).toBeVisible();
   }
 
   /**

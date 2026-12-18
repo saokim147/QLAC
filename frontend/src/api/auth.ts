@@ -1,5 +1,10 @@
-import { API_BASE, request, setCsrfToken } from '@/api/client';
-import type { CurrentUser, LogoutResponse } from '@/types/auth';
+import { request, setCsrfToken } from '@/api/client';
+import type {
+  CurrentUser,
+  LoginRequest,
+  LogoutResponse,
+  RegisterRequest,
+} from '@/types/auth';
 
 export async function getCurrentUser(): Promise<CurrentUser> {
   const user = await request<CurrentUser>({ url: '/auth/me' });
@@ -7,14 +12,34 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   return user;
 }
 
-export function buildLoginUrl(returnUrl = '/'): string {
-  const params = new URLSearchParams({ returnUrl });
-  return `${API_BASE}/auth/login?${params.toString()}`;
+export async function loginWithCredentials(payload: LoginRequest): Promise<CurrentUser> {
+  const user = await request<CurrentUser>({
+    url: '/auth/login',
+    method: 'POST',
+    data: {
+      username: payload.username.trim(),
+      password: payload.password,
+    },
+  });
+  setCsrfToken(user.csrfToken ?? null);
+  return user;
 }
 
-export function buildRegisterUrl(returnUrl = '/'): string {
-  const params = new URLSearchParams({ returnUrl });
-  return `${API_BASE}/auth/register?${params.toString()}`;
+export async function registerAccount(payload: RegisterRequest): Promise<CurrentUser> {
+  const user = await request<CurrentUser>({
+    url: '/auth/register',
+    method: 'POST',
+    data: {
+      firstName: payload.firstName.trim(),
+      lastName: payload.lastName.trim(),
+      email: payload.email.trim(),
+      username: payload.username.trim(),
+      password: payload.password,
+      confirmPassword: payload.confirmPassword,
+    },
+  });
+  setCsrfToken(user.csrfToken ?? null);
+  return user;
 }
 
 export async function logoutSession(returnUrl = '/'): Promise<LogoutResponse> {

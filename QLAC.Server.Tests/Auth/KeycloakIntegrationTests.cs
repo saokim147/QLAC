@@ -339,6 +339,136 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.Equal(HttpStatusCode.Unauthorized, tamperedRes.StatusCode);
     }
 
+    [Fact]
+    public async Task Bff_credential_login_validates_input_rejects_bad_password_sets_cookie_with_csrf_refreshes_and_logs_out_backchannel()
+    {
+        using var appHandler = new TestCookieHandler();
+        using var appClient = CreateAppClient(appHandler);
+
+        // 1. Validation errors return 400 with field-level errors
+        var invalidPayloadRes = await appClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(" ", ""));
+        Assert.Equal(HttpStatusCode.BadRequest, invalidPayloadRes.StatusCode);
+        var invalidEnvelope = await invalidPayloadRes.Content.ReadFromJsonAsync<ApiResponse<object>>();
+        Assert.NotNull(invalidEnvelope?.Errors);
+        Assert.Contains(invalidEnvelope!.Errors!, e => e.Field == nameof(LoginRequest.Username));
+        Assert.Contains(invalidEnvelope.Errors!, e => e.Field == nameof(LoginRequest.Password));
+
+        // 2. Wrong password returns 401 without setting session cookie
+        var badPwdRes = await appClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest("kt.tsc", "WrongPassword!"));
+        Assert.Equal(HttpStatusCode.Unauthorized, badPwdRes.StatusCode);
+        Assert.False((await GetMeAsync(appClient)).IsAuthenticated);
+
+        // 3. Valid credentials return 200 CurrentUserResponse with bound CSRF token and set BFF cookie
+        var loginRes = await appClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest("  kt.tsc  ", "Qlac@123"));
+        Assert.Equal(HttpStatusCode.OK, loginRes.StatusCode);
+        var loginEnvelope = await loginRes.Content.ReadFromJsonAsync<ApiResponse<CurrentUserResponse>>();
+        var loggedIn = loginEnvelope!.Data!;
+        Assert.True(loggedIn.IsAuthenticated);
+        Assert.True(loggedIn.IsOnboarded);
+        Assert.Equal("kt.tsc", loggedIn.Username);
+        Assert.Equal(1, loggedIn.PrimaryCustodianId);
+        Assert.NotNull(loggedIn.CsrfToken);
+        Assert.NotNull(loggedIn.AccessTokenExpiresAt);
+        Assert.NotNull(loggedIn.RefreshTokenExpiresAt);
+
+        // 4. Advance into proactive refresh window -> CookieTokenRefreshService renews tokens seamlessly
+        var initialAccessExp = loggedIn.AccessTokenExpiresAt!.Value;
+        _timeProvider.Advance(TimeSpan.FromMinutes(4).Add(TimeSpan.FromSeconds(15)));
+
+        var refreshedMe = await GetMeAsync(appClient);
+        Assert.True(refreshedMe.IsAuthenticated);
+        Assert.True(refreshedMe.AccessTokenExpiresAt > initialAccessExp);
+
+        // 5. Logout uses CSRF token minted at login, revokes Keycloak refresh token back-channel, and returns null LogoutUrl (no redirect)
+        using var logoutReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/logout?returnUrl=/");
+        logoutReq.Headers.Add("X-CSRF-TOKEN", loggedIn.CsrfToken);
+        var logoutRes = await appClient.SendAsync(logoutReq);
+        Assert.Equal(HttpStatusCode.OK, logoutRes.StatusCode);
+
+        var logoutPayload = await logoutRes.Content.ReadFromJsonAsync<ApiResponse<LogoutResponse>>();
+        Assert.NotNull(logoutPayload?.Data);
+        Assert.Null(logoutPayload!.Data!.LogoutUrl);
+
+        var afterLogout = await GetMeAsync(appClient);
+        Assert.False(afterLogout.IsAuthenticated);
+    }
+
+    [Fact]
+    public async Task Bff_self_registration_creates_unonboarded_cookie_session_maps_duplicate_conflicts_and_unlocks_after_onboarding()
+    {
+        using var appHandler = new TestCookieHandler();
+        using var appClient = CreateAppClient(appHandler);
+
+        var uniqueUser = $"bff.{Guid.NewGuid():N}"[..16];
+        var uniqueEmail = $"{uniqueUser}@qlac.local";
+
+        // 1. Password mismatch returns 400 with ConfirmPassword field error
+        var mismatchRes = await appClient.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(
+            FirstName: "An",
+            LastName: "Nguyễn",
+            Email: uniqueEmail,
+            Username: uniqueUser,
+            Password: "Qlac@1234",
+            ConfirmPassword: "DifferentPassword!"));
+        Assert.Equal(HttpStatusCode.BadRequest, mismatchRes.StatusCode);
+        var mismatchBody = await mismatchRes.Content.ReadFromJsonAsync<ApiResponse<object>>();
+        Assert.Contains(mismatchBody!.Errors!, e => e.Field == nameof(RegisterRequest.ConfirmPassword));
+
+        // 2. Self-register via POST /api/v1/auth/register -> 201 Created + signed-in unonboarded session
+        var registerRes = await appClient.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(
+            FirstName: "An",
+            LastName: "Nguyễn Văn",
+            Email: uniqueEmail,
+            Username: uniqueUser,
+            Password: "Qlac@1234",
+            ConfirmPassword: "Qlac@1234"));
+        Assert.Equal(HttpStatusCode.Created, registerRes.StatusCode);
+
+        var regBody = await registerRes.Content.ReadFromJsonAsync<ApiResponse<CurrentUserResponse>>();
+        var registeredUser = regBody!.Data!;
+        Assert.True(registeredUser.IsAuthenticated);
+        Assert.False(registeredUser.IsOnboarded);
+        Assert.Equal(uniqueUser, registeredUser.Username);
+        Assert.Equal(uniqueEmail, registeredUser.Email);
+        Assert.NotNull(registeredUser.CsrfToken);
+
+        // Business endpoint blocked until onboarded
+        Assert.Equal(HttpStatusCode.Forbidden, (await appClient.GetAsync("/api/v1/custody/custodians/2/stock")).StatusCode);
+
+        // 3. Duplicate username and duplicate email return 409 with field-level errors
+        using var anonClient = CreateAppClient(new TestCookieHandler());
+        var dupUserRes = await anonClient.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(
+            FirstName: "Bình",
+            LastName: "Trần",
+            Email: $"other.{uniqueEmail}",
+            Username: uniqueUser,
+            Password: "Qlac@1234",
+            ConfirmPassword: "Qlac@1234"));
+        Assert.Equal(HttpStatusCode.Conflict, dupUserRes.StatusCode);
+        var dupUserBody = await dupUserRes.Content.ReadFromJsonAsync<ApiResponse<object>>();
+        Assert.Contains(dupUserBody!.Errors!, e => e.Field == nameof(RegisterRequest.Username));
+
+        var dupEmailRes = await anonClient.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(
+            FirstName: "Bình",
+            LastName: "Trần",
+            Email: uniqueEmail,
+            Username: $"other.{uniqueUser}"[..16],
+            Password: "Qlac@1234",
+            ConfirmPassword: "Qlac@1234"));
+        Assert.Equal(HttpStatusCode.Conflict, dupEmailRes.StatusCode);
+        var dupEmailBody = await dupEmailRes.Content.ReadFromJsonAsync<ApiResponse<object>>();
+        Assert.Contains(dupEmailBody!.Errors!, e => e.Field == nameof(RegisterRequest.Email));
+
+        // 4. Admin assigns role + custodian in Keycloak -> token refresh unlocks custodian #2
+        await OnboardKeycloakUserAsync(uniqueUser, custodianId: 2, roleName: QlacRoles.CustodyOperator);
+        _timeProvider.Advance(TimeSpan.FromMinutes(4).Add(TimeSpan.FromSeconds(15)));
+
+        var onboardedMe = await GetMeAsync(appClient);
+        Assert.True(onboardedMe.IsOnboarded);
+        Assert.Contains(2L, onboardedMe.AllowedCustodianIds);
+        Assert.Equal(HttpStatusCode.OK, (await appClient.GetAsync("/api/v1/custody/custodians/2/stock")).StatusCode);
+    }
+
     private HttpClient CreateAppClient(TestCookieHandler handler)
     {
         var baseAddress = _factory.Server.BaseAddress ?? new Uri("http://localhost");

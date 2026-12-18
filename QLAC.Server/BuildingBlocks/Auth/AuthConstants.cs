@@ -26,6 +26,7 @@ public static class AuthTokenProperties
     public const string ExpiresAt = "expires_at";
     public const string RefreshExpiresAt = "refresh_expires_at";
     public const string RegisterFlag = "kc_register";
+    public const string DirectAuthFlag = "bff_direct";
 
     public static bool TryGetTimestamp(AuthenticationProperties? properties, string key, out DateTimeOffset timestamp)
     {

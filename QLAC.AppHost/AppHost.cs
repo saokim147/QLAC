@@ -69,6 +69,8 @@ var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.cspr
     .WithEnvironment("Auth__Realm", "qlac")
     .WithEnvironment("Auth__ClientId", "qlac-bff")
     .WithEnvironment("Auth__ClientSecret", keycloakClientSecret)
+    .WithEnvironment("Auth__AdminUsername", keycloakAdminUser)
+    .WithEnvironment("Auth__AdminPassword", keycloakAdminPassword)
     .WithEnvironment("Auth__RequireHttpsMetadata", "false")
     .WithEnvironment("Storage__ServiceUrl", minioApi)
     .WithEnvironment("Storage__AccessKey", minioUser)

@@ -1,8 +1,7 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Clock, LogIn, LogOut, RefreshCw, ShieldAlert, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
-import { buildLoginUrl, buildRegisterUrl } from '@/api/auth';
 import { onUnauthorized } from '@/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,7 +14,12 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { LoginForm } from '@/features/auth/login-form';
+import { RegisterForm } from '@/features/auth/register-form';
 import { AUTH_ME_QUERY_KEY, useCurrentUser, useLogout } from '@/hooks/auth';
+
+type AuthMode = 'login' | 'register';
 
 function formatExpiry(iso: string | null): string {
   if (!iso) return '—';
@@ -28,13 +32,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { data: user, isLoading, isFetching, refetch } = useCurrentUser();
   const logout = useLogout();
+  const [authMode, setAuthMode] = useState<AuthMode>('login');
 
   useEffect(() => {
     return onUnauthorized(() => {
-      toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      if (user?.isAuthenticated) {
+        toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      }
       void queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY });
     });
-  }, [queryClient]);
+  }, [queryClient, user?.isAuthenticated]);
 
   // Proactively refresh /auth/me before accessTokenExpiresAt and handle refreshTokenExpiresAt expiry.
   useEffect(() => {
@@ -95,27 +102,36 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </div>
             <CardTitle className="text-xl">QLAC — Quản lý Ấn chỉ Bảo hiểm</CardTitle>
             <CardDescription>
-              Đăng nhập bằng tài khoản Bảo Minh SSO (Keycloak) để truy cập danh mục mẫu ấn chỉ và
-              tồn kho đơn vị.
+              {authMode === 'login'
+                ? 'Đăng nhập tài khoản để truy cập danh mục mẫu ấn chỉ và tồn kho đơn vị.'
+                : 'Tạo tài khoản mới để gửi yêu cầu phân quyền đơn vị quản lý ấn chỉ.'}
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <a
-              href={buildLoginUrl('/')}
-              data-testid="sso-login-link"
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          <CardContent>
+            <Tabs
+              value={authMode}
+              onValueChange={(val) => setAuthMode(val === 'register' ? 'register' : 'login')}
+              className="gap-4"
             >
-              <LogIn className="size-4" />
-              Đăng nhập (SSO)
-            </a>
-            <a
-              href={buildRegisterUrl('/')}
-              data-testid="sso-register-link"
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
-            >
-              <UserPlus className="size-4" />
-              Đăng ký tài khoản mới
-            </a>
+              <TabsList className="grid h-9 w-full grid-cols-2">
+                <TabsTrigger value="login" data-testid="auth-tab-login">
+                  <LogIn className="size-3.5" />
+                  Đăng nhập
+                </TabsTrigger>
+                <TabsTrigger value="register" data-testid="auth-tab-register">
+                  <UserPlus className="size-3.5" />
+                  Đăng ký
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="login">
+                <LoginForm onSwitchToRegister={() => setAuthMode('register')} />
+              </TabsContent>
+
+              <TabsContent value="register">
+                <RegisterForm onSwitchToLogin={() => setAuthMode('login')} />
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
       </div>
@@ -138,7 +154,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <div className="rounded-md border bg-muted/40 p-3 space-y-1.5">
+            <div className="space-y-1.5 rounded-md border bg-muted/40 p-3">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Tên đăng nhập</span>
                 <span className="font-medium">{user.username ?? '—'}</span>
@@ -151,7 +167,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 <span className="text-muted-foreground">Trạng thái</span>
                 <Badge variant="outline">Chờ phân quyền</Badge>
               </div>
-              <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t">
+              <div className="flex items-center justify-between border-t pt-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Clock className="size-3.5" />
                   Hết hạn phiên làm việc

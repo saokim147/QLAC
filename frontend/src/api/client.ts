@@ -135,7 +135,11 @@ async function request<T>(config: AxiosRequestConfig): Promise<T> {
     return undefined as T;
   } catch (error) {
     const mapped = toApiClientError(error);
-    if (mapped instanceof ApiClientError && mapped.statusCode === 401) {
+    if (
+      mapped instanceof ApiClientError &&
+      mapped.statusCode === 401 &&
+      config.url !== '/auth/login'
+    ) {
       currentCsrfToken = null;
       for (const listener of unauthorizedListeners) {
         listener();

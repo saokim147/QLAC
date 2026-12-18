@@ -54,6 +54,12 @@ using (var scope = app.Services.CreateScope())
     {
         await CatalogSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<CatalogDbContext>());
     }
+
+    if (app.Environment.IsDevelopment())
+    {
+        await scope.ServiceProvider.GetRequiredService<KeycloakIdentityService>()
+            .EnsureDevelopmentClientCapabilitiesAsync();
+    }
 }
 
 app.UseAuthentication();

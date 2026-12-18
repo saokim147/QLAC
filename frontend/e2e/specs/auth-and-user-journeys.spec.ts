@@ -1,8 +1,8 @@
 import { expect, test } from '../fixtures';
 import { API_BASE } from '../pages/base.page';
 
-test.describe('Keycloak SSO Login, Self-Registration, Token Expiry Metadata, Multi-User Custody & Logout', () => {
-  test('self-registration lands on pending-onboarding screen and blocks business APIs with 403 until logged out', async ({
+test.describe('In-App React Login, Self-Registration, Token Expiry Metadata, Multi-User Custody & Logout', () => {
+  test('in-app self-registration lands on pending-onboarding screen without redirecting to Keycloak and blocks business APIs with 403 until logged out', async ({
     shell,
     page,
   }) => {
@@ -10,17 +10,28 @@ test.describe('Keycloak SSO Login, Self-Registration, Token Expiry Metadata, Mul
     const username = `e2euser.${suffix}`;
 
     await page.goto('/');
-    await expect(page.getByTestId('auth-signin-card')).toBeVisible();
+    const appOrigin = new URL(page.url()).origin;
+    await expect(shell.authSigninCard).toBeVisible();
 
-    await shell.ssoRegisterLink.click();
-    await page.locator('#firstName').fill('E2E');
-    await page.locator('#lastName').fill('User');
-    await page.locator('#email').fill(`${username}@qlac.local`);
-    await page.locator('#username').fill(username);
-    await page.locator('#password').fill('Qlac@1234');
-    await page.locator('#password-confirm').fill('Qlac@1234');
-    await page.getByRole('button', { name: /register/i }).click();
+    // Invalid login stays in-app and renders an inline error banner
+    await shell.loginUsernameInput.fill('kt.tsc');
+    await shell.loginPasswordInput.fill('WrongPassword!');
+    await shell.loginSubmitButton.click();
+    await expect(page.getByTestId('api-error-banner')).toBeVisible();
+    expect(new URL(page.url()).origin).toBe(appOrigin);
 
+    // Switch to custom React registration tab
+    await shell.authTabRegister.click();
+    await expect(shell.registerForm).toBeVisible();
+    await shell.registerLastNameInput.fill('User');
+    await shell.registerFirstNameInput.fill('E2E');
+    await shell.registerUsernameInput.fill(username);
+    await shell.registerEmailInput.fill(`${username}@qlac.local`);
+    await shell.registerPasswordInput.fill('Qlac@1234');
+    await shell.registerConfirmPasswordInput.fill('Qlac@1234');
+    await shell.registerSubmitButton.click();
+
+    expect(new URL(page.url()).origin).toBe(appOrigin);
     await expect(page.getByTestId('auth-pending-onboarding-card')).toBeVisible();
     await expect(page.getByTestId('auth-pending-onboarding-card')).toContainText(username);
 
