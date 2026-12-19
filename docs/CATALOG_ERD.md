@@ -78,15 +78,6 @@ erDiagram
         text status
     }
 
-    pre_printed_signatory {
-        bigint id PK
-        bigint batch_id FK
-        text seal_text
-        text signatory_name
-        text staff_contact
-        date valid_from
-        date valid_to
-    }
 
     printer {
         bigint id PK

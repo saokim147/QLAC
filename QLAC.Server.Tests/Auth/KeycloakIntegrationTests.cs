@@ -28,8 +28,10 @@ public sealed class KeycloakFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         var realmPath = Path.Combine(AppContext.BaseDirectory, "keycloak", "realms", "qlac-realm.json");
+        var themeJarPath = Path.Combine(AppContext.BaseDirectory, "keycloak", "providers", "qlac-keycloak-theme.jar");
         Container = new KeycloakBuilder("quay.io/keycloak/keycloak:26.1")
             .WithBindMount(realmPath, "/opt/keycloak/data/import/qlac-realm.json")
+            .WithBindMount(themeJarPath, "/opt/keycloak/providers/qlac-keycloak-theme.jar")
             .WithCommand("--import-realm")
             .Build();
 
@@ -172,7 +174,8 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
 
         var kcPage = await kcClient.GetAsync(loginChallenge.Headers.Location!);
         var html = await kcPage.Content.ReadAsStringAsync();
-        var actionUrl = ExtractFormAction(html);
+        Assert.Contains("kcContext.themeName = \"qlac\"", html);
+        var actionUrl = ExtractKeycloakActionUrl(html, "loginAction");
 
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -180,9 +183,11 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
             ["password"] = "WrongPassword!",
         });
         var postResult = await kcClient.PostAsync(actionUrl, form);
+        var failureHtml = await postResult.Content.ReadAsStringAsync();
         Assert.True(
             postResult.StatusCode == HttpStatusCode.OK,
-            $"Expected 200 but got {(int)postResult.StatusCode}: {await postResult.Content.ReadAsStringAsync()}");
+            $"Expected 200 but got {(int)postResult.StatusCode}: {failureHtml}");
+        Assert.Contains("Tên đăng nhập hoặc mật khẩu không chính xác.", failureHtml);
 
         var me = await GetMeAsync(appClient);
         Assert.False(me.IsAuthenticated);
@@ -206,7 +211,9 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
 
         var regPage = await kcClient.GetAsync(regChallenge.Headers.Location!);
         var regHtml = await regPage.Content.ReadAsStringAsync();
-        var regAction = ExtractFormAction(regHtml);
+        Assert.Contains("kcContext.themeName = \"qlac\"", regHtml);
+        Assert.Contains("kcContext.pageId = \"register.ftl\"", regHtml);
+        var regAction = ExtractKeycloakActionUrl(regHtml, "registrationAction");
 
         using var regForm = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -339,6 +346,18 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.Equal(HttpStatusCode.Unauthorized, tamperedRes.StatusCode);
     }
 
+    [Fact]
+    public async Task Direct_post_login_and_register_endpoints_are_not_exposed_on_bff()
+    {
+        using var appClient = _factory.CreateClient();
+
+        var postLogin = await appClient.PostAsJsonAsync("/api/v1/auth/login", new { username = "kt.tsc", password = "Qlac@123" });
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, postLogin.StatusCode);
+
+        var postRegister = await appClient.PostAsJsonAsync("/api/v1/auth/register", new { username = "new.user" });
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, postRegister.StatusCode);
+    }
+
     private HttpClient CreateAppClient(TestCookieHandler handler)
     {
         var baseAddress = _factory.Server.BaseAddress ?? new Uri("http://localhost");
@@ -369,7 +388,8 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
 
         var kcPage = await kcClient.GetAsync(challenge.Headers.Location!);
         var html = await kcPage.Content.ReadAsStringAsync();
-        var actionUrl = ExtractFormAction(html);
+        Assert.Contains("kcContext.themeName = \"qlac\"", html);
+        var actionUrl = ExtractKeycloakActionUrl(html, "loginAction");
 
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -456,6 +476,21 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
             $"{_keycloakBaseUrl}/admin/realms/qlac/users/{userId}/role-mappings/realm",
             new[] { role });
         roleAssignRes.EnsureSuccessStatusCode();
+    }
+
+    private static string ExtractKeycloakActionUrl(string html, string kcContextUrlProperty)
+    {
+        var kcMatch = Regex.Match(
+            html,
+            $@"""{Regex.Escape(kcContextUrlProperty)}""\s*:\s*""((?:\\.|[^""\\])*)""",
+            RegexOptions.CultureInvariant);
+        if (kcMatch.Success)
+        {
+            var unescaped = JsonSerializer.Deserialize<string>($"\"{kcMatch.Groups[1].Value}\"")!;
+            return WebUtility.HtmlDecode(unescaped);
+        }
+
+        return ExtractFormAction(html);
     }
 
     private static string ExtractFormAction(string html)

@@ -8,6 +8,8 @@ public sealed class AuthOptions
     public string Realm { get; set; } = "qlac";
     public string ClientId { get; set; } = "qlac-bff";
     public string ClientSecret { get; set; } = string.Empty;
+    public string AdminUsername { get; set; } = string.Empty;
+    public string AdminPassword { get; set; } = string.Empty;
     public bool RequireHttpsMetadata { get; set; } = true;
     public int RefreshLeadTimeSeconds { get; set; } = 60;
     public int ClockSkewSeconds { get; set; } = 30;
@@ -17,4 +19,9 @@ public sealed class AuthOptions
         string.IsNullOrWhiteSpace(Authority)
             ? string.Empty
             : $"{Authority.TrimEnd('/')}/realms/{Realm.Trim('/')}";
+
+    public string RealmAdminAuthority =>
+        string.IsNullOrWhiteSpace(Authority)
+            ? string.Empty
+            : $"{Authority.TrimEnd('/')}/admin/realms/{Realm.Trim('/')}";
 }

@@ -35,10 +35,10 @@ public sealed class AuthEndpoints : IEndpoint
             .AllowAnonymous()
             .Produces<ApiResponse<CurrentUserResponse>>();
 
-        auth.MapGet("/login", Login)
+        auth.MapGet("/login", LoginOidc)
             .AllowAnonymous();
 
-        auth.MapGet("/register", Register)
+        auth.MapGet("/register", RegisterOidc)
             .AllowAnonymous();
 
         auth.MapPost("/logout", Logout)
@@ -92,7 +92,7 @@ public sealed class AuthEndpoints : IEndpoint
             CsrfToken: csrfToken));
     }
 
-    private static IResult Login(string? returnUrl)
+    private static IResult LoginOidc(string? returnUrl)
     {
         var safeReturnUrl = SanitizeReturnUrl(returnUrl);
         return Results.Challenge(
@@ -100,7 +100,7 @@ public sealed class AuthEndpoints : IEndpoint
             [AuthSchemes.Oidc]);
     }
 
-    private static IResult Register(string? returnUrl)
+    private static IResult RegisterOidc(string? returnUrl)
     {
         var props = new AuthenticationProperties { RedirectUri = SanitizeReturnUrl(returnUrl) };
         props.Items[AuthTokenProperties.RegisterFlag] = "true";
@@ -116,12 +116,12 @@ public sealed class AuthEndpoints : IEndpoint
         await httpContext.SignOutAsync(AuthSchemes.Cookie);
 
         var safeReturnUrl = SanitizeReturnUrl(returnUrl);
-        var postLogoutRedirect = $"{httpContext.Request.Scheme}://{httpContext.Request.Host}{safeReturnUrl}";
-
-        string? logoutUrl = null;
         var opts = authOptions.CurrentValue;
+        string? logoutUrl = null;
+
         if (!string.IsNullOrWhiteSpace(opts.RealmAuthority))
         {
+            var postLogoutRedirect = $"{httpContext.Request.Scheme}://{httpContext.Request.Host}{safeReturnUrl}";
             var query = new Dictionary<string, string?>
             {
                 ["client_id"] = opts.ClientId,

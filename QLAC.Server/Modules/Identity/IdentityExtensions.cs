@@ -21,6 +21,7 @@ public static class IdentityExtensions
 
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
         services.AddScoped<CookieTokenRefreshService>();
+        services.AddScoped<KeycloakDevelopmentReconciler>();
         services.AddHttpClient(CookieTokenRefreshService.HttpClientName);
 
         services.AddAuthentication(options =>
