@@ -11,6 +11,8 @@ TestResults/
 node_modules/
 dist/
 dist-ssr/
+dist_keycloak/
+public/keycloakify-dev-resources/
 *.local
 logs/
 *.log

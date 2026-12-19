@@ -2,6 +2,7 @@
   "id": "qlac",
   "realm": "qlac",
   "displayName": "QLAC - Quản lý Ấn chỉ Bảo hiểm",
+  "loginTheme": "qlac",
   "enabled": true,
   "sslRequired": "none",
   "registrationAllowed": true,
@@ -47,8 +48,8 @@
       "secret": "qlac-bff-dev-secret",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": true,
-      "serviceAccountsEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
       "redirectUris": [
         "http://localhost:*/api/auth/signin-oidc",
         "https://localhost:*/api/auth/signin-oidc",
@@ -170,17 +171,6 @@
     }
   ],
   "users": [
-    {
-      "username": "service-account-qlac-bff",
-      "enabled": true,
-      "serviceAccountClientId": "qlac-bff",
-      "clientRoles": {
-        "realm-management": [
-          "manage-users",
-          "view-users"
-        ]
-      }
-    },
     {
       "username": "qlac.system",
       "enabled": true,

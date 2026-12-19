@@ -20,5 +20,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="../QLAC.AppHost/keycloak/realms/qlac-realm.json" Link="keycloak/realms/qlac-realm.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../QLAC.AppHost/keycloak/providers/qlac-keycloak-theme.jar" Link="keycloak/providers/qlac-keycloak-theme.jar" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

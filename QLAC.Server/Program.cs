@@ -57,8 +57,8 @@ using (var scope = app.Services.CreateScope())
 
     if (app.Environment.IsDevelopment())
     {
-        await scope.ServiceProvider.GetRequiredService<KeycloakIdentityService>()
-            .EnsureDevelopmentClientCapabilitiesAsync();
+        await scope.ServiceProvider.GetRequiredService<KeycloakDevelopmentReconciler>()
+            .EnsureRealmThemeAsync();
     }
 }
 

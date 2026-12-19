@@ -1,17 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  getCurrentUser,
-  loginWithCredentials,
-  logoutSession,
-  registerAccount,
-} from '@/api/auth';
+import { getCurrentUser, logoutSession } from '@/api/auth';
 import { useWorkspaceStore } from '@/stores/workspace-store';
-import {
-  ANONYMOUS_USER,
-  type CurrentUser,
-  type LoginRequest,
-  type RegisterRequest,
-} from '@/types/auth';
+import type { CurrentUser } from '@/types/auth';
 
 export const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const;
 
@@ -67,30 +57,6 @@ export function useActiveCustodianId(): number {
   return resolveActiveCustodianId(selectedCustodianId, user);
 }
 
-export function useLogin() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: LoginRequest) => loginWithCredentials(payload),
-    onSuccess: (user) => {
-      useWorkspaceStore.getState().reset();
-      queryClient.clear();
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, user);
-    },
-  });
-}
-
-export function useRegister() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: RegisterRequest) => registerAccount(payload),
-    onSuccess: (user) => {
-      useWorkspaceStore.getState().reset();
-      queryClient.clear();
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, user);
-    },
-  });
-}
-
 export function useLogout() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -101,7 +67,7 @@ export function useLogout() {
       if (res.logoutUrl) {
         window.location.assign(res.logoutUrl);
       } else {
-        queryClient.setQueryData(AUTH_ME_QUERY_KEY, ANONYMOUS_USER);
+        window.location.reload();
       }
     },
   });

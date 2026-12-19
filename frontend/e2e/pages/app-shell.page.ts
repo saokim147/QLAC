@@ -26,6 +26,8 @@ export class AppShellPage extends BasePage {
   readonly logoutButton = this.page.getByTestId('logout-button');
   readonly pendingBadge = this.page.getByTestId('pending-confirm-badge');
   readonly authSigninCard = this.page.getByTestId('auth-signin-card');
+  readonly ssoLoginLink = this.page.getByTestId('sso-login-link');
+  readonly ssoRegisterLink = this.page.getByTestId('sso-register-link');
   readonly authTabLogin = this.page.getByTestId('auth-tab-login');
   readonly authTabRegister = this.page.getByTestId('auth-tab-register');
   readonly loginForm = this.page.getByTestId('login-form');
@@ -93,10 +95,9 @@ export class AppShellPage extends BasePage {
 
   async loginWithKeycloak(username: string, password = 'Qlac@123'): Promise<void> {
     await this.page.goto('/');
-    await expect(this.authSigninCard).toBeVisible();
-    if (!(await this.loginForm.isVisible())) {
-      await this.authTabLogin.click();
-    }
+    await expect(this.ssoLoginLink).toBeVisible();
+    await this.ssoLoginLink.click();
+    await expect(this.loginForm).toBeVisible();
     await this.loginUsernameInput.fill(username);
     await this.loginPasswordInput.fill(password);
     await this.loginSubmitButton.click();
@@ -106,7 +107,7 @@ export class AppShellPage extends BasePage {
 
   async logout(): Promise<void> {
     await this.logoutButton.click();
-    await expect(this.authSigninCard).toBeVisible();
+    await expect(this.ssoLoginLink).toBeVisible();
   }
 
   /**

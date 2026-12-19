@@ -1,16 +1,13 @@
 using System.Globalization;
-using FluentValidation;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using QLAC.Server.BuildingBlocks.Auth;
 using QLAC.Server.BuildingBlocks.Endpoint;
-using QLAC.Server.Modules.Identity.Endpoints;
 
 namespace QLAC.Server.Modules.Identity;
 
@@ -24,9 +21,7 @@ public static class IdentityExtensions
 
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
         services.AddScoped<CookieTokenRefreshService>();
-        services.AddScoped<KeycloakIdentityService>();
-        services.TryAddScoped<IValidator<LoginRequest>, LoginRequestValidator>();
-        services.TryAddScoped<IValidator<RegisterRequest>, RegisterRequestValidator>();
+        services.AddScoped<KeycloakDevelopmentReconciler>();
         services.AddHttpClient(CookieTokenRefreshService.HttpClientName);
 
         services.AddAuthentication(options =>

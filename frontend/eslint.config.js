@@ -6,7 +6,14 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['dist', 'playwright-report', 'test-results']),
+  globalIgnores([
+    'dist',
+    'dist_keycloak',
+    'public/keycloakify-dev-resources',
+    'src/keycloak-theme/kc.gen.tsx',
+    'playwright-report',
+    'test-results',
+  ]),
   {
     extends: [js.configs.recommended, tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],

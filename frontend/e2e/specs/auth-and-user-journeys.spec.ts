@@ -1,8 +1,8 @@
 import { expect, test } from '../fixtures';
 import { API_BASE } from '../pages/base.page';
 
-test.describe('In-App React Login, Self-Registration, Token Expiry Metadata, Multi-User Custody & Logout', () => {
-  test('in-app self-registration lands on pending-onboarding screen without redirecting to Keycloak and blocks business APIs with 403 until logged out', async ({
+test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self-Registration, Multi-User Custody & Logout', () => {
+  test('Keycloakify React login/register theme redirects via OIDC PKCE, lands on pending-onboarding screen, and blocks business APIs with 403 until logged out', async ({
     shell,
     page,
   }) => {
@@ -11,16 +11,21 @@ test.describe('In-App React Login, Self-Registration, Token Expiry Metadata, Mul
 
     await page.goto('/');
     const appOrigin = new URL(page.url()).origin;
-    await expect(shell.authSigninCard).toBeVisible();
+    await expect(shell.ssoLoginLink).toBeVisible();
+    await expect(shell.ssoRegisterLink).toBeVisible();
 
-    // Invalid login stays in-app and renders an inline error banner
+    // Redirect via OIDC PKCE to Keycloak serving the compiled React Keycloakify login page
+    await shell.ssoLoginLink.click();
+    await expect(shell.loginForm).toBeVisible();
+    expect(new URL(page.url()).origin).not.toBe(appOrigin);
+
+    // Invalid login renders an inline error banner inside the Keycloakify React login theme
     await shell.loginUsernameInput.fill('kt.tsc');
     await shell.loginPasswordInput.fill('WrongPassword!');
     await shell.loginSubmitButton.click();
     await expect(page.getByTestId('api-error-banner')).toBeVisible();
-    expect(new URL(page.url()).origin).toBe(appOrigin);
 
-    // Switch to custom React registration tab
+    // Switch to the Keycloakify React registration tab
     await shell.authTabRegister.click();
     await expect(shell.registerForm).toBeVisible();
     await shell.registerLastNameInput.fill('User');
@@ -31,8 +36,9 @@ test.describe('In-App React Login, Self-Registration, Token Expiry Metadata, Mul
     await shell.registerConfirmPasswordInput.fill('Qlac@1234');
     await shell.registerSubmitButton.click();
 
-    expect(new URL(page.url()).origin).toBe(appOrigin);
+    // OIDC callback completes back on the SPA origin -> pending onboarding card
     await expect(page.getByTestId('auth-pending-onboarding-card')).toBeVisible();
+    expect(new URL(page.url()).origin).toBe(appOrigin);
     await expect(page.getByTestId('auth-pending-onboarding-card')).toContainText(username);
 
     const meRes = await page.request.get(`${API_BASE}/auth/me`);
@@ -54,10 +60,10 @@ test.describe('In-App React Login, Self-Registration, Token Expiry Metadata, Mul
     expect(blocked.status()).toBe(403);
 
     await page.getByTestId('logout-button').click();
-    await expect(page.getByTestId('auth-signin-card')).toBeVisible();
+    await expect(shell.ssoLoginLink).toBeVisible();
   });
 
-  test('authenticated multi-user custody handshake (kt.tsc -> qldl.angiang) and clean logout', async ({
+  test('authenticated multi-user custody handshake (kt.tsc -> qldl.angiang) and RP-initiated OIDC logout', async ({
     shell,
     allocationsPage,
     runTag,
@@ -98,20 +104,28 @@ test.describe('In-App React Login, Self-Registration, Token Expiry Metadata, Mul
     });
     trackTemplate(tplId);
 
-    await api.post(`${API_BASE}/custody/stock-receipts`, {
-      code: receiptCode,
-      receivingCustodianId: 1,
-      receivedOn: '2026-01-15',
-      lines: [{ templateId: tplId, quantity: 10, packagingUnitId: 3, unitPrice: 500 }],
-    }, 201);
+    await api.post(
+      `${API_BASE}/custody/stock-receipts`,
+      {
+        code: receiptCode,
+        receivingCustodianId: 1,
+        receivedOn: '2026-01-15',
+        lines: [{ templateId: tplId, quantity: 10, packagingUnitId: 3, unitPrice: 500 }],
+      },
+      201,
+    );
 
-    await api.post(`${API_BASE}/custody/allocations`, {
-      code: allocCode,
-      fromCustodianId: 1,
-      toCustodianId: 2,
-      allocatedOn: '2026-01-16',
-      lines: [{ templateId: tplId, quantity: 4, packagingUnitId: 3 }],
-    }, 201);
+    await api.post(
+      `${API_BASE}/custody/allocations`,
+      {
+        code: allocCode,
+        fromCustodianId: 1,
+        toCustodianId: 2,
+        allocatedOn: '2026-01-16',
+        lines: [{ templateId: tplId, quantity: 4, packagingUnitId: 3 }],
+      },
+      201,
+    );
 
     // Logout kt.tsc
     await shell.logout();

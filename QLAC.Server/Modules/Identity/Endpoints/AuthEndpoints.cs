@@ -1,4 +1,3 @@
-using FluentValidation;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.WebUtilities;
@@ -39,16 +38,8 @@ public sealed class AuthEndpoints : IEndpoint
         auth.MapGet("/login", LoginOidc)
             .AllowAnonymous();
 
-        auth.MapPost("/login", LoginWithCredentials)
-            .AllowAnonymous()
-            .Produces<ApiResponse<CurrentUserResponse>>();
-
         auth.MapGet("/register", RegisterOidc)
             .AllowAnonymous();
-
-        auth.MapPost("/register", RegisterWithCredentials)
-            .AllowAnonymous()
-            .Produces<ApiResponse<CurrentUserResponse>>(StatusCodes.Status201Created);
 
         auth.MapPost("/logout", Logout)
             .RequireAuthorization()
@@ -80,65 +71,25 @@ public sealed class AuthEndpoints : IEndpoint
                 CsrfToken: null));
         }
 
-        return ApiResponses.Ok(BuildAuthenticatedResponse(httpContext, actor, antiforgery));
-    }
+        var isBearer = httpContext.Request.Headers.Authorization.Any(h =>
+            h is not null && h.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase));
+        var csrfToken = isBearer ? null : antiforgery.GetAndStoreTokens(httpContext).RequestToken;
 
-    private static async Task<IResult> LoginWithCredentials(
-        LoginRequest request,
-        IValidator<LoginRequest> validator,
-        KeycloakIdentityService identityService,
-        HttpContext httpContext,
-        ICurrentActorAccessor actorAccessor,
-        IAntiforgery antiforgery,
-        CancellationToken ct)
-    {
-        var validation = await validator.ValidateAsync(request, ct);
-        if (!validation.IsValid)
-        {
-            return ApiResponses.Error(
-                StatusCodes.Status400BadRequest,
-                "Thông tin đăng nhập chưa hợp lệ.",
-                [.. validation.Errors.Select(e => new ApiError(e.PropertyName, e.ErrorCode, e.ErrorMessage))]);
-        }
-
-        var result = await identityService.LoginAsync(request, ct);
-        if (result is KeycloakAuthResult.Failure failure)
-        {
-            return ApiResponses.Error(failure.StatusCode, failure.Message, failure.Errors);
-        }
-
-        var session = ((KeycloakAuthResult.Success)result).Session;
-        var currentUser = await SignInCookieSessionAsync(httpContext, actorAccessor, antiforgery, session);
-        return ApiResponses.Ok(currentUser);
-    }
-
-    private static async Task<IResult> RegisterWithCredentials(
-        RegisterRequest request,
-        IValidator<RegisterRequest> validator,
-        KeycloakIdentityService identityService,
-        HttpContext httpContext,
-        ICurrentActorAccessor actorAccessor,
-        IAntiforgery antiforgery,
-        CancellationToken ct)
-    {
-        var validation = await validator.ValidateAsync(request, ct);
-        if (!validation.IsValid)
-        {
-            return ApiResponses.Error(
-                StatusCodes.Status400BadRequest,
-                "Thông tin đăng ký chưa hợp lệ.",
-                [.. validation.Errors.Select(e => new ApiError(e.PropertyName, e.ErrorCode, e.ErrorMessage))]);
-        }
-
-        var result = await identityService.RegisterAsync(request, ct);
-        if (result is KeycloakAuthResult.Failure failure)
-        {
-            return ApiResponses.Error(failure.StatusCode, failure.Message, failure.Errors);
-        }
-
-        var session = ((KeycloakAuthResult.Success)result).Session;
-        var currentUser = await SignInCookieSessionAsync(httpContext, actorAccessor, antiforgery, session);
-        return ApiResponses.Created("/api/v1/auth/me", currentUser, "Đăng ký tài khoản thành công.");
+        return ApiResponses.Ok(new CurrentUserResponse(
+            IsAuthenticated: true,
+            UserId: actor.UserId,
+            Username: actor.Username,
+            DisplayName: actor.DisplayName,
+            Email: actor.Email,
+            Roles: [.. actor.Roles.Order(StringComparer.Ordinal)],
+            PrimaryCustodianId: actor.PrimaryCustodianId,
+            AllowedCustodianIds: [.. actor.AllowedCustodianIds.Order()],
+            IsOnboarded: actor.IsOnboarded,
+            CanEditCatalog: actor.CanEditCatalog,
+            CanOperateCustody: actor.CanOperateCustody,
+            AccessTokenExpiresAt: actor.AccessTokenExpiresAt,
+            RefreshTokenExpiresAt: actor.RefreshTokenExpiresAt,
+            CsrfToken: csrfToken));
     }
 
     private static IResult LoginOidc(string? returnUrl)
@@ -158,26 +109,18 @@ public sealed class AuthEndpoints : IEndpoint
 
     private static async Task<IResult> Logout(
         HttpContext httpContext,
-        KeycloakIdentityService identityService,
         IOptionsMonitor<AuthOptions> authOptions,
-        string? returnUrl,
-        CancellationToken ct)
+        string? returnUrl)
     {
-        var cookieAuth = await httpContext.AuthenticateAsync(AuthSchemes.Cookie);
-        var isDirectAuth =
-            cookieAuth.Properties?.Items.TryGetValue(AuthTokenProperties.DirectAuthFlag, out var directFlag) == true &&
-            string.Equals(directFlag, "true", StringComparison.OrdinalIgnoreCase);
-        var refreshToken = cookieAuth.Properties?.GetTokenValue(AuthTokenProperties.RefreshToken);
-        var idToken = cookieAuth.Properties?.GetTokenValue(AuthTokenProperties.IdToken);
-
-        await identityService.RevokeRefreshTokenAsync(refreshToken, ct);
+        var idToken = await httpContext.GetTokenAsync(AuthSchemes.Cookie, AuthTokenProperties.IdToken);
         await httpContext.SignOutAsync(AuthSchemes.Cookie);
 
-        string? logoutUrl = null;
+        var safeReturnUrl = SanitizeReturnUrl(returnUrl);
         var opts = authOptions.CurrentValue;
-        if (!isDirectAuth && !string.IsNullOrWhiteSpace(opts.RealmAuthority))
+        string? logoutUrl = null;
+
+        if (!string.IsNullOrWhiteSpace(opts.RealmAuthority))
         {
-            var safeReturnUrl = SanitizeReturnUrl(returnUrl);
             var postLogoutRedirect = $"{httpContext.Request.Scheme}://{httpContext.Request.Host}{safeReturnUrl}";
             var query = new Dictionary<string, string?>
             {
@@ -195,44 +138,6 @@ public sealed class AuthEndpoints : IEndpoint
         }
 
         return ApiResponses.Ok(new LogoutResponse(logoutUrl));
-    }
-
-    private static async Task<CurrentUserResponse> SignInCookieSessionAsync(
-        HttpContext httpContext,
-        ICurrentActorAccessor actorAccessor,
-        IAntiforgery antiforgery,
-        AuthenticatedCookieSession session)
-    {
-        await httpContext.SignInAsync(AuthSchemes.Cookie, session.Principal, session.Properties);
-        httpContext.User = session.Principal;
-        actorAccessor.Current = session.Actor;
-        return BuildAuthenticatedResponse(httpContext, session.Actor, antiforgery);
-    }
-
-    private static CurrentUserResponse BuildAuthenticatedResponse(
-        HttpContext httpContext,
-        ActorContext actor,
-        IAntiforgery antiforgery)
-    {
-        var isBearer = httpContext.Request.Headers.Authorization.Any(h =>
-            h is not null && h.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase));
-        var csrfToken = isBearer ? null : antiforgery.GetAndStoreTokens(httpContext).RequestToken;
-
-        return new CurrentUserResponse(
-            IsAuthenticated: true,
-            UserId: actor.UserId,
-            Username: actor.Username,
-            DisplayName: actor.DisplayName,
-            Email: actor.Email,
-            Roles: [.. actor.Roles.Order(StringComparer.Ordinal)],
-            PrimaryCustodianId: actor.PrimaryCustodianId,
-            AllowedCustodianIds: [.. actor.AllowedCustodianIds.Order()],
-            IsOnboarded: actor.IsOnboarded,
-            CanEditCatalog: actor.CanEditCatalog,
-            CanOperateCustody: actor.CanOperateCustody,
-            AccessTokenExpiresAt: actor.AccessTokenExpiresAt,
-            RefreshTokenExpiresAt: actor.RefreshTokenExpiresAt,
-            CsrfToken: csrfToken);
     }
 
     private static string SanitizeReturnUrl(string? returnUrl)
