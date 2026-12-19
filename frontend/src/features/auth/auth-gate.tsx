@@ -31,10 +31,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     return onUnauthorized(() => {
-      toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      if (user?.isAuthenticated) {
+        toast.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      }
       void queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY });
     });
-  }, [queryClient]);
+  }, [queryClient, user?.isAuthenticated]);
 
   // Proactively refresh /auth/me before accessTokenExpiresAt and handle refreshTokenExpiresAt expiry.
   useEffect(() => {
@@ -103,7 +105,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             <a
               href={buildLoginUrl('/')}
               data-testid="sso-login-link"
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
             >
               <LogIn className="size-4" />
               Đăng nhập (SSO)
@@ -111,7 +113,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             <a
               href={buildRegisterUrl('/')}
               data-testid="sso-register-link"
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-input bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
             >
               <UserPlus className="size-4" />
               Đăng ký tài khoản mới
@@ -138,7 +140,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <div className="rounded-md border bg-muted/40 p-3 space-y-1.5">
+            <div className="space-y-1.5 rounded-md border bg-muted/40 p-3">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Tên đăng nhập</span>
                 <span className="font-medium">{user.username ?? '—'}</span>
@@ -151,7 +153,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 <span className="text-muted-foreground">Trạng thái</span>
                 <Badge variant="outline">Chờ phân quyền</Badge>
               </div>
-              <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t">
+              <div className="flex items-center justify-between border-t pt-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Clock className="size-3.5" />
                   Hết hạn phiên làm việc

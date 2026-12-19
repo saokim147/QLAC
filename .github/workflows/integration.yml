@@ -123,10 +123,10 @@ jobs:
         working-directory: frontend
         run: pnpm lint
 
-      - name: Typecheck & build
+      - name: Typecheck, build SPA & Keycloakify theme
         if: (!cancelled()) && steps.install.outcome == 'success'
         working-directory: frontend
-        run: pnpm build
+        run: pnpm build-keycloak-theme
 
       - name: Run logic tests
         if: (!cancelled()) && steps.install.outcome == 'success'

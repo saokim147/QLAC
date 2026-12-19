@@ -56,6 +56,10 @@ var keycloakClientSecret = builder.AddParameter("keycloak-client-secret", "qlac-
 var keycloak = builder.AddKeycloak("keycloak", 8080, keycloakAdminUser, keycloakAdminPassword)
     .WithDataVolume("qlac-keycloak-data")
     .WithRealmImport("./keycloak/realms")
+    .WithBindMount(
+        "./keycloak/providers/qlac-keycloak-theme.jar",
+        "/opt/keycloak/providers/qlac-keycloak-theme.jar",
+        isReadOnly: true)
     .WithHttpEndpoint(name: "bff", port: 8180, targetPort: 8080);
 
 var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.csproj")
@@ -69,6 +73,8 @@ var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.cspr
     .WithEnvironment("Auth__Realm", "qlac")
     .WithEnvironment("Auth__ClientId", "qlac-bff")
     .WithEnvironment("Auth__ClientSecret", keycloakClientSecret)
+    .WithEnvironment("Auth__AdminUsername", keycloakAdminUser)
+    .WithEnvironment("Auth__AdminPassword", keycloakAdminPassword)
     .WithEnvironment("Auth__RequireHttpsMetadata", "false")
     .WithEnvironment("Storage__ServiceUrl", minioApi)
     .WithEnvironment("Storage__AccessKey", minioUser)

@@ -15,6 +15,7 @@ import {
   buildAllocationFormSchema,
   type AllocationFormValues,
 } from '@/schema/allocationFormSchema';
+import { loginFormSchema, registerFormSchema } from '@/schema/authFormSchema';
 import type { PublicationTemplate } from '@/types/catalog';
 
 function template(overrides: Partial<PublicationTemplate> = {}): PublicationTemplate {
@@ -274,6 +275,63 @@ describe('buildAllocationFormSchema', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0].path).toEqual(['lines', 0, 'serialFrom']);
+    }
+  });
+});
+
+describe('authFormSchema', () => {
+  it('trims login username while preserving exact password characters', () => {
+    const parsed = loginFormSchema.parse({
+      username: '  kt.tsc  ',
+      password: '  Qlac@123  ',
+    });
+    expect(parsed.username).toBe('kt.tsc');
+    expect(parsed.password).toBe('  Qlac@123  ');
+    expect(loginFormSchema.safeParse({ username: '   ', password: '' }).success).toBe(false);
+  });
+
+  it('validates registration fields and password confirmation match', () => {
+    const valid = registerFormSchema.safeParse({
+      lastName: '  Nguyễn Văn ',
+      firstName: ' An ',
+      username: ' nv.an_01 ',
+      email: ' nv.an@qlac.local ',
+      password: 'Qlac@1234',
+      confirmPassword: 'Qlac@1234',
+    });
+    expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data.username).toBe('nv.an_01');
+      expect(valid.data.email).toBe('nv.an@qlac.local');
+    }
+
+    const mismatch = registerFormSchema.safeParse({
+      lastName: 'Nguyễn',
+      firstName: 'An',
+      username: 'nv.an',
+      email: 'nv.an@qlac.local',
+      password: 'Qlac@1234',
+      confirmPassword: 'Qlac@9999',
+    });
+    expect(mismatch.success).toBe(false);
+    if (!mismatch.success) {
+      expect(mismatch.error.issues.map((i) => i.path.join('.'))).toContain('confirmPassword');
+    }
+
+    const badChars = registerFormSchema.safeParse({
+      lastName: 'Nguyễn',
+      firstName: 'An',
+      username: 'nv an!',
+      email: 'not-an-email',
+      password: 'short',
+      confirmPassword: 'short',
+    });
+    expect(badChars.success).toBe(false);
+    if (!badChars.success) {
+      const paths = badChars.error.issues.map((i) => i.path.join('.'));
+      expect(paths).toContain('username');
+      expect(paths).toContain('email');
+      expect(paths).toContain('password');
     }
   });
 });

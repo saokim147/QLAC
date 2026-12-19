@@ -9,12 +9,15 @@ import {
   uploadCertificateTemplateImage,
 } from '../catalog';
 import { confirmAllocation, recordStockReceipt } from '../custody';
+import { buildLoginUrl, buildRegisterUrl, getCurrentUser, logoutSession } from '../auth';
 import {
   ApiClientError,
   buildFieldErrorMap,
   httpClient,
   normalizeErrorField,
   normalizeOptionalString,
+  onUnauthorized,
+  setCsrfToken,
 } from '../client';
 
 const originalAdapter = httpClient.defaults.adapter;
@@ -328,5 +331,85 @@ describe('api client contract gotchas', () => {
     expect(getTemplateImageContentUrl(12, 99)).toBe(
       '/api/v1/catalog/certificate-templates/12/images/99/content',
     );
+  });
+
+  it('builds OIDC redirect URLs, syncs csrfToken from /auth/me, clears it on logout, and notifies 401 listeners', async () => {
+    setCsrfToken(null);
+    const onUnauth = vi.fn();
+    const unsubscribe = onUnauthorized(onUnauth);
+
+    try {
+      expect(buildLoginUrl('/')).toBe('/api/v1/auth/login?returnUrl=%2F');
+      expect(buildRegisterUrl('/#/templates')).toBe(
+        '/api/v1/auth/register?returnUrl=%2F%23%2Ftemplates',
+      );
+
+      stubTransport((config) =>
+        httpError(config, 401, {
+          statusCode: 401,
+          message: 'Authentication required.',
+          data: null,
+          errors: null,
+        }),
+      );
+
+      await expect(listPrintBatches()).rejects.toSatisfy(
+        (err: unknown) => err instanceof ApiClientError && err.statusCode === 401,
+      );
+      expect(onUnauth).toHaveBeenCalledTimes(1);
+
+      const transport = stubTransport((config) => {
+        if (config.url === '/auth/logout') {
+          return {
+            status: 200,
+            data: {
+              statusCode: 200,
+              message: 'OK',
+              data: { logoutUrl: 'http://localhost:8180/realms/qlac/protocol/openid-connect/logout' },
+              errors: null,
+            },
+          };
+        }
+        return {
+          status: 200,
+          data: {
+            statusCode: 200,
+            message: 'OK',
+            data: {
+              isAuthenticated: true,
+              userId: 'u-1',
+              username: 'kt.tsc',
+              displayName: 'Kế toán Trụ sở chính',
+              email: 'kt.tsc@qlac.local',
+              roles: ['catalog_editor', 'custody_operator'],
+              primaryCustodianId: 1,
+              allowedCustodianIds: [1],
+              isOnboarded: true,
+              canEditCatalog: true,
+              canOperateCustody: true,
+              accessTokenExpiresAt: '2026-12-18T10:00:00Z',
+              refreshTokenExpiresAt: '2026-12-18T10:30:00Z',
+              csrfToken: 'csrf-from-oidc-session',
+            },
+            errors: null,
+          },
+        };
+      });
+
+      const me = await getCurrentUser();
+      expect(me.username).toBe('kt.tsc');
+
+      // Subsequent mutating request automatically carries X-CSRF-TOKEN from /auth/me
+      await confirmAllocation(5, { confirmedByCustodianId: 1, confirmedBy: 'kt.tsc' }).catch(
+        () => undefined,
+      );
+      expect(transport.mock.calls[1][0].headers.get('X-CSRF-TOKEN')).toBe('csrf-from-oidc-session');
+
+      const logout = await logoutSession('/');
+      expect(logout.logoutUrl).toContain('/protocol/openid-connect/logout');
+    } finally {
+      unsubscribe();
+      setCsrfToken(null);
+    }
   });
 });
