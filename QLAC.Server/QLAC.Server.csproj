@@ -13,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../QLAC.BuildingBlocks/QLAC.BuildingBlocks.csproj" />
+    <ProjectReference Include="../QLAC.BuildingBlocks.Core/QLAC.BuildingBlocks.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>
