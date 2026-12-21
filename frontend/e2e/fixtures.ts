@@ -1,4 +1,5 @@
 import { expect, test as base, type APIResponse, type Page, type TestInfo } from '@playwright/test';
+import { AdminUsersPage } from './pages/admin-users.page';
 import { AllocationsPage } from './pages/allocations.page';
 import { API_BASE, idFromEnvelope } from './pages/base.page';
 import { AppShellPage } from './pages/app-shell.page';
@@ -14,6 +15,7 @@ interface AppFixtures {
   receiptsPage: StockReceiptsPage;
   stockPage: CustodianStockPage;
   allocationsPage: AllocationsPage;
+  adminUsersPage: AdminUsersPage;
   /** Short unique suffix so codes never collide across runs on a shared database. */
   runTag: string;
   /**
@@ -71,6 +73,9 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
   },
   allocationsPage: async ({ page }, use) => {
     await use(new AllocationsPage(page));
+  },
+  adminUsersPage: async ({ page }, use) => {
+    await use(new AdminUsersPage(page));
   },
   // eslint-disable-next-line no-empty-pattern
   runTag: async ({}, use) => {

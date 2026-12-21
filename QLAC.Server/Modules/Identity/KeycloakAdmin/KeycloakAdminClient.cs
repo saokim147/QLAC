@@ -157,6 +157,10 @@ public sealed class KeycloakAdminClient(HttpClient httpClient, IOptionsMonitor<A
         _rest.PostAsync<IReadOnlyList<KeycloakRole>, object>(
             $"{AdminBase}/users/{Uri.EscapeDataString(userId)}/role-mappings/realm", roles, ct);
 
+    public Task RemoveRealmRolesAsync(string userId, IReadOnlyList<KeycloakRole> roles, CancellationToken ct) =>
+        _rest.DeleteAsync<IReadOnlyList<KeycloakRole>>(
+            $"{AdminBase}/users/{Uri.EscapeDataString(userId)}/role-mappings/realm", roles, ct);
+
     /// <summary>
     /// Makes attributes outside the declarative user profile (<c>custodian_id</c>,
     /// <c>allowed_custodian_ids</c>) visible to the Admin API. Keycloak 26 hides them by default.

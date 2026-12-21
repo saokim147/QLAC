@@ -21,6 +21,10 @@ public interface IRestClient
     Task DeleteAsync(string url, 
         CancellationToken ct = default);
 
+    Task DeleteAsync<TRequest>(string url,
+        TRequest body,
+        CancellationToken ct = default);
+
     Task<TResponse?> PostFormAsync<TResponse>(string url, 
         IEnumerable<KeyValuePair<string, string>> form,
         CancellationToken ct = default);

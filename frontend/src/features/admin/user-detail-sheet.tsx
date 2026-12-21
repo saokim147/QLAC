@@ -11,7 +11,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUser } from '@/hooks/admin';
 import { getCustodianShortLabel } from '@/reference-data';
-import { formatFullName, ROLE_LABELS } from './user-labels';
+import { formatFullName, NO_ROLE_LABEL, ROLE_LABELS } from './user-labels';
+import { UserRoleEditor } from './user-role-editor';
 
 interface UserDetailSheetProps {
   userId: string | null;
@@ -27,7 +28,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Read-only view of one Keycloak user, as the API sees it. */
+/** One Keycloak user as the API sees it, with the business-role editor. */
 export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) {
   const { data: user, error, isPending } = useUser(userId);
 
@@ -50,68 +51,71 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
               <Skeleton className="h-8 w-full" />
             </div>
           ) : user ? (
-            <dl data-testid="user-detail">
-              <Row label="Tên đăng nhập">
-                <span className="font-medium">{user.username}</span>
-              </Row>
-              <Row label="Họ tên">{formatFullName(user)}</Row>
-              <Row label="Email">
-                {user.email ?? '—'}{' '}
-                {user.email ? (
-                  <Badge variant={user.emailVerified ? 'secondary' : 'outline'}>
-                    {user.emailVerified ? 'Đã xác minh' : 'Chưa xác minh'}
+            <>
+              <dl data-testid="user-detail">
+                <Row label="Tên đăng nhập">
+                  <span className="font-medium">{user.username}</span>
+                </Row>
+                <Row label="Họ tên">{formatFullName(user)}</Row>
+                <Row label="Email">
+                  {user.email ?? '—'}{' '}
+                  {user.email ? (
+                    <Badge variant={user.emailVerified ? 'secondary' : 'outline'}>
+                      {user.emailVerified ? 'Đã xác minh' : 'Chưa xác minh'}
+                    </Badge>
+                  ) : null}
+                </Row>
+                <Row label="Trạng thái">
+                  <Badge variant={user.enabled ? 'secondary' : 'destructive'}>
+                    {user.enabled ? 'Đang hoạt động' : 'Đã khóa'}
                   </Badge>
-                ) : null}
-              </Row>
-              <Row label="Trạng thái">
-                <Badge variant={user.enabled ? 'secondary' : 'destructive'}>
-                  {user.enabled ? 'Đang hoạt động' : 'Đã khóa'}
-                </Badge>
-              </Row>
-              <Row label="Vai trò">
-                {user.roles.length > 0 ? (
-                  <span className="flex flex-wrap gap-1">
-                    {user.roles.map((role) => (
-                      <Badge key={role} variant={role === 'admin' ? 'default' : 'outline'}>
-                        {ROLE_LABELS[role] ?? role}
-                      </Badge>
-                    ))}
-                  </span>
-                ) : (
-                  <span className="text-muted-foreground">Chưa có vai trò</span>
-                )}
-              </Row>
-              <Row label="Kích hoạt nghiệp vụ">
-                <Badge variant={user.isOnboarded ? 'secondary' : 'destructive'}>
-                  {user.isOnboarded ? 'Đã phân quyền' : 'Chưa phân quyền'}
-                </Badge>
-              </Row>
-              <Row label="Đơn vị chính">{getCustodianShortLabel(user.primaryCustodianId)}</Row>
-              <Row label="Đơn vị được phép">
-                {user.roles.includes('admin') ? (
-                  <span>Tất cả đơn vị (quản trị)</span>
-                ) : user.allowedCustodianIds.length > 0 ? (
-                  <span className="flex flex-wrap gap-1">
-                    {user.allowedCustodianIds.map((id) => (
-                      <Badge key={id} variant="outline">
-                        {getCustodianShortLabel(id)}
-                      </Badge>
-                    ))}
-                  </span>
-                ) : (
-                  '—'
-                )}
-              </Row>
-              <Row label="Yêu cầu cần thực hiện">
-                {user.requiredActions.length > 0 ? user.requiredActions.join(', ') : '—'}
-              </Row>
-              <Row label="Ngày tạo">
-                {user.createdAt ? new Date(user.createdAt).toLocaleString('vi-VN') : '—'}
-              </Row>
-              <Row label="Mã Keycloak">
-                <span className="font-mono text-xs">{user.id}</span>
-              </Row>
-            </dl>
+                </Row>
+                <Row label="Vai trò">
+                  {user.roles.length > 0 ? (
+                    <span className="flex flex-wrap gap-1">
+                      {user.roles.map((role) => (
+                        <Badge key={role} variant={role === 'admin' ? 'default' : 'outline'}>
+                          {ROLE_LABELS[role] ?? role}
+                        </Badge>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">{NO_ROLE_LABEL}</span>
+                  )}
+                </Row>
+                <Row label="Kích hoạt nghiệp vụ">
+                  <Badge variant={user.isOnboarded ? 'secondary' : 'destructive'}>
+                    {user.isOnboarded ? 'Đã phân quyền' : 'Chưa phân quyền'}
+                  </Badge>
+                </Row>
+                <Row label="Đơn vị chính">{getCustodianShortLabel(user.primaryCustodianId)}</Row>
+                <Row label="Đơn vị được phép">
+                  {user.roles.includes('admin') ? (
+                    <span>Tất cả đơn vị (quản trị)</span>
+                  ) : user.allowedCustodianIds.length > 0 ? (
+                    <span className="flex flex-wrap gap-1">
+                      {user.allowedCustodianIds.map((id) => (
+                        <Badge key={id} variant="outline">
+                          {getCustodianShortLabel(id)}
+                        </Badge>
+                      ))}
+                    </span>
+                  ) : (
+                    '—'
+                  )}
+                </Row>
+                <Row label="Yêu cầu cần thực hiện">
+                  {user.requiredActions.length > 0 ? user.requiredActions.join(', ') : '—'}
+                </Row>
+                <Row label="Ngày tạo">
+                  {user.createdAt ? new Date(user.createdAt).toLocaleString('vi-VN') : '—'}
+                </Row>
+                <Row label="Mã Keycloak">
+                  <span className="font-mono text-xs">{user.id}</span>
+                </Row>
+              </dl>
+              <UserRoleEditor key={user.id} user={user} />
+            </>
           ) : null}
         </div>
       </SheetContent>

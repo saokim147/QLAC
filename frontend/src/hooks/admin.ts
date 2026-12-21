@@ -1,6 +1,6 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { getUser, listUsers } from '@/api/admin';
-import type { UserListQuery } from '@/types/admin';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { assignUserRoles, getUser, listUsers } from '@/api/admin';
+import type { AssignableRole, UserListQuery } from '@/types/admin';
 
 /** Cache keys of user administration. */
 export const adminKeys = {
@@ -24,5 +24,16 @@ export function useUser(id: string | null) {
     queryKey: adminKeys.user(id ?? ''),
     queryFn: () => getUser(id!),
     enabled: id !== null,
+  });
+}
+
+/** Sets a user's business roles, then refreshes every user list and detail. */
+export function useAssignUserRoles() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, roles }: { id: string; roles: AssignableRole[] }) => assignUserRoles(id, roles),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminKeys.users });
+    },
   });
 }
