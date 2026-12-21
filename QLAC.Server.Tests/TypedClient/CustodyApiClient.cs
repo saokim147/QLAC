@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.AspNetCore.WebUtilities;
 using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Queries;
@@ -34,10 +35,12 @@ internal sealed class CustodyApiClient : TypedApiClient
     public Task<ApiResult<Allocation[]>> ListAllocationsAsync(ListAllocations? query = null)
     {
         query ??= new ListAllocations();
-        return GetAsync<Allocation[]>(AllocationsUrl + QueryString(
-            ("fromCustodianId", query.FromCustodianId?.ToString()),
-            ("toCustodianId", query.ToCustodianId?.ToString()),
-            ("status", query.Status)));
+        return GetAsync<Allocation[]>(QueryHelpers.AddQueryString(AllocationsUrl, new Dictionary<string, string?>
+        {
+            ["fromCustodianId"] = query.FromCustodianId?.ToString(),
+            ["toCustodianId"] = query.ToCustodianId?.ToString(),
+            ["status"] = query.Status,
+        }));
     }
 
     public Task<ApiResult<Allocation>> GetAllocationAsync(long id) =>

@@ -3,6 +3,7 @@
     <Build />
   </Project>
   <Project Path="QLAC.AppHost/QLAC.AppHost.csproj" />
+  <Project Path="QLAC.BuildingBlocks.Core/QLAC.BuildingBlocks.Core.csproj" />
   <Project Path="QLAC.BuildingBlocks/QLAC.BuildingBlocks.csproj" />
   <Project Path="QLAC.Server/QLAC.Server.csproj" />
   <Project Path="QLAC.Server.Tests/QLAC.Server.Tests.csproj" />

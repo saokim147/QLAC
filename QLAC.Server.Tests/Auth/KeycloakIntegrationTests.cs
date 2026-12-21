@@ -12,6 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Identity.Endpoints;
 using QLAC.BuildingBlocks.Endpoint;
+using QLAC.BuildingBlocks.Http;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Commands;
@@ -320,19 +321,17 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     public async Task Bearer_jwt_authenticates_api_calls_and_rejects_tampered_tokens()
     {
         using var kcHttp = new HttpClient();
-        using var tokenForm = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["grant_type"] = "password",
-            ["client_id"] = "qlac-api-cli",
-            ["client_secret"] = "qlac-api-cli-dev-secret",
-            ["username"] = "kt.tsc",
-            ["password"] = "Qlac@123",
-        });
-
-        var tokenRes = await kcHttp.PostAsync($"{_keycloakBaseUrl}/realms/qlac/protocol/openid-connect/token", tokenForm);
-        tokenRes.EnsureSuccessStatusCode();
-        var tokenJson = await tokenRes.Content.ReadFromJsonAsync<JsonElement>();
-        var accessToken = tokenJson.GetProperty("access_token").GetString()!;
+        var tokenJson = await new RestClient(kcHttp).PostFormAsync<JsonElement>(
+            $"{_keycloakBaseUrl}/realms/qlac/protocol/openid-connect/token",
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "password",
+                ["client_id"] = "qlac-api-cli",
+                ["client_secret"] = "qlac-api-cli-dev-secret",
+                ["username"] = "kt.tsc",
+                ["password"] = "Qlac@123",
+            });
+        var accessToken = tokenJson!.GetProperty("access_token").GetString()!;
 
         using var apiClient = _factory.CreateClient();
         apiClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
@@ -436,16 +435,15 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     private async Task OnboardKeycloakUserAsync(string username, long custodianId, string roleName)
     {
         using var adminHttp = new HttpClient();
-        using var tokenReq = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["grant_type"] = "password",
-            ["client_id"] = "admin-cli",
-            ["username"] = "admin",
-            ["password"] = "admin",
-        });
-        var adminTokenRes = await adminHttp.PostAsync($"{_keycloakBaseUrl}/realms/master/protocol/openid-connect/token", tokenReq);
-        adminTokenRes.EnsureSuccessStatusCode();
-        var adminToken = (await adminTokenRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString()!;
+        var adminToken = (await new RestClient(adminHttp).PostFormAsync<JsonElement>(
+            $"{_keycloakBaseUrl}/realms/master/protocol/openid-connect/token",
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "password",
+                ["client_id"] = "admin-cli",
+                ["username"] = "admin",
+                ["password"] = "admin",
+            }))!.GetProperty("access_token").GetString()!;
         adminHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
 
         // Ensure Keycloak 26 declarative user profile allows custom custodian attributes via Admin API

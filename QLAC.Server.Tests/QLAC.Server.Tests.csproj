@@ -8,6 +8,7 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../QLAC.BuildingBlocks.Core/QLAC.BuildingBlocks.Core.csproj" />
     <ProjectReference Include="../QLAC.BuildingBlocks/QLAC.BuildingBlocks.csproj" />
     <ProjectReference Include="../QLAC.Server/QLAC.Server.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />

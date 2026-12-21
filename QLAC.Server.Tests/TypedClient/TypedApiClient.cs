@@ -6,8 +6,7 @@ using QLAC.BuildingBlocks.Endpoint;
 namespace QLAC.Server.Tests.TypedClient;
 
 /// <summary>
-/// Shared plumbing for the module typed clients: JSON envelope calls, status-only calls,
-/// and query-string assembly.
+/// Shared plumbing for the module typed clients: JSON envelope calls and status-only calls.
 /// </summary>
 internal abstract class TypedApiClient
 {
@@ -53,16 +52,4 @@ internal abstract class TypedApiClient
 
     protected async Task<HttpStatusCode> DeleteForStatusAsync(string url) =>
         (await Http.DeleteAsync(url)).StatusCode;
-
-    /// <summary>
-    /// Builds a query string from the non-empty values (for example <c>?page=2&amp;search=zz</c>);
-    /// empty when every value is absent.
-    /// </summary>
-    protected static string QueryString(params (string Name, string? Value)[] pairs)
-    {
-        var present = pairs.Where(p => !string.IsNullOrEmpty(p.Value)).ToArray();
-        return present.Length == 0
-            ? string.Empty
-            : "?" + string.Join("&", present.Select(p => $"{p.Name}={Uri.EscapeDataString(p.Value!)}"));
-    }
 }

@@ -19,8 +19,11 @@
 
   <ItemGroup>
     <PackageReference Include="AWSSDK.S3" Version="4.1.100" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <PackageReference Include="VaultSharp" Version="1.17.5.1" />
     <PackageReference Include="WolverineFx" Version="6.68.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../QLAC.BuildingBlocks.Core/QLAC.BuildingBlocks.Core.csproj" />
   </ItemGroup>
 </Project>

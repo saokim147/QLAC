@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using Microsoft.AspNetCore.WebUtilities;
 using QLAC.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
@@ -22,16 +23,18 @@ internal sealed class CatalogApiClient : TypedApiClient
         PostAsync<long>(TemplatesUrl, request);
 
     public Task<ApiResult<PagedList<PublicationTemplate>>> GetTemplatesPageAsync(CertificateTemplateQuery query) =>
-        GetAsync<PagedList<PublicationTemplate>>(TemplatesUrl + QueryString(
-            ("page", query.Page?.ToString()),
-            ("pageSize", query.PageSize?.ToString()),
-            ("search", query.Search),
-            ("lineOfBusiness", query.LineOfBusiness),
-            ("trackingMode", query.TrackingMode),
-            ("ownershipScope", query.OwnershipScope),
-            ("status", query.Status),
-            ("sort", query.Sort),
-            ("desc", query.Desc?.ToString().ToLowerInvariant())));
+        GetAsync<PagedList<PublicationTemplate>>(QueryHelpers.AddQueryString(TemplatesUrl, new Dictionary<string, string?>
+        {
+            ["page"] = query.Page?.ToString(),
+            ["pageSize"] = query.PageSize?.ToString(),
+            ["search"] = query.Search,
+            ["lineOfBusiness"] = query.LineOfBusiness,
+            ["trackingMode"] = query.TrackingMode,
+            ["ownershipScope"] = query.OwnershipScope,
+            ["status"] = query.Status,
+            ["sort"] = query.Sort,
+            ["desc"] = query.Desc?.ToString().ToLowerInvariant(),
+        }));
 
     public Task<ApiResult<PublicationTemplate[]>> ListAllTemplatesAsync() =>
         GetAsync<PublicationTemplate[]>(TemplatesUrl + "/all");
