@@ -1,4 +1,4 @@
-using QLAC.Server.BuildingBlocks.Storage;
+using QLAC.BuildingBlocks.Storage;
 
 namespace QLAC.Server.Tests;
 

@@ -1,7 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 
-namespace QLAC.Server.BuildingBlocks.Auth;
+namespace QLAC.BuildingBlocks.Auth;
 
 public static class AuthSchemes
 {

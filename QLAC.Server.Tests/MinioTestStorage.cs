@@ -1,6 +1,6 @@
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
-using QLAC.Server.BuildingBlocks.Storage;
+using QLAC.BuildingBlocks.Storage;
 
 namespace QLAC.Server.Tests;
 

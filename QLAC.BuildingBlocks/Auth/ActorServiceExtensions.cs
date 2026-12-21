@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace QLAC.Server.BuildingBlocks.Auth;
+namespace QLAC.BuildingBlocks.Auth;
 
 public static class ActorServiceExtensions
 {

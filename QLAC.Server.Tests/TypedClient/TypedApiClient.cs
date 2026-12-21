@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using QLAC.Server.BuildingBlocks.Endpoint;
+using QLAC.BuildingBlocks.Endpoint;
 
 namespace QLAC.Server.Tests.TypedClient;
 

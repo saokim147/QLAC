@@ -1,9 +1,9 @@
 using Asp.Versioning;
 using Microsoft.EntityFrameworkCore;
 using QLAC.Server;
-using QLAC.Server.BuildingBlocks.Auth;
-using QLAC.Server.BuildingBlocks.Endpoint;
-using QLAC.Server.BuildingBlocks.Storage;
+using QLAC.BuildingBlocks.Auth;
+using QLAC.BuildingBlocks.Endpoint;
+using QLAC.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Identity;

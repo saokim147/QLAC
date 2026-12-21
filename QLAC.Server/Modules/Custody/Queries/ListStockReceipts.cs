@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using QLAC.Server.BuildingBlocks.Auth;
+using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Custody.Data;
 
 namespace QLAC.Server.Modules.Custody.Queries;

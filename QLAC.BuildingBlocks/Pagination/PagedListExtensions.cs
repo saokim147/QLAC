@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace QLAC.Server.BuildingBlocks.Pagination;
+namespace QLAC.BuildingBlocks.Pagination;
 
 public static class PagedListExtensions
 {

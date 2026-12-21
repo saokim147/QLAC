@@ -1,13 +1,13 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
-namespace QLAC.Server.BuildingBlocks.Endpoint;
+namespace QLAC.BuildingBlocks.Endpoint;
 
 /// <summary>
 /// Reports a value that could not be bound from the route or query string as a 400 instead of a 500:
 /// binding failures are thrown before any endpoint filter runs, so they reach the exception handler.
 /// </summary>
-internal sealed class BadRequestExceptionHandler(IProblemDetailsService problemDetailsService) : IExceptionHandler
+public sealed class BadRequestExceptionHandler(IProblemDetailsService problemDetailsService) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {

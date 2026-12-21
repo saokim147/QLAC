@@ -1,4 +1,4 @@
-namespace QLAC.Server.BuildingBlocks.Storage;
+namespace QLAC.BuildingBlocks.Storage;
 
 public sealed class StorageOptions
 {

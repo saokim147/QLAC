@@ -2,7 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
-using QLAC.Server.BuildingBlocks.Secrets;
+using QLAC.BuildingBlocks.Secrets;
 using Xunit;
 
 namespace QLAC.Server.Tests.Secrets;

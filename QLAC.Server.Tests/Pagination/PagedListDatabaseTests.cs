@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using QLAC.Server.BuildingBlocks.Pagination;
+using QLAC.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using Xunit;

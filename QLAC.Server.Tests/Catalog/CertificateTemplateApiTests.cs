@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using QLAC.Server.BuildingBlocks.Pagination;
+using QLAC.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Queries;

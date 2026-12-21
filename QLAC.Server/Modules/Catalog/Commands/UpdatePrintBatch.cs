@@ -1,5 +1,5 @@
 using FluentValidation;
-using QLAC.Server.BuildingBlocks.Auth;
+using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Data;
 
 namespace QLAC.Server.Modules.Catalog.Commands;

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Antiforgery;
-using QLAC.Server.BuildingBlocks.Endpoint;
+using QLAC.BuildingBlocks.Endpoint;
 
-namespace QLAC.Server.BuildingBlocks.Auth;
+namespace QLAC.BuildingBlocks.Auth;
 
 /// <summary>
 /// Enforces <c>X-CSRF-TOKEN</c> on mutating API calls authenticated via BFF cookies;

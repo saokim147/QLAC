@@ -1,7 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using QLAC.Server.BuildingBlocks.Auth;
-using QLAC.Server.BuildingBlocks.Storage;
+using QLAC.BuildingBlocks.Auth;
+using QLAC.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 
 namespace QLAC.Server.Modules.Catalog.Commands;

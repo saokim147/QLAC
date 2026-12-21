@@ -1,7 +1,7 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace QLAC.Server.BuildingBlocks.Endpoint;
+namespace QLAC.BuildingBlocks.Endpoint;
 
 public static class EndpointExtensions
 {

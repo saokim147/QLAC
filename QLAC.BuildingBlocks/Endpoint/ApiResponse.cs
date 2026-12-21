@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace QLAC.Server.BuildingBlocks.Endpoint;
+namespace QLAC.BuildingBlocks.Endpoint;
 
 public sealed record ApiResponse<T>(int StatusCode,
     string Message,

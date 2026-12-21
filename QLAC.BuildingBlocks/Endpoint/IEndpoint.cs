@@ -1,4 +1,4 @@
-namespace QLAC.Server.BuildingBlocks.Endpoint;
+namespace QLAC.BuildingBlocks.Endpoint;
 
 public interface IEndpoint
 {

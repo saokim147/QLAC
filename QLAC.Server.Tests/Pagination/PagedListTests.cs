@@ -1,4 +1,4 @@
-using QLAC.Server.BuildingBlocks.Pagination;
+using QLAC.BuildingBlocks.Pagination;
 using Xunit;
 
 namespace QLAC.Server.Tests.Pagination;
