@@ -19,6 +19,7 @@ public sealed record CurrentUserResponse(
     bool IsOnboarded,
     bool CanEditCatalog,
     bool CanOperateCustody,
+    bool IsAdmin,
     DateTimeOffset? AccessTokenExpiresAt,
     DateTimeOffset? RefreshTokenExpiresAt,
     string? CsrfToken);
@@ -66,6 +67,7 @@ public sealed class AuthEndpoints : IEndpoint
                 IsOnboarded: false,
                 CanEditCatalog: false,
                 CanOperateCustody: false,
+                IsAdmin: false,
                 AccessTokenExpiresAt: null,
                 RefreshTokenExpiresAt: null,
                 CsrfToken: null));
@@ -87,6 +89,7 @@ public sealed class AuthEndpoints : IEndpoint
             IsOnboarded: actor.IsOnboarded,
             CanEditCatalog: actor.CanEditCatalog,
             CanOperateCustody: actor.CanOperateCustody,
+            IsAdmin: actor.IsAdmin,
             AccessTokenExpiresAt: actor.AccessTokenExpiresAt,
             RefreshTokenExpiresAt: actor.RefreshTokenExpiresAt,
             CsrfToken: csrfToken));

@@ -7,6 +7,7 @@ import {
   PackageCheck,
   Printer,
   User,
+  Users,
   Warehouse,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -21,13 +22,24 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useActiveCustodianId, useCurrentUser, useLogout } from '@/hooks/auth';
+import {
+  getSelectableCustodianIds,
+  useActiveCustodianId,
+  useCurrentUser,
+  useLogout,
+} from '@/hooks/auth';
 import { usePendingAllocationCount } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel } from '@/reference-data';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { cn } from '@/utils/cn';
 
-export type AppRoute = 'stock' | 'receipts' | 'allocations' | 'templates' | 'print-batches';
+export type AppRoute =
+  | 'stock'
+  | 'receipts'
+  | 'allocations'
+  | 'templates'
+  | 'print-batches'
+  | 'admin-users';
 
 interface AppShellProps {
   route: AppRoute;
@@ -42,6 +54,58 @@ interface NavItem {
   badgeCount?: number;
 }
 
+interface NavSectionProps {
+  title: string;
+  items: NavItem[];
+  route: AppRoute;
+  onNavigate: (route: AppRoute) => void;
+}
+
+function NavSection({ title, items, route, onNavigate }: NavSectionProps) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="px-2 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {title}
+      </div>
+      {items.map((item) => {
+        const Icon = item.icon;
+        const active = route === item.route;
+        return (
+          <a
+            key={item.route}
+            href={`#/${item.route}`}
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate(item.route);
+            }}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
+              active
+                ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
+            )}
+          >
+            <span className="flex items-center gap-2 truncate">
+              <Icon className="size-4 shrink-0" />
+              <span className="truncate">{item.label}</span>
+            </span>
+            {item.badgeCount != null && item.badgeCount > 0 ? (
+              <Badge
+                variant="destructive"
+                data-testid="pending-confirm-badge"
+                className="px-1.5 py-0 text-xs"
+              >
+                {item.badgeCount}
+              </Badge>
+            ) : null}
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
 function formatExpiryShort(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -54,16 +118,17 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
   const activeCustodianId = useActiveCustodianId();
   const selectCustodian = useWorkspaceStore((s) => s.selectCustodian);
 
-  const allowedCustodianIds = user?.allowedCustodianIds ?? [];
+  const selectableCustodianIds = getSelectableCustodianIds(user);
   const activeUser = user?.username ?? '';
   const canEditCatalog = user?.canEditCatalog ?? false;
   const canOperateCustody = user?.canOperateCustody ?? false;
+  const isAdmin = user?.isAdmin ?? false;
   const accessTokenExpiresAt = user?.accessTokenExpiresAt ?? null;
   const refreshTokenExpiresAt = user?.refreshTokenExpiresAt ?? null;
 
   const { data: pendingConfirmCount } = usePendingAllocationCount(activeCustodianId);
 
-  const custodianItems = CUSTODIANS.filter((c) => allowedCustodianIds.includes(c.id)).map((c) => ({
+  const custodianItems = CUSTODIANS.filter((c) => selectableCustodianIds.includes(c.id)).map((c) => ({
     value: String(c.id),
     label: c.shortLabel,
   }));
@@ -84,6 +149,8 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
     { route: 'print-batches', label: 'Lô in ấn chỉ', icon: Printer },
   ];
 
+  const adminItems: NavItem[] = [{ route: 'admin-users', label: 'Người dùng', icon: Users }];
+
   return (
     <div className="flex min-h-screen w-full bg-muted/30 text-foreground">
       <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
@@ -98,76 +165,11 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
         </div>
         <Separator />
         <nav aria-label="Điều hướng chính" className="flex flex-1 flex-col gap-5 p-3">
-          <div className="flex flex-col gap-1">
-            <div className="px-2 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Ấn chỉ &amp; Tồn kho
-            </div>
-            {custodyItems.map((item) => {
-              const Icon = item.icon;
-              const active = route === item.route;
-              return (
-                <a
-                  key={item.route}
-                  href={`#/${item.route}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate(item.route);
-                  }}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
-                    active
-                      ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                      : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
-                  )}
-                >
-                  <span className="flex items-center gap-2 truncate">
-                    <Icon className="size-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {item.badgeCount != null && item.badgeCount > 0 ? (
-                    <Badge
-                      variant="destructive"
-                      data-testid="pending-confirm-badge"
-                      className="px-1.5 py-0 text-xs"
-                    >
-                      {item.badgeCount}
-                    </Badge>
-                  ) : null}
-                </a>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <div className="px-2 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Danh mục dùng chung
-            </div>
-            {catalogItems.map((item) => {
-              const Icon = item.icon;
-              const active = route === item.route;
-              return (
-                <a
-                  key={item.route}
-                  href={`#/${item.route}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate(item.route);
-                  }}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
-                    active
-                      ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                      : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
-                  )}
-                >
-                  <Icon className="size-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </a>
-              );
-            })}
-          </div>
+          <NavSection title="Ấn chỉ & Tồn kho" items={custodyItems} route={route} onNavigate={onNavigate} />
+          <NavSection title="Danh mục dùng chung" items={catalogItems} route={route} onNavigate={onNavigate} />
+          {isAdmin ? (
+            <NavSection title="Quản trị hệ thống" items={adminItems} route={route} onNavigate={onNavigate} />
+          ) : null}
         </nav>
 
         <div className="border-t p-3 text-xs text-muted-foreground">
@@ -188,7 +190,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
                   onValueChange={(value) => {
                     if (!value) return;
                     const nextId = Number(value);
-                    if (allowedCustodianIds.includes(nextId)) {
+                    if (selectableCustodianIds.includes(nextId)) {
                       selectCustodian(nextId);
                     }
                   }}
@@ -230,6 +232,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
                     <span className="font-medium">{activeUser}</span>
                     {canEditCatalog ? <Badge variant="outline">Danh mục</Badge> : null}
                     {canOperateCustody ? <Badge variant="outline">Ấn chỉ</Badge> : null}
+                    {isAdmin ? <Badge variant="outline">Quản trị</Badge> : null}
                   </div>
                 }
               />

@@ -18,7 +18,7 @@ internal static class CatalogCommandRules
             throw new ForbiddenAccessException("Catalog editing permission is required.");
         }
 
-        if (actor.IsSystemActor)
+        if (actor.HasGlobalCustodianScope)
         {
             return;
         }

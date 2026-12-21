@@ -43,6 +43,11 @@ public static class ActorServiceExtensions
             {
                 policy.RequireAuthenticatedUser();
                 policy.RequireAssertion(ctx => ActorContextFactory.FromPrincipal(ctx.User).CanOperateCustody);
+            })
+            .AddPolicy(AuthPolicies.UserAdmin, policy =>
+            {
+                policy.RequireAuthenticatedUser();
+                policy.RequireAssertion(ctx => ActorContextFactory.FromPrincipal(ctx.User).IsAdmin);
             });
 
         return services;

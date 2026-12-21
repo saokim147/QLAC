@@ -10,6 +10,8 @@ export interface CurrentUser {
   isOnboarded: boolean;
   canEditCatalog: boolean;
   canOperateCustody: boolean;
+  /** Holds the `admin` realm role: manages users and acts on every custodian. */
+  isAdmin: boolean;
   accessTokenExpiresAt: string | null;
   refreshTokenExpiresAt: string | null;
   csrfToken: string | null;

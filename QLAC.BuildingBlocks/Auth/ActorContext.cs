@@ -7,6 +7,10 @@ public static class QlacRoles
 {
     public const string CatalogEditor = "catalog_editor";
     public const string CustodyOperator = "custody_operator";
+    public const string Admin = "admin";
+
+    /// <summary>The realm roles QLAC understands; any other Keycloak role is ignored.</summary>
+    public static IReadOnlyList<string> All { get; } = [Admin, CatalogEditor, CustodyOperator];
 }
 
 public static class QlacClaimTypes
@@ -62,18 +66,24 @@ public sealed record ActorContext(
         AllowedCustodianIds: new HashSet<long> { HeadquartersCustodianId },
         IsSystemActor: true);
 
+    /// <summary>Holder of the <c>admin</c> realm role: manages users and has every business permission.</summary>
+    public bool IsAdmin => IsAuthenticated && Roles.Contains(QlacRoles.Admin);
+
+    /// <summary>Sees and acts on every custodian, not just <see cref="AllowedCustodianIds"/>.</summary>
+    public bool HasGlobalCustodianScope => IsSystemActor || IsAdmin;
+
     public bool IsOnboarded =>
-        IsSystemActor ||
+        HasGlobalCustodianScope ||
         (IsAuthenticated &&
          AllowedCustodianIds.Count > 0 &&
          (Roles.Contains(QlacRoles.CatalogEditor) || Roles.Contains(QlacRoles.CustodyOperator)));
 
-    public bool CanEditCatalog => IsSystemActor || (IsOnboarded && Roles.Contains(QlacRoles.CatalogEditor));
+    public bool CanEditCatalog => HasGlobalCustodianScope || (IsOnboarded && Roles.Contains(QlacRoles.CatalogEditor));
 
-    public bool CanOperateCustody => IsSystemActor || (IsOnboarded && Roles.Contains(QlacRoles.CustodyOperator));
+    public bool CanOperateCustody => HasGlobalCustodianScope || (IsOnboarded && Roles.Contains(QlacRoles.CustodyOperator));
 
     public bool CanAccessCustodian(long custodianId) =>
-        IsSystemActor || AllowedCustodianIds.Contains(custodianId);
+        HasGlobalCustodianScope || AllowedCustodianIds.Contains(custodianId);
 
     public string RequireUsername() =>
         !string.IsNullOrWhiteSpace(Username)
@@ -115,12 +125,12 @@ public static class ActorContextFactory
         var email = FindFirstValue(principal, QlacClaimTypes.Email, ClaimTypes.Email);
 
         var roles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        
         foreach (var claim in principal.Claims)
         {
             if ((string.Equals(claim.Type, QlacClaimTypes.Role, StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(claim.Type, ClaimTypes.Role, StringComparison.OrdinalIgnoreCase)) &&
-                (string.Equals(claim.Value, QlacRoles.CatalogEditor, StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(claim.Value, QlacRoles.CustodyOperator, StringComparison.OrdinalIgnoreCase)))
+                QlacRoles.All.Contains(claim.Value.Trim(), StringComparer.OrdinalIgnoreCase))
             {
                 roles.Add(claim.Value.Trim().ToLowerInvariant());
             }
@@ -145,6 +155,10 @@ public static class ActorContextFactory
         else if (allowedCustodianIds.Count > 0)
         {
             primaryCustodianId = allowedCustodianIds.Min();
+        }
+        else if (roles.Contains(QlacRoles.Admin))
+        {
+            primaryCustodianId = ActorContext.HeadquartersCustodianId;
         }
 
         if (accessTokenExpiresAt is null &&

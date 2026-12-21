@@ -24,7 +24,6 @@ public sealed class CsrfValidationFilter(IAntiforgery antiforgery) : IEndpointFi
             return await next(context);
         }
 
-        // Stateless Bearer JWT clients and test-header clients do not rely on ambient browser cookies.
         var isBearer = httpContext.Request.Headers.Authorization.Any(h =>
             h is not null && h.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase));
         if (isBearer || string.Equals(httpContext.User.Identity.AuthenticationType, "TestAuth", StringComparison.Ordinal))

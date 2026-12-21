@@ -215,6 +215,16 @@ internal static class TestActors
         PrimaryCustodianId: null,
         AllowedCustodianIds: new HashSet<long>());
 
+    public static ActorContext Admin { get; } = new(
+        IsAuthenticated: true,
+        UserId: "uid-admin",
+        Username: "admin",
+        DisplayName: "Admin",
+        Email: "admin@qlac.local",
+        Roles: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { QlacRoles.Admin },
+        PrimaryCustodianId: null,
+        AllowedCustodianIds: new HashSet<long>());
+
     public static ActorContext HqOfficer { get; } = Create(
         "kt.tsc", [QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], 1);
 

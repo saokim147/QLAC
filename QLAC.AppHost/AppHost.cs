@@ -49,6 +49,9 @@ var grafana = builder.AddContainer("grafana", "grafana/grafana", "11.5.2")
 var keycloakAdminUser = builder.AddParameter("keycloak-admin-user", "admin");
 var keycloakAdminPassword = builder.AddParameter("keycloak-admin-password", "admin123", secret: true);
 var keycloakClientSecret = builder.AddParameter("keycloak-client-secret", "qlac-bff-dev-secret", secret: true);
+var keycloakAdminApiSecret = builder.AddParameter("keycloak-admin-api-secret", "qlac-admin-api-dev-secret", secret: true);
+var defaultAdminUsername = builder.AddParameter("qlac-default-admin-username", "admin");
+var defaultAdminPassword = builder.AddParameter("qlac-default-admin-password", "Admin@123", secret: true);
 
 // Plain-HTTP endpoint on a pinned free host port: the integration's default host port 8080
 // is commonly taken by other local containers (e.g. SearXNG), and its HTTPS endpoint uses a
@@ -75,6 +78,10 @@ var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.cspr
     .WithEnvironment("Auth__ClientSecret", keycloakClientSecret)
     .WithEnvironment("Auth__AdminUsername", keycloakAdminUser)
     .WithEnvironment("Auth__AdminPassword", keycloakAdminPassword)
+    .WithEnvironment("Auth__AdminApi__ClientId", "qlac-admin-api")
+    .WithEnvironment("Auth__AdminApi__ClientSecret", keycloakAdminApiSecret)
+    .WithEnvironment("Auth__DefaultAdmin__Username", defaultAdminUsername)
+    .WithEnvironment("Auth__DefaultAdmin__Password", defaultAdminPassword)
     .WithEnvironment("Auth__RequireHttpsMetadata", "false")
     .WithEnvironment("Storage__ServiceUrl", minioApi)
     .WithEnvironment("Storage__AccessKey", minioUser)

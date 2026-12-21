@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.BuildingBlocks.Endpoint;
+using QLAC.Server.Modules.Identity.KeycloakAdmin;
 
 namespace QLAC.Server.Modules.Identity;
 
@@ -23,6 +24,12 @@ public static class IdentityExtensions
         services.AddScoped<CookieTokenRefreshService>();
         services.AddScoped<KeycloakDevelopmentReconciler>();
         services.AddHttpClient(CookieTokenRefreshService.HttpClientName);
+
+        services.AddSingleton<KeycloakAdminTokenProvider>();
+        services.AddTransient<KeycloakAdminBearerHandler>();
+        services.AddHttpClient<KeycloakAdminClient>()
+            .AddHttpMessageHandler<KeycloakAdminBearerHandler>();
+        services.AddScoped<DefaultAdminBootstrapper>();
 
         services.AddAuthentication(options =>
         {
