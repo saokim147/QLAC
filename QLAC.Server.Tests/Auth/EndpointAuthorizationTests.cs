@@ -267,4 +267,104 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         var holding = Assert.Single(subStock.Data.SerialHoldings);
         Assert.Equal(("AUTH-0001", "AUTH-0010", "AVAILABLE"), (holding.SerialFrom, holding.SerialTo, holding.Status));
     }
+
+    [Fact]
+    public async Task Admin_user_endpoints_reject_anonymous_with_401_and_non_admins_with_403()
+    {
+        using var anon = host.CreateAnonymousClient(_testDb);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/v1/admin/users")).StatusCode);
+
+        foreach (var actor in new[] { TestActors.SystemOperator, TestActors.HqOfficer, TestActors.UnonboardedUser })
+        {
+            using var client = host.CreateActorClient(_testDb, actor);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/admin/users")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/admin/users/some-id")).StatusCode);
+        }
+
+        // The admin passes authorization; the test host has no reachable Keycloak admin API.
+        using var admin = host.CreateActorClient(_testDb, TestActors.Admin);
+        var adminList = await admin.GetAsync("/api/v1/admin/users");
+        Assert.Equal(HttpStatusCode.BadGateway, adminList.StatusCode);
+        Assert.Contains("\"statusCode\":502", await adminList.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Admin_without_custodian_attributes_is_onboarded_and_can_act_on_every_custodian()
+    {
+        long unitId;
+        await using (var db = _testDb.CreateCatalogContext())
+        {
+            var unit = new PackagingUnit { Name = "Quyển-Admin" };
+            db.PackagingUnits.Add(unit);
+            await db.SaveChangesAsync();
+            unitId = unit.Id;
+        }
+
+        using var adminClient = host.CreateActorClient(_testDb, TestActors.Admin);
+        using var branch2Client = host.CreateActorClient(_testDb, TestActors.Branch2Operator);
+
+        var me = await adminClient.GetAsync("/api/v1/auth/me");
+        var meBody = await me.Content.ReadAsStringAsync();
+        Assert.Contains("\"isAdmin\":true", meBody);
+        Assert.Contains("\"isOnboarded\":true", meBody);
+        Assert.Contains("\"primaryCustodianId\":1", meBody);
+
+        // Admin may create a template locked to branch #3 although it is not in its allowed custodians.
+        var adminCatalog = new CatalogApiClient(adminClient);
+        var template = await adminCatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
+            Code: "ADM-BR3-01",
+            Version: 1,
+            Name: "Admin Branch 3 Template",
+            PromulgationDecision: "QD-ADM",
+            ApprovedAt: new DateOnly(2026, 12, 1),
+            OwnershipScope: "BRANCH_LOCKED",
+            DistributionUnitId: unitId,
+            ManagementUnitId: unitId,
+            TrackingMode: "QUANTITY",
+            PlyCount: 1,
+            ContentMode: "BLANK",
+            OwnerUnitId: 3));
+        Assert.Equal(HttpStatusCode.Created, template.Status);
+
+        // ...and an HQ-shared template, without being assigned to Headquarters.
+        var sharedTemplate = await adminCatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
+            Code: "ADM-HQ-01",
+            Version: 1,
+            Name: "Admin HQ Template",
+            PromulgationDecision: "QD-ADM-HQ",
+            ApprovedAt: new DateOnly(2026, 12, 1),
+            OwnershipScope: "HQ_SHARED",
+            DistributionUnitId: unitId,
+            ManagementUnitId: unitId,
+            TrackingMode: "QUANTITY",
+            PlyCount: 1,
+            ContentMode: "BLANK"));
+        Assert.Equal(HttpStatusCode.Created, sharedTemplate.Status);
+
+        var adminCustody = new CustodyApiClient(adminClient);
+        var adminReceipt = await adminCustody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
+            Code: "PN-ADM-3",
+            ReceivingCustodianId: 3,
+            ReceivedOn: new DateOnly(2026, 12, 2),
+            RecordedBy: "ignored",
+            Lines: [new StockReceiptLineInput(template.Data, 5, unitId, 1000m)]));
+        Assert.Equal(HttpStatusCode.Created, adminReceipt.Status);
+
+        var branch2Receipt = await new CustodyApiClient(branch2Client).RecordStockReceiptAsync(new RecordStockReceiptRequest(
+            Code: "PN-ADM-2",
+            ReceivingCustodianId: 2,
+            ReceivedOn: new DateOnly(2026, 12, 2),
+            RecordedBy: "ignored",
+            Lines: [new StockReceiptLineInput(sharedTemplate.Data, 2, unitId, 1000m)]));
+        Assert.Equal(HttpStatusCode.Created, branch2Receipt.Status);
+
+        var adminReceipts = await adminCustody.ListStockReceiptsAsync();
+        Assert.Equal(HttpStatusCode.OK, adminReceipts.Status);
+        Assert.Contains(adminReceipts.Data, r => r.Code == "PN-ADM-2" && r.ReceivingCustodianId == 2);
+        Assert.Contains(adminReceipts.Data, r => r.Code == "PN-ADM-3" && r.ReceivingCustodianId == 3);
+        Assert.Equal("admin", (await adminCustody.GetStockReceiptAsync(adminReceipt.Data)).Data.RecordedBy);
+
+        var stock3 = await adminCustody.GetCustodianStockAsync(3);
+        Assert.Equal(HttpStatusCode.OK, stock3.Status);
+    }
 }

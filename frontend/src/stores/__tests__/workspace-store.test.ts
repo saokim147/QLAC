@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resolveActiveCustodianId } from '@/hooks/auth';
+import { getSelectableCustodianIds, resolveActiveCustodianId } from '@/hooks/auth';
+import { CUSTODIANS } from '@/reference-data';
 import { useWorkspaceStore, type AllocateDraftPrefill } from '@/stores/workspace-store';
 
 const sampleDraft: AllocateDraftPrefill = {
@@ -104,5 +105,13 @@ describe('resolveActiveCustodianId', () => {
       resolveActiveCustodianId(null, { allowedCustodianIds: [], primaryCustodianId: null }),
     ).toBe(1);
     expect(resolveActiveCustodianId(2, undefined)).toBe(1);
+  });
+
+  it('lets an admin select any known custodian, not only assigned ones', () => {
+    const admin = { allowedCustodianIds: [], primaryCustodianId: 1, isAdmin: true };
+    expect(resolveActiveCustodianId(3, admin)).toBe(3);
+    expect(resolveActiveCustodianId(99, admin)).toBe(1);
+    expect(getSelectableCustodianIds(admin)).toEqual(CUSTODIANS.map((c) => c.id));
+    expect(getSelectableCustodianIds({ ...admin, isAdmin: false, allowedCustodianIds: [2] })).toEqual([2]);
   });
 });

@@ -24,7 +24,7 @@ public static class ListAllocationsHandler
         }
 
         IQueryable<Allocation> allocations = db.Allocations.AsNoTracking().Include(a => a.Lines);
-        if (!actor.IsSystemActor)
+        if (!actor.HasGlobalCustodianScope)
         {
             allocations = allocations.Where(a =>
                 actor.AllowedCustodianIds.Contains(a.FromCustodianId) ||

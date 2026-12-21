@@ -7,6 +7,7 @@ using QLAC.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Identity;
+using QLAC.Server.Modules.Identity.KeycloakAdmin;
 using Wolverine;
 using Wolverine.FluentValidation;
 
@@ -20,6 +21,7 @@ builder.Host.UseWolverine(options =>
     options.Policies.AddMiddleware<ActorPropagationWolverineMiddleware>();
     options.CodeGeneration.AlwaysUseServiceLocationFor<CatalogDbContext>();
     options.CodeGeneration.AlwaysUseServiceLocationFor<CustodyDbContext>();
+    options.CodeGeneration.AlwaysUseServiceLocationFor<KeycloakAdminClient>();
 });
 
 builder.Services.AddProblemDetails();
@@ -60,6 +62,8 @@ using (var scope = app.Services.CreateScope())
         await scope.ServiceProvider.GetRequiredService<KeycloakDevelopmentReconciler>()
             .EnsureRealmThemeAsync();
     }
+
+    await scope.ServiceProvider.GetRequiredService<DefaultAdminBootstrapper>().EnsureDefaultAdminAsync();
 }
 
 app.UseAuthentication();

@@ -23,6 +23,10 @@
   "roles": {
     "realm": [
       {
+        "name": "admin",
+        "description": "Quản trị hệ thống: quản lý người dùng; toàn quyền nghiệp vụ trên mọi đơn vị."
+      },
+      {
         "name": "catalog_editor",
         "description": "Create, update, retire, and manage print batches for owned certificate templates."
       },
@@ -168,6 +172,18 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "qlac-admin-api",
+      "name": "QLAC Keycloak Admin API (service account)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "qlac-admin-api-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
     }
   ],
   "users": [
@@ -360,6 +376,20 @@
       "attributes": {
         "custodian_id": ["201"],
         "allowed_custodian_ids": ["201"]
+      }
+    },
+    {
+      "username": "service-account-qlac-admin-api",
+      "enabled": true,
+      "serviceAccountClientId": "qlac-admin-api",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "query-users",
+          "view-realm",
+          "manage-users",
+          "manage-realm"
+        ]
       }
     }
   ]

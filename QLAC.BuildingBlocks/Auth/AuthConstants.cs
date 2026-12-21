@@ -16,6 +16,7 @@ public static class AuthPolicies
     public const string OnboardedUser = "OnboardedUser";
     public const string CatalogWrite = "CatalogWrite";
     public const string CustodyWrite = "CustodyWrite";
+    public const string UserAdmin = "UserAdmin";
 }
 
 public static class AuthTokenProperties

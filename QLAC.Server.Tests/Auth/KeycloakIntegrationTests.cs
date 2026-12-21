@@ -10,9 +10,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using QLAC.BuildingBlocks.Auth;
+using QLAC.Server.Modules.Identity;
 using QLAC.Server.Modules.Identity.Endpoints;
+using QLAC.Server.Modules.Identity.Queries;
 using QLAC.BuildingBlocks.Endpoint;
 using QLAC.BuildingBlocks.Http;
+using QLAC.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Commands;
@@ -57,6 +60,8 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     private WebApplicationFactory<Program> _factory = null!;
     private string _keycloakBaseUrl => keycloak.BaseUrl;
 
+    private const string DefaultAdminUsername = "qlac.admin";
+
     public async Task InitializeAsync()
     {
         _testDb = await PostgresTestDatabase.CreateSeededAsync();
@@ -79,6 +84,10 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
                     ["Auth:RequireHttpsMetadata"] = "false",
                     ["Auth:RefreshLeadTimeSeconds"] = "60",
                     ["Auth:ClockSkewSeconds"] = "30",
+                    ["Auth:AdminApi:ClientId"] = "qlac-admin-api",
+                    ["Auth:AdminApi:ClientSecret"] = "qlac-admin-api-dev-secret",
+                    ["Auth:DefaultAdmin:Username"] = DefaultAdminUsername,
+                    ["Auth:DefaultAdmin:Password"] = "Bootstrap@123",
                 });
             });
             builder.ConfigureServices(services =>
@@ -346,6 +355,83 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     }
 
     [Fact]
+    public async Task Default_admin_is_bootstrapped_idempotently_with_temporary_password()
+    {
+        // Startup has already run the bootstrapper once; run it again to prove idempotency.
+        using (_factory.CreateClient())
+        {
+        }
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DefaultAdminBootstrapper>().EnsureDefaultAdminAsync();
+        }
+
+        using var adminHttp = await CreateMasterAdminClientAsync();
+        var users = await adminHttp.GetFromJsonAsync<JsonElement[]>(
+            $"{_keycloakBaseUrl}/admin/realms/qlac/users?username={DefaultAdminUsername}&exact=true");
+        var user = Assert.Single(users!);
+        Assert.True(user.GetProperty("enabled").GetBoolean());
+        Assert.Contains("UPDATE_PASSWORD",
+            user.GetProperty("requiredActions").EnumerateArray().Select(a => a.GetString()));
+
+        var userId = user.GetProperty("id").GetString();
+        var roles = await adminHttp.GetFromJsonAsync<JsonElement[]>(
+            $"{_keycloakBaseUrl}/admin/realms/qlac/users/{userId}/role-mappings/realm");
+        Assert.Contains(QlacRoles.Admin, roles!.Select(r => r.GetProperty("name").GetString()));
+
+        var profile = await adminHttp.GetFromJsonAsync<JsonElement>($"{_keycloakBaseUrl}/admin/realms/qlac/users/profile");
+        Assert.True(profile.TryGetProperty("unmanagedAttributePolicy", out _));
+    }
+
+    [Fact]
+    public async Task Admin_lists_filters_and_views_users_through_keycloak_while_non_admins_are_forbidden()
+    {
+        using var appClient = _factory.CreateClient();
+
+        // kt.tsc holds business roles but not admin.
+        appClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("kt.tsc"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await appClient.GetAsync("/api/v1/admin/users")).StatusCode);
+
+        await GrantRealmRoleAsync("qldl.vungtau", QlacRoles.Admin);
+        appClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("qldl.vungtau"));
+
+        // Role filter + search: only custody operators whose username/email/name contain "angiang".
+        var byRole = await GetEnvelopeAsync<PagedList<UserSummary>>(
+            appClient, "/api/v1/admin/users?role=custody_operator&search=angiang");
+        Assert.Equal(2, byRole.TotalCount);
+        Assert.Equal(["pkt01.angiang", "qldl.angiang"], byRole.Items.Select(u => u.Username).ToArray());
+        var branchOperator = byRole.Items.Single(u => u.Username == "qldl.angiang");
+        Assert.Equal([QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], branchOperator.Roles);
+        Assert.Equal(2, branchOperator.PrimaryCustodianId);
+        Assert.True(branchOperator.IsOnboarded);
+
+        // Keycloak-side paging: three users contain "qldl", two per page.
+        var firstPage = await GetEnvelopeAsync<PagedList<UserSummary>>(appClient, "/api/v1/admin/users?search=qldl&pageSize=2");
+        Assert.Equal((3L, 2), (firstPage.TotalCount, firstPage.Items.Count));
+        var secondPage = await GetEnvelopeAsync<PagedList<UserSummary>>(appClient, "/api/v1/admin/users?search=qldl&pageSize=2&page=2");
+        Assert.Single(secondPage.Items);
+        var vungTau = Assert.Single(
+            firstPage.Items.Concat(secondPage.Items), u => u.Username == "qldl.vungtau");
+        Assert.Contains(QlacRoles.Admin, vungTau.Roles);
+
+        // Detail carries the custodian attributes.
+        var subDept = byRole.Items.Single(u => u.Username == "pkt01.angiang");
+        var detail = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{subDept.Id}");
+        Assert.Equal([QlacRoles.CustodyOperator], detail.Roles);
+        Assert.Equal(101, detail.PrimaryCustodianId);
+        Assert.Equal([101L], detail.AllowedCustodianIds);
+        Assert.True(detail.IsOnboarded);
+
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await appClient.GetAsync($"/api/v1/admin/users/{Guid.NewGuid()}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await appClient.GetAsync("/api/v1/admin/users?role=superuser")).StatusCode);
+    }
+
+    [Fact]
     public async Task Direct_post_login_and_register_endpoints_are_not_exposed_on_bff()
     {
         using var appClient = _factory.CreateClient();
@@ -430,6 +516,58 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         res.EnsureSuccessStatusCode();
         var envelope = await res.Content.ReadFromJsonAsync<ApiResponse<CurrentUserResponse>>();
         return envelope!.Data!;
+    }
+
+    private async Task<string> GetCliAccessTokenAsync(string username)
+    {
+        using var kcHttp = new HttpClient();
+        var tokenJson = await new RestClient(kcHttp).PostFormAsync<JsonElement>(
+            $"{_keycloakBaseUrl}/realms/qlac/protocol/openid-connect/token",
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "password",
+                ["client_id"] = "qlac-api-cli",
+                ["client_secret"] = "qlac-api-cli-dev-secret",
+                ["username"] = username,
+                ["password"] = "Qlac@123",
+            });
+        return tokenJson.GetProperty("access_token").GetString()!;
+    }
+
+    private static async Task<T> GetEnvelopeAsync<T>(HttpClient client, string url)
+    {
+        var res = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var envelope = await res.Content.ReadFromJsonAsync<ApiResponse<T>>();
+        return envelope!.Data!;
+    }
+
+    private async Task<HttpClient> CreateMasterAdminClientAsync()
+    {
+        var adminHttp = new HttpClient();
+        var adminToken = (await new RestClient(adminHttp).PostFormAsync<JsonElement>(
+            $"{_keycloakBaseUrl}/realms/master/protocol/openid-connect/token",
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "password",
+                ["client_id"] = "admin-cli",
+                ["username"] = "admin",
+                ["password"] = "admin",
+            }))!.GetProperty("access_token").GetString()!;
+        adminHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        return adminHttp;
+    }
+
+    private async Task GrantRealmRoleAsync(string username, string roleName)
+    {
+        using var adminHttp = await CreateMasterAdminClientAsync();
+        var users = await adminHttp.GetFromJsonAsync<JsonElement[]>(
+            $"{_keycloakBaseUrl}/admin/realms/qlac/users?username={Uri.EscapeDataString(username)}&exact=true");
+        var userId = Assert.Single(users!).GetProperty("id").GetString()!;
+        var role = await adminHttp.GetFromJsonAsync<JsonElement>($"{_keycloakBaseUrl}/admin/realms/qlac/roles/{roleName}");
+        var res = await adminHttp.PostAsJsonAsync(
+            $"{_keycloakBaseUrl}/admin/realms/qlac/users/{userId}/role-mappings/realm", new[] { role });
+        res.EnsureSuccessStatusCode();
     }
 
     private async Task OnboardKeycloakUserAsync(string username, long custodianId, string roleName)

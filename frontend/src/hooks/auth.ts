@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCurrentUser, logoutSession } from '@/api/auth';
+import { CUSTODIANS } from '@/reference-data';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import type { CurrentUser } from '@/types/auth';
 
@@ -40,15 +41,33 @@ export function useCanOperateCustody(): boolean {
   return data ?? false;
 }
 
+export function useIsAdmin(): boolean {
+  const { data } = useQuery({
+    ...currentUserQueryOptions,
+    select: (user) => user.isAdmin,
+  });
+  return data ?? false;
+}
+
+type CustodianScope = Pick<CurrentUser, 'allowedCustodianIds' | 'primaryCustodianId'> &
+  Partial<Pick<CurrentUser, 'isAdmin'>>;
+
+/** Custodians the user may work as: every known custodian for an admin, else the assigned ones. */
+export function getSelectableCustodianIds(user: CustodianScope | undefined): number[] {
+  if (!user) return [];
+  return user.isAdmin ? CUSTODIANS.map((c) => c.id) : user.allowedCustodianIds;
+}
+
 export function resolveActiveCustodianId(
   selectedCustodianId: number | null,
-  user: Pick<CurrentUser, 'allowedCustodianIds' | 'primaryCustodianId'> | undefined,
+  user: CustodianScope | undefined,
 ): number {
   if (!user) return 1;
-  if (selectedCustodianId !== null && user.allowedCustodianIds.includes(selectedCustodianId)) {
+  const selectable = getSelectableCustodianIds(user);
+  if (selectedCustodianId !== null && selectable.includes(selectedCustodianId)) {
     return selectedCustodianId;
   }
-  return user.primaryCustodianId ?? user.allowedCustodianIds[0] ?? 1;
+  return user.primaryCustodianId ?? selectable[0] ?? 1;
 }
 
 export function useActiveCustodianId(): number {
