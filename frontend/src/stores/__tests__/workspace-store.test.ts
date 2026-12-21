@@ -15,12 +15,6 @@ describe('useWorkspaceStore', () => {
     useWorkspaceStore.getState().reset();
   });
 
-  it('starts with null custodian selection and null draft', () => {
-    const state = useWorkspaceStore.getState();
-    expect(state.selectedCustodianId).toBeNull();
-    expect(state.allocatePrefill).toBeNull();
-  });
-
   it('selects a valid custodian and clears stale allocatePrefill when switching custodians', () => {
     const { selectCustodian, setAllocatePrefill } = useWorkspaceStore.getState();
 

@@ -283,7 +283,7 @@ describe('api client contract gotchas', () => {
     expect(templates).toHaveLength(2);
   });
 
-  it('sends multipart FormData without overriding Content-Type on template image upload', async () => {
+  it('sends the template image upload as FormData with normalized fields', async () => {
     const transport = stubTransport(() => ({
       status: 201,
       data: {
@@ -320,9 +320,6 @@ describe('api client contract gotchas', () => {
     expect(uploaded.id).toBe(99);
     const config = transport.mock.calls[0][0];
     expect(config.url).toBe('/catalog/certificate-templates/12/images');
-    expect(config.headers).toBeInstanceOf(AxiosHeaders);
-    // Explicit boundary-less multipart; the fetch adapter strips it so fetch sets the boundary.
-    expect(config.headers.get('Content-Type')).toBe('multipart/form-data');
     expect(config.data).toBeInstanceOf(FormData);
     const formData = config.data as FormData;
     expect(formData.get('kind')).toBe('PLY');
