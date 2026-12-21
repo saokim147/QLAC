@@ -12,8 +12,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using QLAC.Server.BuildingBlocks.Auth;
-using QLAC.Server.BuildingBlocks.Storage;
+using QLAC.BuildingBlocks.Auth;
+using QLAC.BuildingBlocks.Storage;
 using Xunit;
 
 namespace QLAC.Server.Tests;

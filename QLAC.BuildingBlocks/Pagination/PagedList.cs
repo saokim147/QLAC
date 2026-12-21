@@ -1,4 +1,4 @@
-namespace QLAC.Server.BuildingBlocks.Pagination;
+namespace QLAC.BuildingBlocks.Pagination;
 
 /// <summary>
 /// One page of a paged result. <see cref="Page"/> is 1-based and <see cref="PageSize"/> is at least 1.

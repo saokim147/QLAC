@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
-using QLAC.Server.BuildingBlocks.Auth;
-using QLAC.Server.BuildingBlocks.Endpoint;
+using QLAC.BuildingBlocks.Auth;
+using QLAC.BuildingBlocks.Endpoint;
 
 namespace QLAC.Server.Modules.Identity.Endpoints;
 

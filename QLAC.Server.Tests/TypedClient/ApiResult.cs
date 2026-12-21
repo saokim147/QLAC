@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
-using QLAC.Server.BuildingBlocks.Endpoint;
+using QLAC.BuildingBlocks.Endpoint;
 
 namespace QLAC.Server.Tests.TypedClient;
 

@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 
-namespace QLAC.Server.BuildingBlocks.Auth;
+namespace QLAC.BuildingBlocks.Auth;
 
 public static class QlacRoles
 {

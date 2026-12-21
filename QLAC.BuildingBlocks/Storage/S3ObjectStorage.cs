@@ -6,7 +6,7 @@ using Amazon.S3.Model;
 using Amazon.S3.Util;
 using Microsoft.Extensions.Options;
 
-namespace QLAC.Server.BuildingBlocks.Storage;
+namespace QLAC.BuildingBlocks.Storage;
 
 public sealed class S3ObjectStorage : IObjectStorage, IDisposable
 {

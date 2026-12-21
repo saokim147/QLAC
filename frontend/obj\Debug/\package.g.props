@@ -9,20 +9,38 @@
     <PackageJsonEnginesNode Condition="$(PackageJsonEnginesNode) == ''">^20.19.0 || &gt;=22.13.0</PackageJsonEnginesNode>
     <PackageJsonScriptsDev Condition="$(PackageJsonScriptsDev) == ''">vite</PackageJsonScriptsDev>
     <PackageJsonScriptsBuild Condition="$(PackageJsonScriptsBuild) == ''">tsc -b &amp;&amp; vite build</PackageJsonScriptsBuild>
-    <PackageJsonScriptsLint Condition="$(PackageJsonScriptsLint) == ''">eslint .</PackageJsonScriptsLint>
+    <PackageJsonScriptsBuildKeycloakTheme Condition="$(PackageJsonScriptsBuildKeycloakTheme) == ''">node scripts/build-keycloak-theme.mjs</PackageJsonScriptsBuildKeycloakTheme>
+    <PackageJsonScriptsLint Condition="$(PackageJsonScriptsLint) == ''">eslint . --max-warnings 0</PackageJsonScriptsLint>
     <PackageJsonScriptsPreview Condition="$(PackageJsonScriptsPreview) == ''">vite preview</PackageJsonScriptsPreview>
+    <PackageJsonScriptsTestLogic Condition="$(PackageJsonScriptsTestLogic) == ''">vitest run</PackageJsonScriptsTestLogic>
+    <PackageJsonScriptsTestE2e Condition="$(PackageJsonScriptsTestE2e) == ''">playwright test</PackageJsonScriptsTestE2e>
+    <PackageJsonScriptsTestE2eTrace Condition="$(PackageJsonScriptsTestE2eTrace) == ''">playwright test --trace on</PackageJsonScriptsTestE2eTrace>
+    <PackageJsonScriptsTestE2eReport Condition="$(PackageJsonScriptsTestE2eReport) == ''">playwright show-report</PackageJsonScriptsTestE2eReport>
     <PackageJsonDependenciesBaseUiReact Condition="$(PackageJsonDependenciesBaseUiReact) == ''">^1.9.0</PackageJsonDependenciesBaseUiReact>
     <PackageJsonDependenciesFontsourceVariableGeist Condition="$(PackageJsonDependenciesFontsourceVariableGeist) == ''">^5.3.1</PackageJsonDependenciesFontsourceVariableGeist>
+    <PackageJsonDependenciesHookformResolvers Condition="$(PackageJsonDependenciesHookformResolvers) == ''">^5.9.2</PackageJsonDependenciesHookformResolvers>
     <PackageJsonDependenciesTailwindcssVite Condition="$(PackageJsonDependenciesTailwindcssVite) == ''">^4.3.5</PackageJsonDependenciesTailwindcssVite>
+    <PackageJsonDependenciesTanstackReactQuery Condition="$(PackageJsonDependenciesTanstackReactQuery) == ''">^5.108.7</PackageJsonDependenciesTanstackReactQuery>
+    <PackageJsonDependenciesTanstackReactRouter Condition="$(PackageJsonDependenciesTanstackReactRouter) == ''">^1.171.0</PackageJsonDependenciesTanstackReactRouter>
+    <PackageJsonDependenciesAxios Condition="$(PackageJsonDependenciesAxios) == ''">^1.22.0</PackageJsonDependenciesAxios>
     <PackageJsonDependenciesClassVarianceAuthority Condition="$(PackageJsonDependenciesClassVarianceAuthority) == ''">^0.7.1</PackageJsonDependenciesClassVarianceAuthority>
     <PackageJsonDependenciesCn Condition="$(PackageJsonDependenciesCn) == ''">^0.5.2</PackageJsonDependenciesCn>
+    <PackageJsonDependenciesDateFns Condition="$(PackageJsonDependenciesDateFns) == ''">^4.4.0</PackageJsonDependenciesDateFns>
+    <PackageJsonDependenciesKeycloakify Condition="$(PackageJsonDependenciesKeycloakify) == ''">^11.16.7</PackageJsonDependenciesKeycloakify>
     <PackageJsonDependenciesLucideReact Condition="$(PackageJsonDependenciesLucideReact) == ''">^1.90.0</PackageJsonDependenciesLucideReact>
+    <PackageJsonDependenciesNextThemes Condition="$(PackageJsonDependenciesNextThemes) == ''">^0.4.6</PackageJsonDependenciesNextThemes>
     <PackageJsonDependenciesReact Condition="$(PackageJsonDependenciesReact) == ''">^19.2.8</PackageJsonDependenciesReact>
+    <PackageJsonDependenciesReactDayPicker Condition="$(PackageJsonDependenciesReactDayPicker) == ''">^10.0.3</PackageJsonDependenciesReactDayPicker>
     <PackageJsonDependenciesReactDom Condition="$(PackageJsonDependenciesReactDom) == ''">^19.2.8</PackageJsonDependenciesReactDom>
+    <PackageJsonDependenciesReactHookForm Condition="$(PackageJsonDependenciesReactHookForm) == ''">^7.93.0</PackageJsonDependenciesReactHookForm>
     <PackageJsonDependenciesShadcn Condition="$(PackageJsonDependenciesShadcn) == ''">^4.24.1</PackageJsonDependenciesShadcn>
+    <PackageJsonDependenciesSonner Condition="$(PackageJsonDependenciesSonner) == ''">^2.0.8</PackageJsonDependenciesSonner>
     <PackageJsonDependenciesTailwindcss Condition="$(PackageJsonDependenciesTailwindcss) == ''">^4.3.5</PackageJsonDependenciesTailwindcss>
     <PackageJsonDependenciesTwAnimateCss Condition="$(PackageJsonDependenciesTwAnimateCss) == ''">^1.4.0</PackageJsonDependenciesTwAnimateCss>
+    <PackageJsonDependenciesZod Condition="$(PackageJsonDependenciesZod) == ''">^3.25.76</PackageJsonDependenciesZod>
+    <PackageJsonDependenciesZustand Condition="$(PackageJsonDependenciesZustand) == ''">^5.1.0</PackageJsonDependenciesZustand>
     <PackageJsonDevdependenciesEslintJs Condition="$(PackageJsonDevdependenciesEslintJs) == ''">^10.0.1</PackageJsonDevdependenciesEslintJs>
+    <PackageJsonDevdependenciesPlaywrightTest Condition="$(PackageJsonDevdependenciesPlaywrightTest) == ''">^1.66.0</PackageJsonDevdependenciesPlaywrightTest>
     <PackageJsonDevdependenciesTypesNode Condition="$(PackageJsonDevdependenciesTypesNode) == ''">^24.13.3</PackageJsonDevdependenciesTypesNode>
     <PackageJsonDevdependenciesTypesReact Condition="$(PackageJsonDevdependenciesTypesReact) == ''">^19.2.18</PackageJsonDevdependenciesTypesReact>
     <PackageJsonDevdependenciesTypesReactDom Condition="$(PackageJsonDevdependenciesTypesReactDom) == ''">^19.2.7</PackageJsonDevdependenciesTypesReactDom>
@@ -34,6 +52,7 @@
     <PackageJsonDevdependenciesTypescript Condition="$(PackageJsonDevdependenciesTypescript) == ''">~5.9.3</PackageJsonDevdependenciesTypescript>
     <PackageJsonDevdependenciesTypescriptEslint Condition="$(PackageJsonDevdependenciesTypescriptEslint) == ''">8.69.0</PackageJsonDevdependenciesTypescriptEslint>
     <PackageJsonDevdependenciesVite Condition="$(PackageJsonDevdependenciesVite) == ''">^8.2.4</PackageJsonDevdependenciesVite>
+    <PackageJsonDevdependenciesVitest Condition="$(PackageJsonDevdependenciesVitest) == ''">^5.1.2</PackageJsonDevdependenciesVitest>
     <PackageJsonOverridesBraceExpansion5 Condition="$(PackageJsonOverridesBraceExpansion5) == ''">5.0.12</PackageJsonOverridesBraceExpansion5>
     <PackageJsonOverridesPostcss Condition="$(PackageJsonOverridesPostcss) == ''">8.5.28</PackageJsonOverridesPostcss>
     <PackageJsonOverridesEsbuild Condition="$(PackageJsonOverridesEsbuild) == ''">0.28.2</PackageJsonOverridesEsbuild>

@@ -1,7 +1,7 @@
 using System.Globalization;
 using Wolverine;
 
-namespace QLAC.Server.BuildingBlocks.Auth;
+namespace QLAC.BuildingBlocks.Auth;
 
 /// <summary>
 /// Propagates <see cref="ActorContext"/> across Wolverine <see cref="IMessageBus"/> invocations

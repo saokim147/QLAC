@@ -3,7 +3,7 @@ using VaultSharp.V1.AuthMethods;
 using VaultSharp.V1.AuthMethods.AppRole;
 using VaultSharp.V1.AuthMethods.Token;
 
-namespace QLAC.Server.BuildingBlocks.Secrets;
+namespace QLAC.BuildingBlocks.Secrets;
 
 public static class OpenBaoConfigurationExtensions
 {
