@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { API_BASE, BasePage } from './base.page';
 
-export type ShellRoute = 'stock' | 'receipts' | 'allocations' | 'templates' | 'print-batches';
+export type ShellRoute = 'stock' | 'receipts' | 'allocations' | 'templates' | 'print-batches' | 'admin-users';
 
 const ROUTE_LABELS: Record<ShellRoute, string> = {
   stock: 'Tồn kho đơn vị',
@@ -9,6 +9,7 @@ const ROUTE_LABELS: Record<ShellRoute, string> = {
   allocations: 'Cấp phát & Xác nhận',
   templates: 'Mẫu ấn chỉ',
   'print-batches': 'Lô in ấn chỉ',
+  'admin-users': 'Người dùng',
 };
 
 export class AppShellPage extends BasePage {
@@ -42,6 +43,8 @@ export class AppShellPage extends BasePage {
   readonly registerPasswordInput = this.page.getByTestId('register-password-input');
   readonly registerConfirmPasswordInput = this.page.getByTestId('register-confirm-password-input');
   readonly registerSubmitButton = this.page.getByTestId('register-submit-button');
+  readonly pendingOnboardingCard = this.page.getByTestId('auth-pending-onboarding-card');
+  readonly pendingOnboardingRoles = this.page.getByTestId('pending-onboarding-roles');
   /** Rows of the pending tab of the allocations screen; drives the sidebar badge parity check. */
   readonly pendingAllocationRows = this.page.getByTestId('allocation-level1-row');
 
@@ -103,6 +106,26 @@ export class AppShellPage extends BasePage {
     await this.loginSubmitButton.click();
     await expect(this.mainNav).toBeVisible();
     await expect(this.authenticatedUser).toContainText(username);
+  }
+
+  /**
+   * Self-registers `username` through the SSO register link and the Keycloakify register page;
+   * the new account lands on the pending-onboarding card.
+   */
+  async registerWithKeycloak(username: string, password = 'Qlac@1234'): Promise<void> {
+    await this.page.goto('/');
+    await expect(this.ssoRegisterLink).toBeVisible();
+    await this.ssoRegisterLink.click();
+    await expect(this.registerForm).toBeVisible();
+    await this.registerLastNameInput.fill('User');
+    await this.registerFirstNameInput.fill('E2E');
+    await this.registerUsernameInput.fill(username);
+    await this.registerEmailInput.fill(`${username}@qlac.local`);
+    await this.registerPasswordInput.fill(password);
+    await this.registerConfirmPasswordInput.fill(password);
+    await this.registerSubmitButton.click();
+    await expect(this.pendingOnboardingCard).toBeVisible();
+    await expect(this.pendingOnboardingCard).toContainText(username);
   }
 
   async logout(): Promise<void> {

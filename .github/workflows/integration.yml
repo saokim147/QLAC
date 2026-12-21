@@ -112,6 +112,13 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
 
+      - name: Cache Keycloakify Maven repo
+        if: steps.changes.outputs.frontend == 'true'
+        uses: actions/cache@v6
+        with:
+          path: frontend/node_modules/.cache/keycloakify/.m2
+          key: ${{ runner.os }}-keycloakify-m2-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+
       - name: Install dependencies
         id: install
         if: steps.changes.outputs.frontend == 'true'

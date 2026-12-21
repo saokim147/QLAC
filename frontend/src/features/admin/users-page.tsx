@@ -39,7 +39,7 @@ import type { QlacRole, UserListQuery } from '@/types/admin';
 import { cn } from '@/utils/cn';
 import { buildPageNumbers } from '@/utils/pagination';
 import { UserDetailSheet } from './user-detail-sheet';
-import { formatFullName, ROLE_LABELS } from './user-labels';
+import { formatFullName, NO_ROLE_LABEL, ROLE_LABELS } from './user-labels';
 
 const ALL = 'ALL';
 const PAGE_SIZE = 20;
@@ -238,7 +238,7 @@ export function UsersPage() {
                         <TableCell className="font-medium">{user.username}</TableCell>
                         <TableCell>{formatFullName(user)}</TableCell>
                         <TableCell className="text-muted-foreground">{user.email ?? '—'}</TableCell>
-                        <TableCell>
+                        <TableCell data-testid="user-row-roles">
                           <span className="flex flex-wrap gap-1">
                             {user.roles.length > 0
                               ? user.roles.map((r) => (
@@ -246,7 +246,7 @@ export function UsersPage() {
                                     {ROLE_LABELS[r] ?? r}
                                   </Badge>
                                 ))
-                              : '—'}
+                              : <span className="text-muted-foreground">{NO_ROLE_LABEL}</span>}
                           </span>
                         </TableCell>
                         <TableCell>{getCustodianShortLabel(user.primaryCustodianId)}</TableCell>

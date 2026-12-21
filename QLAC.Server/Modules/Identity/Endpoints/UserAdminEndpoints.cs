@@ -2,12 +2,16 @@ using FluentValidation;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.BuildingBlocks.Endpoint;
 using QLAC.BuildingBlocks.Pagination;
+using QLAC.Server.Modules.Identity.Commands;
 using QLAC.Server.Modules.Identity.Queries;
 using Wolverine;
 
 namespace QLAC.Server.Modules.Identity.Endpoints;
 
-/// <summary>Read-only user administration backed by the Keycloak Admin REST API.</summary>
+/// <summary>
+/// User administration backed by the Keycloak Admin REST API: list and view users, and set their
+/// business roles (never <c>admin</c>).
+/// </summary>
 public sealed class UserAdminEndpoints : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
@@ -20,6 +24,10 @@ public sealed class UserAdminEndpoints : IEndpoint
             .Produces<ApiResponse<PagedList<UserSummary>>>();
         users.MapGet("/{id}", GetUser)
             .Produces<ApiResponse<UserDetail>>();
+        users.MapPut("/{id}/roles", AssignRoles)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
     }
 
     private static async Task<IResult> ListUsers(
@@ -38,6 +46,16 @@ public sealed class UserAdminEndpoints : IEndpoint
     {
         var user = await bus.InvokeAsync<UserDetail?>(new Queries.GetUser(id), ct);
         return ApiResponses.Found(user, "User");
+    }
+
+    private static async Task<IResult> AssignRoles(
+        string id,
+        AssignUserRolesRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new AssignUserRoles(id, request.Roles!), ct);
+        return ApiResponses.Changed(found, "User");
     }
 
     private static async ValueTask<object?> MapUserAdminErrors(

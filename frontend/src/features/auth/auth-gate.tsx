@@ -15,7 +15,9 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
+import { NO_ROLE_LABEL, ROLE_LABELS } from '@/features/admin/user-labels';
 import { AUTH_ME_QUERY_KEY, useCurrentUser, useLogout } from '@/hooks/auth';
+import type { QlacRole } from '@/types/admin';
 
 function formatExpiry(iso: string | null): string {
   if (!iso) return '—';
@@ -148,6 +150,20 @@ export function AuthGate({ children }: { children: ReactNode }) {
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Email</span>
                 <span>{user.email ?? '—'}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Vai trò</span>
+                <span className="flex flex-wrap justify-end gap-1" data-testid="pending-onboarding-roles">
+                  {user.roles.length > 0 ? (
+                    user.roles.map((role) => (
+                      <Badge key={role} variant="outline">
+                        {ROLE_LABELS[role as QlacRole] ?? role}
+                      </Badge>
+                    ))
+                  ) : (
+                    <Badge variant="destructive">{NO_ROLE_LABEL}</Badge>
+                  )}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Trạng thái</span>

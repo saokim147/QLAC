@@ -63,6 +63,11 @@ public class RestClient : IRestClient
         await SendAsync<object>(HttpMethod.Delete, url, null, ct);
     }
 
+    public async Task DeleteAsync<TRequest>(string url, TRequest body, CancellationToken ct = default)
+    {
+        await SendAsync<object>(HttpMethod.Delete, url, JsonContent.Create(body), ct);
+    }
+
     public async Task<TResponse?> PostFormAsync<TResponse>(string url, 
         IEnumerable<KeyValuePair<string, string>> form,
         CancellationToken ct = default)

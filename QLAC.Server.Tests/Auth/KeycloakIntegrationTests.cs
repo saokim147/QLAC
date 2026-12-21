@@ -432,6 +432,63 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     }
 
     [Fact]
+    public async Task Admin_assigns_business_roles_to_a_new_user_but_never_admin()
+    {
+        var username = $"role.{Guid.NewGuid():N}"[..16];
+        var userId = await CreateRealmUserAsync(username);
+
+        using var appClient = _factory.CreateClient();
+        appClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("kt.tsc"));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await appClient.PutAsJsonAsync($"/api/v1/admin/users/{userId}/roles",
+                new { roles = new[] { QlacRoles.CatalogEditor } })).StatusCode);
+
+        await GrantRealmRoleAsync("qldl.vungtau", QlacRoles.Admin);
+        appClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("qldl.vungtau"));
+
+        var fresh = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}");
+        Assert.Empty(fresh.Roles);
+        Assert.False(fresh.IsOnboarded);
+
+        var granted = await appClient.PutAsJsonAsync($"/api/v1/admin/users/{userId}/roles",
+            new { roles = new[] { QlacRoles.CatalogEditor, QlacRoles.CustodyOperator } });
+        Assert.Equal(HttpStatusCode.NoContent, granted.StatusCode);
+        var afterGrant = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}");
+        Assert.Equal([QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], afterGrant.Roles);
+
+        // The role set is replaced, not merged.
+        var narrowed = await appClient.PutAsJsonAsync($"/api/v1/admin/users/{userId}/roles",
+            new { roles = new[] { QlacRoles.CustodyOperator } });
+        Assert.Equal(HttpStatusCode.NoContent, narrowed.StatusCode);
+        var afterNarrow = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}");
+        Assert.Equal([QlacRoles.CustodyOperator], afterNarrow.Roles);
+
+        // Admin cannot be granted, and unknown roles are rejected; nothing changes.
+        var adminAttempt = await appClient.PutAsJsonAsync($"/api/v1/admin/users/{userId}/roles",
+            new { roles = new[] { QlacRoles.CustodyOperator, QlacRoles.Admin } });
+        Assert.Equal(HttpStatusCode.BadRequest, adminAttempt.StatusCode);
+        Assert.Contains("AdminRoleNotAssignable", await adminAttempt.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await appClient.PutAsJsonAsync($"/api/v1/admin/users/{userId}/roles",
+                new { roles = new[] { "superuser" } })).StatusCode);
+        var unchanged = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}");
+        Assert.Equal([QlacRoles.CustodyOperator], unchanged.Roles);
+
+        // Clearing business roles leaves an existing admin role alone.
+        await GrantRealmRoleAsync(username, QlacRoles.Admin);
+        var cleared = await appClient.PutAsJsonAsync($"/api/v1/admin/users/{userId}/roles", new { roles = Array.Empty<string>() });
+        Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
+        var afterClear = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}");
+        Assert.Equal([QlacRoles.Admin], afterClear.Roles);
+
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await appClient.PutAsJsonAsync($"/api/v1/admin/users/{Guid.NewGuid()}/roles",
+                new { roles = new[] { QlacRoles.CatalogEditor } })).StatusCode);
+    }
+
+    [Fact]
     public async Task Direct_post_login_and_register_endpoints_are_not_exposed_on_bff()
     {
         using var appClient = _factory.CreateClient();
@@ -556,6 +613,21 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
             }))!.GetProperty("access_token").GetString()!;
         adminHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         return adminHttp;
+    }
+
+    private async Task<string> CreateRealmUserAsync(string username)
+    {
+        using var adminHttp = await CreateMasterAdminClientAsync();
+        var res = await adminHttp.PostAsJsonAsync($"{_keycloakBaseUrl}/admin/realms/qlac/users", new
+        {
+            username,
+            email = $"{username}@qlac.local",
+            firstName = "Role",
+            lastName = "Test",
+            enabled = true,
+        });
+        res.EnsureSuccessStatusCode();
+        return res.Headers.Location!.Segments[^1];
     }
 
     private async Task GrantRealmRoleAsync(string username, string roleName)

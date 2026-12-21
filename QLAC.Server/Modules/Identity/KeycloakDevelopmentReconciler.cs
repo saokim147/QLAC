@@ -20,6 +20,12 @@ public sealed class KeycloakDevelopmentReconciler(
 {
     private const string LoginThemeName = "qlac";
 
+    /// <summary>
+    /// Built-in client scope (Keycloak 26.6+) that adds the audience the Admin REST API now
+    /// requires; without it every service-account call is rejected with 401.
+    /// </summary>
+    internal const string AdminApiAudienceScope = "kc-admin-api";
+
     private static readonly string[] AdminApiManagementRoles =
         ["view-users", "query-users", "view-realm", "manage-users", "manage-realm"];
 
@@ -191,6 +197,36 @@ public sealed class KeycloakDevelopmentReconciler(
         if (missing.Count > 0)
         {
             using var addRes = await SendAsync(http, HttpMethod.Post, mappingsUrl, token, missing, ct);
+            addRes.EnsureSuccessStatusCode();
+        }
+
+        await EnsureAdminApiAudienceScopeAsync(http, adminBase, token, clientUuid, ct);
+    }
+
+    /// <summary>
+    /// Makes <see cref="AdminApiAudienceScope"/> a default scope of the admin-API client. Realms on
+    /// Keycloak versions without that scope are left alone.
+    /// </summary>
+    private static async Task EnsureAdminApiAudienceScopeAsync(
+        HttpClient http, string adminBase, string token, string clientUuid, CancellationToken ct)
+    {
+        using var scopesRes = await SendAsync(http, HttpMethod.Get, $"{adminBase}/client-scopes", token, null, ct);
+        scopesRes.EnsureSuccessStatusCode();
+        var scopeId = (await scopesRes.Content.ReadFromJsonAsync<JsonArray>(cancellationToken: ct) ?? [])
+            .FirstOrDefault(s => s?["name"]?.GetValue<string>() == AdminApiAudienceScope)?["id"]?.GetValue<string>();
+        if (scopeId is null)
+        {
+            return;
+        }
+
+        var defaultsUrl = $"{adminBase}/clients/{clientUuid}/default-client-scopes";
+        using var defaultsRes = await SendAsync(http, HttpMethod.Get, defaultsUrl, token, null, ct);
+        defaultsRes.EnsureSuccessStatusCode();
+        var assigned = (await defaultsRes.Content.ReadFromJsonAsync<JsonArray>(cancellationToken: ct) ?? [])
+            .Any(s => s?["id"]?.GetValue<string>() == scopeId);
+        if (!assigned)
+        {
+            using var addRes = await SendAsync(http, HttpMethod.Put, $"{defaultsUrl}/{scopeId}", token, null, ct);
             addRes.EnsureSuccessStatusCode();
         }
     }
