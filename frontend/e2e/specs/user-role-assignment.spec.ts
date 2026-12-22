@@ -7,7 +7,7 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
     await ensureE2eAdmin();
   });
 
-  test('a user registered through the UI starts without roles, then an admin grants every business role but never admin', async ({
+  test('a user registered through the UI starts without roles; an admin grants business roles (never admin), which alone lets the user work on every custodian', async ({
     shell,
     adminUsersPage,
     page,
@@ -44,6 +44,9 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
       await expect(adminUsersPage.userDetail).toContainText(ROLE_LABELS.catalog_editor);
       await expect(adminUsersPage.userDetail).toContainText(ROLE_LABELS.custody_operator);
       await expect(adminUsersPage.userDetail).not.toContainText(ROLE_LABELS.admin);
+      // A role alone onboards the user, on every custodian.
+      await expect(adminUsersPage.userDetail).toContainText('Đã phân quyền');
+      await expect(adminUsersPage.userDetail).toContainText('Tất cả đơn vị');
 
       // 4. The list reflects the new roles.
       await adminUsersPage.closeSheet();
@@ -51,6 +54,7 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
       await expect(roles).toContainText(ROLE_LABELS.catalog_editor);
       await expect(roles).toContainText(ROLE_LABELS.custody_operator);
       await expect(roles).not.toContainText(ROLE_LABELS.admin);
+      await expect(adminUsersPage.userRow(username)).toContainText('Đã phân quyền');
 
       // 5. The server refuses admin even when the UI is bypassed.
       const me = (await (await page.request.get('/api/v1/auth/me')).json()) as { data: { csrfToken: string } };
@@ -60,6 +64,14 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
         headers: { 'X-CSRF-TOKEN': me.data.csrfToken },
       });
       expect(forced.status()).toBe(400);
+
+      // 6. The new user now gets past the pending screen and may pick any custodian, starting at HQ.
+      await shell.logout();
+      await shell.loginWithKeycloak(username, 'Qlac@1234');
+      await expect(shell.pendingOnboardingCard).toBeHidden();
+      await expect(shell.activeCustodianSelect).toContainText('Kho TSC (#1)');
+      await shell.switchCustodian('BM Vũng Tàu (#4)');
+      await expect(shell.activeCustodianSelect).toContainText('BM Vũng Tàu (#4)');
     } finally {
       await deleteKeycloakUser(username);
     }

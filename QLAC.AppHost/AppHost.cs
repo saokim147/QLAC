@@ -94,6 +94,8 @@ var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.cspr
 
 var webfrontend = builder.AddViteApp("webfrontend", "../frontend")
     .WithPnpm()
+    // Pinned so Playwright's default baseURL (frontend/playwright.config.ts) works without overrides.
+    .WithEndpoint("http", endpoint => endpoint.Port = 5173)
     .WithReference(server)
     .WaitFor(server);
 

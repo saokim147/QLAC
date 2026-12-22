@@ -1,0 +1,728 @@
+# Test Guide
+
+What every automated test in QLAC does, step by step.
+
+| Suite | Location | Tool | Tests | Needs | Runs in CI |
+|---|---|---|---|---|---|
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 51 methods (66 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 51 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 9 | The full stack running | No, run it locally |
+
+```bash
+# Backend
+dotnet test QLAC.Server.Tests/QLAC.Server.Tests.csproj --configuration Release -- RunConfiguration.TreatNoTestsAsError=true
+dotnet test QLAC.Server.Tests/QLAC.Server.Tests.csproj --filter "FullyQualifiedName~AllocationTests"   # one class
+
+# Frontend logic (from frontend/)
+pnpm test:logic
+
+# End-to-end (from frontend/, with `aspire run` already up)
+pnpm test:e2e
+pnpm test:e2e:report    # open the last HTML report
+```
+
+## Terms used below
+
+- **Custodian**: a unit that holds stock. #1 is headquarters (Kho TSC), #2 An Giang, #3 Bình Dương, #4 Vũng Tàu, #101 a sub-department of An Giang.
+- **SERIALIZED / QUANTITY**: a template's tracking mode. Serialized stock is held as serial ranges; quantity stock is held as a count.
+- **HQ_SHARED / BRANCH_LOCKED**: a template's ownership scope. Only the owner unit can receive a branch-locked template.
+- **AVAILABLE / IN_TRANSIT**: the state of held stock. Allocating stock puts it in transit; the recipient's confirmation makes it available on their side.
+- **Business roles**: `catalog_editor` and `custody_operator`. A role decides what a user may do, never on which custodian.
+
+---
+
+## 1. Backend tests
+
+### Shared setup
+
+| Helper | What it does |
+|---|---|
+| `PostgresTestDatabase` | Starts one PostgreSQL 17 container per run, migrates a template database, then clones it for each test. `CreateSeededAsync` clones a copy that `CatalogSeeder` has also filled. The clone is dropped afterwards. |
+| `ModuleTestHost` | Runs Wolverine without HTTP. Tests send commands and queries straight to the message bus, as the system actor, in a fresh scope per phase. |
+| `ApiTestHost` | Runs the real ASP.NET Core app in memory. Authentication is replaced by a handler that reads the user from an `X-Test-Actor` header. The default user holds both business roles. |
+| `MinioTestStorage` | Starts one MinIO container per run and gives each test its own bucket. |
+| `KeycloakFixture` | Starts a Keycloak 26.1 container with the real `qlac` realm and login theme. |
+| `CatalogApiClient`, `CustodyApiClient` | Typed HTTP clients that return the status, data and errors of each response. |
+
+### 1.1 API versioning (`ApiVersioningTests.cs`)
+
+Setup: one seeded database and one HTTP client shared by the class.
+
+**`V1_endpoints_respond_and_report_supported_versions`** (5 cases: templates, print batches, stock receipts, allocations, `auth/me`)
+1. GET the `/api/v1/...` path.
+2. Expect 200 and an `api-supported-versions` header containing `1`.
+
+**`Unversioned_api_routes_are_not_found`** (3 cases)
+1. GET a path without a version: `/api/catalog/certificate-templates`, `/api/custody/stock-receipts` or `/api/weatherforecast`.
+2. Expect 404.
+
+**`Unsupported_api_version_is_rejected`**
+1. GET `/api/v2/catalog/certificate-templates`.
+2. Expect 404.
+
+### 1.2 Endpoint authorization (`Auth/EndpointAuthorizationTests.cs`)
+
+Setup: a new seeded database per test; each client acts as a chosen test user.
+
+**`Anonymous_requests_to_business_endpoints_return_401_json_without_redirect_while_health_and_me_return_200`**
+1. Create a client with no user.
+2. GET `/health`; expect 200.
+3. GET `/auth/me`; expect 200 with `isAuthenticated: false`.
+4. GET templates, print batches, stock receipts, allocations and custodian #1's stock.
+5. Expect each to return 401 with a JSON body, not a redirect.
+
+**`Unonboarded_user_is_blocked_from_all_catalog_and_custody_endpoints_with_403`**
+1. Act as a signed-in user with no roles.
+2. GET the template list and custodian #1's stock; expect 403 for both.
+3. Try to create a template; expect 403.
+
+**`Business_roles_act_on_every_custodian_while_role_limits_and_server_stamped_actors_hold`**
+1. Seed a packaging unit and a serial schema (`AUTH-0001` style). Create clients for HQ, branches #2 and #3, and sub-department #101.
+2. HQ creates a shared serialized template; expect 201.
+3. Branch #2 creates a shared template, one locked to itself and one locked to branch #3; expect 201 each time.
+4. HQ receives serials 0001–0050 into #1 with a false `RecordedBy`; expect the stored value to be `kt.tsc`, the real user.
+5. Branch #2 receives 0051–0060 into #1; expect 201 with `RecordedBy` = `qldl.angiang`.
+6. HQ allocates 0001–0020 from #1 to #2.
+7. HQ confirms it naming custodian #1, which is not the recipient; expect 409.
+8. Branch #3 reads the allocation and #2's stock; expect 200 for both.
+9. Branch #2 confirms with a false `ConfirmedBy`; expect 204, status `CONFIRMED` and `ConfirmedBy` = `qldl.angiang`.
+10. #101, which only has `custody_operator`, tries to retire the template; expect 403.
+11. Branch #2 allocates 0001–0010 to #101, and #101 confirms; expect 204.
+12. Expect #101 to hold exactly 0001–0010, available.
+
+**`Admin_user_endpoints_reject_anonymous_with_401_and_non_admins_with_403`**
+1. GET `/admin/users` anonymously; expect 401.
+2. As three non-admin users, GET the user list and one user; expect 403 each time.
+3. GET the list as an admin; expect 502. This shows the admin passed authorization: the test host has no Keycloak to call.
+
+**`Admin_without_custodian_attributes_is_onboarded_and_can_act_on_every_custodian`**
+1. Seed a packaging unit. Act as an admin with no assigned custodians.
+2. GET `/auth/me`; expect `isAdmin` and `isOnboarded` true and primary custodian 1.
+3. Create a template locked to branch #3 and a shared template; expect 201 for both.
+4. Record a receipt into #3 as the admin, and one into #2 as branch #2; expect 201 for both.
+5. List receipts as the admin; expect to see both.
+6. Expect the admin's receipt to have `RecordedBy` = `admin`, and #3's stock to be readable.
+
+### 1.3 Keycloak integration (`Auth/KeycloakIntegrationTests.cs`)
+
+Setup: a real Keycloak container, a seeded database, and a fake clock so tests can move time forward without waiting.
+
+**`Oidc_login_sets_cookie_populates_expiry_dates_refreshes_idempotently_and_expires_on_refresh_deadline`**
+1. Log in as `kt.tsc` through the Keycloak login page.
+2. GET `/auth/me`; expect an onboarded user with both permissions, primary custodian 1, a CSRF token, and a refresh expiry later than the access expiry.
+3. POST a template without the CSRF token; expect 403.
+4. Move the clock forward 4 min 15 s, into the refresh window.
+5. Send three requests in parallel; expect 200 from all, and a later access-token expiry.
+6. Move the clock 10 s past the refresh expiry and request stock; expect 401.
+
+**`Invalid_password_is_rejected_by_keycloak`**
+1. Start a login and follow the redirect; expect the page to use the `qlac` theme.
+2. Submit `kt.tsc` with a wrong password.
+3. Expect the login page again with the Vietnamese "wrong username or password" message.
+4. GET `/auth/me`; expect not authenticated.
+
+**`Self_registration_creates_unonboarded_user_then_a_role_alone_unlocks_custody_on_every_custodian_and_logout_revokes_session`**
+1. Open `/auth/register`; expect a redirect to Keycloak's themed registration page.
+2. Register a new, uniquely named user and complete the callback.
+3. GET `/auth/me`; expect authenticated but not onboarded, with no roles or custodians. GET stock; expect 403.
+4. Grant the user `custody_operator` in Keycloak, with no custodian attributes.
+5. Move the clock into the refresh window so the session picks up the role.
+6. GET `/auth/me`; expect onboarded, custody allowed, catalog not allowed, primary custodian 1.
+7. GET stock for #1 and #2; expect 200 for both.
+8. Seed a unit and a quantity template, then POST a receipt into #2 with the CSRF token; expect 201.
+9. POST logout; expect 200 and a Keycloak logout URL. Follow it; expect a redirect.
+10. GET `/auth/me`; expect not authenticated.
+
+**`Bearer_jwt_authenticates_api_calls_and_rejects_tampered_tokens`**
+1. Get an access token for `kt.tsc` from Keycloak.
+2. GET templates with the token; expect 200.
+3. Append text to the token and repeat; expect 401.
+
+**`Default_admin_is_bootstrapped_idempotently_with_temporary_password`**
+1. Start the app, which creates the default admin, then run the bootstrapper again.
+2. Look the user up in Keycloak; expect exactly one, enabled, required to change password, with the `admin` role.
+3. Expect the realm's user profile to define `unmanagedAttributePolicy`.
+
+**`Admin_lists_filters_and_views_users_through_keycloak_while_non_admins_are_forbidden`**
+1. List users as `kt.tsc`; expect 403.
+2. Grant `admin` to `qldl.vungtau` and continue with that user's token.
+3. Filter by role `custody_operator` and search `angiang`; expect exactly `pkt01.angiang` and `qldl.angiang`, with the correct roles, custodian and onboarded flag for the latter.
+4. Search `qldl` with 2 per page; expect 3 in total, 2 on page 1 and 1 on page 2, with `qldl.vungtau` shown as admin.
+5. Open `pkt01.angiang`; expect the `custody_operator` role and custodian 101.
+6. Request an unknown user; expect 404. Filter by role `superuser`; expect 400.
+
+**`Admin_assigns_business_roles_to_a_new_user_but_never_admin`**
+1. Create a user in Keycloak.
+2. Set roles as `kt.tsc`; expect 403.
+3. Make `qldl.vungtau` an admin and continue as that user. Expect the new user to have no roles.
+4. Set both business roles; expect 204 and both saved.
+5. Set only `custody_operator`; expect 204 and the old set replaced, not merged.
+6. Try to add `admin`; expect 400 with `AdminRoleNotAssignable`. Try `superuser`; expect 400. Expect roles unchanged.
+7. Grant `admin` directly in Keycloak, then send an empty role list; expect 204 with only `admin` left.
+8. Set roles on an unknown user; expect 404.
+
+**`Direct_post_login_and_register_endpoints_are_not_exposed_on_bff`**
+1. POST credentials to `/auth/login`; expect 405.
+2. POST to `/auth/register`; expect 405.
+
+### 1.4 Catalog seeding (`Catalog/CatalogSeederTests.cs`)
+
+Setup: a new migrated, empty database per test.
+
+**`Seeding_populates_catalog_and_is_idempotent`**
+1. Run the seeder twice.
+2. Expect the five packaging units in the exact order the frontend relies on, 7 serial schemas and 3 printers.
+3. Expect some templates and print batches, and one detail row per template.
+
+**`Seeded_catalog_leaves_the_unused_serial_schemas_available`**
+1. Run the seeder.
+2. For serial schemas 1, 6 and 7, create a serialized template and record a print batch on it.
+3. Expect no conflict: the seed data does not occupy these schemas.
+
+### 1.5 Template list API (`Catalog/CertificateTemplateApiTests.cs`)
+
+Setup: a new seeded database per test. Tests create `ZZPAGE-*` templates and search for `zzpage` to exclude seed data.
+
+**`Template_list_returns_the_requested_page_of_the_filtered_and_sorted_rows`**
+1. Create templates A–E.
+2. Request page 2, size 2, sorted by code.
+3. Expect C and D, with 5 rows, 3 pages, and both a previous and a next page.
+
+**`Template_list_sorts_descending_on_request`**
+1. Create templates A–C.
+2. Request size 2, sorted by code descending.
+3. Expect C then B, with a next page but no previous page.
+
+**`Template_list_filters_by_status`**
+1. Create A and B, then retire A.
+2. Filter by `RETIRED`; expect only A. Filter by `ACTIVE`; expect only B.
+
+**`Template_list_matching_nothing_is_an_empty_first_page`**
+1. Search for a term that matches nothing.
+2. Expect no items on page 1, with zero rows and pages.
+
+**`Template_list_defaults_to_the_first_page_and_clamps_the_page_size`**
+1. Create one template and load the unpaged list for comparison.
+2. Request with no paging values; expect page 1, size 20.
+3. Request page 0, size 5000; expect page 1, size 100.
+4. Expect both totals, and the clamped page's rows, to match the unpaged list.
+
+**`Template_list_serializes_the_page_in_camel_case`**
+1. GET the list and parse the raw JSON.
+2. Expect `items`, `page`, `pageSize`, `totalCount`, `totalPages`, `hasPreviousPage` and `hasNextPage` with the right types.
+
+**`Template_list_reports_unreadable_query_values_as_client_errors`** (3 cases: `pageSize=abc`, `page=1.5`, `desc=maybe`)
+1. GET the list with the bad value.
+2. Expect 400, with status 400 in the body.
+
+**`Template_list_rejects_an_unknown_sort_key`**
+1. Sort by `bogus`.
+2. Expect 400 "Validation failed." with an error listing the allowed keys.
+
+### 1.6 Template images API (`Catalog/CertificateTemplateImageApiTests.cs`)
+
+Setup: a new seeded database and MinIO bucket per test, with tiny PNG, JPEG and WebP byte arrays as files.
+
+**`Upload_list_stream_etag_and_delete_roundtrip_template_images`**
+1. Create a 3-ply template.
+2. Upload a back, a ply-2 and a front image, in that order.
+3. GET the template; expect the images ordered front, back, ply 2.
+4. Download the front image; expect the same bytes, type `image/png` and an ETag.
+5. Download again with that ETag; expect 304.
+6. Delete the front image; expect 204, then 404 on download.
+7. Upload a new front image; expect a new ID.
+
+**`Upload_rejects_disguised_non_image_duplicate_front_and_out_of_range_ply`**
+1. Create a 2-ply template.
+2. Upload text named `fake.png`; expect 400.
+3. Upload a front image, then a second one; expect 409 for the second.
+4. Upload an image for ply 3; expect 409.
+
+**`Images_are_locked_against_upload_and_delete_once_print_batch_exists`**
+1. Create a template, upload a front image and record a print batch.
+2. Upload a back image; expect 409. Delete the front image; expect 409.
+3. Download the front image; expect 200.
+
+**`Images_are_locked_when_template_is_retired_but_remain_viewable`**
+1. Create a template, upload a front image and retire the template.
+2. Upload a back image; expect 409. Delete the front image; expect 409.
+3. Download the front image; expect 200.
+
+### 1.7 Print batches (`Catalog/PrintBatchTests.cs`)
+
+Setup: a serialized template with one print batch covering `CERT-0001`–`CERT-0010`.
+
+**`Reusing_last_committed_serial_is_rejected`**
+1. Record a batch for 0010–0020, which overlaps by one serial.
+2. Expect `CatalogConflictException`.
+3. In a new scope, list batches; expect only the original, unchanged.
+
+### 1.8 Image storage and schema (`Catalog/TemplateImageStorageAndMigrationTests.cs`)
+
+Setup: a new MinIO bucket and a migrated database with one 3-ply serialized template.
+
+**`Object_storage_returns_null_when_bucket_or_object_does_not_exist`**
+1. Check for a missing key; expect false.
+2. Get the missing key; expect null rather than an exception.
+
+**`Object_storage_creates_bucket_and_roundtrips_image_bytes_in_minio`**
+1. Store a PNG; expect it to exist.
+2. Read it back; expect the same bytes, type and length, and an ETag.
+3. Delete it; expect it to be gone.
+4. Delete it again; expect no error.
+
+**`Migration_persists_template_images_hides_storage_key_in_json_and_cascades_on_delete`**
+1. Save a front and a ply-2 image row.
+2. Read the template back; expect both images in order with the correct values.
+3. Serialize an image to JSON; expect no `storageKey`.
+4. Delete the template; expect its image rows to be deleted too.
+
+**`Database_check_constraints_reject_invalid_image_rows`** (5 cases: unknown kind, ply without a number, ply 0, front with a ply number, zero bytes)
+1. Insert the invalid row directly through EF Core.
+2. Expect a PostgreSQL check violation.
+
+**`Database_unique_index_rejects_duplicate_storage_key`**
+1. Save an image row.
+2. Save another with the same storage key; expect a unique violation.
+
+### 1.9 Allocations (`Custody/AllocationTests.cs`)
+
+Setup: a new migrated database per test. Each test seeds its own units, printers and schemas.
+
+**`Bridge_confirmation_merges_left_and_right_holdings_into_single_contiguous_range`**
+1. Create a template, print `CERT-0001`–`0100` and receive it all into #1.
+2. Allocate and confirm 0001–0020 to #2, then 0041–0060.
+3. Expect #2 to hold two separate ranges.
+4. Allocate the gap, 0021–0040, without confirming.
+5. Expect #1 to hold 0021–0040 in transit, locked by this allocation, and 0061–0100 available. Expect #2 unchanged.
+6. Confirm the allocation.
+7. Expect #2 to hold one merged range, 0001–0060, and #1 only 0061–0100.
+
+**`Multi_line_receipt_and_multi_line_allocation_split_single_holding_and_reject_internal_overlaps`**
+1. Create a template and record one receipt with two lines, `ML-0001`–`0050` and `ML-0051`–`0100`.
+2. Expect #1 to hold one merged range, 0001–0100.
+3. Create an allocation whose two lines share serial 0030; expect `CustodyConflictException`, no allocation saved and stock intact.
+4. Allocate 0011–0020 and 0051–0070 in one voucher.
+5. Expect #1's stock to split into five ranges, alternating available and in transit.
+6. Confirm; expect #2 to hold both ranges, available.
+
+**`Quantity_tracked_stock_enforces_branch_owner_print_batch_cap_and_balance_limits`**
+1. Create a quantity template locked to custodian #10 and print 100 sheets.
+2. Receive into #99, which is not the owner; expect a conflict.
+3. Receive in boxes instead of the management unit; expect a validation error.
+4. Expect no receipts and no balance.
+5. Receive all 100 into #10.
+6. Receive 1 more from the same batch; expect a conflict.
+7. Allocate 101; expect a conflict.
+8. Allocate 35 to #11 and confirm.
+9. Expect 65 available in #10, 35 in #11, and nothing in transit.
+
+**`Serial_boundary_and_state_conflicts_leave_database_and_changetracker_clean`**
+1. Create a template and print `S-0001`–`0030` as 3 books.
+2. Receive 0001–0035, beyond the batch; expect a conflict.
+3. Receive 30 serials as 7 books, which does not divide evenly; expect a validation error.
+4. Receive all 30 as 3 books, then allocate 0011–0020 to #2.
+5. Allocate 0015–0024 to #3, overlapping the serials in transit; expect a conflict and an empty EF change tracker.
+6. On the same `DbContext`, allocate 0001–0010 to #3; expect success.
+7. Confirm the first allocation as #3; expect a conflict. Confirm both allocations as their real recipients; expect success.
+8. Confirm the first one again; expect a conflict.
+9. Retire the template, then allocate 0021–0030; expect a conflict.
+10. Expect only the two valid allocations, with 0021–0030 in #1, 0011–0020 in #2 and 0001–0010 in #3.
+
+### 1.10 Custody API (`Custody/CustodyApiTests.cs`)
+
+Setup: a new seeded database per test, plus a unit, a printer and an `API-0001` style serial schema.
+
+**`End_to_end_http_flow_creates_receipt_allocates_filters_and_confirms_stock`**
+1. Create a template, a print batch for `API-0001`–`0050` and a receipt into #1; expect 201 each time.
+2. Expect the receipt's `Location` header to point to it, and its line to count 50 serials.
+3. Allocate 0011–0030 to #2; expect 201.
+4. List #2's pending allocations; expect this one. List its confirmed ones; expect none.
+5. Confirm as #2; expect 204.
+6. Expect #1 to hold 0001–0010 and 0031–0050, and #2 to hold 0011–0030.
+
+**`Http_endpoints_map_fluent_validation_conflicts_and_missing_resources_to_api_responses`**
+1. Create a template.
+2. Post a receipt with no code and no lines; expect 400 with errors on `Code` and `Lines`.
+3. Post an allocation from #5 to #5 with only a start serial; expect 400 with errors on `ToCustodianId` and `SerialFrom`.
+4. Confirm with custodian 0; expect 400.
+5. Read an unknown receipt and allocation, and confirm an unknown allocation; expect 404 each time.
+6. Post a valid receipt, then another with the same code; expect 201 then 409.
+7. Allocate serials #1 does not hold; expect 409.
+8. List allocations; expect none.
+
+### 1.11 Paging (`Pagination/PagedListTests.cs`)
+
+These are plain unit tests with no database.
+
+**`Resolve_falls_back_to_the_first_page_and_clamps_the_page_size`** (4 cases)
+1. Resolve a raw page and size: none, `2/50`, `0/0` and `-3/5000`.
+2. Expect the defaults, `2/50`, `1/1` and page 1 with the maximum size.
+
+**`Empty_result_has_no_pages`**
+1. Build an empty list with a total of 0.
+2. Expect 0 pages and no neighbours.
+
+**`Full_page_in_the_middle_has_both_neighbours`**
+1. Build page 2 of 65 rows, 20 per page.
+2. Expect 4 pages, with a previous and a next page.
+
+**`Partly_filled_last_page_has_no_next_page`**
+1. Build page 3 of 45 rows, 20 per page.
+2. Expect 3 pages, with a previous page but no next page.
+
+**`Page_past_the_end_is_empty_and_keeps_the_page_metadata`**
+1. Build page 5 of 45 rows, 20 per page.
+2. Expect no items, the metadata kept, a previous page and no next page.
+
+### 1.12 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
+
+These use an in-memory configuration. The two tests that load secrets use a stub HTTP handler, so no OpenBao server is needed.
+
+**`AddOpenBaoSecretsAsync_does_nothing_when_address_is_missing`**
+1. Configure a storage key but no OpenBao address, and load secrets.
+2. Expect the original value unchanged.
+
+**`Token_auth_loads_kv_v2_secrets_and_normalizes_double_underscores`**
+1. Configure an address, token, mount point and path, and load secrets.
+2. Expect a GET to `/v1/secret/data/qlac/server` with the bearer token.
+3. Expect both secrets in configuration, with `Storage__SecretKey` readable as `Storage:SecretKey`.
+
+**`Approle_auth_exchanges_credentials_for_token_and_loads_secrets`**
+1. Configure a role ID and secret ID, and load secrets.
+2. Expect a login POST followed by a secret GET that uses the returned token.
+3. Expect the secret in configuration.
+
+**`Missing_auth_credentials_throws_invalid_operation_exception`**
+1. Configure only the address and load secrets.
+2. Expect `InvalidOperationException`.
+
+---
+
+## 2. Frontend logic tests
+
+These run in Node without a browser.
+
+### 2.1 API client (`src/api/__tests__/api.test.ts`)
+
+Setup: the axios transport is replaced by a stub that records requests and returns prepared responses. It is restored after each test.
+
+**`normalizes PUT wrapper prefixes (Template., Batch.) and PascalCase nested paths`**
+1. Normalize server field names such as `Template.Code` and `Lines[0].SerialFrom`.
+2. Expect `code` and `lines[0].serialFrom`.
+3. Build a field error map; expect messages keyed by the normalized names.
+
+**`normalizes blank strings to null for optional fields`**
+1. Normalize empty, whitespace, null and undefined values; expect null.
+2. Normalize a padded string; expect it trimmed.
+
+**`returns undefined on 204 No Content without unwrapping any envelope`**
+1. Stub a 204 and confirm allocation 42.
+2. Expect `undefined`, and a POST to `/custody/allocations/42/confirm`.
+
+**`surfaces 400 validation errors with normalized fieldErrors and 409 conflicts cleanly`**
+1. Stub a 400 and update a template; expect an `ApiClientError` with the message under `code`.
+2. Stub a 409 and list templates; expect an `ApiClientError` with status 409 and the server's message.
+
+**`reports network failures (no response) as ApiClientError with status 0`**
+1. Stub a network error and list print batches.
+2. Expect an `ApiClientError` with status 0.
+
+**`serializes blank optional serials as null on stock receipt and allocation writes`**
+1. Record a receipt with a blank attachment and blank serials.
+2. Expect the new ID back, and those fields sent as null.
+3. Create an allocation with a blank agent code and blank serials; expect those sent as null too.
+
+**`puts every paging and filter option in the request params and returns the page`**
+1. List templates with every filter set, then with only paging and sorting.
+2. Expect exactly those parameters in each request.
+3. Expect the returned items and paging data.
+
+**`reads every template from the unpaged list`**
+1. Load all templates.
+2. Expect a request to `/catalog/certificate-templates/all` and both templates back.
+
+**`sends the template image upload as FormData with normalized fields`**
+1. Upload a ply-2 image with a padded caption.
+2. Expect `FormData` with the kind, ply number and trimmed caption.
+3. Expect the correct image content URL.
+
+**`builds OIDC redirect URLs, syncs csrfToken from /auth/me, clears it on logout, and notifies 401 listeners`**
+1. Build the login and register URLs; expect encoded return URLs.
+2. Stub a 401 and list print batches; expect an error and one call to the 401 listener.
+3. Load the current user, then confirm an allocation; expect the request to carry that user's CSRF token.
+4. Log out; expect a Keycloak logout URL, with the token still sent on the logout request.
+5. Confirm an allocation again; expect no CSRF token on the request.
+
+### 2.2 Real transport (`src/api/__tests__/transport-verify.test.ts`)
+
+**`sends FormData as multipart with boundary and JSON as application/json`**
+1. Start a local HTTP server that records requests, and point the client at it.
+2. Upload an image, then confirm an allocation.
+3. Expect the first request to be `multipart/form-data` with a boundary, and the second `application/json` with the right body.
+4. Stop the server.
+
+### 2.3 Template list query (`src/features/templates/__tests__/template-list-query.test.ts`)
+
+**`leaves "ALL" and blank filters out so the server applies none`**
+1. Build a query with no filters.
+2. Expect only paging and sorting.
+
+**`sends the filters that are set, trimmed`**
+1. Build a query with a padded search term, a line of business, a tracking mode and a status.
+2. Expect all of them, with the search term trimmed.
+
+**`tells filters apart by value, not by object`**
+1. Compare a filter set with a copy; expect equal.
+2. Compare it with a different set; expect not equal.
+
+### 2.4 Form schemas (`src/schema/__tests__/form-schemas.test.ts`)
+
+Setup: helpers build valid form values, and each test changes only what it checks. Template 6 is serialized (`AC-00001`) and template 7 is quantity-tracked.
+
+| Form | Test | Steps and expected result |
+|---|---|---|
+| Template | `accepts a complete form and trims string values` | Parse a form with a padded code; expect it trimmed. |
+| Template | `rejects empty required fields with per-field errors` | Clear the code and name; expect an error on each. |
+| Template | `requires owner unit for BRANCH_LOCKED and serial schema for SERIALIZED` | Choose both modes without their dependent fields; expect the Vietnamese message on each. |
+| Template | `rejects a non-positive integer version and ply count` | Try version 0, then ply count 1.5; expect both rejected. |
+| Print batch | `accepts a valid serialized batch range` | Validate a correct batch; expect success. |
+| Print batch | `requires and validates the serial range only for SERIALIZED templates` | Try no serials, then reversed serials; expect both rejected. Use the quantity template with no serials; expect success. |
+| Print batch | `enforces a 3-character currency and non-negative unit cost` | Try currency `VN`, then cost -1; expect both rejected. |
+| Receipt | `accepts a divisible serialized line` | Validate 100 serials as 10 units; expect success. |
+| Receipt | `flags a non-divisible range on the quantity field` | Validate 100 serials as 7 units; expect the error on that line's quantity. |
+| Receipt | `requires serials for SERIALIZED lines and forbids them for QUANTITY lines` | Omit serials on a serialized line, then add them to a quantity line; expect both rejected. |
+| Receipt | `rejects an empty line array` | Validate a receipt with no lines; expect it rejected. |
+| Allocation | `accepts a valid allocation` | Validate a correct allocation; expect success. |
+| Allocation | `rejects sending to the same custodian` | Send from #1 to #1; expect the error on the recipient. |
+| Allocation | `validates serial ranges per line like receipts` | Use a start serial with the wrong prefix; expect the error on that line's start serial. |
+| Login | `trims login username while preserving exact password characters` | Parse padded credentials; expect only the username trimmed. Try blank credentials; expect them rejected. |
+| Register | `validates registration fields and password confirmation match` | Parse a valid padded form; expect success. Try mismatched passwords; expect an error on the confirmation. Try a bad username, email and short password; expect an error on each. |
+
+### 2.5 Workspace store (`src/stores/__tests__/workspace-store.test.ts`)
+
+Setup: the store is reset before each store test.
+
+**`selects a valid custodian and clears stale allocatePrefill when switching custodians`**
+1. Select custodian 2 and save an allocation draft.
+2. Select 2 again; expect the draft kept.
+3. Select 3; expect the draft cleared.
+
+**`ignores non-positive or non-integer custodian IDs`**
+1. Select 0, -1, 1.5 and NaN.
+2. Expect no custodian selected.
+
+**`consumes allocatePrefill once and clears it from the store`**
+1. Save a draft and consume it; expect the draft back and the store cleared.
+2. Consume again; expect null.
+
+**`persists only selectedCustodianId via persist partialize`**
+1. Select a custodian and save a draft.
+2. Expect only the custodian ID in the data to be persisted.
+
+**`resets selectedCustodianId and allocatePrefill`**
+1. Select a custodian, save a draft and reset.
+2. Expect both to be null.
+
+The remaining tests check which custodian becomes active:
+
+**`returns selected custodian when allowed for the user`**
+1. Resolve selection 3 for a user allowed 2, 3 and 4.
+2. Expect 3.
+
+**`falls back to primaryCustodianId when selection is null or disallowed`**
+1. Resolve no selection, then 99, for a user whose primary custodian is 3.
+2. Expect 3 both times.
+
+**`falls back to first allowed custodian or 1 when primaryCustodianId is null`**
+1. Resolve for a user allowed 4 and 5 with no primary; expect 4.
+2. Resolve for a user with no custodians, then with no user; expect 1.
+
+**`lets an admin select any known custodian, not only assigned ones`**
+1. Resolve selection 3 for an admin with none assigned; expect 3. Resolve 99; expect 1.
+2. List the admin's choices; expect every known custodian.
+3. List choices for a non-admin assigned only #2; expect only #2.
+
+**`lets any onboarded user select every custodian, since roles never limit where they work`**
+1. List choices for an onboarded user assigned #2; expect every known custodian.
+2. Resolve no selection; expect 2. Resolve selection 4; expect 4.
+
+### 2.6 Page numbers (`src/utils/__tests__/pagination.test.ts`)
+
+Each test calls `buildPageNumbers(current, total)` and checks the buttons shown (`…` is an ellipsis).
+
+| Test | Input | Expected |
+|---|---|---|
+| `lists every page when there are only a few` | 1 of 4; 3 of 5 | 1–4; 1–5 |
+| `keeps the first and last page and the pages around the current one` | 10 of 20 | 1 … 8 9 10 11 12 … 20 |
+| `does not show an ellipsis for the second page` | 1 of 20 | 1 2 3 4 5 6 … 20 |
+| `shows the last page once when the window reaches it` | 20 of 20 | 1 … 16 17 18 19 20 |
+| `does not show an ellipsis for a single missing page` | 17 of 20 | 1 … 15 16 17 18 19 20 |
+| `shows nothing for an empty list` | 1 of 0 | nothing |
+
+### 2.7 Serial ranges (`src/utils/__tests__/serial-range.test.ts`)
+
+These keep the frontend consistent with the server's `SerialNumberCodec.cs`.
+
+**`parses and formats every seeded serial schema kind accurately`**
+1. For each of the seven seeded schemas, turn a serial into its sequence number.
+2. Turn a sequence number back into a serial.
+3. Expect exact matches, including leading zeros.
+4. Loop over all schemas; expect each one's example serial to be number 1, so schemas added later are checked too.
+
+**`rejects wrong width, prefix/suffix mismatches, non-digits, and reversed bounds`**
+1. Check serials with too few or too many digits, a wrong prefix or suffix, a letter, and a missing space; expect no match.
+2. Parse a range whose end is before its start; expect failure.
+
+**`validates serialCount divisibility by quantity`**
+1. Divide 2000 serials by 200; expect valid, 10 sheets per unit.
+2. Try 25 by 2, 5 by 10 and 10 by 0; expect all invalid.
+
+**`checks serial containment inside a holding range`**
+1. Check a serial in the middle and at each end of a range; expect inside.
+2. Check the serials just before and just after; expect outside.
+
+**`splits multi-range expressions including hyphenated prefixes without breaking on prefix hyphens`**
+1. Split two plain ranges; expect two ranges of 10.
+2. Split two `OTO-` ranges written with `..`; expect two ranges.
+3. Mix an `OTO-` range with an `AC-` serial; expect failure.
+4. Split `AC-00001-AC-00010, AC-00025`; expect a range of 10 and a single serial.
+
+---
+
+## 3. End-to-end tests
+
+These drive the real app in a browser, against the real server, database and Keycloak.
+
+### Shared setup
+
+- **Address**: `http://localhost:5173`, or set `PLAYWRIGHT_BASE_URL`. Keycloak is expected at `http://localhost:8180`, or set `E2E_KEYCLOAK_URL`.
+- **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.
+- **Unique codes**: `runTag` adds a unique suffix to codes, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
+- **Login**: tests that open a page without logging in are signed in as `qlac.system`. Seeded users share the password `Qlac@123`.
+- **Timeout**: 45 s per test; the quantity and serialized lifecycle tests allow 120 s, and the validation test 90 s.
+- **Cleanup**: templates passed to `trackTemplate` are retired after the test, even if it fails. Receipts and allocations remain.
+- **Browser errors**: a passing test fails if the page threw an uncaught exception.
+- **Page objects**: `e2e/pages/` holds the clicks and form filling for each screen.
+
+### 3.1 Login and handover (`auth-and-user-journeys.spec.ts`)
+
+**`Keycloakify React login/register theme redirects via OIDC PKCE, lands on pending-onboarding screen, and blocks business APIs with 403 until logged out`**
+1. Open the app; expect login and register links.
+2. Click login; expect the login form on Keycloak's address.
+3. Submit a wrong password; expect an inline error.
+4. Switch to the register tab, fill in a new user and submit.
+5. Expect to return to the app on the "pending onboarding" card, showing the username.
+6. Call `/auth/me`; expect authenticated, not onboarded, with both expiry dates.
+7. Call the template list; expect 403.
+8. Log out; expect the login link.
+
+**`authenticated multi-user custody handshake (kt.tsc -> qldl.angiang) and RP-initiated OIDC logout`**
+1. Log in as `kt.tsc`; expect the refresh token to expire after the access token.
+2. Through the API, create a quantity template, receive 10 into #1 and allocate 4 to #2.
+3. Log out, then log in as `qldl.angiang`.
+4. Open pending allocations, confirm this one and expect it to leave the list.
+5. Open confirmed allocations; expect it to show `qldl.angiang`.
+6. Log out and call the stock API; expect 401.
+
+### 3.2 Inquiry, roles and export (`inquiry-roles-and-export.spec.ts`)
+
+**`expands 3-level receipt rollups, matches serial containment, enforces capability gating, and exports BOM CSV`**
+1. Log in as `qldl.vungtau` (#4) and note the current stock totals.
+2. Through the API, create a serialized template locked to #4 and a receipt with two lines of 50 serials at different prices.
+3. On the receipts page, expect a total of 15.000 VND. Expand the receipt; expect the template group to show 10 units, 100 sheets and 2 lines.
+4. Expand the group; expect two lines, 5.000 and 10.000 VND.
+5. On the stock page, expect 100 more available serials and no change in transit.
+6. Search `BM-00025`; expect the range containing it. Search `BM-00999`; expect no rows.
+7. Export CSV; expect the right file name, a UTF-8 BOM (so Excel shows Vietnamese correctly), and the template and serials in the content.
+8. Allocate `BM-00001`–`00050` to #3 through the API; expect no confirm button for the sender.
+9. Log in as `pkt01.angiang`, who only has the custody role; expect no add, edit, retire or delete buttons on templates and print batches, and a read-only template sheet.
+10. Log in as `qldl.binhduong` (#3); expect a confirm button, and a sidebar badge matching the number of pending rows.
+11. Confirm; expect the row to go and the badge to still match.
+
+### 3.3 Quantity stock lifecycle (`quantity-lifecycle.spec.ts`)
+
+**`hides serial fields, locks packaging unit to managementUnitId, sends null serials, and updates QuantityBalances`**
+1. As the system user, switch to custodian #4 and note the available quantity.
+2. Create a shared quantity template in the UI, then switch to user `qldl.vungtau`.
+3. Fill in a receipt for 500; expect no serial fields and a locked packaging unit.
+4. Submit; expect 201 with null serials in the request.
+5. On the stock page, expect 500 available, 0 in transit, 500 in total.
+6. Allocate 150 to #3, again with no serial fields and a locked unit; expect 201.
+7. Expect 350 available, 150 in transit, 500 in total.
+8. Export CSV; expect the right file name, a UTF-8 BOM, the in-transit column and the template.
+9. Switch to `qldl.binhduong` (#3); expect no balance for this template yet.
+10. Confirm the allocation; expect it to leave the pending list and the badge to match.
+11. Expect #3 to have 150 available.
+12. Switch back to `qldl.vungtau` (#4); expect 350 available and nothing in transit.
+
+### 3.4 Routing and reload (`routing-and-persistence.spec.ts`)
+
+**`preserves hash route, authenticated user, and custodian scope after page.reload()`**
+1. Log in as `qldl.binhduong` and open the allocations page.
+2. Reload; expect the same page, user and custodian (#3).
+3. Open the print batches page by URL; expect it to load.
+4. Open an unknown route; expect the stock page.
+
+### 3.5 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
+
+**`template -> print batch -> receipt auto-fill -> 3-way split allocation -> handover confirm -> adjacent merge`**
+1. Create a serialized template using schema #1.
+2. Record a print batch of 200 books, serials `250000001`–`250002000`.
+3. Start a receipt and pick that batch; expect the serials and quantity to fill in. Submit; expect 201.
+4. On the stock page, expect one available range. Note the totals.
+5. Click "Cấp phát dải này" on the range; expect the allocation form with the range filled in.
+6. Reduce it to 20 books, `250000101`–`250000300`, for #2, and submit; expect 201.
+7. Expect status `PENDING_CONFIRMATION` and no confirm button for the sender. Expand the rows to see the line.
+8. On the stock page, expect three ranges: available, in transit, available. Expect 200 serials to have moved to in transit.
+9. Switch to `qldl.angiang` (#2), confirm the allocation, and expect the badge to match.
+10. Expect the allocation to show `CONFIRMED` and who confirmed it, and #2 to hold the range.
+11. Switch back to `kt.tsc` (#1); expect two available ranges and nothing in transit.
+12. Allocate the adjacent `250000301`–`250000400` to #2, and confirm as `qldl.angiang`.
+13. Expect #2 to hold one merged range, `250000101`–`250000400`.
+
+### 3.6 Template list paging (`template-pagination.spec.ts`)
+
+**`the server pages, filters and sorts the template list`**
+1. Create three templates through the API, so there are more than 10 in total.
+2. Set 10 rows per page; expect rows 1–10.
+3. Go to the next page; expect rows 11 onwards (at most 10) with none repeated. Go back, then use the page 2 button.
+4. Focus "previous" and press Enter; expect page 1.
+5. From page 2, search for this run's tag; expect a return to page 1 with exactly the three templates.
+6. Click "Tìm mới"; expect the full list.
+7. Sort by ID; expect ID 1 first. Go to page 2; expect its first ID to be higher than the last on page 1.
+
+### 3.7 Role assignment (`user-role-assignment.spec.ts`)
+
+Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password and grants it `admin`.
+
+**`a user registered through the UI starts without roles; an admin grants business roles (never admin), which alone lets the user work on every custodian`**
+1. Register a new user; expect "no role assigned" on the pending card. Log out.
+2. Log in as `e2e.admin` and search for the user; expect no roles and "not authorized".
+3. Open the user; expect both business roles unticked, no `admin` option and a disabled save button.
+4. Tick both roles and save; expect 204, a success message, both roles shown and access to all custodians.
+5. Close the sheet; expect the list to show the new roles.
+6. Send `admin` as a role directly to the API; expect 400.
+7. Log in as the new user; expect no pending card and headquarters (#1) as the default. Switch to #4; expect it to work.
+8. Delete the user from Keycloak, even if the test failed.
+
+### 3.8 Validation and conflicts (`validation-and-conflicts.spec.ts`)
+
+**`blocks invalid create/edit forms client-side, surfaces 409 conflicts, enforces post-print and retirement locks`** (90 s timeout)
+1. Submit an empty template form; expect an error on the code field.
+2. Create a serialized template using schema #6.
+3. Edit it and clear the code; expect a field error. Rename it instead; expect 204 and the new name in the list.
+4. Create a template with the same code and version; expect 409 and an "already in use" banner.
+5. Create one with the same serial schema; expect 409 with the form input kept.
+6. Record a print batch for `AC-00001`–`00100`, then an overlapping one; expect 409 for the second with the input kept.
+7. Edit the batch with currency `VN`; expect a field error. Change its price instead; expect 204.
+8. Create a second batch and delete it; expect 204 and the row gone.
+9. Open the template again; expect tracking mode and serial schema to be locked, because it has been printed.
+10. Create a template locked to #2 and receive it into #1; expect a warning, then 409, and no receipt saved.
+11. Retire that template; expect `RETIRED`, a read-only sheet, and no option for it on a new receipt.
+
+---
+
+## 4. Keeping this guide current
+
+When you add, rename or change a test, update its entry here and the counts in the first table.

@@ -69,18 +69,23 @@ public sealed record ActorContext(
     /// <summary>Holder of the <c>admin</c> realm role: manages users and has every business permission.</summary>
     public bool IsAdmin => IsAuthenticated && Roles.Contains(QlacRoles.Admin);
 
-    /// <summary>Sees and acts on every custodian, not just <see cref="AllowedCustodianIds"/>.</summary>
-    public bool HasGlobalCustodianScope => IsSystemActor || IsAdmin;
+    /// <summary>Holds at least one business role (<c>catalog_editor</c> or <c>custody_operator</c>).</summary>
+    public bool HasBusinessRole =>
+        IsAuthenticated && (Roles.Contains(QlacRoles.CatalogEditor) || Roles.Contains(QlacRoles.CustodyOperator));
 
-    public bool IsOnboarded =>
-        HasGlobalCustodianScope ||
-        (IsAuthenticated &&
-         AllowedCustodianIds.Count > 0 &&
-         (Roles.Contains(QlacRoles.CatalogEditor) || Roles.Contains(QlacRoles.CustodyOperator)));
+    /// <summary>
+    /// Sees and acts on every custodian. Roles decide what an actor may do, never where: every
+    /// onboarded actor works across all custodians, so <see cref="AllowedCustodianIds"/> and
+    /// <see cref="PrimaryCustodianId"/> only pick the default working custodian.
+    /// </summary>
+    public bool HasGlobalCustodianScope => IsSystemActor || IsAdmin || HasBusinessRole;
 
-    public bool CanEditCatalog => HasGlobalCustodianScope || (IsOnboarded && Roles.Contains(QlacRoles.CatalogEditor));
+    /// <summary>May use business features: an admin, or the holder of a business role.</summary>
+    public bool IsOnboarded => HasGlobalCustodianScope;
 
-    public bool CanOperateCustody => HasGlobalCustodianScope || (IsOnboarded && Roles.Contains(QlacRoles.CustodyOperator));
+    public bool CanEditCatalog => IsSystemActor || IsAdmin || (IsAuthenticated && Roles.Contains(QlacRoles.CatalogEditor));
+
+    public bool CanOperateCustody => IsSystemActor || IsAdmin || (IsAuthenticated && Roles.Contains(QlacRoles.CustodyOperator));
 
     public bool CanAccessCustodian(long custodianId) =>
         HasGlobalCustodianScope || AllowedCustodianIds.Contains(custodianId);
@@ -156,8 +161,9 @@ public static class ActorContextFactory
         {
             primaryCustodianId = allowedCustodianIds.Min();
         }
-        else if (roles.Contains(QlacRoles.Admin))
+        else if (roles.Count > 0)
         {
+            // Any QLAC role works across every custodian; with none assigned, start at headquarters.
             primaryCustodianId = ActorContext.HeadquartersCustodianId;
         }
 

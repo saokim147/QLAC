@@ -10,7 +10,8 @@ import {
   tryParseSerialSequence,
 } from '../serial-range';
 
-const [schemaPlain25, schemaOto, schemaPlain6, schemaIe15, schemaEan13, schemaAc] = SERIAL_SCHEMAS;
+const [schemaPlain25, schemaOto, schemaPlain6, schemaIe15, schemaEan13, schemaAc, schemaBm] =
+  SERIAL_SCHEMAS;
 
 describe('serial-range (SerialNumberCodec.cs parity)', () => {
   it('parses and formats every seeded serial schema kind accurately', () => {
@@ -29,6 +30,18 @@ describe('serial-range (SerialNumberCodec.cs parity)', () => {
 
     expect(tryParseSerialSequence('8934081000001', schemaEan13)).toBe(1);
     expect(formatSerialSequence(999, schemaEan13)).toBe('8934081000999');
+
+    expect(tryParseSerialSequence('AC-00100', schemaAc)).toBe(100);
+    expect(formatSerialSequence(100, schemaAc)).toBe('AC-00100');
+
+    expect(tryParseSerialSequence('BM-00050', schemaBm)).toBe(50);
+    expect(formatSerialSequence(50, schemaBm)).toBe('BM-00050');
+
+    // Catches schemas added later: every example is the first serial of its schema
+    for (const schema of SERIAL_SCHEMAS) {
+      expect(tryParseSerialSequence(schema.example, schema)).toBe(1);
+      expect(formatSerialSequence(1, schema)).toBe(schema.example);
+    }
   });
 
   it('rejects wrong width, prefix/suffix mismatches, non-digits, and reversed bounds', () => {

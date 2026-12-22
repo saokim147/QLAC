@@ -50,12 +50,15 @@ export function useIsAdmin(): boolean {
 }
 
 type CustodianScope = Pick<CurrentUser, 'allowedCustodianIds' | 'primaryCustodianId'> &
-  Partial<Pick<CurrentUser, 'isAdmin'>>;
+  Partial<Pick<CurrentUser, 'isAdmin' | 'isOnboarded'>>;
 
-/** Custodians the user may work as: every known custodian for an admin, else the assigned ones. */
+/**
+ * Custodians the user may work as: every known custodian for an onboarded user (roles decide
+ * what they may do, not where), else the assigned ones.
+ */
 export function getSelectableCustodianIds(user: CustodianScope | undefined): number[] {
   if (!user) return [];
-  return user.isAdmin ? CUSTODIANS.map((c) => c.id) : user.allowedCustodianIds;
+  return user.isAdmin || user.isOnboarded ? CUSTODIANS.map((c) => c.id) : user.allowedCustodianIds;
 }
 
 export function resolveActiveCustodianId(

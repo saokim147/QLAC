@@ -18,7 +18,8 @@ test.describe('Hash routing and authenticated workspace persistence across hard 
     await expect(
       page.getByRole('heading', { name: 'Cấp phát & Xác nhận giao nhận' }),
     ).toBeVisible();
-    await expect(shell.activeCustodianBadge).toContainText('BM Bình Dương (#3)');
+    // Every onboarded user may pick any custodian; the assigned one stays the default.
+    await expect(shell.activeCustodianSelect).toContainText('BM Bình Dương (#3)');
     await expect(shell.authenticatedUser).toContainText('qldl.binhduong');
 
     // Cold load of a deep link served by QLAC.Server's UseFileServer()
