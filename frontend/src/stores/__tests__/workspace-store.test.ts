@@ -108,4 +108,11 @@ describe('resolveActiveCustodianId', () => {
     expect(getSelectableCustodianIds(admin)).toEqual(CUSTODIANS.map((c) => c.id));
     expect(getSelectableCustodianIds({ ...admin, isAdmin: false, allowedCustodianIds: [2] })).toEqual([2]);
   });
+
+  it('lets any onboarded user select every custodian, since roles never limit where they work', () => {
+    const operator = { allowedCustodianIds: [2], primaryCustodianId: 2, isOnboarded: true };
+    expect(getSelectableCustodianIds(operator)).toEqual(CUSTODIANS.map((c) => c.id));
+    expect(resolveActiveCustodianId(null, operator)).toBe(2);
+    expect(resolveActiveCustodianId(4, operator)).toBe(4);
+  });
 });

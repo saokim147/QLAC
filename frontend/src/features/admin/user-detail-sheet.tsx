@@ -38,7 +38,7 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
         <SheetHeader>
           <SheetTitle>{user ? `Người dùng ${user.username}` : 'Chi tiết người dùng'}</SheetTitle>
           <SheetDescription>
-            Thông tin tài khoản trên Keycloak, vai trò và phạm vi đơn vị được phân quyền.
+            Thông tin tài khoản trên Keycloak, vai trò và đơn vị làm việc mặc định.
           </SheetDescription>
         </SheetHeader>
 
@@ -88,22 +88,8 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                     {user.isOnboarded ? 'Đã phân quyền' : 'Chưa phân quyền'}
                   </Badge>
                 </Row>
-                <Row label="Đơn vị chính">{getCustodianShortLabel(user.primaryCustodianId)}</Row>
-                <Row label="Đơn vị được phép">
-                  {user.roles.includes('admin') ? (
-                    <span>Tất cả đơn vị (quản trị)</span>
-                  ) : user.allowedCustodianIds.length > 0 ? (
-                    <span className="flex flex-wrap gap-1">
-                      {user.allowedCustodianIds.map((id) => (
-                        <Badge key={id} variant="outline">
-                          {getCustodianShortLabel(id)}
-                        </Badge>
-                      ))}
-                    </span>
-                  ) : (
-                    '—'
-                  )}
-                </Row>
+                <Row label="Đơn vị mặc định">{getCustodianShortLabel(user.primaryCustodianId)}</Row>
+                <Row label="Phạm vi đơn vị">{user.isOnboarded ? 'Tất cả đơn vị' : '—'}</Row>
                 <Row label="Yêu cầu cần thực hiện">
                   {user.requiredActions.length > 0 ? user.requiredActions.join(', ') : '—'}
                 </Row>

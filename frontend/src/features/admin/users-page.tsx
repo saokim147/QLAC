@@ -111,7 +111,7 @@ export function UsersPage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Quản lý người dùng</h1>
         <p className="text-sm text-muted-foreground">
-          Danh sách tài khoản trên Keycloak, vai trò và đơn vị được phân quyền. Nhấp vào một dòng để
+          Danh sách tài khoản trên Keycloak, vai trò và đơn vị mặc định. Nhấp vào một dòng để
           xem chi tiết.
         </p>
       </div>
@@ -222,7 +222,7 @@ export function UsersPage() {
                       <TableHead>Họ tên</TableHead>
                       <TableHead>Email</TableHead>
                       <TableHead>Vai trò</TableHead>
-                      <TableHead>Đơn vị chính</TableHead>
+                      <TableHead>Đơn vị mặc định</TableHead>
                       <TableHead>Phân quyền</TableHead>
                       <TableHead>Trạng thái</TableHead>
                     </TableRow>

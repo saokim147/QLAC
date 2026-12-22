@@ -8,7 +8,7 @@ import {
   updateCertificateTemplate,
   uploadCertificateTemplateImage,
 } from '../catalog';
-import { confirmAllocation, recordStockReceipt } from '../custody';
+import { confirmAllocation, createAllocation, recordStockReceipt } from '../custody';
 import { buildLoginUrl, buildRegisterUrl, getCurrentUser, logoutSession } from '../auth';
 import {
   ApiClientError,
@@ -210,6 +210,22 @@ describe('api client contract gotchas', () => {
     expect(body.attachmentRef).toBeNull();
     expect((body.lines as Array<Record<string, unknown>>)[0].serialFrom).toBeNull();
     expect((body.lines as Array<Record<string, unknown>>)[0].serialTo).toBeNull();
+
+    await createAllocation({
+      code: 'CP001',
+      fromCustodianId: 1,
+      toCustodianId: 2,
+      allocatedOn: '2026-01-16',
+      recordedBy: 'kt.tsc',
+      receivingAgentCode: '   ',
+      lines: [{ templateId: 5, quantity: 40, packagingUnitId: 3, serialFrom: '', serialTo: '  ' }],
+    });
+
+    expect(transport.mock.calls[1][0].url).toBe('/custody/allocations');
+    const allocation = JSON.parse(transport.mock.calls[1][0].data as string) as Record<string, unknown>;
+    expect(allocation.receivingAgentCode).toBeNull();
+    expect((allocation.lines as Array<Record<string, unknown>>)[0].serialFrom).toBeNull();
+    expect((allocation.lines as Array<Record<string, unknown>>)[0].serialTo).toBeNull();
   });
 
   it('puts every paging and filter option in the request params and returns the page', async () => {
@@ -404,6 +420,12 @@ describe('api client contract gotchas', () => {
 
       const logout = await logoutSession('/');
       expect(logout.logoutUrl).toContain('/protocol/openid-connect/logout');
+
+      // The logout request itself still carries the token; the next mutation must not
+      expect(transport.mock.calls[2][0].headers.get('X-CSRF-TOKEN')).toBe('csrf-from-oidc-session');
+      await confirmAllocation(5, { confirmedByCustodianId: 1, confirmedBy: 'kt.tsc' });
+      expect(transport.mock.calls[3][0].url).toBe('/custody/allocations/5/confirm');
+      expect(transport.mock.calls[3][0].headers.has('X-CSRF-TOKEN')).toBe(false);
     } finally {
       unsubscribe();
       setCsrfToken(null);

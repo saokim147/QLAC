@@ -204,7 +204,7 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     }
 
     [Fact]
-    public async Task Self_registration_creates_unonboarded_user_then_admin_onboarding_unlocks_scoped_custody_and_logout_revokes_session()
+    public async Task Self_registration_creates_unonboarded_user_then_a_role_alone_unlocks_custody_on_every_custodian_and_logout_revokes_session()
     {
         using var appHandler = new TestCookieHandler();
         using var appClient = CreateAppClient(appHandler);
@@ -248,8 +248,8 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         var blockedStock = await appClient.GetAsync("/api/v1/custody/custodians/2/stock");
         Assert.Equal(HttpStatusCode.Forbidden, blockedStock.StatusCode);
 
-        // 2. Admin assigns custody_operator + custodian_id=2 in Keycloak
-        await OnboardKeycloakUserAsync(uniqueUser, custodianId: 2, roleName: QlacRoles.CustodyOperator);
+        // 2. Admin assigns custody_operator only: no custodian attributes are needed
+        await GrantRealmRoleAsync(uniqueUser, QlacRoles.CustodyOperator);
 
         // Advance into refresh window so BFF cookie fetches updated claims from Keycloak
         _timeProvider.Advance(TimeSpan.FromMinutes(4).Add(TimeSpan.FromSeconds(15)));
@@ -257,11 +257,12 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.True(onboardedMe.IsOnboarded);
         Assert.True(onboardedMe.CanOperateCustody);
         Assert.False(onboardedMe.CanEditCatalog);
-        Assert.Contains(2L, onboardedMe.AllowedCustodianIds);
+        Assert.Empty(onboardedMe.AllowedCustodianIds);
+        Assert.Equal(1, onboardedMe.PrimaryCustodianId);
 
-        // Can read custodian #2 stock, blocked from #1
+        // The role works on every custodian
         Assert.Equal(HttpStatusCode.OK, (await appClient.GetAsync("/api/v1/custody/custodians/2/stock")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await appClient.GetAsync("/api/v1/custody/custodians/1/stock")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await appClient.GetAsync("/api/v1/custody/custodians/1/stock")).StatusCode);
 
         // Seed reference unit and test CSRF + custody write with server-stamped RecordedBy
         long unitId, tplId;
@@ -640,50 +641,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         var res = await adminHttp.PostAsJsonAsync(
             $"{_keycloakBaseUrl}/admin/realms/qlac/users/{userId}/role-mappings/realm", new[] { role });
         res.EnsureSuccessStatusCode();
-    }
-
-    private async Task OnboardKeycloakUserAsync(string username, long custodianId, string roleName)
-    {
-        using var adminHttp = new HttpClient();
-        var adminToken = (await new RestClient(adminHttp).PostFormAsync<JsonElement>(
-            $"{_keycloakBaseUrl}/realms/master/protocol/openid-connect/token",
-            new Dictionary<string, string>
-            {
-                ["grant_type"] = "password",
-                ["client_id"] = "admin-cli",
-                ["username"] = "admin",
-                ["password"] = "admin",
-            }))!.GetProperty("access_token").GetString()!;
-        adminHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
-
-        // Ensure Keycloak 26 declarative user profile allows custom custodian attributes via Admin API
-        var profile = await adminHttp.GetFromJsonAsync<Dictionary<string, object>>($"{_keycloakBaseUrl}/admin/realms/qlac/users/profile");
-        if (profile is not null)
-        {
-            profile["unmanagedAttributePolicy"] = "ENABLED";
-            var profileRes = await adminHttp.PutAsJsonAsync($"{_keycloakBaseUrl}/admin/realms/qlac/users/profile", profile);
-            profileRes.EnsureSuccessStatusCode();
-        }
-
-        var users = await adminHttp.GetFromJsonAsync<JsonElement[]>($"{_keycloakBaseUrl}/admin/realms/qlac/users?username={Uri.EscapeDataString(username)}&exact=true");
-        var user = Assert.Single(users!);
-        var userId = user.GetProperty("id").GetString()!;
-
-        var updateRes = await adminHttp.PutAsJsonAsync($"{_keycloakBaseUrl}/admin/realms/qlac/users/{userId}", new
-        {
-            attributes = new Dictionary<string, string[]>
-            {
-                ["custodian_id"] = [custodianId.ToString()],
-                ["allowed_custodian_ids"] = [custodianId.ToString()],
-            },
-        });
-        updateRes.EnsureSuccessStatusCode();
-
-        var role = await adminHttp.GetFromJsonAsync<JsonElement>($"{_keycloakBaseUrl}/admin/realms/qlac/roles/{roleName}");
-        var roleAssignRes = await adminHttp.PostAsJsonAsync(
-            $"{_keycloakBaseUrl}/admin/realms/qlac/users/{userId}/role-mappings/realm",
-            new[] { role });
-        roleAssignRes.EnsureSuccessStatusCode();
     }
 
     private static string ExtractKeycloakActionUrl(string html, string kcContextUrlProperty)

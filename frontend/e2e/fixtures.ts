@@ -87,8 +87,8 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
     await use((id: number) => {
       if (!ids.includes(id)) ids.push(id);
     });
-    // Retiring HQ-shared templates needs an HQ-scoped actor; the test may have ended
-    // signed in as a branch user, which would leave exclusive serial schemas taken.
+    // Retiring templates needs a catalog editor; the test may have ended
+    // signed out or as a custody-only user, which would leave exclusive serial schemas taken.
     await shell.actAsSystem();
     const csrf = await fetchCsrfToken(page);
     for (const id of ids) {

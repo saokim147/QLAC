@@ -133,12 +133,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <CardHeader className="space-y-2">
             <div className="flex items-center gap-2 text-amber-600">
               <ShieldAlert className="size-5" />
-              <CardTitle className="text-lg">Tài khoản chưa được phân quyền đơn vị</CardTitle>
+              <CardTitle className="text-lg">Tài khoản chưa được gán vai trò</CardTitle>
             </div>
             <CardDescription>
               Tài khoản <strong className="text-foreground">{user.username ?? user.email}</strong> đã
-              đăng nhập thành công nhưng chưa được gán đơn vị quản lý (<code>custodian_id</code>)
-              hoặc vai trò nghiệp vụ.
+              đăng nhập thành công nhưng chưa được gán vai trò nghiệp vụ. Liên hệ quản trị viên để
+              được gán vai trò.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">

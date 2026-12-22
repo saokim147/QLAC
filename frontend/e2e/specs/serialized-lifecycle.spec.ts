@@ -17,6 +17,7 @@ test.describe('Serialized certificate full lifecycle', () => {
     trackTemplate,
     page,
   }) => {
+    test.setTimeout(120_000); // several Keycloak sign-ins
     const tplCode = `67M-${runTag}`;
     const receiptCode = `PN-${runTag}`;
     const alloc1Code = `CP1-${runTag}`;
@@ -139,6 +140,8 @@ test.describe('Serialized certificate full lifecycle', () => {
     // Custodian 1 released the in-transit slice: two available ranges remain
     await shell.setActiveUser('kt.tsc');
     await shell.switchCustodian(/Kho TSC \(#1\)/);
+    // Signing in again reloads the page, which clears the template filter.
+    await stockPage.filterByTemplate(tplCode);
     await expect(stockPage.holdingRows).toHaveCount(2);
     await expect(stockPage.holdingRows.filter({ hasText: 'IN_TRANSIT' })).toHaveCount(0);
     await expect(stockPage.kpi('available-serials')).toHaveText(fmt(baseAvailable - 200));

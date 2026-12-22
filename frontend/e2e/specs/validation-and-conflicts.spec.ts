@@ -3,7 +3,7 @@ import { expect, test } from '../fixtures';
 const CONFLICT_HEADING = 'Xung đột dữ liệu nghiệp vụ (409)';
 
 test.describe('Backend 400/409 error contracts and mutation locks', () => {
-  test('maps POST/PUT FluentValidation errors, surfaces 409 conflicts, enforces post-print and retirement locks', async ({
+  test('blocks invalid create/edit forms client-side, surfaces 409 conflicts, enforces post-print and retirement locks', async ({
     shell,
     templatesPage,
     batchesPage,
@@ -83,7 +83,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     await expect(templatesPage.input('Mã mẫu ấn chỉ *')).toHaveValue(val2Code);
     await templatesPage.cancel();
 
-    // 5. Print Batch for VAL1 -> overlapping range 409 -> PUT 400 ("Batch.Currency" stripping)
+    // 5. Print Batch for VAL1 -> overlapping range 409 -> invalid currency blocked client-side (zod)
     await shell.navigateViaSidebar('print-batches');
     const batchId = await batchesPage.createBatch({
       templateCode: val1Code,

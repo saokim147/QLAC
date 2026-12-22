@@ -29,6 +29,7 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     runTag,
     trackTemplate,
   }) => {
+    test.setTimeout(120_000); // several Keycloak sign-ins
     const tplCode = `BHTN-${runTag}`;
     const receiptCode = `PNQ-${runTag}`;
     const allocCode = `CPQ-${runTag}`;
@@ -38,8 +39,7 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await stockPage.selectTab('quantity');
     const baseAvailable = parse(await stockPage.kpi('available-quantity').innerText());
 
-    // HQ_SHARED templates may only be created by an HQ-scoped editor (the system
-    // account), so create it before switching to the branch user.
+    // Create the shared template as the system account, then act as the branch user.
     await shell.navigateViaSidebar('templates');
     const templateId = await templatesPage.createTemplate({
       code: tplCode,
@@ -128,9 +128,11 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await expectBalance(stockPage, tplCode, ['150', '0', '150']);
     await expect(stockPage.kpi('available-quantity')).toHaveText(fmt(base3Available + 150));
 
-    // Back on the sender's books: switch identity (qldl.binhduong cannot see #4).
+    // Back on the sender's books: sign in as the sender's own operator again.
     await shell.setActiveUser('qldl.vungtau');
     await shell.switchCustodian(SENDER);
+    // Signing in again reloads the page, which resets the tab to serial stock.
+    await stockPage.selectTab('quantity');
     await expectBalance(stockPage, tplCode, ['350', '0', '350']);
   });
 });

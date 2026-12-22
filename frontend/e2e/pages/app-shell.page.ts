@@ -70,8 +70,8 @@ export class AppShellPage extends BasePage {
 
   /**
    * Signs the browser in as the system account whatever the current session state —
-   * used by teardowns: retiring HQ-shared templates needs an HQ-scoped actor, and a
-   * test may end signed in as a branch user (or signed out).
+   * used by teardowns: retiring templates needs a catalog editor, and a
+   * test may end signed in as a custody-only user (or signed out).
    */
   async actAsSystem(): Promise<void> {
     if (await this.isAnonymous()) {
@@ -97,6 +97,8 @@ export class AppShellPage extends BasePage {
   }
 
   async loginWithKeycloak(username: string, password = 'Qlac@123'): Promise<void> {
+    // A fixture may already have signed in (see `api`); drop app and Keycloak sessions first.
+    await this.page.context().clearCookies();
     await this.page.goto('/');
     await expect(this.ssoLoginLink).toBeVisible();
     await this.ssoLoginLink.click();

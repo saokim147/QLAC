@@ -81,7 +81,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
     }
 
     [Fact]
-    public async Task Branch_operator_and_subordinate_custody_operator_enforce_scope_anti_spoofing_and_cross_module_reads()
+    public async Task Business_roles_act_on_every_custodian_while_role_limits_and_server_stamped_actors_hold()
     {
         long unitId, schemaId, hqTemplateId;
         await using (var db = _testDb.CreateCatalogContext())
@@ -106,7 +106,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         var branch2Custody = new CustodyApiClient(branch2Client);
         var sub101Custody = new CustodyApiClient(sub101Client);
 
-        // 1. HQ Officer (#1) creates HQ_SHARED template; Branch #2 cannot modify it or create HQ_SHARED
+        // 1. Roles decide what, never where: Branch #2 may create HQ_SHARED templates and templates locked to any branch
         var createdHqTpl = await hqCatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "HQ-AUTH-01",
             Version: 1,
@@ -124,10 +124,10 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         hqTemplateId = createdHqTpl.Data;
 
         var branch2CreateHq = await branch2Catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
-            Code: "BR2-HQ-FAIL",
+            Code: "BR2-HQ-01",
             Version: 1,
-            Name: "Should Fail",
-            PromulgationDecision: "QD-FAIL",
+            Name: "Branch 2 Shared",
+            PromulgationDecision: "QD-BR2-HQ",
             ApprovedAt: new DateOnly(2026, 12, 1),
             OwnershipScope: "HQ_SHARED",
             DistributionUnitId: unitId,
@@ -135,9 +135,8 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             TrackingMode: "QUANTITY",
             PlyCount: 1,
             ContentMode: "BLANK"));
-        Assert.Equal(HttpStatusCode.Forbidden, branch2CreateHq.Status);
+        Assert.Equal(HttpStatusCode.Created, branch2CreateHq.Status);
 
-        // Branch #2 CAN create BRANCH_LOCKED owned by #2, but NOT owned by #3
         var branch2Own = await branch2Catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "BR2-OWN-01",
             Version: 1,
@@ -166,7 +165,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             PlyCount: 1,
             ContentMode: "BLANK",
             OwnerUnitId: 3));
-        Assert.Equal(HttpStatusCode.Forbidden, branch2Other.Status);
+        Assert.Equal(HttpStatusCode.Created, branch2Other.Status);
 
         // 2. Anti-spoofing: HQ receives into #1 with spoofed RecordedBy -> server stamps "kt.tsc"
         var receipt = await hqCustody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
@@ -188,9 +187,9 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         var loadedReceipt = await hqCustody.GetStockReceiptAsync(receipt.Data);
         Assert.Equal("kt.tsc", loadedReceipt.Data.RecordedBy);
 
-        // Branch #2 cannot receive into #1
-        var forbiddenReceipt = await branch2Custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            Code: "PN-AUTH-FAIL",
+        // Branch #2 may receive into #1 too; the server stamps its own username
+        var branch2IntoHq = await branch2Custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
+            Code: "PN-AUTH-BR2",
             ReceivingCustodianId: 1,
             ReceivedOn: new DateOnly(2026, 12, 2),
             RecordedBy: "qldl.angiang",
@@ -204,9 +203,10 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
                     SerialFrom: "AUTH-0051",
                     SerialTo: "AUTH-0060")
             ]));
-        Assert.Equal(HttpStatusCode.Forbidden, forbiddenReceipt.Status);
+        Assert.Equal(HttpStatusCode.Created, branch2IntoHq.Status);
+        Assert.Equal("qldl.angiang", (await hqCustody.GetStockReceiptAsync(branch2IntoHq.Data)).Data.RecordedBy);
 
-        // 3. HQ allocates #1 -> #2; HQ cannot confirm #2's allocation; Branch #3 cannot view it
+        // 3. HQ allocates #1 -> #2; any custodian's operator may view it, but a confirmation must name the recipient
         var alloc1To2 = await hqCustody.CreateAllocationAsync(new CreateAllocationRequest(
             Code: "CP-AUTH-1-2",
             FromCustodianId: 1,
@@ -219,16 +219,16 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             ]));
         Assert.Equal(HttpStatusCode.Created, alloc1To2.Status);
 
-        var hqSelfConfirm = await hqCustody.ConfirmAllocationAsync(
+        var wrongRecipient = await hqCustody.ConfirmAllocationAsync(
             alloc1To2.Data,
-            new ConfirmAllocationReceiptRequest(2, "kt.tsc"));
-        Assert.Equal(HttpStatusCode.Forbidden, hqSelfConfirm);
+            new ConfirmAllocationReceiptRequest(1, "kt.tsc"));
+        Assert.Equal(HttpStatusCode.Conflict, wrongRecipient);
 
         var branch3Read = await branch3Client.GetAsync($"/api/v1/custody/allocations/{alloc1To2.Data}");
-        Assert.Equal(HttpStatusCode.Forbidden, branch3Read.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, branch3Read.StatusCode);
 
         var branch3Stock = await branch3Client.GetAsync("/api/v1/custody/custodians/2/stock");
-        Assert.Equal(HttpStatusCode.Forbidden, branch3Stock.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, branch3Stock.StatusCode);
 
         // Branch #2 confirms #1 -> #2 with spoofed ConfirmedBy -> server stamps "qldl.angiang"
         var branch2Confirm = await branch2Custody.ConfirmAllocationAsync(

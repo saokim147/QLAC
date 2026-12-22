@@ -34,22 +34,24 @@ test.describe('Template list pagination', () => {
     await templatesPage.setPageSize(10);
     const { total } = await templatesPage.currentRange();
     expect(total).toBeGreaterThanOrEqual(11);
+    // Retired templates from earlier runs stay listed, so there may be more than two pages.
+    const secondPageEnd = Math.min(20, total);
     await templatesPage.expectRows(1, 10, total);
     const firstPageIds = await templatesPage.rowIds();
     expect(firstPageIds).toHaveLength(10);
 
     // 1. Next, Previous and a page number each load their own rows
     await templatesPage.pagerButton('Trang sau').click();
-    await templatesPage.expectRows(11, total, total);
+    await templatesPage.expectRows(11, secondPageEnd, total);
     const secondPageIds = await templatesPage.rowIds();
-    expect(secondPageIds).toHaveLength(total - 10);
+    expect(secondPageIds).toHaveLength(secondPageEnd - 10);
     expect(secondPageIds.some((id) => firstPageIds.includes(id))).toBe(false);
 
     await templatesPage.pagerButton('Trang trước').click();
     await templatesPage.expectRows(1, 10, total);
 
     await templatesPage.pagerButton(/^2$/).click();
-    await templatesPage.expectRows(11, total, total);
+    await templatesPage.expectRows(11, secondPageEnd, total);
 
     // 2. The pager works from the keyboard
     await templatesPage.pagerButton('Trang trước').focus();
@@ -58,7 +60,7 @@ test.describe('Template list pagination', () => {
 
     // 3. Searching filters on the server and returns to the first page; "Tìm mới" clears it
     await templatesPage.pagerButton(/^2$/).click();
-    await templatesPage.expectRows(11, total, total);
+    await templatesPage.expectRows(11, secondPageEnd, total);
     await page.getByLabel('Tìm theo mã hoặc tên mẫu').fill(`-${runTag}`);
     await templatesPage.expectRows(1, 3, 3);
     await expect(templatesPage.rows).toHaveCount(3);
@@ -76,7 +78,7 @@ test.describe('Template list pagination', () => {
     expect(ascendingFirstPage[0]).toBe(1);
 
     await templatesPage.pagerButton(/^2$/).click();
-    await templatesPage.expectRows(11, total, total);
+    await templatesPage.expectRows(11, secondPageEnd, total);
     const ascendingSecondPage = await templatesPage.rowIds();
     expect(ascendingSecondPage[0]).toBeGreaterThan(ascendingFirstPage[9]);
   });
