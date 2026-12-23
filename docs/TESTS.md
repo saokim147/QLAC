@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 74 methods (96 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 77 methods (99 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 59 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 10 | The full stack running | No, run it locally |
 
@@ -375,6 +375,15 @@ Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP 
 1. Race two confirmations that both create #2's first balance; expect the later one to get 409.
 2. Retry it; expect both quantities in #2 and nothing left in transit.
 
+**`Racing_receipts_of_overlapping_serials_let_only_one_win`**
+1. Race receipts of `RC-0001`–`0010` and `RC-0010`–`0019`; expect one 201 and one 409 naming the overlap, with 0001–0010 in stock once.
+2. Receive 0011–0020; expect 201, because ranges may touch.
+
+**`Receipts_that_deadlock_on_each_others_serials_report_a_conflict`**
+1. A second database session inserts 0011–0020 without committing, and a receipt of 0001–0010 and 0011–0020 waits for it.
+2. That session then inserts 0001–0010, so each waits for the other and PostgreSQL cancels the receipt.
+3. Expect 409 asking the user to reload, and no stock.
+
 ### 1.12 Recall rules (`Custody/RecallTests.cs`)
 
 Setup: a new migrated database per test, using the seeded hierarchy 1 → 2 → 101 → 201 and 1 → 3 → 102. "Conflict" means `CustodyConflictException`.
@@ -431,6 +440,13 @@ Setup: a new migrated database per test, using the seeded hierarchy 1 → 2 → 
 **`Upgrading_a_database_with_an_allocation_in_transit_keeps_it_confirmable`**
 1. Go back to the schema before recalls and insert an allocation with serials in transit.
 2. Migrate forward, confirm that allocation, then recall the same serials; expect #1 to hold everything as one range.
+
+**`Tracking_settings_lock_once_stock_is_received_so_an_open_recall_can_still_be_confirmed`**
+1. Change a template's serial schema and change it back before any stock arrives; expect both to work.
+2. Receive 30 serials without a print batch, move them to #2, then request and return 10.
+3. Change the tracking mode, then the serial schema; expect `CatalogConflictException` both times.
+4. Rename the template; expect it to work.
+5. Confirm the recall; expect #1 to hold 1–10.
 
 ### 1.13 Recall API (`Custody/RecallApiTests.cs`)
 

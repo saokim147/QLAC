@@ -12,7 +12,7 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 | **Catalog** | Certificate Templates | Read (Page) | `GET /api/catalog/certificate-templates?page&pageSize&search&lineOfBusiness&trackingMode&ownershipScope&status&sort=id\|code\|name\|status&desc` | `CertificateTemplateQuery` (Query) | Returns `PagedList<PublicationTemplate>`, page size capped at 100 |
 | **Catalog** | Certificate Templates | Read (All) | `GET /api/catalog/certificate-templates/all` | `ListCertificateTemplates` (Query) | Unpaged, for dropdowns and client-side joins |
 | **Catalog** | Certificate Templates | Read (By ID) | `GET /api/catalog/certificate-templates/{id}` | `GetCertificateTemplate` (Query) | Single template with detail |
-| **Catalog** | Certificate Templates | Update | `PUT /api/catalog/certificate-templates/{id}` | `UpdateCertificateTemplate` (Command) | Dispatched via Wolverine (`IMessageBus`) |
+| **Catalog** | Certificate Templates | Update | `PUT /api/catalog/certificate-templates/{id}` | `UpdateCertificateTemplate` (Command) | Cross-module Custody read via `IMessageBus`; tracking mode and serial schema lock after printing or receiving stock |
 | **Catalog** | Certificate Templates | Delete (Retire) | `DELETE /api/catalog/certificate-templates/{id}` | `RetireCertificateTemplate` (Command) | Soft-retire |
 | **Catalog** | Print Batches | Create | `POST /api/catalog/print-batches` | `WritePrintBatchRequest` (Command) | Dispatched via Wolverine (`IMessageBus`) |
 | **Catalog** | Print Batches | Read (List) | `GET /api/catalog/print-batches` | `ListPrintBatches` (Query) | Ordered by id |
@@ -42,3 +42,4 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 
 - `GetTemplateSnapshot(long Id)` → `CatalogTemplateSnapshot?`
 - `CheckPackagingUnitExists(long Id)` → `bool`
+- `CheckTemplateStockReceived(long TemplateId)` → `bool` (Catalog asks Custody before a template's tracking settings change)

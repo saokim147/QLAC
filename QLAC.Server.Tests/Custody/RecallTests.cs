@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using QLAC.Server.Modules.Catalog;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody;
@@ -361,6 +362,39 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         Assert.Equal("1-20 AVAILABLE", await SerialsAsync(1));
     }
 
+    [Fact]
+    public async Task Tracking_settings_lock_once_stock_is_received_so_an_open_recall_can_still_be_confirmed()
+    {
+        var firstSchema = new SerialSchema { Kind = "PREFIXED", Prefix = "RC-", SequenceLength = 4 };
+        var otherSchema = new SerialSchema { Kind = "PREFIXED", Prefix = "RX-", SequenceLength = 4 };
+        await _database.SeedCatalogAsync(firstSchema, otherSchema);
+        var template = TemplateRequest("SERIALIZED", firstSchema.Id, null);
+        var templateId = await InvokeAsync<long>(template);
+
+        // Free to change until the first stock arrives.
+        Assert.True(await InvokeAsync<bool>(new UpdateCertificateTemplate(
+            templateId, template with { SerialSchemaId = otherSchema.Id })));
+        Assert.True(await InvokeAsync<bool>(new UpdateCertificateTemplate(templateId, template)));
+
+        await StockAsync(templateId, 30, to: 2, from: 1, count: 30);
+        var recallId = await RecallAsync(1, 2, templateId, 10);
+        await ReturnAsync(recallId, 2, Range(templateId, 1, 10));
+
+        foreach (var change in new[]
+        {
+            template with { TrackingMode = "QUANTITY", SerialSchemaId = null },
+            template with { SerialSchemaId = otherSchema.Id },
+        })
+        {
+            await Assert.ThrowsAsync<CatalogConflictException>(() =>
+                InvokeAsync<bool>(new UpdateCertificateTemplate(templateId, change)));
+        }
+
+        Assert.True(await InvokeAsync<bool>(new UpdateCertificateTemplate(templateId, template with { Name = "Renamed" })));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 1)));
+        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(1));
+    }
+
     private static string Serial(int sequence) => $"RC-{sequence:0000}";
 
     private static RecallReturnLineInput Range(long templateId, int from, int to) =>
@@ -387,10 +421,13 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     private Task<long> QuantityTemplateAsync(long? ownerUnitId = null) => TemplateAsync("QUANTITY", null, ownerUnitId);
 
     private Task<long> TemplateAsync(string trackingMode, long? schemaId, long? ownerUnitId) =>
-        InvokeAsync<long>(new CreateCertificateTemplateRequest(
+        InvokeAsync<long>(TemplateRequest(trackingMode, schemaId, ownerUnitId));
+
+    private CreateCertificateTemplateRequest TemplateRequest(string trackingMode, long? schemaId, long? ownerUnitId) =>
+        new(
             NextCode(), 1, "Recall template", "QD-RC", new DateOnly(2026, 12, 1),
             ownerUnitId is null ? "HQ_SHARED" : "BRANCH_LOCKED", _unitId, _unitId,
-            trackingMode, 1, "BLANK", schemaId, ownerUnitId));
+            trackingMode, 1, "BLANK", schemaId, ownerUnitId);
 
     private RecordStockReceiptRequest Receive(long custodianId, StockReceiptLineInput line) =>
         new(NextCode(), custodianId, Day, null, [line]);

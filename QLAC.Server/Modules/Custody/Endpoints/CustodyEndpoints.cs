@@ -12,6 +12,8 @@ namespace QLAC.Server.Modules.Custody.Endpoints;
 
 public sealed class CustodyEndpoints : IEndpoint
 {
+    private const string StockChangedMessage = "Stock was changed by another request. Reload and try again.";
+
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         var custody = app.MapGroup("/custody")
@@ -238,7 +240,20 @@ public sealed class CustodyEndpoints : IEndpoint
                 ConstraintName: CustodyDbContext.QuantityBalanceKey
             })
         {
-            return ApiResponses.Error(StatusCodes.Status409Conflict, "Stock was changed by another request. Reload and try again.");
+            return ApiResponses.Error(StatusCodes.Status409Conflict, StockChangedMessage);
+        }
+        catch (Exception ex) when (ex.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected })
+        {
+            // EF Core wraps a deadlock in an InvalidOperationException, so look at the root cause.
+            return ApiResponses.Error(StatusCodes.Status409Conflict, StockChangedMessage);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.ExclusionViolation,
+            ConstraintName: CustodyDbContext.ReceiptSerialsKey
+        })
+        {
+            return ApiResponses.Error(StatusCodes.Status409Conflict, CustodyConflictException.SerialsAlreadyReceived);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
