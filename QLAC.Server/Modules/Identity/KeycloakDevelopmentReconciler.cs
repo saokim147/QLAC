@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using QLAC.BuildingBlocks.Auth;
+using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity;
 
@@ -254,7 +254,4 @@ public sealed class KeycloakDevelopmentReconciler(
 
         return await http.SendAsync(request, ct);
     }
-
-    private sealed record AdminTokenResponse(
-        [property: JsonPropertyName("access_token")] string? AccessToken);
 }

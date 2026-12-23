@@ -3,7 +3,7 @@ using QLAC.BuildingBlocks.Auth;
 using QLAC.BuildingBlocks.Endpoint;
 using QLAC.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Identity.Commands;
-using QLAC.Server.Modules.Identity.Queries;
+using QLAC.Server.Modules.Identity.Models;
 using Wolverine;
 
 namespace QLAC.Server.Modules.Identity.Endpoints;

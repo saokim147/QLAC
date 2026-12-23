@@ -1,6 +1,7 @@
 using FluentValidation;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Identity.KeycloakAdmin;
+using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity.Commands;
 
@@ -10,9 +11,6 @@ namespace QLAC.Server.Modules.Identity.Commands;
 /// <c>admin</c> role is never touched, so a user's admin status survives the update.
 /// </summary>
 public sealed record AssignUserRoles(string UserId, IReadOnlyList<string> Roles);
-
-/// <summary>Request body of <c>PUT /admin/users/{id}/roles</c>.</summary>
-public sealed record AssignUserRolesRequest(IReadOnlyList<string>? Roles);
 
 public sealed class AssignUserRolesValidator : AbstractValidator<AssignUserRoles>
 {

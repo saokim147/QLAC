@@ -75,7 +75,7 @@ public class CatalogEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var items = await bus.InvokeAsync<PublicationTemplate[]>(new Queries.ListCertificateTemplates(), ct);
+        var items = await bus.InvokeAsync<PublicationTemplate[]>(new ListCertificateTemplates(), ct);
         return ApiResponses.Ok(items);
     }
 
@@ -84,7 +84,7 @@ public class CatalogEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var template = await bus.InvokeAsync<PublicationTemplate?>(new Queries.GetCertificateTemplate(id), ct);
+        var template = await bus.InvokeAsync<PublicationTemplate?>(new GetCertificateTemplate(id), ct);
         return ApiResponses.Found(template, "Certificate template");
     }
 
@@ -94,7 +94,7 @@ public class CatalogEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var updated = await bus.InvokeAsync<bool>(new Commands.UpdateCertificateTemplate(id, request), ct);
+        var updated = await bus.InvokeAsync<bool>(new UpdateCertificateTemplate(id, request), ct);
         return ApiResponses.Changed(updated, "Certificate template");
     }
 
@@ -103,7 +103,7 @@ public class CatalogEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var retired = await bus.InvokeAsync<bool>(new Commands.RetireCertificateTemplate(id), ct);
+        var retired = await bus.InvokeAsync<bool>(new RetireCertificateTemplate(id), ct);
         return ApiResponses.Changed(retired, "Certificate template");
     }
 
@@ -176,7 +176,7 @@ public class CatalogEndpoints : IEndpoint
         }
 
         var created = await bus.InvokeAsync<PublicationTemplateImage?>(
-            new Commands.UploadCertificateTemplateImage(
+            new UploadCertificateTemplateImage(
                 TemplateId: id,
                 Kind: kind,
                 FileName: file.FileName,
@@ -202,7 +202,7 @@ public class CatalogEndpoints : IEndpoint
         CancellationToken ct)
     {
         var content = await bus.InvokeAsync<TemplateImageContent?>(
-            new Queries.GetCertificateTemplateImageContent(id, imageId),
+            new GetCertificateTemplateImageContent(id, imageId),
             ct);
 
         if (content is null)
@@ -232,7 +232,7 @@ public class CatalogEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var deleted = await bus.InvokeAsync<bool>(new Commands.DeleteCertificateTemplateImage(id, imageId), ct);
+        var deleted = await bus.InvokeAsync<bool>(new DeleteCertificateTemplateImage(id, imageId), ct);
         return ApiResponses.Changed(deleted, "Certificate template image");
     }
 
@@ -249,7 +249,7 @@ public class CatalogEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var batches = await bus.InvokeAsync<PrintBatch[]>(new Queries.ListPrintBatches(), ct);
+        var batches = await bus.InvokeAsync<PrintBatch[]>(new ListPrintBatches(), ct);
         return ApiResponses.Ok(batches);
     }
 
@@ -258,7 +258,7 @@ public class CatalogEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var batch = await bus.InvokeAsync<PrintBatch?>(new Queries.GetPrintBatch(id), ct);
+        var batch = await bus.InvokeAsync<PrintBatch?>(new GetPrintBatch(id), ct);
         return ApiResponses.Found(batch, "Print batch");
     }
 
@@ -268,7 +268,7 @@ public class CatalogEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var updated = await bus.InvokeAsync<bool>(new Commands.UpdatePrintBatch(id, request), ct);
+        var updated = await bus.InvokeAsync<bool>(new UpdatePrintBatch(id, request), ct);
         return ApiResponses.Changed(updated, "Print batch");
     }
 
@@ -277,7 +277,7 @@ public class CatalogEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var deleted = await bus.InvokeAsync<bool>(new Commands.DeletePrintBatch(id), ct);
+        var deleted = await bus.InvokeAsync<bool>(new DeletePrintBatch(id), ct);
         return ApiResponses.Changed(deleted, "Print batch");
     }
 

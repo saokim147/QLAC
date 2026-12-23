@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using QLAC.BuildingBlocks.Auth;
-using QLAC.Server.Modules.Identity.KeycloakAdmin;
+using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity.Queries;
 

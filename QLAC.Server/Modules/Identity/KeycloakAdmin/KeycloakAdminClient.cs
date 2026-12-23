@@ -3,33 +3,9 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
 using QLAC.BuildingBlocks.Http;
+using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity.KeycloakAdmin;
-
-public sealed record KeycloakUser(
-    string Id,
-    string Username,
-    string? FirstName,
-    string? LastName,
-    string? Email,
-    bool Enabled,
-    bool EmailVerified,
-    long? CreatedTimestamp,
-    Dictionary<string, List<string>>? Attributes,
-    List<string>? RequiredActions);
-
-public sealed record KeycloakRole(string? Id, string Name, string? Description);
-
-public sealed record KeycloakCredential(string Type, string Value, bool Temporary);
-
-public sealed record KeycloakNewUser(
-    string Username,
-    string? Email,
-    string? FirstName,
-    string? LastName,
-    bool Enabled,
-    bool EmailVerified,
-    IReadOnlyList<KeycloakCredential>? Credentials);
 
 /// <summary>
 /// Thin client over the Keycloak Admin REST API for the configured realm, authenticated as the
@@ -158,7 +134,7 @@ public sealed class KeycloakAdminClient(HttpClient httpClient, IOptionsMonitor<A
             $"{AdminBase}/users/{Uri.EscapeDataString(userId)}/role-mappings/realm", roles, ct);
 
     public Task RemoveRealmRolesAsync(string userId, IReadOnlyList<KeycloakRole> roles, CancellationToken ct) =>
-        _rest.DeleteAsync<IReadOnlyList<KeycloakRole>>(
+        _rest.DeleteAsync(
             $"{AdminBase}/users/{Uri.EscapeDataString(userId)}/role-mappings/realm", roles, ct);
 
     /// <summary>
