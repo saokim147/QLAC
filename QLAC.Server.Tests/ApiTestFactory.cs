@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.BuildingBlocks.Storage;
+using QLAC.Server.Modules.Custody.Data;
 using Xunit;
 
 namespace QLAC.Server.Tests;
@@ -27,6 +28,9 @@ public sealed class ApiTestHost : IAsyncLifetime
     private readonly SwitchableConfigurationProvider _configProvider = new();
     private IObjectStorage? _currentStorage;
     private WebApplicationFactory<Program>? _factory;
+
+    /// <summary>Lets a test run a competing request in the middle of a custody command.</summary>
+    internal SaveRaceInterceptor CustodySaveRace { get; } = new();
 
     public IServiceProvider Services => EnsureFactory().Services;
 
@@ -99,6 +103,8 @@ public sealed class ApiTestHost : IAsyncLifetime
                         options.DefaultForbidScheme = TestAuthHandler.SchemeName;
                     })
                     .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+
+                services.ConfigureDbContext<CustodyDbContext>(options => options.AddInterceptors(CustodySaveRace));
 
                 services.RemoveAll<IObjectStorage>();
                 services.AddSingleton<IObjectStorage>(sp =>

@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 51 methods (66 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 56 methods (74 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 51 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 9 | The full stack running | No, run it locally |
 
@@ -329,6 +329,11 @@ Setup: a new migrated database per test. Each test seeds its own units, printers
 9. Retire the template, then allocate 0021–0030; expect a conflict.
 10. Expect only the two valid allocations, with 0021–0030 in #1, 0011–0020 in #2 and 0001–0010 in #3.
 
+**`Allocating_part_of_a_holding_leaves_the_rest_available_and_moves_only_the_requested_serials`** (4 cases: start, middle, end, whole range)
+1. Receive `SP-0001`–`0030` into #1.
+2. Allocate the case's range to #2; expect it in transit and locked by the allocation, and the rest of #1's stock available.
+3. Confirm; expect #2 to hold exactly the requested range and #1 only the rest.
+
 ### 1.10 Custody API (`Custody/CustodyApiTests.cs`)
 
 Setup: a new seeded database per test, plus a unit, a printer and an `API-0001` style serial schema.
@@ -351,7 +356,26 @@ Setup: a new seeded database per test, plus a unit, a printer and an `API-0001` 
 7. Allocate serials #1 does not hold; expect 409.
 8. List allocations; expect none.
 
-### 1.11 Paging (`Pagination/PagedListTests.cs`)
+### 1.11 Stock races (`Custody/CustodyConcurrencyTests.cs`)
+
+Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP request after the first one has read stock but before it saves, so each race happens the same way every run.
+
+**`Racing_quantity_allocations_let_one_win_and_keep_the_total_balance`**
+1. Receive 100 into #1, then race two allocations of 60.
+2. Expect one 201 and one 409 asking the user to reload, with 40 available and 60 in transit.
+
+**`Racing_allocations_of_the_same_serials_let_only_one_win`**
+1. Race two allocations of `RC-0011`–`0020`; expect one 201 and one 409, and the range in transit once.
+
+**`Serials_merged_into_a_holding_survive_a_racing_allocation_of_that_holding`**
+1. #2 holds 0001–0010 and allocates it while a confirmation grows that holding to 0001–0020.
+2. Expect the allocation to get 409 and #2 to still hold all 20 serials.
+
+**`Racing_first_deliveries_to_a_custodian_report_a_stock_conflict_and_succeed_on_retry`**
+1. Race two confirmations that both create #2's first balance; expect the later one to get 409.
+2. Retry it; expect both quantities in #2 and nothing left in transit.
+
+### 1.12 Paging (`Pagination/PagedListTests.cs`)
 
 These are plain unit tests with no database.
 
@@ -375,7 +399,7 @@ These are plain unit tests with no database.
 1. Build page 5 of 45 rows, 20 per page.
 2. Expect no items, the metadata kept, a previous page and no next page.
 
-### 1.12 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
+### 1.13 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
 
 These use an in-memory configuration. The two tests that load secrets use a stub HTTP handler, so no OpenBao server is needed.
 

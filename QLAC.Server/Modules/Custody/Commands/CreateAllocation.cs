@@ -197,30 +197,9 @@ public static class CreateAllocationHandler
                         holdingsByTemplate[line.TemplateId] = holdings;
                     }
 
-                    var source = holdings.SingleOrDefault(h => h.SeqFrom <= reqFrom && reqTo <= h.SeqTo)
-                        ?? throw new CustodyConflictException("Requested serial range is not available in the sender's stock.");
-
-                    var schema = schemas[line.TemplateId];
-                    var origFrom = source.SeqFrom;
-                    var origTo = source.SeqTo;
-
-                    holdings.Remove(source);
-                    db.SerialHoldings.Remove(source);
-
-                    if (origFrom < reqFrom)
+                    if (!CustodyStockLedger.TryTakeAvailableRange(db, holdings, reqFrom, reqTo, schemas[line.TemplateId]))
                     {
-                        var left = CustodyStockLedger.CreateHolding(
-                            line.TemplateId, allocation.FromCustodianId, origFrom, reqFrom - 1, schema, "AVAILABLE", null);
-                        db.SerialHoldings.Add(left);
-                        holdings.Add(left);
-                    }
-
-                    if (reqTo < origTo)
-                    {
-                        var right = CustodyStockLedger.CreateHolding(
-                            line.TemplateId, allocation.FromCustodianId, reqTo + 1, origTo, schema, "AVAILABLE", null);
-                        db.SerialHoldings.Add(right);
-                        holdings.Add(right);
+                        throw new CustodyConflictException("Requested serial range is not available in the sender's stock.");
                     }
 
                     lockedRanges.Add((line.TemplateId, reqFrom, reqTo));
