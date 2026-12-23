@@ -5,6 +5,7 @@ import { API_BASE, idFromEnvelope } from './pages/base.page';
 import { AppShellPage } from './pages/app-shell.page';
 import { CustodianStockPage } from './pages/custodian-stock.page';
 import { PrintBatchesPage } from './pages/print-batches.page';
+import { RecallsPage } from './pages/recalls.page';
 import { StockReceiptsPage } from './pages/stock-receipts.page';
 import { TemplatesPage } from './pages/templates.page';
 
@@ -15,6 +16,7 @@ interface AppFixtures {
   receiptsPage: StockReceiptsPage;
   stockPage: CustodianStockPage;
   allocationsPage: AllocationsPage;
+  recallsPage: RecallsPage;
   adminUsersPage: AdminUsersPage;
   /** Short unique suffix so codes never collide across runs on a shared database. */
   runTag: string;
@@ -73,6 +75,9 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
   },
   allocationsPage: async ({ page }, use) => {
     await use(new AllocationsPage(page));
+  },
+  recallsPage: async ({ page }, use) => {
+    await use(new RecallsPage(page));
   },
   adminUsersPage: async ({ page }, use) => {
     await use(new AdminUsersPage(page));

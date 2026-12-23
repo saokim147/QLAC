@@ -1,12 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { confirmAllocation, createAllocation, getCustodianStock, listAllocations, listStockReceipts, recordStockReceipt } from '@/api/custody';
+import {
+  confirmAllocation,
+  createAllocation,
+  createRecall,
+  decideRecall,
+  getCustodianStock,
+  listAllocations,
+  listRecalls,
+  listStockReceipts,
+  recordStockReceipt,
+  returnRecall,
+} from '@/api/custody';
 import type {
   Allocation,
   AllocationQueryFilter,
   ConfirmAllocationReceiptRequest,
   CreateAllocationRequest,
+  CreateRecallRequest,
   CustodianStock,
+  Recall,
+  RecallDecision,
+  RecallDecisionRequest,
+  RecallQueryFilter,
   RecordStockReceiptRequest,
+  ReturnRecallRequest,
   StockReceipt,
 } from '@/types/custody';
 
@@ -18,6 +35,8 @@ export const custodyKeys = {
   allocations: ['custody', 'allocations'] as const,
   allocationList: (filter?: AllocationQueryFilter) =>
     ['custody', 'allocations', 'list', filter ?? {}] as const,
+  recalls: ['custody', 'recalls'] as const,
+  recallList: (filter: RecallQueryFilter) => ['custody', 'recalls', 'list', filter] as const,
   pendingConfirmations: (custodianId: number) =>
     ['custody', 'allocations', 'list', { fromCustodianId: null, toCustodianId: custodianId, status: 'PENDING_CONFIRMATION' }] as const,
 };
@@ -45,6 +64,25 @@ export function usePendingAllocationCount(custodianId: number) {
     select: (allocations) => allocations.length,
     staleTime: 0,
   });
+}
+
+export function useRecalls(filter: RecallQueryFilter, enabled = true) {
+  return useQuery<Recall[]>({
+    queryKey: custodyKeys.recallList(filter),
+    queryFn: () => listRecalls(filter),
+    enabled,
+  });
+}
+
+/** Recalls waiting for this custodian: ones it must return and returns it must confirm. */
+export function usePendingRecalls(custodianId: number) {
+  const toReturn = useRecalls({ subordinateCustodianId: custodianId, status: 'REQUESTED' });
+  const toConfirm = useRecalls({ superiorCustodianId: custodianId, status: 'RETURNED' });
+  return {
+    data: [...(toReturn.data ?? []), ...(toConfirm.data ?? [])],
+    isPending: toReturn.isPending || toConfirm.isPending,
+    error: toReturn.error ?? toConfirm.error,
+  };
 }
 
 export function useCustodianStock(custodianId: number | null | undefined, enabled = true) {
@@ -89,4 +127,33 @@ export function useConfirmAllocation() {
       void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
     },
   });
+}
+
+/** Refreshes recalls and stock even after a failure: a 409 means the screen was out of date. */
+function useRecallMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.recalls });
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
+    },
+  });
+}
+
+export function useCreateRecall() {
+  return useRecallMutation((payload: CreateRecallRequest) => createRecall(payload));
+}
+
+export function useReturnRecall() {
+  return useRecallMutation(({ id, payload }: { id: number; payload: ReturnRecallRequest }) =>
+    returnRecall(id, payload),
+  );
+}
+
+export function useDecideRecall() {
+  return useRecallMutation(
+    ({ id, decision, payload }: { id: number; decision: RecallDecision; payload: RecallDecisionRequest }) =>
+      decideRecall(id, decision, payload),
+  );
 }

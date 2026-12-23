@@ -238,6 +238,8 @@ Ordered by how much they change the model.
 
 **H7 · Two parties record the same movement.** In a recall the Subordinate updates the system [S AC03.05] and then the Superior updates it again from the schedule [S AC03.08]. In an allocation, stock is handed over in one step [S AC01.05] and receipt confirmed in another [S AC01.06]. Nothing says when custody changes hands or what state the stock is in between. *Does custody pass on handover or on confirmation, and which side is the single recorder?*
 
+Decided on 2026-12-23 for recalls, matching how allocations already work: custody passes on confirmation. The Subordinate records the return, which puts the stock in transit but leaves it with the Subordinate. The Superior confirms receipt, and only then does the stock become the Superior's. If the figures do not match the schedule, the Superior sends the return back instead of correcting it.
+
 ### Tier 2 — missing processes
 
 **H8 · An Allocation Adjustment has no gate.** The Superior simply looks up the earlier allocation and types new figures [S AC01.11] — no approval, and no check that the serials being reassigned are not already issued, lost or settled. *Is an adjustment a corrective record that keeps the original, and what must it validate?*

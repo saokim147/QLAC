@@ -12,6 +12,11 @@ import {
   type StockReceiptFormValues,
 } from '@/schema/stockReceiptFormSchema';
 import {
+  buildRecallReturnFormSchema,
+  recallRequestFormSchema,
+  type RecallReturnFormValues,
+} from '@/schema/recallFormSchema';
+import {
   buildAllocationFormSchema,
   type AllocationFormValues,
 } from '@/schema/allocationFormSchema';
@@ -333,5 +338,59 @@ describe('authFormSchema', () => {
       expect(paths).toContain('email');
       expect(paths).toContain('password');
     }
+  });
+});
+
+describe('recall schemas', () => {
+  const messages = (result: { success: boolean; error?: { issues: Array<{ path: PropertyKey[] }> } }) =>
+    result.error?.issues.map((i) => i.path.join('.')) ?? [];
+
+  it('needs a reason, one line per template and a due date after the request', () => {
+    const valid = {
+      code: 'TH1',
+      subordinateCustodianId: '2',
+      requestedOn: '2026-12-10',
+      dueOn: '',
+      reason: 'Dư tồn',
+      lines: [{ templateId: '6', quantity: '20' }],
+    };
+    expect(recallRequestFormSchema.safeParse(valid).success).toBe(true);
+    expect(messages(recallRequestFormSchema.safeParse({ ...valid, reason: ' ' }))).toEqual(['reason']);
+    expect(messages(recallRequestFormSchema.safeParse({ ...valid, dueOn: '2026-12-09' }))).toEqual(['dueOn']);
+    expect(
+      messages(recallRequestFormSchema.safeParse({ ...valid, lines: [...valid.lines, ...valid.lines] })),
+    ).toEqual(['lines.1.templateId']);
+  });
+
+  it('checks return lines, totals and the shortfall reason', () => {
+    const schema = buildRecallReturnFormSchema(
+      [
+        { id: 1, templateId: 6, quantity: 20 },
+        { id: 2, templateId: 7, quantity: 5 },
+      ],
+      new Map([
+        ['6', serializedTemplate],
+        ['7', quantityTemplate],
+      ]),
+    );
+    const parse = (serialFrom: string, serialTo: string, quantity: string, shortfallReason = '') => {
+      const values: RecallReturnFormValues = {
+        returnedOn: '2026-12-10',
+        scheduleRef: '',
+        shortfallReason,
+        lines: [
+          { templateId: '6', quantity: '', serialFrom, serialTo },
+          { templateId: '7', quantity, serialFrom: '', serialTo: '' },
+        ],
+      };
+      return messages(schema.safeParse(values));
+    };
+
+    expect(parse('AC-00001', 'AC-00020', '5')).toEqual([]);
+    expect(parse('AC-00001', 'AC-00021', '5')).toEqual(['lines.0.serialFrom']);
+    expect(parse('AC-00001', 'AC-00020', '6')).toEqual(['lines.1.quantity']);
+    expect(parse('AC-00001', 'AC-00019', '5')).toEqual(['shortfallReason']);
+    expect(parse('AC-00001', 'AC-00019', '5', 'Mất 1 tờ')).toEqual([]);
+    expect(parse('XX-00001', 'AC-00020', '5', 'x')).toEqual(['lines.0.serialFrom']);
   });
 });
