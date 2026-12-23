@@ -28,6 +28,14 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 | **Custody** | Allocations | Read (List) | `GET /api/custody/allocations` | `ListAllocations` (Query) | Optional query filters: `fromCustodianId`, `toCustodianId`, `status` |
 | **Custody** | Allocations | Read (By ID) | `GET /api/custody/allocations/{id}` | `GetAllocation` (Query) | Includes lines |
 | **Custody** | Allocations | Update / Delete | — | — | Not implemented |
+| **Custody** | Recalls | Create | `POST /api/custody/recalls` | `CreateRecallRequest` (Command) | Only the direct superior in the `custodian` table; capped by the subordinate's available stock minus its other open requests |
+| **Custody** | Recalls | Read (List) | `GET /api/custody/recalls` | `ListRecalls` (Query) | Optional query filters: `superiorCustodianId`, `subordinateCustodianId`, `status` |
+| **Custody** | Recalls | Read (By ID) | `GET /api/custody/recalls/{id}` | `GetRecall` (Query) | Includes lines and every return attempt |
+| **Custody** | Recalls | Return (Action) | `POST /api/custody/recalls/{id}/return` | `ReturnRecall` (Command) | Subordinate; `REQUESTED` → `RETURNED`, stock goes in transit |
+| **Custody** | Recalls | Confirm (Action) | `POST /api/custody/recalls/{id}/confirm` | `ConfirmRecall` (Command) | Superior; `RETURNED` → `CONFIRMED`, stock moves to the superior |
+| **Custody** | Recalls | Send back (Action) | `POST /api/custody/recalls/{id}/send-back` | `SendBackRecall` (Command) | Superior, with a reason; `RETURNED` → `REQUESTED`, stock goes back to the subordinate |
+| **Custody** | Recalls | Cancel (Action) | `POST /api/custody/recalls/{id}/cancel` | `CancelRecall` (Command) | Superior, with a reason; `REQUESTED` → `CANCELLED` |
+| **Custody** | Recalls | Reject (Action) | `POST /api/custody/recalls/{id}/reject` | `RejectRecall` (Command) | Subordinate, with a reason; `REQUESTED` → `REJECTED` |
 | **Custody** | Custodian Stock | Read (By Custodian) | `GET /api/custody/custodians/{custodianId}/stock` | `GetCustodianStock` (Query) | Returns `SerialHoldings` & `QuantityBalances` |
 
 ## Internal Cross-Module Queries (No HTTP Endpoint)

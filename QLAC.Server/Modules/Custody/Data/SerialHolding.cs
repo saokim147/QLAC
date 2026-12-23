@@ -11,4 +11,5 @@ public sealed class SerialHolding
     public required string SerialTo { get; set; }
     public required string Status { get; set; }
     public long? LockedByAllocationId { get; set; }
+    public long? LockedByRecallId { get; set; }
 }
