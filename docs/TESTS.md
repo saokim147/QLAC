@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 76 methods (98 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 77 methods (99 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 59 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 10 | The full stack running | No, run it locally |
 
@@ -378,6 +378,11 @@ Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP 
 **`Racing_receipts_of_overlapping_serials_let_only_one_win`**
 1. Race receipts of `RC-0001`–`0010` and `RC-0010`–`0019`; expect one 201 and one 409 naming the overlap, with 0001–0010 in stock once.
 2. Receive 0011–0020; expect 201, because ranges may touch.
+
+**`Receipts_that_deadlock_on_each_others_serials_report_a_conflict`**
+1. A second database session inserts 0011–0020 without committing, and a receipt of 0001–0010 and 0011–0020 waits for it.
+2. That session then inserts 0001–0010, so each waits for the other and PostgreSQL cancels the receipt.
+3. Expect 409 asking the user to reload, and no stock.
 
 ### 1.12 Recall rules (`Custody/RecallTests.cs`)
 
