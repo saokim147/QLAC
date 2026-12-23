@@ -132,6 +132,15 @@ public sealed class CustodyEndpoints : IEndpoint
         {
             return ApiResponses.Error(StatusCodes.Status409Conflict, ex.Message);
         }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException ||
+            ex.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation,
+                ConstraintName: CustodyDbContext.QuantityBalanceKey
+            })
+        {
+            return ApiResponses.Error(StatusCodes.Status409Conflict, "Stock was changed by another request. Reload and try again.");
+        }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return ApiResponses.Error(StatusCodes.Status409Conflict, "The voucher code is already in use.");

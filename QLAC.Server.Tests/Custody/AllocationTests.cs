@@ -712,4 +712,81 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 (custodian3.SerialFrom, custodian3.SerialTo, custodian3.Status));
         }
     }
+
+    [Theory]
+    [InlineData("SP-0001", "SP-0010", "SP-0011..SP-0030")]
+    [InlineData("SP-0011", "SP-0020", "SP-0001..SP-0010,SP-0021..SP-0030")]
+    [InlineData("SP-0021", "SP-0030", "SP-0001..SP-0020")]
+    [InlineData("SP-0001", "SP-0030", "")]
+    public async Task Allocating_part_of_a_holding_leaves_the_rest_available_and_moves_only_the_requested_serials(
+        string serialFrom, string serialTo, string expectedRemaining)
+    {
+        var quantity = expectedRemaining.Length == 0 ? 3 : 1;
+        long unitId, templateId, allocationId;
+
+        await using (var scope = _database.CreateScope())
+        {
+            var unit = new PackagingUnit { Name = "Book" };
+            var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "SP-", SequenceLength = 4 };
+            await _database.SeedCatalogAsync(unit, schema);
+            unitId = unit.Id;
+
+            templateId = await scope.InvokeAsync<long>(new CreateCertificateTemplateRequest(
+                Code: "SP-01",
+                Version: 1,
+                Name: "Split Certificate",
+                PromulgationDecision: "QD-SP",
+                ApprovedAt: new DateOnly(2026, 12, 1),
+                OwnershipScope: "HQ_SHARED",
+                DistributionUnitId: unitId,
+                ManagementUnitId: unitId,
+                TrackingMode: "SERIALIZED",
+                PlyCount: 1,
+                ContentMode: "BLANK",
+                SerialSchemaId: schema.Id));
+
+            await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                Code: "PN-SP-01",
+                ReceivingCustodianId: 1,
+                ReceivedOn: new DateOnly(2026, 12, 6),
+                RecordedBy: "hq",
+                Lines: [new StockReceiptLineInput(templateId, 3, unitId, 1000m, null, "SP-0001", "SP-0030")]));
+        }
+
+        await using (var scope = _database.CreateScope())
+        {
+            allocationId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
+                Code: "CP-SP-01",
+                FromCustodianId: 1,
+                ToCustodianId: 2,
+                AllocatedOn: new DateOnly(2026, 12, 7),
+                RecordedBy: "hq",
+                Lines: [new AllocationLineInput(templateId, quantity, unitId, serialFrom, serialTo)]));
+        }
+
+        await using (var scope = _database.CreateScope())
+        {
+            var sender = (await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(1))).SerialHoldings;
+            Assert.Equal(expectedRemaining, Ranges(sender.Where(h => h.Status == "AVAILABLE")));
+            var locked = Assert.Single(sender, h => h.Status == "IN_TRANSIT");
+            Assert.Equal((serialFrom, serialTo, (long?)allocationId),
+                (locked.SerialFrom, locked.SerialTo, locked.LockedByAllocationId));
+        }
+
+        await using (var scope = _database.CreateScope())
+        {
+            Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, 2)));
+        }
+
+        await using (var scope = _database.CreateScope())
+        {
+            Assert.Equal(expectedRemaining,
+                Ranges((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(1))).SerialHoldings));
+            Assert.Equal($"{serialFrom}..{serialTo}",
+                Ranges((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(2))).SerialHoldings));
+        }
+
+        static string Ranges(IEnumerable<SerialHolding> holdings) =>
+            string.Join(",", holdings.Select(h => $"{h.SerialFrom}..{h.SerialTo}"));
+    }
 }

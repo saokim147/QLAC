@@ -63,6 +63,46 @@ internal static class CustodyStockLedger
         }
     }
 
+    /// <summary>
+    /// Takes a serial range out of a custodian's loaded AVAILABLE holdings, keeping whatever is left on
+    /// either side available. Returns false, changing nothing, when no single holding covers the range.
+    /// </summary>
+    public static bool TryTakeAvailableRange(
+        CustodyDbContext db,
+        List<SerialHolding> available,
+        long seqFrom,
+        long seqTo,
+        SerialSchema schema)
+    {
+        var source = available.SingleOrDefault(h => h.SeqFrom <= seqFrom && seqTo <= h.SeqTo);
+        if (source is null)
+        {
+            return false;
+        }
+
+        available.Remove(source);
+        db.SerialHoldings.Remove(source);
+
+        if (source.SeqFrom < seqFrom)
+        {
+            KeepAvailable(source.SeqFrom, seqFrom - 1);
+        }
+
+        if (seqTo < source.SeqTo)
+        {
+            KeepAvailable(seqTo + 1, source.SeqTo);
+        }
+
+        return true;
+
+        void KeepAvailable(long from, long to)
+        {
+            var rest = CreateHolding(source.TemplateId, source.CustodianId, from, to, schema, "AVAILABLE", null);
+            db.SerialHoldings.Add(rest);
+            available.Add(rest);
+        }
+    }
+
     public static async Task<QuantityBalance> GetOrCreateBalanceAsync(
         CustodyDbContext db,
         Dictionary<long, QuantityBalance> cache,

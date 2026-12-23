@@ -1,0 +1,179 @@
+using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using QLAC.Server.Modules.Catalog.Commands;
+using QLAC.Server.Modules.Catalog.Data;
+using QLAC.Server.Modules.Custody.Commands;
+using QLAC.Server.Modules.Custody.Queries;
+using QLAC.Server.Tests.TypedClient;
+using Xunit;
+
+namespace QLAC.Server.Tests.Custody;
+
+/// <summary>Two requests touch the same stock at once: the later save gets 409 and no stock is lost.</summary>
+public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsyncLifetime
+{
+    private const string ConcurrencyMessage = "Stock was changed by another request. Reload and try again.";
+
+    private PostgresTestDatabase _testDb = null!;
+    private HttpClient _http = null!;
+    private CatalogApiClient _catalog = null!;
+    private CustodyApiClient _custody = null!;
+    private long _unitId;
+    private long _schemaId;
+
+    public async Task InitializeAsync()
+    {
+        _testDb = await PostgresTestDatabase.CreateSeededAsync();
+        _http = host.UseDatabase(_testDb);
+        _catalog = new CatalogApiClient(_http);
+        _custody = new CustodyApiClient(_http);
+
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        var unit = new PackagingUnit { Name = "Race unit" };
+        var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "RC-", SequenceLength = 4 };
+        db.AddRange(unit, schema);
+        await db.SaveChangesAsync();
+        (_unitId, _schemaId) = (unit.Id, schema.Id);
+    }
+
+    public async Task DisposeAsync()
+    {
+        _http?.Dispose();
+        if (_testDb is not null)
+        {
+            await _testDb.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Racing_quantity_allocations_let_one_win_and_keep_the_total_balance()
+    {
+        var templateId = await CreateTemplateAsync("QUANTITY");
+        await ReceiveAsync("PN-RC", templateId, 100);
+
+        ApiResult<long> winner = null!;
+        host.CustodySaveRace.RunBeforeNextSave(async () => winner = await AllocateAsync("CP-B", 1, 2, templateId, 60));
+        var loser = await AllocateAsync("CP-A", 1, 3, templateId, 60);
+
+        Assert.Equal(HttpStatusCode.Created, winner.Status);
+        AssertConcurrencyConflict(loser);
+        await AssertBalanceAsync(1, templateId, available: 40, inTransit: 60);
+        Assert.Equal("CP-B", Assert.Single((await _custody.ListAllocationsAsync()).Data).Code);
+    }
+
+    [Fact]
+    public async Task Racing_allocations_of_the_same_serials_let_only_one_win()
+    {
+        var templateId = await CreateTemplateAsync("SERIALIZED");
+        await ReceiveAsync("PN-RC", templateId, 3, "RC-0001", "RC-0030");
+
+        ApiResult<long> winner = null!;
+        host.CustodySaveRace.RunBeforeNextSave(async () =>
+            winner = await AllocateAsync("CP-B", 1, 2, templateId, 1, "RC-0011", "RC-0020"));
+        var loser = await AllocateAsync("CP-A", 1, 3, templateId, 1, "RC-0011", "RC-0020");
+
+        Assert.Equal(HttpStatusCode.Created, winner.Status);
+        AssertConcurrencyConflict(loser);
+        Assert.Equal(
+            ["RC-0001..RC-0010 AVAILABLE", "RC-0011..RC-0020 IN_TRANSIT", "RC-0021..RC-0030 AVAILABLE"],
+            await HoldingsAsync(1));
+    }
+
+    [Fact]
+    public async Task Serials_merged_into_a_holding_survive_a_racing_allocation_of_that_holding()
+    {
+        var templateId = await CreateTemplateAsync("SERIALIZED");
+        await ReceiveAsync("PN-RC", templateId, 2, "RC-0001", "RC-0020");
+        await ConfirmAsync((await AllocateAsync("CP-1", 1, 2, templateId, 1, "RC-0001", "RC-0010")).Data, 2);
+        var pending = (await AllocateAsync("CP-2", 1, 2, templateId, 1, "RC-0011", "RC-0020")).Data;
+
+        // The confirmation grows #2's holding from 0001-0010 to 0001-0020 while #2 allocates the old range.
+        host.CustodySaveRace.RunBeforeNextSave(() => ConfirmAsync(pending, 2));
+        var loser = await AllocateAsync("CP-A", 2, 101, templateId, 1, "RC-0001", "RC-0010");
+
+        AssertConcurrencyConflict(loser);
+        Assert.Equal(["RC-0001..RC-0020 AVAILABLE"], await HoldingsAsync(2));
+    }
+
+    [Fact]
+    public async Task Racing_first_deliveries_to_a_custodian_report_a_stock_conflict_and_succeed_on_retry()
+    {
+        var templateId = await CreateTemplateAsync("QUANTITY");
+        await ReceiveAsync("PN-RC", templateId, 100);
+        await ConfirmAsync((await AllocateAsync("CP-0", 1, 3, templateId, 50)).Data, 3);
+        var first = (await AllocateAsync("CP-1", 1, 2, templateId, 10)).Data;
+        var second = (await AllocateAsync("CP-2", 3, 2, templateId, 20)).Data;
+
+        // Both confirmations create #2's balance row; their senders differ, so only that row collides.
+        host.CustodySaveRace.RunBeforeNextSave(() => ConfirmAsync(second, 2));
+        using var response = await _http.PostAsync(
+            $"/api/v1/custody/allocations/{first}/confirm",
+            System.Net.Http.Json.JsonContent.Create(new ConfirmAllocationReceiptRequest(2)));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains(ConcurrencyMessage, await response.Content.ReadAsStringAsync());
+        await AssertBalanceAsync(2, templateId, available: 20, inTransit: 0);
+
+        await ConfirmAsync(first, 2);
+        await AssertBalanceAsync(2, templateId, available: 30, inTransit: 0);
+        await AssertBalanceAsync(1, templateId, available: 40, inTransit: 0);
+        await AssertBalanceAsync(3, templateId, available: 30, inTransit: 0);
+    }
+
+    private static void AssertConcurrencyConflict(ApiResult<long> result)
+    {
+        Assert.Equal(HttpStatusCode.Conflict, result.Status);
+        Assert.Equal(ConcurrencyMessage, result.Message);
+    }
+
+    private async Task<long> CreateTemplateAsync(string trackingMode)
+    {
+        var created = await _catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
+            Code: "RACE-01",
+            Version: 1,
+            Name: "Race Template",
+            PromulgationDecision: "QD-RACE",
+            ApprovedAt: new DateOnly(2026, 12, 1),
+            OwnershipScope: "HQ_SHARED",
+            DistributionUnitId: _unitId,
+            ManagementUnitId: _unitId,
+            TrackingMode: trackingMode,
+            PlyCount: 1,
+            ContentMode: "BLANK",
+            SerialSchemaId: trackingMode == "SERIALIZED" ? _schemaId : null));
+        Assert.Equal(HttpStatusCode.Created, created.Status);
+        return created.Data;
+    }
+
+    private async Task ReceiveAsync(string code, long templateId, int quantity, string? from = null, string? to = null)
+    {
+        var receipt = await _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
+            code, 1, new DateOnly(2026, 12, 6), null,
+            [new StockReceiptLineInput(templateId, quantity, _unitId, 1000m, null, from, to)]));
+        Assert.Equal(HttpStatusCode.Created, receipt.Status);
+    }
+
+    private Task<ApiResult<long>> AllocateAsync(
+        string code, long fromId, long toId, long templateId, int quantity, string? from = null, string? to = null) =>
+        _custody.CreateAllocationAsync(new CreateAllocationRequest(
+            code, fromId, toId, new DateOnly(2026, 12, 7), null,
+            [new AllocationLineInput(templateId, quantity, _unitId, from, to)]));
+
+    private async Task ConfirmAsync(long allocationId, long custodianId) =>
+        Assert.Equal(HttpStatusCode.NoContent, await _custody.ConfirmAllocationAsync(
+            allocationId, new ConfirmAllocationReceiptRequest(custodianId)));
+
+    private async Task AssertBalanceAsync(long custodianId, long templateId, int available, int inTransit)
+    {
+        var stock = (await _custody.GetCustodianStockAsync(custodianId)).Data;
+        var balance = Assert.Single(stock.QuantityBalances, b => b.TemplateId == templateId);
+        Assert.Equal((available, inTransit), (balance.AvailableQuantity, balance.InTransitQuantity));
+    }
+
+    private async Task<string[]> HoldingsAsync(long custodianId)
+    {
+        CustodianStock stock = (await _custody.GetCustodianStockAsync(custodianId)).Data;
+        return [.. stock.SerialHoldings.Select(h => $"{h.SerialFrom}..{h.SerialTo} {h.Status}")];
+    }
+}

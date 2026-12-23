@@ -6,6 +6,8 @@ namespace QLAC.Server.Modules.Custody.Data;
 
 public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options) : DbContext(options)
 {
+    public const string QuantityBalanceKey = "PK_quantity_balance";
+
     public DbSet<StockReceipt> StockReceipts => Set<StockReceipt>();
     public DbSet<StockReceiptLine> StockReceiptLines => Set<StockReceiptLine>();
     public DbSet<Allocation> Allocations => Set<Allocation>();
@@ -80,12 +82,23 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
         {
             t.HasCheckConstraint("ck_quantity_balance_non_negative", "available_quantity >= 0 AND in_transit_quantity >= 0");
         });
-        balance.HasKey(b => new { b.TemplateId, b.CustodianId });
+        balance.HasKey(b => new { b.TemplateId, b.CustodianId }).HasName(QuantityBalanceKey);
+
+        // Concurrent stock movements must not overwrite each other: a stale row fails the save.
+        holding.Property<uint>("RowVersion").IsRowVersion();
+        balance.Property<uint>("RowVersion").IsRowVersion();
 
         foreach (var entity in model.Model.GetEntityTypes())
         {
             foreach (var property in entity.GetProperties())
             {
+                if (property.Name == "RowVersion")
+                {
+                    // PostgreSQL's built-in row version; no column is added to the table.
+                    property.SetColumnName("xmin");
+                    continue;
+                }
+
                 property.SetColumnName(JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name));
             }
         }

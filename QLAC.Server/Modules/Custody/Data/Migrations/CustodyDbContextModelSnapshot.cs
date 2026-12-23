@@ -162,7 +162,14 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("management_unit_id");
 
-                    b.HasKey("TemplateId", "CustodianId");
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TemplateId", "CustodianId")
+                        .HasName("PK_quantity_balance");
 
                     b.ToTable("quantity_balance", null, t =>
                         {
@@ -186,6 +193,12 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                     b.Property<long?>("LockedByAllocationId")
                         .HasColumnType("bigint")
                         .HasColumnName("locked_by_allocation_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<long>("SeqFrom")
                         .HasColumnType("bigint")
