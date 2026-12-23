@@ -30,6 +30,8 @@ export interface PrinterRef {
 
 export interface CustodianRef {
   id: number;
+  /** Direct superior; mirrors the `custodian` rows seeded in CustodyDbContext. */
+  parentId: number | null;
   label: string;
   shortLabel: string;
   tier: string;
@@ -151,6 +153,7 @@ export const PRINTERS: readonly PrinterRef[] = [
 export const CUSTODIANS: readonly CustodianRef[] = [
   {
     id: 1,
+    parentId: null,
     label: 'Tổng Công ty — Kho Trụ sở chính (TSC)',
     shortLabel: 'Kho TSC (#1)',
     tier: 'Kho Trụ sở chính',
@@ -158,6 +161,7 @@ export const CUSTODIANS: readonly CustodianRef[] = [
   },
   {
     id: 2,
+    parentId: 1,
     label: 'Bảo Minh An Giang — Kho Đơn vị',
     shortLabel: 'BM An Giang (#2)',
     tier: 'Kho Công ty thành viên',
@@ -165,6 +169,7 @@ export const CUSTODIANS: readonly CustodianRef[] = [
   },
   {
     id: 3,
+    parentId: 1,
     label: 'Bảo Minh Bình Dương — Kho Đơn vị',
     shortLabel: 'BM Bình Dương (#3)',
     tier: 'Kho Công ty thành viên',
@@ -172,6 +177,7 @@ export const CUSTODIANS: readonly CustodianRef[] = [
   },
   {
     id: 4,
+    parentId: 1,
     label: 'Bảo Minh Vũng Tàu — Kho Đơn vị',
     shortLabel: 'BM Vũng Tàu (#4)',
     tier: 'Kho Công ty thành viên',
@@ -179,6 +185,7 @@ export const CUSTODIANS: readonly CustodianRef[] = [
   },
   {
     id: 101,
+    parentId: 2,
     label: 'Phòng Khai thác 01 (BM An Giang)',
     shortLabel: 'PKT 01 — An Giang (#101)',
     tier: 'Phòng Khai thác',
@@ -186,6 +193,7 @@ export const CUSTODIANS: readonly CustodianRef[] = [
   },
   {
     id: 102,
+    parentId: 3,
     label: 'Phòng Khai thác 02 (BM Bình Dương)',
     shortLabel: 'PKT 02 — Bình Dương (#102)',
     tier: 'Phòng Khai thác',
@@ -193,6 +201,7 @@ export const CUSTODIANS: readonly CustodianRef[] = [
   },
   {
     id: 201,
+    parentId: 101,
     label: 'Khai thác viên Nguyễn Văn A',
     shortLabel: 'KTV Nguyễn Văn A (#201)',
     tier: 'Khai thác viên',
@@ -227,4 +236,9 @@ export function getCustodianLabel(id: number | null | undefined): string {
 export function getCustodianShortLabel(id: number | null | undefined): string {
   if (id == null) return '—';
   return CUSTODIANS.find((c) => c.id === id)?.shortLabel ?? `Đơn vị #${id}`;
+}
+
+/** Units this custodian may recall stock from. */
+export function getSubordinates(id: number): CustodianRef[] {
+  return CUSTODIANS.filter((c) => c.parentId === id);
 }

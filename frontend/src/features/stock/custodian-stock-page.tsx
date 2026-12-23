@@ -44,6 +44,13 @@ interface CustodianStockPageProps {
   onNavigateToAllocations: () => void;
 }
 
+/** The voucher holding this range in transit: an allocation or a recall. */
+function describeLock(holding: SerialHolding): string {
+  if (holding.lockedByAllocationId != null) return `Cấp phát #${holding.lockedByAllocationId}`;
+  if (holding.lockedByRecallId != null) return `Thu hồi #${holding.lockedByRecallId}`;
+  return '';
+}
+
 export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPageProps) {
   const activeCustodianId = useActiveCustodianId();
   const canOperateCustody = useCanOperateCustody();
@@ -155,7 +162,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
           'Đến seri',
           'Số lượng tờ',
           'Trạng thái',
-          'Khóa bởi phiếu cấp',
+          'Khóa bởi phiếu',
         ],
         filteredHoldings.map((h) => {
           const tpl = templateById.get(h.templateId);
@@ -168,7 +175,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
             h.serialTo,
             h.seqTo - h.seqFrom + 1,
             h.status,
-            h.lockedByAllocationId ?? '',
+            describeLock(h),
           ];
         }),
       );
@@ -397,7 +404,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                       <TableHead>Đến seri</TableHead>
                       <TableHead className="text-right">Số lượng tờ</TableHead>
                       <TableHead>Trạng thái</TableHead>
-                      <TableHead>Khóa bởi phiếu cấp</TableHead>
+                      <TableHead>Khóa bởi phiếu</TableHead>
                       <TableHead className="text-right">Thao tác</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -436,7 +443,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                             </Badge>
                           </TableCell>
                           <TableCell className="font-mono text-xs">
-                            {h.lockedByAllocationId != null ? `#${h.lockedByAllocationId}` : '—'}
+                            {describeLock(h) || '—'}
                           </TableCell>
                           <TableCell className="text-right">
                             {canAllocate ? (

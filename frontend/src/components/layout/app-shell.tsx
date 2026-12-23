@@ -7,6 +7,7 @@ import {
   PackageCheck,
   Printer,
   User,
+  Undo2,
   Users,
   Warehouse,
 } from 'lucide-react';
@@ -28,7 +29,7 @@ import {
   useCurrentUser,
   useLogout,
 } from '@/hooks/auth';
-import { usePendingAllocationCount } from '@/hooks/custody';
+import { usePendingAllocationCount, usePendingRecalls } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel } from '@/reference-data';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { cn } from '@/utils/cn';
@@ -37,6 +38,7 @@ export type AppRoute =
   | 'stock'
   | 'receipts'
   | 'allocations'
+  | 'recalls'
   | 'templates'
   | 'print-batches'
   | 'admin-users';
@@ -52,6 +54,7 @@ interface NavItem {
   label: string;
   icon: typeof Warehouse;
   badgeCount?: number;
+  badgeTestId?: string;
 }
 
 interface NavSectionProps {
@@ -93,7 +96,7 @@ function NavSection({ title, items, route, onNavigate }: NavSectionProps) {
             {item.badgeCount != null && item.badgeCount > 0 ? (
               <Badge
                 variant="destructive"
-                data-testid="pending-confirm-badge"
+                data-testid={item.badgeTestId}
                 className="px-1.5 py-0 text-xs"
               >
                 {item.badgeCount}
@@ -127,6 +130,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
   const refreshTokenExpiresAt = user?.refreshTokenExpiresAt ?? null;
 
   const { data: pendingConfirmCount } = usePendingAllocationCount(activeCustodianId);
+  const { data: pendingRecalls } = usePendingRecalls(activeCustodianId);
 
   const custodianItems = CUSTODIANS.filter((c) => selectableCustodianIds.includes(c.id)).map((c) => ({
     value: String(c.id),
@@ -141,6 +145,14 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
       label: 'Cấp phát & Xác nhận',
       icon: ArrowLeftRight,
       badgeCount: pendingConfirmCount,
+      badgeTestId: 'pending-confirm-badge',
+    },
+    {
+      route: 'recalls',
+      label: 'Thu hồi ấn chỉ',
+      icon: Undo2,
+      badgeCount: pendingRecalls.length,
+      badgeTestId: 'pending-recall-badge',
     },
   ];
 

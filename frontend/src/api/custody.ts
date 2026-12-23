@@ -4,8 +4,14 @@ import type {
   AllocationQueryFilter,
   ConfirmAllocationReceiptRequest,
   CreateAllocationRequest,
+  CreateRecallRequest,
   CustodianStock,
+  Recall,
+  RecallDecision,
+  RecallDecisionRequest,
+  RecallQueryFilter,
   RecordStockReceiptRequest,
+  ReturnRecallRequest,
   StockReceipt,
 } from '@/types/custody';
 
@@ -90,6 +96,44 @@ export function confirmAllocation(id: number, payload: ConfirmAllocationReceiptR
       confirmedBy: payload.confirmedBy.trim(),
     },
   });
+}
+
+// Recalls
+
+export function listRecalls(filter?: RecallQueryFilter) {
+  return request<Recall[]>({
+    url: '/custody/recalls',
+    params: {
+      superiorCustodianId: filter?.superiorCustodianId ?? undefined,
+      subordinateCustodianId: filter?.subordinateCustodianId ?? undefined,
+      status: filter?.status ?? undefined,
+    },
+  });
+}
+
+export function createRecall(payload: CreateRecallRequest) {
+  return request<number>({ url: '/custody/recalls', method: 'POST', data: payload });
+}
+
+export function returnRecall(id: number, payload: ReturnRecallRequest) {
+  return request<void>({
+    url: `/custody/recalls/${id}/return`,
+    method: 'POST',
+    data: {
+      ...payload,
+      scheduleRef: normalizeOptionalString(payload.scheduleRef),
+      shortfallReason: normalizeOptionalString(payload.shortfallReason),
+      lines: payload.lines.map((line) => ({
+        ...line,
+        serialFrom: normalizeOptionalString(line.serialFrom),
+        serialTo: normalizeOptionalString(line.serialTo),
+      })),
+    },
+  });
+}
+
+export function decideRecall(id: number, decision: RecallDecision, payload: RecallDecisionRequest) {
+  return request<void>({ url: `/custody/recalls/${id}/${decision}`, method: 'POST', data: payload });
 }
 
 // Custodian Stock

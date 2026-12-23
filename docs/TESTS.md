@@ -5,8 +5,8 @@ What every automated test in QLAC does, step by step.
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
 | [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 74 methods (96 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 51 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 9 | The full stack running | No, run it locally |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 59 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 10 | The full stack running | No, run it locally |
 
 ```bash
 # Backend
@@ -567,7 +567,18 @@ Setup: the axios transport is replaced by a stub that records requests and retur
 3. Expect the first request to be `multipart/form-data` with a boundary, and the second `application/json` with the right body.
 4. Stop the server.
 
-### 2.3 Template list query (`src/features/templates/__tests__/template-list-query.test.ts`)
+### 2.3 Recall helpers (`src/features/recalls/__tests__/recall-helpers.test.ts`)
+
+| Test | Steps |
+|---|---|
+| `offers each side only the steps its status allows` | List the steps for the superior, the subordinate and another unit in each status; expect only what the server allows, and none once closed. |
+| `marks only unreturned recalls past their due date as overdue` | Check the day after, the due date itself, a returned recall and one with no due date; expect only the first to be overdue. |
+| `counts the latest return and ignores one that was sent back` | Count with no return, two returns, and one sent back; expect none, the last total, and none. |
+| `sums available stock without what is in transit` | Add up two available ranges, one in transit and two quantity balances; expect only available stock. |
+| `cuts a suggested range to what is still owed` | Suggest from a long range and a short one; expect 20 serials, then the whole short range. |
+| `knows the direct subordinates of each unit` | Look up #1, #2, #3, #101 and #201; expect the hierarchy seeded in the database. |
+
+### 2.4 Template list query (`src/features/templates/__tests__/template-list-query.test.ts`)
 
 **`leaves "ALL" and blank filters out so the server applies none`**
 1. Build a query with no filters.
@@ -581,7 +592,7 @@ Setup: the axios transport is replaced by a stub that records requests and retur
 1. Compare a filter set with a copy; expect equal.
 2. Compare it with a different set; expect not equal.
 
-### 2.4 Form schemas (`src/schema/__tests__/form-schemas.test.ts`)
+### 2.5 Form schemas (`src/schema/__tests__/form-schemas.test.ts`)
 
 Setup: helpers build valid form values, and each test changes only what it checks. Template 6 is serialized (`AC-00001`) and template 7 is quantity-tracked.
 
@@ -601,10 +612,12 @@ Setup: helpers build valid form values, and each test changes only what it check
 | Allocation | `accepts a valid allocation` | Validate a correct allocation; expect success. |
 | Allocation | `rejects sending to the same custodian` | Send from #1 to #1; expect the error on the recipient. |
 | Allocation | `validates serial ranges per line like receipts` | Use a start serial with the wrong prefix; expect the error on that line's start serial. |
+| Recall request | `needs a reason, one line per template and a due date after the request` | Validate a correct request; expect success. Try a blank reason, a due date before the request date, then two lines for one template; expect the error on that field. |
+| Recall return | `checks return lines, totals and the shortfall reason` | Return the requested 20 serials and 5 units; expect success. Return more, less without a reason, or a wrong prefix; expect the error on that field. Return less with a reason; expect success. |
 | Login | `trims login username while preserving exact password characters` | Parse padded credentials; expect only the username trimmed. Try blank credentials; expect them rejected. |
 | Register | `validates registration fields and password confirmation match` | Parse a valid padded form; expect success. Try mismatched passwords; expect an error on the confirmation. Try a bad username, email and short password; expect an error on each. |
 
-### 2.5 Workspace store (`src/stores/__tests__/workspace-store.test.ts`)
+### 2.6 Workspace store (`src/stores/__tests__/workspace-store.test.ts`)
 
 Setup: the store is reset before each store test.
 
@@ -652,7 +665,7 @@ The remaining tests check which custodian becomes active:
 1. List choices for an onboarded user assigned #2; expect every known custodian.
 2. Resolve no selection; expect 2. Resolve selection 4; expect 4.
 
-### 2.6 Page numbers (`src/utils/__tests__/pagination.test.ts`)
+### 2.7 Page numbers (`src/utils/__tests__/pagination.test.ts`)
 
 Each test calls `buildPageNumbers(current, total)` and checks the buttons shown (`…` is an ellipsis).
 
@@ -665,7 +678,7 @@ Each test calls `buildPageNumbers(current, total)` and checks the buttons shown 
 | `does not show an ellipsis for a single missing page` | 17 of 20 | 1 … 15 16 17 18 19 20 |
 | `shows nothing for an empty list` | 1 of 0 | nothing |
 
-### 2.7 Serial ranges (`src/utils/__tests__/serial-range.test.ts`)
+### 2.8 Serial ranges (`src/utils/__tests__/serial-range.test.ts`)
 
 These keep the frontend consistent with the server's `SerialNumberCodec.cs`.
 
@@ -705,7 +718,7 @@ These drive the real app in a browser, against the real server, database and Key
 - **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.
 - **Unique codes**: `runTag` adds a unique suffix to codes, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
 - **Login**: tests that open a page without logging in are signed in as `qlac.system`. Seeded users share the password `Qlac@123`.
-- **Timeout**: 45 s per test; the quantity and serialized lifecycle tests allow 120 s, and the validation test 90 s.
+- **Timeout**: 45 s per test; the quantity, serialized and recall lifecycle tests allow 120 s, and the validation test 90 s.
 - **Cleanup**: templates passed to `trackTemplate` are retired after the test, even if it fails. Receipts and allocations remain.
 - **Browser errors**: a passing test fails if the page threw an uncaught exception.
 - **Page objects**: `e2e/pages/` holds the clicks and form filling for each screen.
@@ -761,7 +774,19 @@ These drive the real app in a browser, against the real server, database and Key
 11. Expect #3 to have 150 available.
 12. Switch back to `qldl.vungtau` (#4); expect 350 available and nothing in transit.
 
-### 3.4 Routing and reload (`routing-and-persistence.spec.ts`)
+### 3.4 Recall (`recall-lifecycle.spec.ts`)
+
+**`recall: request -> short return -> sent back -> full return -> confirm`**
+1. Through the API, give #1 serials `250000041`–`250000100` and #2 `250000001`–`250000040`.
+2. As #1, request 30; expect 201 and only the cancel button.
+3. As #2, expect the recall in the pending tab and the badge to match its rows.
+4. Pick the suggested range; expect `250000001`–`250000030`. Reduce it to 20; expect a reason to be required. Give one and submit; expect 204.
+5. On the stock page, expect that range in transit and the recall named as its lock.
+6. As #1, send the return back with a reason. As #2, expect to see that reason, then return all 30.
+7. As #1, confirm; expect the recall closed, both attempts listed and the CSV row to hold the final figures.
+8. Expect #1 to hold two available ranges, `250000001`–`250000030` and `250000041`–`250000100`.
+
+### 3.5 Routing and reload (`routing-and-persistence.spec.ts`)
 
 **`preserves hash route, authenticated user, and custodian scope after page.reload()`**
 1. Log in as `qldl.binhduong` and open the allocations page.
@@ -769,7 +794,7 @@ These drive the real app in a browser, against the real server, database and Key
 3. Open the print batches page by URL; expect it to load.
 4. Open an unknown route; expect the stock page.
 
-### 3.5 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
+### 3.6 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
 
 **`template -> print batch -> receipt auto-fill -> 3-way split allocation -> handover confirm -> adjacent merge`**
 1. Create a serialized template using schema #1.
@@ -786,7 +811,7 @@ These drive the real app in a browser, against the real server, database and Key
 12. Allocate the adjacent `250000301`–`250000400` to #2, and confirm as `qldl.angiang`.
 13. Expect #2 to hold one merged range, `250000101`–`250000400`.
 
-### 3.6 Template list paging (`template-pagination.spec.ts`)
+### 3.7 Template list paging (`template-pagination.spec.ts`)
 
 **`the server pages, filters and sorts the template list`**
 1. Create three templates through the API, so there are more than 10 in total.
@@ -797,7 +822,7 @@ These drive the real app in a browser, against the real server, database and Key
 6. Click "Tìm mới"; expect the full list.
 7. Sort by ID; expect ID 1 first. Go to page 2; expect its first ID to be higher than the last on page 1.
 
-### 3.7 Role assignment (`user-role-assignment.spec.ts`)
+### 3.8 Role assignment (`user-role-assignment.spec.ts`)
 
 Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password and grants it `admin`.
 
@@ -811,7 +836,7 @@ Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password 
 7. Log in as the new user; expect no pending card and headquarters (#1) as the default. Switch to #4; expect it to work.
 8. Delete the user from Keycloak, even if the test failed.
 
-### 3.8 Validation and conflicts (`validation-and-conflicts.spec.ts`)
+### 3.9 Validation and conflicts (`validation-and-conflicts.spec.ts`)
 
 **`blocks invalid create/edit forms client-side, surfaces 409 conflicts, enforces post-print and retirement locks`** (90 s timeout)
 1. Submit an empty template form; expect an error on the code field.
