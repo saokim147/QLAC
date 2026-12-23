@@ -238,7 +238,7 @@ export function getCustodianShortLabel(id: number | null | undefined): string {
   return CUSTODIANS.find((c) => c.id === id)?.shortLabel ?? `Đơn vị #${id}`;
 }
 
-/** Units this custodian may recall stock from. */
+/** The only units this custodian may allocate stock to or recall it from. */
 export function getSubordinates(id: number): CustodianRef[] {
   return CUSTODIANS.filter((c) => c.parentId === id);
 }

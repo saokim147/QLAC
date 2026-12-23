@@ -32,6 +32,7 @@ import { useWorkspaceStore } from '@/stores/workspace-store';
 import {
   CUSTODIANS,
   getCustodianShortLabel,
+  getSubordinates,
   getPackagingUnitName,
   getSerialSchema,
 } from '@/reference-data';
@@ -415,7 +416,8 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                       const canAllocate =
                         canOperateCustody &&
                         h.status === 'AVAILABLE' &&
-                        h.custodianId === activeCustodianId;
+                        h.custodianId === activeCustodianId &&
+                        getSubordinates(activeCustodianId).length > 0;
 
                       return (
                         <TableRow key={h.id} data-testid="serial-holding-row">

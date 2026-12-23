@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getSerialSchema } from '@/reference-data';
+import { getSerialSchema, getSubordinates } from '@/reference-data';
 import type { PublicationTemplate } from '@/types/catalog';
 import { checkSerialDivisibility, parseSerialRange } from '@/utils/serial-range';
 import { idValue, isoDateText, positiveIntText, requiredText } from './form-field';
@@ -33,19 +33,19 @@ export type AllocationLineValues = z.infer<typeof allocationLineSchema>;
 
 /**
  * Builds the allocation schema against the visible templates. The recipient must
- * differ from the sender, and serial rules mirror the stock receipt ledger.
+ * be a direct subordinate of the sender, and serial rules mirror the stock receipt ledger.
  */
 export function buildAllocationFormSchema(templateById: Map<string, PublicationTemplate>) {
   return allocationFormBaseSchema.superRefine((data, ctx) => {
     if (
       data.fromCustodianId.trim() !== '' &&
       data.toCustodianId.trim() !== '' &&
-      data.fromCustodianId === data.toCustodianId
+      !getSubordinates(Number(data.fromCustodianId)).some((c) => String(c.id) === data.toCustodianId)
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['toCustodianId'],
-        message: 'Đơn vị nhận phải khác đơn vị cấp.',
+        message: 'Chỉ được cấp cho đơn vị cấp dưới trực tiếp.',
       });
     }
 

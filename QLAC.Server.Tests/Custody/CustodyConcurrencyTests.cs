@@ -98,16 +98,16 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
     }
 
     [Fact]
-    public async Task Racing_first_deliveries_to_a_custodian_report_a_stock_conflict_and_succeed_on_retry()
+    public async Task First_delivery_racing_a_receipt_into_the_same_custodian_reports_a_stock_conflict_and_succeeds_on_retry()
     {
         var templateId = await CreateTemplateAsync("QUANTITY");
         await ReceiveAsync("PN-RC", templateId, 100);
-        await ConfirmAsync((await AllocateAsync("CP-0", 1, 3, templateId, 50)).Data, 3);
         var first = (await AllocateAsync("CP-1", 1, 2, templateId, 10)).Data;
-        var second = (await AllocateAsync("CP-2", 3, 2, templateId, 20)).Data;
 
-        // Both confirmations create #2's balance row; their senders differ, so only that row collides.
-        host.CustodySaveRace.RunBeforeNextSave(() => ConfirmAsync(second, 2));
+        // The receipt and the confirmation both create #2's balance row, and touch no other row in common.
+        host.CustodySaveRace.RunBeforeNextSave(async () => Assert.Equal(
+            HttpStatusCode.Created,
+            (await RecordReceiptAsync("PN-2", templateId, 20, receiverId: 2)).Status));
         using var response = await _http.PostAsync(
             $"/api/v1/custody/allocations/{first}/confirm",
             System.Net.Http.Json.JsonContent.Create(new ConfirmAllocationReceiptRequest(2)));
@@ -118,8 +118,7 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
 
         await ConfirmAsync(first, 2);
         await AssertBalanceAsync(2, templateId, available: 30, inTransit: 0);
-        await AssertBalanceAsync(1, templateId, available: 40, inTransit: 0);
-        await AssertBalanceAsync(3, templateId, available: 30, inTransit: 0);
+        await AssertBalanceAsync(1, templateId, available: 90, inTransit: 0);
     }
 
     [Fact]
@@ -231,9 +230,9 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         Assert.Equal(HttpStatusCode.Created, (await RecordReceiptAsync(code, templateId, quantity, from, to)).Status);
 
     private Task<ApiResult<long>> RecordReceiptAsync(
-        string code, long templateId, int quantity, string? from = null, string? to = null) =>
+        string code, long templateId, int quantity, string? from = null, string? to = null, long receiverId = 1) =>
         _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            code, 1, new DateOnly(2026, 12, 6), null,
+            code, receiverId, new DateOnly(2026, 12, 6), null,
             [new StockReceiptLineInput(templateId, quantity, _unitId, 1000m, null, from, to)]));
 
     private Task<ApiResult<long>> AllocateAsync(

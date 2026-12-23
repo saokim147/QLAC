@@ -38,7 +38,7 @@ import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useAllocations, usePendingAllocationCount } from '@/hooks/custody';
 import { useWorkspaceStore, type AllocateDraftPrefill } from '@/stores/workspace-store';
-import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
+import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName, getSubordinates } from '@/reference-data';
 import type {
   Allocation,
   AllocationLine,
@@ -82,6 +82,9 @@ export function AllocationsPage() {
 
   const { data: pendingCount } = usePendingAllocationCount(activeCustodianId);
   const pendingConfirmCount = pendingCount ?? 0;
+
+  // Stock only goes to direct subordinates, so a unit without any has nothing to allocate.
+  const canCreate = canOperateCustody && getSubordinates(activeCustodianId).length > 0;
 
   const [modeTab, setModeTab] = useState<'all' | 'pending'>('all');
 
@@ -260,7 +263,9 @@ export function AllocationsPage() {
             <EmptyDescription>
               {modeTab === 'pending'
                 ? `Đơn vị ${getCustodianShortLabel(activeCustodianId)} hiện không có phiếu giao nhận nào đang chờ xác nhận.`
-                : 'Nhấn "Lập phiếu cấp phát" để luân chuyển ấn chỉ sang đơn vị cấp dưới.'}
+                : canCreate
+                  ? 'Nhấn "Lập phiếu cấp phát" để luân chuyển ấn chỉ sang đơn vị cấp dưới.'
+                  : 'Các phiếu cấp phát sẽ hiện ở đây.'}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -435,7 +440,7 @@ export function AllocationsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {canOperateCustody ? (
+          {canCreate ? (
             <Button
               onClick={() => {
                 setActivePrefill(null);

@@ -109,9 +109,25 @@ public static class CreateAllocationHandler
             throw VoucherLineRules.Invalid(nameof(allocation.Lines), "At least one allocation line is required.");
         }
 
+        var hierarchy = await CustodianHierarchy.LoadAsync(db, ct);
+        if (!hierarchy.Contains(allocation.FromCustodianId))
+        {
+            throw VoucherLineRules.Invalid(nameof(allocation.FromCustodianId), "Unknown custodian.");
+        }
+
+        if (!hierarchy.Contains(allocation.ToCustodianId))
+        {
+            throw VoucherLineRules.Invalid(nameof(allocation.ToCustodianId), "Unknown custodian.");
+        }
+
+        if (!hierarchy.IsDirectSuperior(allocation.FromCustodianId, allocation.ToCustodianId))
+        {
+            throw new CustodyConflictException("Stock can only be allocated to a direct subordinate.");
+        }
+
         var templates = new Dictionary<long, CatalogTemplateSnapshot>();
 
-        foreach (var line in allocation.Lines)
+        foreach (var (index, line) in allocation.Lines.Index())
         {
             if (line.Quantity <= 0)
             {
@@ -131,6 +147,13 @@ public static class CreateAllocationHandler
             if (template.Status != "ACTIVE")
             {
                 throw new CustodyConflictException("Stock of a retired template cannot be allocated.");
+            }
+
+            if (template.OwnershipScope == "BRANCH_LOCKED" &&
+                !hierarchy.IsWithin(allocation.ToCustodianId, template.OwnerUnitId))
+            {
+                throw new CustodyConflictException(
+                    $"Line {index + 1}: branch-locked stock can only go to its owner unit and the units below it.");
             }
 
             if (VoucherLineRules.IsSerialized(template))

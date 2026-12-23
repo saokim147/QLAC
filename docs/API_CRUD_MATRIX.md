@@ -23,7 +23,7 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 | **Custody** | Stock Receipts | Read (List) | `GET /api/custody/stock-receipts` | `ListStockReceipts` (Query) | Includes lines |
 | **Custody** | Stock Receipts | Read (By ID) | `GET /api/custody/stock-receipts/{id}` | `GetStockReceipt` (Query) | Includes lines |
 | **Custody** | Stock Receipts | Update / Delete | — | — | Not implemented |
-| **Custody** | Allocations | Create | `POST /api/custody/allocations` | `CreateAllocationRequest` (Command) | Cross-module Catalog reads via `IMessageBus` |
+| **Custody** | Allocations | Create | `POST /api/custody/allocations` | `CreateAllocationRequest` (Command) | Only to a direct subordinate in the `custodian` table; branch-locked stock only to its owner unit or below. Cross-module Catalog reads via `IMessageBus` |
 | **Custody** | Allocations | Confirm (Action) | `POST /api/custody/allocations/{id}/confirm` | `ConfirmAllocationReceipt` (Command) | Cross-module Catalog reads via `IMessageBus` |
 | **Custody** | Allocations | Read (List) | `GET /api/custody/allocations` | `ListAllocations` (Query) | Optional query filters: `fromCustodianId`, `toCustodianId`, `status` |
 | **Custody** | Allocations | Read (By ID) | `GET /api/custody/allocations/{id}` | `GetAllocation` (Query) | Includes lines |
