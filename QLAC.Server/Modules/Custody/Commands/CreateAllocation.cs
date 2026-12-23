@@ -2,9 +2,9 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog;
-using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Queries;
 using QLAC.Server.Modules.Custody.Data;
+using QLAC.Server.Modules.Custody.Stock;
 using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Commands;
@@ -101,46 +101,44 @@ public static class CreateAllocationHandler
 
         if (allocation.FromCustodianId == allocation.ToCustodianId)
         {
-            throw CustodyStockLedger.Invalid(nameof(allocation.ToCustodianId), "Recipient custodian must differ from sender custodian.");
+            throw VoucherLineRules.Invalid(nameof(allocation.ToCustodianId), "Recipient custodian must differ from sender custodian.");
         }
 
         if (allocation.Lines.Count == 0)
         {
-            throw CustodyStockLedger.Invalid(nameof(allocation.Lines), "At least one allocation line is required.");
+            throw VoucherLineRules.Invalid(nameof(allocation.Lines), "At least one allocation line is required.");
         }
 
-        var schemas = new Dictionary<long, SerialSchema>();
-        var templates = new Dictionary<long, PublicationTemplate>();
+        var templates = new Dictionary<long, CatalogTemplateSnapshot>();
 
         foreach (var line in allocation.Lines)
         {
             if (line.Quantity <= 0)
             {
-                throw CustodyStockLedger.Invalid(nameof(line.Quantity), "Quantity must be greater than zero.");
+                throw VoucherLineRules.Invalid(nameof(line.Quantity), "Quantity must be greater than zero.");
             }
 
             if (!await bus.InvokeAsync<bool>(new CheckPackagingUnitExists(line.PackagingUnitId), ct))
             {
-                throw CustodyStockLedger.Invalid(nameof(line.PackagingUnitId), "Unknown packaging unit.");
+                throw VoucherLineRules.Invalid(nameof(line.PackagingUnitId), "Unknown packaging unit.");
             }
 
             var snapshot = await bus.InvokeAsync<CatalogTemplateSnapshot?>(new GetTemplateSnapshot(line.TemplateId), ct)
-                ?? throw CustodyStockLedger.Invalid(nameof(line.TemplateId), "Unknown template.");
+                ?? throw VoucherLineRules.Invalid(nameof(line.TemplateId), "Unknown template.");
             var template = snapshot.Template;
-            templates[line.TemplateId] = template;
+            templates[line.TemplateId] = snapshot;
 
             if (template.Status != "ACTIVE")
             {
                 throw new CustodyConflictException("Stock of a retired template cannot be allocated.");
             }
 
-            if (CustodyStockLedger.IsSerialized(template))
+            if (VoucherLineRules.IsSerialized(template))
             {
                 var schema = snapshot.SerialSchema
                     ?? throw new InvalidOperationException($"Serialized template {template.Id} is missing its serial schema.");
-                schemas[line.TemplateId] = schema;
 
-                var (seqFrom, seqTo, count) = CustodyStockLedger.ParseValidatedRange(
+                var (seqFrom, seqTo, count) = VoucherLineRules.ParseValidatedRange(
                     line.SerialFrom, line.SerialTo, line.Quantity, schema);
                 line.SeqFrom = seqFrom;
                 line.SeqTo = seqTo;
@@ -152,12 +150,12 @@ public static class CreateAllocationHandler
             {
                 if (line.SerialFrom is not null || line.SerialTo is not null)
                 {
-                    throw CustodyStockLedger.Invalid(nameof(line.SerialFrom), "Unserialized templates must not include a serial range.");
+                    throw VoucherLineRules.Invalid(nameof(line.SerialFrom), "Unserialized templates must not include a serial range.");
                 }
 
                 if (line.PackagingUnitId != template.ManagementUnitId)
                 {
-                    throw CustodyStockLedger.Invalid(nameof(line.PackagingUnitId), "Quantity-tracked items must use the template's management unit.");
+                    throw VoucherLineRules.Invalid(nameof(line.PackagingUnitId), "Quantity-tracked items must use the template's management unit.");
                 }
 
                 line.SeqFrom = null;
@@ -166,7 +164,7 @@ public static class CreateAllocationHandler
             }
         }
 
-        CustodyStockLedger.EnsureNoInternalSerialOverlaps(
+        VoucherLineRules.EnsureNoInternalSerialOverlaps(
             allocation.Lines.Where(l => l.SeqFrom is not null).Select(l => (l.TemplateId, l.SeqFrom!.Value, l.SeqTo!.Value)),
             "Allocation contains overlapping serial ranges.");
 
@@ -178,75 +176,13 @@ public static class CreateAllocationHandler
                 throw new CustodyConflictException($"Allocation code '{allocation.Code}' is already in use.");
             }
 
-            var holdingsByTemplate = new Dictionary<long, List<SerialHolding>>();
-            var balancesByTemplate = new Dictionary<long, QuantityBalance>();
-            var lockedRanges = new List<(long TemplateId, long ReqFrom, long ReqTo)>();
-
-            foreach (var line in allocation.Lines)
-            {
-                if (line.SeqFrom is { } reqFrom && line.SeqTo is { } reqTo)
-                {
-                    if (!holdingsByTemplate.TryGetValue(line.TemplateId, out var holdings))
-                    {
-                        holdings = await db.SerialHoldings
-                            .Where(h => h.TemplateId == line.TemplateId &&
-                                h.CustodianId == allocation.FromCustodianId &&
-                                h.Status == "AVAILABLE")
-                            .OrderBy(h => h.SeqFrom)
-                            .ToListAsync(ct);
-                        holdingsByTemplate[line.TemplateId] = holdings;
-                    }
-
-                    if (!CustodyStockLedger.TryTakeAvailableRange(db, holdings, reqFrom, reqTo, schemas[line.TemplateId]))
-                    {
-                        throw new CustodyConflictException("Requested serial range is not available in the sender's stock.");
-                    }
-
-                    lockedRanges.Add((line.TemplateId, reqFrom, reqTo));
-                }
-                else
-                {
-                    if (!balancesByTemplate.TryGetValue(line.TemplateId, out var balance))
-                    {
-                        balance = await db.QuantityBalances.SingleOrDefaultAsync(
-                            b => b.TemplateId == line.TemplateId && b.CustodianId == allocation.FromCustodianId, ct)
-                            ?? throw new CustodyConflictException("Insufficient available stock quantity for allocation.");
-                        balancesByTemplate[line.TemplateId] = balance;
-                    }
-
-                    if (balance.AvailableQuantity < line.Quantity)
-                    {
-                        throw new CustodyConflictException("Insufficient available stock quantity for allocation.");
-                    }
-
-                    balance.AvailableQuantity -= line.Quantity;
-                    balance.InTransitQuantity += line.Quantity;
-                }
-            }
-
             allocation.Status = "PENDING_CONFIRMATION";
             allocation.ConfirmedBy = null;
             allocation.ConfirmedAt = null;
             db.Allocations.Add(allocation);
+            await new CustodyStock(db).ReserveAsync(
+                StockVoucher.Of(allocation), allocation.ToStockLines(), templates, ct);
             await db.SaveChangesAsync(ct);
-
-            foreach (var (templateId, reqFrom, reqTo) in lockedRanges)
-            {
-                db.SerialHoldings.Add(CustodyStockLedger.CreateHolding(
-                    templateId,
-                    allocation.FromCustodianId,
-                    reqFrom,
-                    reqTo,
-                    schemas[templateId],
-                    "IN_TRANSIT",
-                    allocation.Id));
-            }
-
-            if (lockedRanges.Count > 0)
-            {
-                await db.SaveChangesAsync(ct);
-            }
-
             await tx.CommitAsync(ct);
             return allocation.Id;
         }

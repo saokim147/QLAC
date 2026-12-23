@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Custody.Data;
+using QLAC.Server.Modules.Custody.Stock;
 using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Commands;
@@ -64,7 +65,7 @@ public static class CreateRecallHandler
                     .AsNoTracking()
                     .ToListAsync(ct))
                 .SingleOrDefault()
-                ?? throw CustodyStockLedger.Invalid(nameof(command.SubordinateCustodianId), "Unknown custodian.");
+                ?? throw VoucherLineRules.Invalid(nameof(command.SubordinateCustodianId), "Unknown custodian.");
             if (subordinate.ParentId != command.SuperiorCustodianId)
             {
                 throw new CustodyConflictException("Only the direct superior can recall stock from this custodian.");
@@ -76,6 +77,7 @@ public static class CreateRecallHandler
             }
 
             var parents = await db.Custodians.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.ParentId, ct);
+            var stock = new CustodyStock(db);
             for (var i = 0; i < command.Lines.Count; i++)
             {
                 var line = command.Lines[i];
@@ -88,15 +90,7 @@ public static class CreateRecallHandler
                         $"Line {i + 1}: branch-locked stock cannot be recalled above its owner unit.");
                 }
 
-                var available = CustodyStockLedger.IsSerialized(template)
-                    ? await db.SerialHoldings
-                        .Where(h => h.TemplateId == line.TemplateId &&
-                            h.CustodianId == command.SubordinateCustodianId &&
-                            h.Status == "AVAILABLE")
-                        .SumAsync(h => h.SeqTo - h.SeqFrom + 1, ct)
-                    : await db.QuantityBalances
-                        .Where(b => b.TemplateId == line.TemplateId && b.CustodianId == command.SubordinateCustodianId)
-                        .SumAsync(b => (long)b.AvailableQuantity, ct);
+                var available = await stock.CountAvailableAsync(command.SubordinateCustodianId, line.TemplateId, ct);
                 var alreadyRequested = await db.Recalls
                     .Where(r => r.SubordinateCustodianId == command.SubordinateCustodianId &&
                         r.Status == RecallStatus.Requested)

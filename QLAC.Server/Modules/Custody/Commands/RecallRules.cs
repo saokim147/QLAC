@@ -6,7 +6,7 @@ using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>Checks and stock movements shared by the recall commands.</summary>
+/// <summary>Checks and lookups shared by the recall commands.</summary>
 internal static class RecallRules
 {
     public static string RequireOperator(ActorContext actor) =>
@@ -56,49 +56,5 @@ internal static class RecallRules
     public static async Task<CatalogTemplateSnapshot> GetTemplateAsync(
         IMessageBus bus, long templateId, string field, CancellationToken ct) =>
         await bus.InvokeAsync<CatalogTemplateSnapshot?>(new GetTemplateSnapshot(templateId), ct)
-            ?? throw CustodyStockLedger.Invalid(field, "Unknown template.");
-
-    /// <summary>
-    /// Moves the stock of the open return out of transit and makes it available to a custodian: the
-    /// superior when the recall is confirmed, the subordinate again when the return is sent back.
-    /// </summary>
-    public static async Task ReleaseReturnedStockAsync(
-        CustodyDbContext db,
-        IMessageBus bus,
-        Recall recall,
-        long toCustodianId,
-        CancellationToken ct)
-    {
-        var locked = await db.SerialHoldings
-            .Where(h => h.LockedByRecallId == recall.Id)
-            .OrderBy(h => h.TemplateId)
-            .ThenBy(h => h.SeqFrom)
-            .ToListAsync(ct);
-        var balances = new Dictionary<long, QuantityBalance>();
-
-        foreach (var group in recall.Returns[^1].Lines.GroupBy(l => l.TemplateId))
-        {
-            var snapshot = await GetTemplateAsync(bus, group.Key, nameof(RecallLine.TemplateId), ct);
-            if (CustodyStockLedger.IsSerialized(snapshot.Template))
-            {
-                foreach (var holding in locked.Where(h => h.TemplateId == group.Key))
-                {
-                    db.SerialHoldings.Remove(holding);
-                    await CustodyStockLedger.AddAndMergeAvailableRangeAsync(
-                        db, group.Key, toCustodianId, holding.SeqFrom, holding.SeqTo, snapshot.SerialSchema!, ct);
-                }
-
-                continue;
-            }
-
-            var quantity = group.Sum(l => l.Quantity);
-            var source = await db.QuantityBalances.SingleAsync(
-                b => b.TemplateId == group.Key && b.CustodianId == recall.SubordinateCustodianId, ct);
-            source.InTransitQuantity -= quantity;
-
-            var target = await CustodyStockLedger.GetOrCreateBalanceAsync(
-                db, balances, group.Key, toCustodianId, snapshot.Template.ManagementUnitId, ct);
-            target.AvailableQuantity += quantity;
-        }
-    }
+            ?? throw VoucherLineRules.Invalid(field, "Unknown template.");
 }

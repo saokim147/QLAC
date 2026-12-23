@@ -395,6 +395,27 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         Assert.Equal("1-10 AVAILABLE", await SerialsAsync(1));
     }
 
+    [Fact]
+    public async Task Recall_stranded_by_an_earlier_tracking_change_can_still_be_confirmed()
+    {
+        var templateId = await SerialTemplateAsync();
+        await StockAsync(templateId, 30, to: 2, from: 1, count: 30);
+        var recallId = await RecallAsync(1, 2, templateId, 10);
+        await ReturnAsync(recallId, 2, Range(templateId, 1, 10));
+
+        // The change is refused today, but older data may contain it.
+        await using (var db = _database.CreateCatalogContext())
+        {
+            var template = await db.PublicationTemplates.Include(t => t.CertificateDetail).SingleAsync(t => t.Id == templateId);
+            (template.CertificateDetail!.TrackingMode, template.CertificateDetail.SerialSchemaId) = ("QUANTITY", null);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 1)));
+        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(1));
+        Assert.Equal("11-30 AVAILABLE", await SerialsAsync(2));
+    }
+
     private static string Serial(int sequence) => $"RC-{sequence:0000}";
 
     private static RecallReturnLineInput Range(long templateId, int from, int to) =>

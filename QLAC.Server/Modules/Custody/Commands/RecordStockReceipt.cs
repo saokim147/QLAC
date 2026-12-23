@@ -5,6 +5,7 @@ using QLAC.Server.Modules.Catalog;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Queries;
 using QLAC.Server.Modules.Custody.Data;
+using QLAC.Server.Modules.Custody.Stock;
 using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Commands;
@@ -100,29 +101,28 @@ public static class RecordStockReceiptHandler
 
         if (receipt.Lines.Count == 0)
         {
-            throw CustodyStockLedger.Invalid(nameof(receipt.Lines), "At least one stock receipt line is required.");
+            throw VoucherLineRules.Invalid(nameof(receipt.Lines), "At least one stock receipt line is required.");
         }
 
-        var schemas = new Dictionary<long, SerialSchema>();
-        var templates = new Dictionary<long, PublicationTemplate>();
+        var templates = new Dictionary<long, CatalogTemplateSnapshot>();
         var batchQuantities = new Dictionary<long, int>();
 
         foreach (var line in receipt.Lines)
         {
             if (line.Quantity <= 0)
             {
-                throw CustodyStockLedger.Invalid(nameof(line.Quantity), "Quantity must be greater than zero.");
+                throw VoucherLineRules.Invalid(nameof(line.Quantity), "Quantity must be greater than zero.");
             }
 
             if (!await bus.InvokeAsync<bool>(new CheckPackagingUnitExists(line.PackagingUnitId), ct))
             {
-                throw CustodyStockLedger.Invalid(nameof(line.PackagingUnitId), "Unknown packaging unit.");
+                throw VoucherLineRules.Invalid(nameof(line.PackagingUnitId), "Unknown packaging unit.");
             }
 
             var snapshot = await bus.InvokeAsync<CatalogTemplateSnapshot?>(new GetTemplateSnapshot(line.TemplateId), ct)
-                ?? throw CustodyStockLedger.Invalid(nameof(line.TemplateId), "Unknown template.");
+                ?? throw VoucherLineRules.Invalid(nameof(line.TemplateId), "Unknown template.");
             var template = snapshot.Template;
-            templates[line.TemplateId] = template;
+            templates[line.TemplateId] = snapshot;
 
             if (template.Status != "ACTIVE")
             {
@@ -138,7 +138,7 @@ public static class RecordStockReceiptHandler
             if (line.PrintBatchId is { } batchId)
             {
                 batch = await bus.InvokeAsync<PrintBatch?>(new GetPrintBatch(batchId), ct)
-                    ?? throw CustodyStockLedger.Invalid(nameof(line.PrintBatchId), "Unknown print batch.");
+                    ?? throw VoucherLineRules.Invalid(nameof(line.PrintBatchId), "Unknown print batch.");
                 if (batch.TemplateId != line.TemplateId)
                 {
                     throw new CustodyConflictException("Print batch belongs to a different template.");
@@ -147,13 +147,12 @@ public static class RecordStockReceiptHandler
                 batchQuantities[batchId] = batch.Quantity;
             }
 
-            if (CustodyStockLedger.IsSerialized(template))
+            if (VoucherLineRules.IsSerialized(template))
             {
                 var schema = snapshot.SerialSchema
                     ?? throw new InvalidOperationException($"Serialized template {template.Id} is missing its serial schema.");
-                schemas[line.TemplateId] = schema;
 
-                var (seqFrom, seqTo, count) = CustodyStockLedger.ParseValidatedRange(
+                var (seqFrom, seqTo, count) = VoucherLineRules.ParseValidatedRange(
                     line.SerialFrom, line.SerialTo, line.Quantity, schema);
                 if (batch is not null)
                 {
@@ -176,12 +175,12 @@ public static class RecordStockReceiptHandler
             {
                 if (line.SerialFrom is not null || line.SerialTo is not null)
                 {
-                    throw CustodyStockLedger.Invalid(nameof(line.SerialFrom), "Unserialized templates must not include a serial range.");
+                    throw VoucherLineRules.Invalid(nameof(line.SerialFrom), "Unserialized templates must not include a serial range.");
                 }
 
                 if (line.PackagingUnitId != template.ManagementUnitId)
                 {
-                    throw CustodyStockLedger.Invalid(nameof(line.PackagingUnitId), "Quantity-tracked items must use the template's management unit.");
+                    throw VoucherLineRules.Invalid(nameof(line.PackagingUnitId), "Quantity-tracked items must use the template's management unit.");
                 }
 
                 line.SeqFrom = null;
@@ -190,7 +189,7 @@ public static class RecordStockReceiptHandler
             }
         }
 
-        CustodyStockLedger.EnsureNoInternalSerialOverlaps(
+        VoucherLineRules.EnsureNoInternalSerialOverlaps(
             receipt.Lines.Where(l => l.SeqFrom is not null).Select(l => (l.TemplateId, l.SeqFrom!.Value, l.SeqTo!.Value)),
             "Receipt contains overlapping serial ranges.");
 
@@ -235,33 +234,11 @@ public static class RecordStockReceiptHandler
 
             db.StockReceipts.Add(receipt);
 
-            var balances = new Dictionary<long, QuantityBalance>();
-            foreach (var line in receipt.Lines)
-            {
-                if (line.SeqFrom is { } seqFrom && line.SeqTo is { } seqTo)
-                {
-                    await CustodyStockLedger.AddAndMergeAvailableRangeAsync(
-                        db,
-                        line.TemplateId,
-                        receipt.ReceivingCustodianId,
-                        seqFrom,
-                        seqTo,
-                        schemas[line.TemplateId],
-                        ct);
-                }
-                else
-                {
-                    var balance = await CustodyStockLedger.GetOrCreateBalanceAsync(
-                        db,
-                        balances,
-                        line.TemplateId,
-                        receipt.ReceivingCustodianId,
-                        templates[line.TemplateId].ManagementUnitId,
-                        ct);
-                    balance.AvailableQuantity += line.Quantity;
-                }
-            }
-
+            await new CustodyStock(db).ReceiveAsync(
+                receipt.ReceivingCustodianId,
+                receipt.ToStockLines(),
+                templates,
+                ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return receipt.Id;

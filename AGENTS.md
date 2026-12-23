@@ -48,6 +48,7 @@ aspire publish
 ## Code Conventions & Common Patterns
 - `.editorconfig`: LF, 4-space indent, Allman braces, usings outside namespace, System-first sorting. `Directory.Build.props` under `QLAC.Server/` sets `net10.0`, `ImplicitUsings`, `Nullable` — applies to the Server tree only.
 - **Commands**: request `record` + `AbstractValidator<T>` + static `Handle(cmd, IRepository, ct)` method in one file (e.g. `Modules/Catalog/CreateCertificateTemplate.cs`). Queries are unmarked and go through `IMessageBus.InvokeAsync<TResult>`.
+- **Stock changes** (`SerialHolding`, `QuantityBalance`) go only through `CustodyStock` (`Modules/Custody/Stock/`): `ReceiveAsync`, `ReserveAsync`, `ReleaseAsync`, `CountAvailableAsync`. It stages changes; the handler saves them together with the voucher.
 - **New modules** must register a scoped `DbContext` and repository; concrete-context handlers need `options.CodeGeneration.AlwaysUseServiceLocationFor<TDbContext>()`. Cross-assembly handlers need `options.Discovery.IncludeAssembly(...)`.
 - **Database naming**: all columns snake_case (`JsonNamingPolicy.SnakeCaseLower`); IDs are plain `long`.
 - Tests use snake_case method names stating behavior (`Reusing_last_committed_serial_is_rejected`).
