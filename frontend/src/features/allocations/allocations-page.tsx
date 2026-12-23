@@ -11,7 +11,7 @@ import {
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { DatePicker } from '@/components/shared/date-picker';
 import { StatusFooter } from '@/components/shared/status-footer';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -320,9 +320,7 @@ export function AllocationsPage() {
                     {alloc.receivingAgentCode || '—'}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={alloc.status === 'CONFIRMED' ? 'default' : 'secondary'}>
-                      {alloc.status}
-                    </Badge>
+                    <StatusBadge status={alloc.status} />
                   </TableCell>
                   <TableCell className="text-xs">
                     <div className="flex flex-col">

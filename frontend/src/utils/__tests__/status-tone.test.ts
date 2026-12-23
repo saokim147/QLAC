@@ -1,0 +1,18 @@
+import { describe, expect, it } from 'vitest';
+import { getStatusTone } from '@/utils/status-tone';
+
+describe('getStatusTone', () => {
+  it.each([
+    ['holdings', ['AVAILABLE', 'IN_TRANSIT']],
+    ['allocations', ['PENDING_CONFIRMATION', 'CONFIRMED']],
+    ['recalls', ['REQUESTED', 'RETURNED', 'CONFIRMED', 'CANCELLED', 'REJECTED', 'OVERDUE']],
+    ['templates', ['ACTIVE', 'RETIRED']],
+    ['users', ['ENABLED', 'LOCKED', 'ONBOARDED', 'NOT_ONBOARDED', 'EMAIL_VERIFIED', 'EMAIL_UNVERIFIED']],
+  ])('gives every status of %s its own colour', (_, statuses) => {
+    expect(new Set(statuses.map(getStatusTone)).size).toBe(statuses.length);
+  });
+
+  it('shows an unknown server status in grey', () => {
+    expect(getStatusTone('toString')).toBe(getStatusTone('CANCELLED'));
+  });
+});

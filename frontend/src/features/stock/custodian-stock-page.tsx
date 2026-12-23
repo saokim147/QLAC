@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Download, RotateCcw, Warehouse } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { StatusFooter } from '@/components/shared/status-footer';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -438,9 +438,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                             {formatNumber(count)}
                           </TableCell>
                           <TableCell>
-                            <Badge variant={h.status === 'AVAILABLE' ? 'default' : 'secondary'}>
-                              {h.status}
-                            </Badge>
+                            <StatusBadge status={h.status} />
                           </TableCell>
                           <TableCell className="font-mono text-xs">
                             {describeLock(h) || '—'}

@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, Plus, Undo2 } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { StatusFooter } from '@/components/shared/status-footer';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -291,10 +291,10 @@ export function RecallsPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
-                      <Badge variant={recall.status === 'CONFIRMED' ? 'default' : 'secondary'}>
+                      <StatusBadge status={recall.status}>
                         {RECALL_STATUS_LABELS[recall.status]}
-                      </Badge>
-                      {isRecallOverdue(recall, today) ? <Badge variant="destructive">Quá hạn</Badge> : null}
+                      </StatusBadge>
+                      {isRecallOverdue(recall, today) ? <StatusBadge status="OVERDUE">Quá hạn</StatusBadge> : null}
                     </div>
                   </TableCell>
                   <TableCell className="text-xs">

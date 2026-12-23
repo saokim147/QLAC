@@ -22,6 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -577,9 +578,7 @@ export function CertificateTemplatesPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={tpl.status === 'ACTIVE' ? 'default' : 'secondary'}>
-                            {tpl.status}
-                          </Badge>
+                          <StatusBadge status={tpl.status} />
                         </TableCell>
                       </TableRow>
                     );

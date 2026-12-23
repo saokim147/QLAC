@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import {
   Sheet,
@@ -60,15 +61,15 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                 <Row label="Email">
                   {user.email ?? '—'}{' '}
                   {user.email ? (
-                    <Badge variant={user.emailVerified ? 'secondary' : 'outline'}>
+                    <StatusBadge status={user.emailVerified ? 'EMAIL_VERIFIED' : 'EMAIL_UNVERIFIED'}>
                       {user.emailVerified ? 'Đã xác minh' : 'Chưa xác minh'}
-                    </Badge>
+                    </StatusBadge>
                   ) : null}
                 </Row>
                 <Row label="Trạng thái">
-                  <Badge variant={user.enabled ? 'secondary' : 'destructive'}>
+                  <StatusBadge status={user.enabled ? 'ENABLED' : 'LOCKED'}>
                     {user.enabled ? 'Đang hoạt động' : 'Đã khóa'}
-                  </Badge>
+                  </StatusBadge>
                 </Row>
                 <Row label="Vai trò">
                   {user.roles.length > 0 ? (
@@ -84,9 +85,9 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                   )}
                 </Row>
                 <Row label="Kích hoạt nghiệp vụ">
-                  <Badge variant={user.isOnboarded ? 'secondary' : 'destructive'}>
+                  <StatusBadge status={user.isOnboarded ? 'ONBOARDED' : 'NOT_ONBOARDED'}>
                     {user.isOnboarded ? 'Đã phân quyền' : 'Chưa phân quyền'}
-                  </Badge>
+                  </StatusBadge>
                 </Row>
                 <Row label="Đơn vị mặc định">{getCustodianShortLabel(user.primaryCustodianId)}</Row>
                 <Row label="Phạm vi đơn vị">{user.isOnboarded ? 'Tất cả đơn vị' : '—'}</Row>

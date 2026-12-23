@@ -1,0 +1,52 @@
+import type { TemplateStatus } from '@/types/catalog';
+import type { AllocationStatus, HoldingStatus, RecallStatus } from '@/types/custody';
+
+type UserStatus = 'ENABLED' | 'LOCKED' | 'ONBOARDED' | 'NOT_ONBOARDED' | 'EMAIL_VERIFIED' | 'EMAIL_UNVERIFIED';
+
+export type Status =
+  | AllocationStatus
+  | HoldingStatus
+  | RecallStatus
+  | TemplateStatus
+  | UserStatus
+  | 'COMPLETED'
+  | 'OVERDUE';
+
+const GREEN = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+const TEAL = 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300';
+const BLUE = 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300';
+const AMBER = 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
+const RED = 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300';
+const GREY = 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+const SOLID_ORANGE = 'bg-orange-700 text-white';
+
+/** Statuses that can appear together never share a colour; the same outcome keeps its colour across pages. */
+const STATUS_TONES = new Map<string, string>(Object.entries({
+  AVAILABLE: GREEN,
+  IN_TRANSIT: BLUE,
+
+  PENDING_CONFIRMATION: AMBER,
+  CONFIRMED: GREEN,
+
+  REQUESTED: AMBER,
+  RETURNED: BLUE,
+  REJECTED: RED,
+  CANCELLED: GREY,
+  OVERDUE: SOLID_ORANGE,
+
+  ACTIVE: GREEN,
+  RETIRED: GREY,
+  COMPLETED: GREEN,
+
+  ENABLED: GREEN,
+  LOCKED: RED,
+  ONBOARDED: BLUE,
+  NOT_ONBOARDED: AMBER,
+  EMAIL_VERIFIED: TEAL,
+  EMAIL_UNVERIFIED: GREY,
+} satisfies Record<Status, string>));
+
+/** Unknown statuses fall back to grey, because the server sends some of them as free text. */
+export function getStatusTone(status: string): string {
+  return STATUS_TONES.get(status) ?? GREY;
+}
