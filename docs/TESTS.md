@@ -5,7 +5,7 @@ What every automated test in QLAC does, step by step.
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
 | [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 74 methods (96 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 59 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 65 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 10 | The full stack running | No, run it locally |
 
 ```bash
@@ -705,6 +705,14 @@ These keep the frontend consistent with the server's `SerialNumberCodec.cs`.
 2. Split two `OTO-` ranges written with `..`; expect two ranges.
 3. Mix an `OTO-` range with an `AC-` serial; expect failure.
 4. Split `AC-00001-AC-00010, AC-00025`; expect a range of 10 and a single serial.
+
+### 2.9 Status colours (`src/utils/__tests__/status-tone.test.ts`)
+
+**`gives every status of … its own colour`** (holdings, allocations, recalls, templates, users)
+1. Look up the colour of every status in the group; expect no two to match.
+
+**`shows an unknown server status in grey`**
+1. Look up a status that is not in the map; expect the same grey as `CANCELLED`.
 
 ---
 

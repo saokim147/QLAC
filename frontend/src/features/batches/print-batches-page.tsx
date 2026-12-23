@@ -14,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -372,7 +372,7 @@ export function PrintBatchesPage() {
                         {formatCurrency(batch.quantity * batch.unitCost, batch.currency)}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{batch.status}</Badge>
+                        <StatusBadge status={batch.status} />
                       </TableCell>
                     </TableRow>
                   );

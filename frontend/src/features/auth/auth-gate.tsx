@@ -4,6 +4,7 @@ import { Clock, LogIn, LogOut, RefreshCw, ShieldAlert, UserPlus } from 'lucide-r
 import { toast } from 'sonner';
 import { buildLoginUrl, buildRegisterUrl } from '@/api/auth';
 import { onUnauthorized } from '@/api/client';
+import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -167,7 +168,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Trạng thái</span>
-                <Badge variant="outline">Chờ phân quyền</Badge>
+                <StatusBadge status="NOT_ONBOARDED">Chờ phân quyền</StatusBadge>
               </div>
               <div className="flex items-center justify-between border-t pt-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">

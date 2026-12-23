@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RotateCcw, ShieldAlert, Users } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -251,14 +252,14 @@ export function UsersPage() {
                         </TableCell>
                         <TableCell>{getCustodianShortLabel(user.primaryCustodianId)}</TableCell>
                         <TableCell>
-                          <Badge variant={user.isOnboarded ? 'secondary' : 'destructive'}>
+                          <StatusBadge status={user.isOnboarded ? 'ONBOARDED' : 'NOT_ONBOARDED'}>
                             {user.isOnboarded ? 'Đã phân quyền' : 'Chưa phân quyền'}
-                          </Badge>
+                          </StatusBadge>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={user.enabled ? 'secondary' : 'destructive'}>
+                          <StatusBadge status={user.enabled ? 'ENABLED' : 'LOCKED'}>
                             {user.enabled ? 'Hoạt động' : 'Đã khóa'}
-                          </Badge>
+                          </StatusBadge>
                         </TableCell>
                       </TableRow>
                     ))}
