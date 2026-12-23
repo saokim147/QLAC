@@ -246,7 +246,7 @@ public sealed class CustodyEndpoints : IEndpoint
             ConstraintName: CustodyDbContext.ReceiptSerialsKey
         })
         {
-            return ApiResponses.Error(StatusCodes.Status409Conflict, RecordStockReceiptHandler.OverlapMessage);
+            return ApiResponses.Error(StatusCodes.Status409Conflict, CustodyConflictException.SerialsAlreadyReceived);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {

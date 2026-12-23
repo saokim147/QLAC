@@ -362,11 +362,6 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         Assert.Equal("1-20 AVAILABLE", await SerialsAsync(1));
     }
 
-    private static string Serial(int sequence) => $"RC-{sequence:0000}";
-
-    private static RecallReturnLineInput Range(long templateId, int from, int to) =>
-        new(templateId, null, Serial(from), Serial(to));
-
     [Fact]
     public async Task Tracking_settings_lock_once_stock_is_received_so_an_open_recall_can_still_be_confirmed()
     {
@@ -399,6 +394,11 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 1)));
         Assert.Equal("1-10 AVAILABLE", await SerialsAsync(1));
     }
+
+    private static string Serial(int sequence) => $"RC-{sequence:0000}";
+
+    private static RecallReturnLineInput Range(long templateId, int from, int to) =>
+        new(templateId, null, Serial(from), Serial(to));
 
     private static Task<CustodyConflictException> AssertConflictAsync(Func<Task> action) =>
         Assert.ThrowsAsync<CustodyConflictException>(action);
