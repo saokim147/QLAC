@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 82 methods (106 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 83 methods (107 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 65 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 10 | The full stack running | No, run it locally |
 
@@ -25,7 +25,7 @@ pnpm test:e2e:report    # open the last HTML report
 
 - **Custodian**: a unit that holds stock. #1 is headquarters (Kho TSC), #2 An Giang, #3 Bình Dương, #4 Vũng Tàu, #101 a sub-department of An Giang.
 - **SERIALIZED / QUANTITY**: a template's tracking mode. Serialized stock is held as serial ranges; quantity stock is held as a count.
-- **HQ_SHARED / BRANCH_LOCKED**: a template's ownership scope. Only the owner unit can receive a branch-locked template.
+- **HQ_SHARED / BRANCH_LOCKED**: a template's ownership scope. Only the owner unit can receive a branch-locked template, and its stock stays with that unit and the units below it.
 - **AVAILABLE / IN_TRANSIT**: the state of held stock. Allocating stock puts it in transit; the recipient's confirmation makes it available on their side.
 - **Business roles**: `catalog_editor` and `custody_operator`. A role decides what a user may do, never on which custodian.
 
@@ -307,15 +307,15 @@ Setup: a new migrated database per test. Each test seeds its own units, printers
 6. Confirm; expect #2 to hold both ranges, available.
 
 **`Quantity_tracked_stock_enforces_branch_owner_print_batch_cap_and_balance_limits`**
-1. Create a quantity template locked to custodian #10 and print 100 sheets.
-2. Receive into #99, which is not the owner; expect a conflict.
+1. Create a quantity template locked to custodian #2 and print 100 sheets.
+2. Receive into #3, which is not the owner; expect a conflict.
 3. Receive in boxes instead of the management unit; expect a validation error.
 4. Expect no receipts and no balance.
-5. Receive all 100 into #10.
+5. Receive all 100 into #2.
 6. Receive 1 more from the same batch; expect a conflict.
 7. Allocate 101; expect a conflict.
-8. Allocate 35 to #11 and confirm.
-9. Expect 65 available in #10, 35 in #11, and nothing in transit.
+8. Allocate 35 to #101 and confirm.
+9. Expect 65 available in #2, 35 in #101, and nothing in transit.
 
 **`Serial_boundary_and_state_conflicts_leave_database_and_changetracker_clean`**
 1. Create a template and print `S-0001`–`0030` as 3 books.
@@ -328,6 +328,13 @@ Setup: a new migrated database per test. Each test seeds its own units, printers
 8. Confirm the first one again; expect a conflict.
 9. Retire the template, then allocate 0021–0030; expect a conflict.
 10. Expect only the two valid allocations, with 0021–0030 in #1, 0011–0020 in #2 and 0001–0010 in #3.
+
+**`Stock_goes_only_to_a_direct_subordinate_and_branch_locked_stock_stays_with_its_branch`**
+1. Receive 100 units each into #1, #2 and #999, which is not in the hierarchy.
+2. Allocate to a grandchild, a sibling, the sender's own superior and another branch's department; expect conflicts.
+3. Allocate from #999, then to #999; expect a validation error on that field.
+4. Lock the template to #2 while #1 still holds stock, then allocate from #1 to #3; expect a conflict naming line 1, and no allocation saved.
+5. Allocate from #1 to #2 and from #2 to #101; expect success.
 
 **`Allocating_part_of_a_holding_leaves_the_rest_available_and_moves_only_the_requested_serials`** (4 cases: start, middle, end, whole range)
 1. Receive `SP-0001`–`0030` into #1.
@@ -371,8 +378,8 @@ Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP 
 1. #2 holds 0001–0010 and allocates it while a confirmation grows that holding to 0001–0020.
 2. Expect the allocation to get 409 and #2 to still hold all 20 serials.
 
-**`Racing_first_deliveries_to_a_custodian_report_a_stock_conflict_and_succeed_on_retry`**
-1. Race two confirmations that both create #2's first balance; expect the later one to get 409.
+**`First_delivery_racing_a_receipt_into_the_same_custodian_reports_a_stock_conflict_and_succeeds_on_retry`**
+1. Race a confirmation with a receipt into #2; both create #2's first balance. Expect the later one to get 409.
 2. Retry it; expect both quantities in #2 and nothing left in transit.
 
 **`Racing_receipts_of_overlapping_serials_let_only_one_win`**
@@ -650,7 +657,7 @@ Setup: helpers build valid form values, and each test changes only what it check
 | Receipt | `requires serials for SERIALIZED lines and forbids them for QUANTITY lines` | Omit serials on a serialized line, then add them to a quantity line; expect both rejected. |
 | Receipt | `rejects an empty line array` | Validate a receipt with no lines; expect it rejected. |
 | Allocation | `accepts a valid allocation` | Validate a correct allocation; expect success. |
-| Allocation | `rejects sending to the same custodian` | Send from #1 to #1; expect the error on the recipient. |
+| Allocation | `sends only to a direct subordinate` | Send from #2 to #101; expect success. Send to itself, a sibling, its superior, a grandchild or another branch's department; expect the error on the recipient. |
 | Allocation | `validates serial ranges per line like receipts` | Use a start serial with the wrong prefix; expect the error on that line's start serial. |
 | Recall request | `needs a reason, one line per template and a due date after the request` | Validate a correct request; expect success. Try a blank reason, a due date before the request date, then two lines for one template; expect the error on that field. |
 | Recall return | `checks return lines, totals and the shortfall reason` | Return the requested 20 serials and 5 units; expect success. Return more, less without a reason, or a wrong prefix; expect the error on that field. Return less with a reason; expect success. |
@@ -794,33 +801,33 @@ These drive the real app in a browser, against the real server, database and Key
 ### 3.2 Inquiry, roles and export (`inquiry-roles-and-export.spec.ts`)
 
 **`expands 3-level receipt rollups, matches serial containment, enforces capability gating, and exports BOM CSV`**
-1. Log in as `qldl.vungtau` (#4) and note the current stock totals.
-2. Through the API, create a serialized template locked to #4 and a receipt with two lines of 50 serials at different prices.
+1. Log in as `qldl.binhduong` (#3) and note the current stock totals.
+2. Through the API, create a serialized template locked to #3 and a receipt with two lines of 50 serials at different prices.
 3. On the receipts page, expect a total of 15.000 VND. Expand the receipt; expect the template group to show 10 units, 100 sheets and 2 lines.
 4. Expand the group; expect two lines, 5.000 and 10.000 VND.
 5. On the stock page, expect 100 more available serials and no change in transit.
 6. Search `BM-00025`; expect the range containing it. Search `BM-00999`; expect no rows.
 7. Export CSV; expect the right file name, a UTF-8 BOM (so Excel shows Vietnamese correctly), and the template and serials in the content.
-8. Allocate `BM-00001`–`00050` to #3 through the API; expect no confirm button for the sender.
+8. Allocate `BM-00001`–`00050` to #102 through the API; expect no confirm button for the sender.
 9. Log in as `pkt01.angiang`, who only has the custody role; expect no add, edit, retire or delete buttons on templates and print batches, and a read-only template sheet.
-10. Log in as `qldl.binhduong` (#3); expect a confirm button, and a sidebar badge matching the number of pending rows.
+10. Log in as `pkt02.binhduong` (#102); expect a confirm button, and a sidebar badge matching the number of pending rows.
 11. Confirm; expect the row to go and the badge to still match.
 
 ### 3.3 Quantity stock lifecycle (`quantity-lifecycle.spec.ts`)
 
 **`hides serial fields, locks packaging unit to managementUnitId, sends null serials, and updates QuantityBalances`**
-1. As the system user, switch to custodian #4 and note the available quantity.
-2. Create a shared quantity template in the UI, then switch to user `qldl.vungtau`.
+1. As the system user, switch to custodian #3 and note the available quantity.
+2. Create a shared quantity template in the UI, then switch to user `qldl.binhduong`.
 3. Fill in a receipt for 500; expect no serial fields and a locked packaging unit.
 4. Submit; expect 201 with null serials in the request.
 5. On the stock page, expect 500 available, 0 in transit, 500 in total.
-6. Allocate 150 to #3, again with no serial fields and a locked unit; expect 201.
+6. Allocate 150 to #102, again with no serial fields and a locked unit; expect 201.
 7. Expect 350 available, 150 in transit, 500 in total.
 8. Export CSV; expect the right file name, a UTF-8 BOM, the in-transit column and the template.
-9. Switch to `qldl.binhduong` (#3); expect no balance for this template yet.
+9. Switch to `pkt02.binhduong` (#102); expect no balance for this template yet.
 10. Confirm the allocation; expect it to leave the pending list and the badge to match.
-11. Expect #3 to have 150 available.
-12. Switch back to `qldl.vungtau` (#4); expect 350 available and nothing in transit.
+11. Expect #102 to have 150 available.
+12. Switch back to `qldl.binhduong` (#3); expect 350 available and nothing in transit.
 
 ### 3.4 Recall (`recall-lifecycle.spec.ts`)
 

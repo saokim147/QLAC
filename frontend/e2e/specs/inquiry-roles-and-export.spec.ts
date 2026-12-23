@@ -20,8 +20,8 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     const receiptCode = `PNI-${runTag}`;
     const allocCode = `CP-${runTag}`;
 
-    // 1. Login as BM Vũng Tàu (#4, catalog_editor + custody_operator)
-    await shell.loginWithKeycloak('qldl.vungtau');
+    // 1. Login as BM Bình Dương (#3, catalog_editor + custody_operator)
+    await shell.loginWithKeycloak('qldl.binhduong');
     const baseAvailable = parse(await stockPage.kpi('available-serials').innerText());
     const baseInTransit = parse(await stockPage.kpi('intransit-serials').innerText());
 
@@ -32,7 +32,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
       promulgationDecision: 'QĐ-INQ-01',
       approvedAt: '2026-01-10',
       ownershipScope: 'BRANCH_LOCKED',
-      ownerUnitId: 4,
+      ownerUnitId: 3,
       distributionUnitId: 1,
       managementUnitId: 3,
       trackingMode: 'SERIALIZED',
@@ -45,7 +45,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
 
     await api.post(`${API_BASE}/custody/stock-receipts`, {
       code: receiptCode,
-      receivingCustodianId: 4,
+      receivingCustodianId: 3,
       receivedOn: '2026-01-15',
       lines: [
         {
@@ -98,17 +98,17 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     await stockPage.searchSerial('');
 
     const csv = await stockPage.exportCsv();
-    expect(csv.filename).toMatch(/ton-kho-seri-don-vi-4\.csv$/);
+    expect(csv.filename).toMatch(/ton-kho-seri-don-vi-3\.csv$/);
     expect(csv.hasUtf8Bom).toBe(true);
     expect(csv.text).toContain('Mã mẫu');
     expect(csv.text).toContain(tplCode);
     expect(csv.text).toContain('BM-00001');
 
-    // 4. Pending allocation: sender (#4) cannot confirm; recipient (#3) logs in and confirms
+    // 4. Pending allocation: sender (#3) cannot confirm; recipient (#102) logs in and confirms
     await api.post(`${API_BASE}/custody/allocations`, {
       code: allocCode,
-      fromCustodianId: 4,
-      toCustodianId: 3,
+      fromCustodianId: 3,
+      toCustodianId: 102,
       allocatedOn: '2026-01-15',
       lines: [
         { templateId: tplId, quantity: 5, packagingUnitId: 1, serialFrom: 'BM-00001', serialTo: 'BM-00050' },
@@ -121,7 +121,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     });
     await expect(confirmButton).toHaveCount(0);
 
-    // Retire template as #4 before switching users
+    // Retire template as #3 before switching users
     await shell.logout();
 
     // 5. Subordinate custody-only operator (pkt01.angiang, #101) sees Catalog in read-only mode
@@ -140,8 +140,8 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     await expect(page.getByRole('button', { name: 'Xóa' })).toHaveCount(0);
     await shell.logout();
 
-    // 6. Recipient (#3) logs in and confirms the allocation
-    await shell.loginWithKeycloak('qldl.binhduong');
+    // 6. Recipient (#102) logs in and confirms the allocation
+    await shell.loginWithKeycloak('pkt02.binhduong');
     await shell.navigateViaSidebar('allocations');
     await allocationsPage.selectTab('pending');
     await expect(confirmButton).toHaveCount(1);

@@ -1,12 +1,12 @@
 import { expect, test } from '../fixtures';
 import type { CustodianStockPage } from '../pages/custodian-stock.page';
 
-// Custodians #4 -> #3. KPI totals are custodian-wide and the DB is shared across runs, so they are
+// Custodians #3 -> #102. KPI totals are custodian-wide and the DB is shared across runs, so they are
 // asserted as deltas against a baseline read before the test creates anything.
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
 const parse = (text: string) => Number(text.replaceAll('.', ''));
-const SENDER = /BM Vũng Tàu \(#4\)/;
-const RECIPIENT = /BM Bình Dương \(#3\)/;
+const SENDER = /BM Bình Dương \(#3\)/;
+const RECIPIENT = /PKT 02 — Bình Dương \(#102\)/;
 
 async function expectBalance(
   stockPage: CustodianStockPage,
@@ -55,7 +55,7 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
       contentMode: 'WITH_CONTENT',
     });
     trackTemplate(templateId);
-    await shell.setActiveUser('qldl.vungtau');
+    await shell.setActiveUser('qldl.binhduong');
 
     // Stock Receipt: verify serial inputs hidden & unit selector locked
     await shell.navigateViaSidebar('receipts');
@@ -102,15 +102,15 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await expect(stockPage.kpi('available-quantity')).toHaveText(fmt(baseAvailable + 350));
 
     const csv = await stockPage.exportCsv();
-    expect(csv.filename).toMatch(/ton-kho-so-luong-don-vi-4\.csv$/);
+    expect(csv.filename).toMatch(/ton-kho-so-luong-don-vi-3\.csv$/);
     expect(csv.hasUtf8Bom).toBe(true);
     expect(csv.text).toContain('Đang giao nhận');
     expect(csv.text).toContain(tplCode);
 
-    // Confirm as Custodian 3
-    await shell.setActiveUser('qldl.binhduong');
+    // Confirm as Custodian 102
+    await shell.setActiveUser('pkt02.binhduong');
     await shell.switchCustodian(RECIPIENT);
-    const base3Available = parse(await stockPage.kpi('available-quantity').innerText());
+    const recipientBase = parse(await stockPage.kpi('available-quantity').innerText());
     await expect(stockPage.quantityRow(tplCode)).toHaveCount(0);
 
     await shell.navigateViaSidebar('allocations');
@@ -126,10 +126,10 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await stockPage.selectTab('quantity');
     await stockPage.filterByTemplate(tplCode);
     await expectBalance(stockPage, tplCode, ['150', '0', '150']);
-    await expect(stockPage.kpi('available-quantity')).toHaveText(fmt(base3Available + 150));
+    await expect(stockPage.kpi('available-quantity')).toHaveText(fmt(recipientBase + 150));
 
     // Back on the sender's books: sign in as the sender's own operator again.
-    await shell.setActiveUser('qldl.vungtau');
+    await shell.setActiveUser('qldl.binhduong');
     await shell.switchCustodian(SENDER);
     // Signing in again reloads the page, which resets the tab to serial stock.
     await stockPage.selectTab('quantity');

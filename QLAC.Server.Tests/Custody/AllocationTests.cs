@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
@@ -347,7 +348,7 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 TrackingMode: "QUANTITY",
                 PlyCount: 1,
                 ContentMode: "BLANK",
-                OwnerUnitId: 10));
+                OwnerUnitId: 2));
 
             batchId = await scope.InvokeAsync<long>(new WritePrintBatchRequest(
                 PrinterId: printer.Id,
@@ -359,12 +360,12 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 TemplateId: templateId));
         }
 
-        // Reject receiving BRANCH_LOCKED template into a different custodian (99 != 10)
+        // Reject receiving BRANCH_LOCKED template into a different custodian (3 != 2)
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
                 Code: "PN-WRONG-OWNER",
-                ReceivingCustodianId: 99,
+                ReceivingCustodianId: 3,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "other.branch",
                 Lines:
@@ -383,7 +384,7 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         {
             await Assert.ThrowsAsync<ValidationException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
                 Code: "PN-WRONG-UNIT",
-                ReceivingCustodianId: 10,
+                ReceivingCustodianId: 2,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "branch.clerk",
                 Lines:
@@ -400,15 +401,15 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             Assert.Empty(await scope.InvokeAsync<StockReceipt[]>(new ListStockReceipts()));
-            Assert.Empty((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(10))).QuantityBalances);
+            Assert.Empty((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(2))).QuantityBalances);
         }
 
-        // Receive full batch of 100 into owner custodian 10
+        // Receive full batch of 100 into owner custodian 2
         await using (var scope = _database.CreateScope())
         {
             await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
                 Code: "PN-QTY-01",
-                ReceivingCustodianId: 10,
+                ReceivingCustodianId: 2,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "branch.clerk",
                 Lines:
@@ -427,7 +428,7 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
                 Code: "PN-QTY-OVER",
-                ReceivingCustodianId: 10,
+                ReceivingCustodianId: 2,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "branch.clerk",
                 Lines:
@@ -446,8 +447,8 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new CreateAllocationRequest(
                 Code: "CP-QTY-OVER",
-                FromCustodianId: 10,
-                ToCustodianId: 11,
+                FromCustodianId: 2,
+                ToCustodianId: 101,
                 AllocatedOn: new DateOnly(2026, 12, 7),
                 RecordedBy: "branch.clerk",
                 Lines:
@@ -464,8 +465,8 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         {
             allocationId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
                 Code: "CP-QTY-01",
-                FromCustodianId: 10,
-                ToCustodianId: 11,
+                FromCustodianId: 2,
+                ToCustodianId: 101,
                 AllocatedOn: new DateOnly(2026, 12, 7),
                 RecordedBy: "branch.clerk",
                 Lines:
@@ -479,13 +480,13 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
 
         await using (var scope = _database.CreateScope())
         {
-            Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, 11, "officer.11")));
+            Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, 101, "officer.101")));
         }
 
         await using (var scope = _database.CreateScope())
         {
-            var senderBalance = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(10))).QuantityBalances);
-            var recipientBalance = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(11))).QuantityBalances);
+            var senderBalance = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(2))).QuantityBalances);
+            var recipientBalance = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(101))).QuantityBalances);
             Assert.Equal((65, 0), (senderBalance.AvailableQuantity, senderBalance.InTransitQuantity));
             Assert.Equal((35, 0), (recipientBalance.AvailableQuantity, recipientBalance.InTransitQuantity));
         }
@@ -710,6 +711,69 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
             var custodian3 = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(3))).SerialHoldings);
             Assert.Equal(("S-0001", "S-0010", "AVAILABLE"),
                 (custodian3.SerialFrom, custodian3.SerialTo, custodian3.Status));
+        }
+    }
+
+    [Fact]
+    public async Task Stock_goes_only_to_a_direct_subordinate_and_branch_locked_stock_stays_with_its_branch()
+    {
+        var unit = new PackagingUnit { Name = "Sheet" };
+        await _database.SeedCatalogAsync(unit);
+        var templateId = await InvokeAsync<long>(new CreateCertificateTemplateRequest(
+            Code: "HIER",
+            Version: 1,
+            Name: "Hierarchy Certificate",
+            PromulgationDecision: "QD-HIER",
+            ApprovedAt: new DateOnly(2026, 12, 1),
+            OwnershipScope: "HQ_SHARED",
+            DistributionUnitId: unit.Id,
+            ManagementUnitId: unit.Id,
+            TrackingMode: "QUANTITY",
+            PlyCount: 1,
+            ContentMode: "BLANK"));
+        foreach (var custodianId in new long[] { 1, 2, 999 })
+        {
+            await InvokeAsync<long>(new RecordStockReceiptRequest(
+                $"PN-{custodianId}", custodianId, new DateOnly(2026, 12, 6), null,
+                [new StockReceiptLineInput(templateId, 100, unit.Id, 500m)]));
+        }
+
+        // Grandchild, sibling, own superior, another branch's department.
+        foreach (var (from, to) in new (long, long)[] { (1, 101), (2, 3), (2, 1), (2, 102) })
+        {
+            await Assert.ThrowsAsync<CustodyConflictException>(() => AllocateAsync(from, to));
+        }
+
+        foreach (var (from, to, field) in new (long, long, string)[] { (999, 2, "FromCustodianId"), (1, 999, "ToCustodianId") })
+        {
+            var error = await Assert.ThrowsAsync<ValidationException>(() => AllocateAsync(from, to));
+            Assert.Equal(field, Assert.Single(error.Errors).PropertyName);
+        }
+
+        // #1 already holds stock when the template is locked to #2.
+        await using (var db = _database.CreateCatalogContext())
+        {
+            var template = await db.PublicationTemplates.SingleAsync(t => t.Id == templateId);
+            (template.OwnershipScope, template.OwnerUnitId) = ("BRANCH_LOCKED", 2);
+            await db.SaveChangesAsync();
+        }
+
+        var refused = await Assert.ThrowsAsync<CustodyConflictException>(() => AllocateAsync(1, 3));
+        Assert.StartsWith("Line 1: branch-locked stock", refused.Message);
+        Assert.Empty(await InvokeAsync<Allocation[]>(new ListAllocations()));
+
+        await AllocateAsync(1, 2);
+        await AllocateAsync(2, 101);
+        Assert.Equal(2, (await InvokeAsync<Allocation[]>(new ListAllocations())).Length);
+
+        Task<long> AllocateAsync(long from, long to) => InvokeAsync<long>(new CreateAllocationRequest(
+            $"CP-{from}-{to}", from, to, new DateOnly(2026, 12, 7), null,
+            [new AllocationLineInput(templateId, 10, unit.Id)]));
+
+        async Task<T> InvokeAsync<T>(object message)
+        {
+            await using var scope = _database.CreateScope();
+            return await scope.InvokeAsync<T>(message);
         }
     }
 

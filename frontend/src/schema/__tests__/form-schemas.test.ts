@@ -265,11 +265,16 @@ describe('buildAllocationFormSchema', () => {
     expect(schema.safeParse(allocationValues()).success).toBe(true);
   });
 
-  it('rejects sending to the same custodian', () => {
-    const result = schema.safeParse(allocationValues({ toCustodianId: '1' }));
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0].path).toEqual(['toCustodianId']);
+  it('sends only to a direct subordinate', () => {
+    const errorPaths = (fromCustodianId: string, toCustodianId: string) =>
+      schema
+        .safeParse(allocationValues({ fromCustodianId, toCustodianId }))
+        .error?.issues.map((i) => i.path.join('.'));
+
+    expect(errorPaths('2', '101')).toBeUndefined();
+    // Itself, a sibling, its superior, two levels down, another branch's department.
+    for (const [from, to] of [['1', '1'], ['2', '3'], ['2', '1'], ['1', '101'], ['3', '101']]) {
+      expect(errorPaths(from, to), `#${from} to #${to}`).toEqual(['toCustodianId']);
     }
   });
 

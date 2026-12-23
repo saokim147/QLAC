@@ -41,6 +41,7 @@ import {
   CUSTODIANS,
   getPackagingUnitName,
   getSerialSchema,
+  getSubordinates,
   PACKAGING_UNITS,
 } from '@/reference-data';
 import {
@@ -88,8 +89,8 @@ function createEmptyLineValues(
 }
 
 function pickDefaultRecipient(fromId: number): string {
-  const other = CUSTODIANS.find((c) => c.id !== fromId);
-  return other ? String(other.id) : '2';
+  const [first] = getSubordinates(fromId);
+  return first ? String(first.id) : '';
 }
 
 export function CreateAllocationSheet({
@@ -173,7 +174,14 @@ export function CreateAllocationSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, activeTemplates, prefill]);
 
-  const custodianItems = CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel }));
+  const senderItems = CUSTODIANS.filter((c) => getSubordinates(c.id).length > 0).map((c) => ({
+    value: String(c.id),
+    label: c.shortLabel,
+  }));
+  const recipientItems = getSubordinates(Number(fromCustodianId)).map((c) => ({
+    value: String(c.id),
+    label: c.shortLabel,
+  }));
   const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: u.name }));
   const templateItems = [
     { value: '', label: '— Chọn mẫu ấn chỉ —' },
@@ -302,16 +310,21 @@ export function CreateAllocationSheet({
                   name="fromCustodianId"
                   render={({ field }) => (
                     <Select
-                      items={custodianItems}
+                      items={senderItems}
                       value={field.value}
-                      onValueChange={(v) => v && field.onChange(v)}
+                      onValueChange={(v) => {
+                        if (!v) return;
+                        field.onChange(v);
+                        form.setValue('toCustodianId', pickDefaultRecipient(Number(v)));
+                        form.clearErrors('toCustodianId');
+                      }}
                     >
                       <SelectTrigger aria-label="Đơn vị cấp" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
                         <SelectGroup>
-                          {custodianItems.map((i) => (
+                          {senderItems.map((i) => (
                             <SelectItem key={i.value} value={i.value}>
                               {i.label}
                             </SelectItem>
@@ -333,7 +346,7 @@ export function CreateAllocationSheet({
                   name="toCustodianId"
                   render={({ field }) => (
                     <Select
-                      items={custodianItems}
+                      items={recipientItems}
                       value={field.value}
                       onValueChange={(v) => v && field.onChange(v)}
                     >
@@ -342,7 +355,7 @@ export function CreateAllocationSheet({
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
                         <SelectGroup>
-                          {custodianItems.map((i) => (
+                          {recipientItems.map((i) => (
                             <SelectItem key={i.value} value={i.value}>
                               {i.label}
                             </SelectItem>

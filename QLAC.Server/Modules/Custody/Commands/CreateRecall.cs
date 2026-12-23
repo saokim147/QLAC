@@ -76,7 +76,7 @@ public static class CreateRecallHandler
                 throw new CustodyConflictException($"Recall code '{command.Code}' is already in use.");
             }
 
-            var parents = await db.Custodians.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.ParentId, ct);
+            var hierarchy = await CustodianHierarchy.LoadAsync(db, ct);
             var stock = new CustodyStock(db);
             for (var i = 0; i < command.Lines.Count; i++)
             {
@@ -84,7 +84,7 @@ public static class CreateRecallHandler
                 var template = (await RecallRules.GetTemplateAsync(bus, line.TemplateId, $"Lines[{i}].TemplateId", ct)).Template;
 
                 if (template.OwnershipScope == "BRANCH_LOCKED" &&
-                    !IsWithin(command.SuperiorCustodianId, template.OwnerUnitId, parents))
+                    !hierarchy.IsWithin(command.SuperiorCustodianId, template.OwnerUnitId))
                 {
                     throw new CustodyConflictException(
                         $"Line {i + 1}: branch-locked stock cannot be recalled above its owner unit.");
@@ -128,18 +128,5 @@ public static class CreateRecallHandler
             db.ChangeTracker.Clear();
             throw;
         }
-    }
-
-    private static bool IsWithin(long custodianId, long? ownerId, Dictionary<long, long?> parents)
-    {
-        for (long? current = custodianId; current is { } id; current = parents.GetValueOrDefault(id))
-        {
-            if (id == ownerId)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
