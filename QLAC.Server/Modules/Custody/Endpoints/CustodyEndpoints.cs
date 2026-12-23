@@ -51,7 +51,7 @@ public sealed class CustodyEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var receipts = await bus.InvokeAsync<StockReceipt[]>(new Queries.ListStockReceipts(), ct);
+        var receipts = await bus.InvokeAsync<StockReceipt[]>(new ListStockReceipts(), ct);
         return ApiResponses.Ok(receipts);
     }
 
@@ -60,7 +60,7 @@ public sealed class CustodyEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var receipt = await bus.InvokeAsync<StockReceipt?>(new Queries.GetStockReceipt(id), ct);
+        var receipt = await bus.InvokeAsync<StockReceipt?>(new GetStockReceipt(id), ct);
         return ApiResponses.Found(receipt, "Stock receipt");
     }
 
@@ -85,7 +85,7 @@ public sealed class CustodyEndpoints : IEndpoint
     }
 
     private static async Task<IResult> ListAllocations(
-        [AsParameters] Queries.ListAllocations query,
+        [AsParameters] ListAllocations query,
         IMessageBus bus,
         CancellationToken ct)
     {
@@ -98,7 +98,7 @@ public sealed class CustodyEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var allocation = await bus.InvokeAsync<Allocation?>(new Queries.GetAllocation(id), ct);
+        var allocation = await bus.InvokeAsync<Allocation?>(new GetAllocation(id), ct);
         return ApiResponses.Found(allocation, "Allocation");
     }
 
@@ -107,7 +107,7 @@ public sealed class CustodyEndpoints : IEndpoint
         IMessageBus bus,
         CancellationToken ct)
     {
-        var stock = await bus.InvokeAsync<CustodianStock>(new Queries.GetCustodianStock(custodianId), ct);
+        var stock = await bus.InvokeAsync<CustodianStock>(new GetCustodianStock(custodianId), ct);
         return ApiResponses.Ok(stock);
     }
 

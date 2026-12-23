@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.Options;
 using QLAC.BuildingBlocks.Auth;
+using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity;
 
@@ -141,11 +141,4 @@ public sealed class CookieTokenRefreshService(
             QlacClaimTypes.Role);
         context.ReplacePrincipal(new ClaimsPrincipal(identity));
     }
-
-    private sealed record KeycloakTokenResponse(
-        [property: JsonPropertyName("access_token")] string? AccessToken,
-        [property: JsonPropertyName("refresh_token")] string? RefreshToken,
-        [property: JsonPropertyName("id_token")] string? IdToken,
-        [property: JsonPropertyName("expires_in")] long ExpiresIn,
-        [property: JsonPropertyName("refresh_expires_in")] long RefreshExpiresIn);
 }

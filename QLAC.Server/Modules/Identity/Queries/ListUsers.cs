@@ -2,19 +2,9 @@ using FluentValidation;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Identity.KeycloakAdmin;
+using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity.Queries;
-
-public sealed record UserSummary(
-    string Id,
-    string Username,
-    string? FirstName,
-    string? LastName,
-    string? Email,
-    bool Enabled,
-    IReadOnlyList<string> Roles,
-    long? PrimaryCustodianId,
-    bool IsOnboarded);
 
 /// <summary>
 /// One page of Keycloak realm users. <see cref="Search"/> matches username, email, first or last name;

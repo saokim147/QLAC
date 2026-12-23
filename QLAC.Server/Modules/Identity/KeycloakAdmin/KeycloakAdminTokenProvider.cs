@@ -1,6 +1,6 @@
 using System.Net.Http.Headers;
-using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
+using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity.KeycloakAdmin;
 
@@ -60,7 +60,7 @@ public sealed class KeycloakAdminTokenProvider(
                     response.StatusCode);
             }
 
-            var payload = await response.Content.ReadFromJsonAsync<TokenResponse>(ct);
+            var payload = await response.Content.ReadFromJsonAsync<ServiceAccountTokenResponse>(ct);
             if (string.IsNullOrWhiteSpace(payload?.AccessToken))
             {
                 throw new HttpRequestException("Keycloak admin API token response did not contain an access token.");
@@ -81,10 +81,6 @@ public sealed class KeycloakAdminTokenProvider(
 
     private string? TryGetCached() =>
         _accessToken is { } token && timeProvider.GetUtcNow() < _expiresAt - RenewalLeadTime ? token : null;
-
-    private sealed record TokenResponse(
-        [property: JsonPropertyName("access_token")] string? AccessToken,
-        [property: JsonPropertyName("expires_in")] long ExpiresIn);
 }
 
 /// <summary>Attaches the service-account bearer token to Keycloak Admin API requests.</summary>

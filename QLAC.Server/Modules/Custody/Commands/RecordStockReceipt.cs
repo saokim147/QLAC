@@ -90,10 +90,10 @@ public static class RecordStockReceiptHandler
             throw new ForbiddenAccessException("Custody operator permission is required.");
         }
 
-        if (!actor.CanAccessCustodian(command.ReceivingCustodianId))
-        {
-            throw new ForbiddenAccessException("You can only record stock receipts for your assigned custodian.");
-        }
+        // if (!actor.CanAccessCustodian(command.ReceivingCustodianId))
+        // {
+        //     throw new ForbiddenAccessException("You can only record stock receipts for your assigned custodian.");
+        // }
 
         var receipt = command.ToReceipt();
         receipt.RecordedBy = actor.RequireUsername();

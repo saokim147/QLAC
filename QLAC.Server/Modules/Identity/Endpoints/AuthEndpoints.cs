@@ -4,27 +4,9 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.BuildingBlocks.Endpoint;
+using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity.Endpoints;
-
-public sealed record CurrentUserResponse(
-    bool IsAuthenticated,
-    string? UserId,
-    string? Username,
-    string? DisplayName,
-    string? Email,
-    IReadOnlyList<string> Roles,
-    long? PrimaryCustodianId,
-    IReadOnlyList<long> AllowedCustodianIds,
-    bool IsOnboarded,
-    bool CanEditCatalog,
-    bool CanOperateCustody,
-    bool IsAdmin,
-    DateTimeOffset? AccessTokenExpiresAt,
-    DateTimeOffset? RefreshTokenExpiresAt,
-    string? CsrfToken);
-
-public sealed record LogoutResponse(string? LogoutUrl);
 
 public sealed class AuthEndpoints : IEndpoint
 {
