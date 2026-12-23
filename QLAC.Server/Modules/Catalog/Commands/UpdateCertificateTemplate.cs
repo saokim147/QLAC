@@ -2,6 +2,8 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Data;
+using QLAC.Server.Modules.Custody.Queries;
+using Wolverine;
 
 namespace QLAC.Server.Modules.Catalog.Commands;
 
@@ -22,6 +24,7 @@ public static class UpdateCertificateTemplateHandler
     public static async Task<bool> Handle(
         UpdateCertificateTemplate command,
         CatalogDbContext db,
+        IMessageBus bus,
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
@@ -54,9 +57,10 @@ public static class UpdateCertificateTemplateHandler
 
         if ((detail.TrackingMode != replacementDetail.TrackingMode ||
             detail.SerialSchemaId != replacementDetail.SerialSchemaId) &&
-            await db.PrintBatches.AnyAsync(x => x.TemplateId == command.Id, ct))
+            (await db.PrintBatches.AnyAsync(x => x.TemplateId == command.Id, ct) ||
+            await bus.InvokeAsync<bool>(new CheckTemplateStockReceived(command.Id), ct)))
         {
-            throw new CatalogConflictException("Tracking mode and serial schema cannot change after printing.");
+            throw new CatalogConflictException("Tracking mode and serial schema cannot change after printing or receiving stock.");
         }
 
         await CatalogCommandRules.EnsureSerialSchemaAvailableAsync(db, replacementDetail, command.Id, ct);

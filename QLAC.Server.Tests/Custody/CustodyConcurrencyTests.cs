@@ -9,7 +9,7 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
-/// <summary>Two requests touch the same stock at once: the later save gets 409 and no stock is lost.</summary>
+/// <summary>Two requests touch the same stock at once: the later save gets 409 and no stock is lost or duplicated.</summary>
 public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsyncLifetime
 {
     private const string ConcurrencyMessage = "Stock was changed by another request. Reload and try again.";
@@ -121,6 +121,26 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         await AssertBalanceAsync(3, templateId, available: 30, inTransit: 0);
     }
 
+    [Fact]
+    public async Task Racing_receipts_of_overlapping_serials_let_only_one_win()
+    {
+        var templateId = await CreateTemplateAsync("SERIALIZED");
+
+        ApiResult<long> winner = null!;
+        host.CustodySaveRace.RunBeforeNextSave(async () =>
+            winner = await RecordReceiptAsync("PN-B", templateId, 1, "RC-0001", "RC-0010"));
+        var loser = await RecordReceiptAsync("PN-A", templateId, 1, "RC-0010", "RC-0019");
+
+        Assert.Equal(HttpStatusCode.Created, winner.Status);
+        Assert.Equal(HttpStatusCode.Conflict, loser.Status);
+        Assert.Equal("The serial range overlaps an existing stock receipt for this template.", loser.Message);
+        Assert.Equal(["RC-0001..RC-0010 AVAILABLE"], await HoldingsAsync(1));
+
+        // The next serial after the winner's range is still free.
+        await ReceiveAsync("PN-C", templateId, 1, "RC-0011", "RC-0020");
+        Assert.Equal(["RC-0001..RC-0020 AVAILABLE"], await HoldingsAsync(1));
+    }
+
     private static void AssertConcurrencyConflict(ApiResult<long> result)
     {
         Assert.Equal(HttpStatusCode.Conflict, result.Status);
@@ -146,13 +166,14 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         return created.Data;
     }
 
-    private async Task ReceiveAsync(string code, long templateId, int quantity, string? from = null, string? to = null)
-    {
-        var receipt = await _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
+    private async Task ReceiveAsync(string code, long templateId, int quantity, string? from = null, string? to = null) =>
+        Assert.Equal(HttpStatusCode.Created, (await RecordReceiptAsync(code, templateId, quantity, from, to)).Status);
+
+    private Task<ApiResult<long>> RecordReceiptAsync(
+        string code, long templateId, int quantity, string? from = null, string? to = null) =>
+        _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
             code, 1, new DateOnly(2026, 12, 6), null,
             [new StockReceiptLineInput(templateId, quantity, _unitId, 1000m, null, from, to)]));
-        Assert.Equal(HttpStatusCode.Created, receipt.Status);
-    }
 
     private Task<ApiResult<long>> AllocateAsync(
         string code, long fromId, long toId, long templateId, int quantity, string? from = null, string? to = null) =>

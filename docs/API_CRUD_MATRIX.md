@@ -42,3 +42,4 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 
 - `GetTemplateSnapshot(long Id)` → `CatalogTemplateSnapshot?`
 - `CheckPackagingUnitExists(long Id)` → `bool`
+- `CheckTemplateStockReceived(long TemplateId)` → `bool` (Catalog asks Custody before a template's tracking settings change)

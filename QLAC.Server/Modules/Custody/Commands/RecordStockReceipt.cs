@@ -76,6 +76,8 @@ public sealed class RecordStockReceiptValidator : AbstractValidator<RecordStockR
 
 public static class RecordStockReceiptHandler
 {
+    internal const string OverlapMessage = "The serial range overlaps an existing stock receipt for this template.";
+
     public static async Task<long> Handle(
         RecordStockReceiptRequest command,
         CustodyDbContext db,
@@ -214,7 +216,7 @@ public static class RecordStockReceiptHandler
                         x.SeqTo >= seqFrom, ct);
                     if (overlaps)
                     {
-                        throw new CustodyConflictException("The serial range overlaps an existing stock receipt for this template.");
+                        throw new CustodyConflictException(OverlapMessage);
                     }
                 }
                 else if (line.PrintBatchId is { } batchId)

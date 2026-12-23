@@ -8,6 +8,9 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
 {
     public const string QuantityBalanceKey = "PK_quantity_balance";
 
+    /// <summary>Lets each serial of a template be received only once. Created in SQL: EF Core cannot model it.</summary>
+    public const string ReceiptSerialsKey = "ex_stock_receipt_line_serials";
+
     public DbSet<StockReceipt> StockReceipts => Set<StockReceipt>();
     public DbSet<StockReceiptLine> StockReceiptLines => Set<StockReceiptLine>();
     public DbSet<Allocation> Allocations => Set<Allocation>();
