@@ -206,6 +206,7 @@ public static class RecordStockReceiptHandler
             {
                 if (line.SeqFrom is { } seqFrom && line.SeqTo is { } seqTo)
                 {
+                    // Refuses early; the database constraint (ReceiptSerialsKey) also stops concurrent receipts.
                     var overlaps = await db.StockReceiptLines.AnyAsync(x =>
                         x.TemplateId == line.TemplateId &&
                         x.SeqFrom != null &&
@@ -214,7 +215,7 @@ public static class RecordStockReceiptHandler
                         x.SeqTo >= seqFrom, ct);
                     if (overlaps)
                     {
-                        throw new CustodyConflictException("The serial range overlaps an existing stock receipt for this template.");
+                        throw new CustodyConflictException(CustodyConflictException.SerialsAlreadyReceived);
                     }
                 }
                 else if (line.PrintBatchId is { } batchId)

@@ -61,6 +61,7 @@ import {
   usePrintBatches,
   useRetireCertificateTemplate,
 } from '@/hooks/catalog';
+import { useStockReceipts } from '@/hooks/custody';
 import { getTemplateImageContentUrl, listCertificateTemplates } from '@/api/catalog';
 import {
   getCustodianShortLabel,
@@ -108,12 +109,15 @@ export function CertificateTemplatesPage() {
   );
   const allTemplatesQuery = useAllCertificateTemplates();
   const batchesQuery = usePrintBatches();
+  const receiptsQuery = useStockReceipts();
 
   const result = pageQuery.data ?? null;
   const allTemplates = allTemplatesQuery.data ?? [];
   const batches = useMemo(() => batchesQuery.data ?? [], [batchesQuery.data]);
-  const loading = pageQuery.isPending || allTemplatesQuery.isPending || batchesQuery.isPending;
-  const loadError = pageQuery.error ?? allTemplatesQuery.error ?? batchesQuery.error ?? actionError;
+  const loading =
+    pageQuery.isPending || allTemplatesQuery.isPending || batchesQuery.isPending || receiptsQuery.isPending;
+  const loadError =
+    pageQuery.error ?? allTemplatesQuery.error ?? batchesQuery.error ?? receiptsQuery.error ?? actionError;
 
   // Selection
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -146,6 +150,11 @@ export function CertificateTemplatesPage() {
   };
 
   const retireMutation = useRetireCertificateTemplate();
+
+  const receivedTemplateIds = useMemo(
+    () => new Set((receiptsQuery.data ?? []).flatMap((r) => r.lines.map((l) => l.templateId))),
+    [receiptsQuery.data],
+  );
 
   const batchTemplateIds = useMemo(
     () => new Set(batches.map((b) => b.templateId).filter((id): id is number => id != null)),
@@ -672,6 +681,7 @@ export function CertificateTemplatesPage() {
         editingTemplate={editingTemplate}
         allTemplates={allTemplates}
         hasPrintBatches={editingTemplate ? batchTemplateIds.has(editingTemplate.id) : false}
+        hasReceivedStock={editingTemplate ? receivedTemplateIds.has(editingTemplate.id) : false}
         readOnly={!canEditCatalog || editingTemplate?.status === 'RETIRED'}
       />
 

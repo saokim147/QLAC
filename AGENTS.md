@@ -12,7 +12,7 @@ QLAC is an insurance certificate/print management system: a .NET 10 modular-mono
   3. **Writes** post a command record to Wolverine `IMessageBus.InvokeAsync<T>()`. Wolverine discovers static `Handle(command, repo, ct)` methods via runtime codegen; FluentValidation runs first.
   4. Repositories persist via the scoped `DbContext` (itself the unit of work). Validation errors, conflicts, and PostgreSQL errors are mapped to `ApiResponse` by the module's endpoint filter.
 - **Persistence**: EF Core 10 PostgreSQL (`Npgsql.EntityFrameworkCore.PostgreSQL`) for Catalog writes (`CatalogDbContext`), provisioned via Aspire (`Aspire.Hosting.PostgreSQL`). In-process Wolverine queues — no broker; queued integration events don't survive restart.
-- **Errors**: `CatalogConflictException` → 409; PostgreSQL `SqlState` `23505` → 409 (unique), `23503` → 400 (FK); `ApiResponse` envelope; ProblemDetails as backstop.
+- **Errors**: `CatalogConflictException` → 409; PostgreSQL `SqlState` `23505` → 409 (unique), `23P01` and `40P01` → 409 (Custody: serials already received, deadlock), `23503` → 400 (FK); `ApiResponse` envelope; ProblemDetails as backstop.
 
 ⚠️ `QLAC.Server/Program.cs` does **not** yet register `CatalogDbContext`, `ICatalogRepository`, or `MapEndpoints` — Catalog wiring into the host is incomplete; tests construct the repository/context directly.
 

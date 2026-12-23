@@ -70,6 +70,7 @@ interface TemplateFormSheetProps {
   editingTemplate: PublicationTemplate | null;
   allTemplates: PublicationTemplate[];
   hasPrintBatches: boolean;
+  hasReceivedStock: boolean;
   readOnly?: boolean;
 }
 
@@ -138,6 +139,7 @@ export function TemplateFormSheet({
   editingTemplate,
   allTemplates,
   hasPrintBatches,
+  hasReceivedStock,
   readOnly = false,
 }: TemplateFormSheetProps) {
   const createMutation = useCreateCertificateTemplate();
@@ -206,7 +208,8 @@ export function TemplateFormSheet({
 
   const isRetired = editingTemplate?.status === 'RETIRED';
   const disabledAll = readOnly || isRetired;
-  const serialConfigLocked = disabledAll || (editingTemplate != null && hasPrintBatches);
+  const trackingInUse = editingTemplate != null && (hasPrintBatches || hasReceivedStock);
+  const serialConfigLocked = disabledAll || trackingInUse;
   const imagesLocked = disabledAll || (editingTemplate != null && hasPrintBatches);
 
   // Active schema claims by OTHER templates
@@ -814,9 +817,9 @@ export function TemplateFormSheet({
                     </Select>
                   )}
                 />
-                {editingTemplate && hasPrintBatches ? (
+                {trackingInUse ? (
                   <FieldDescription>
-                    Đã phát sinh lô in — không thể thay đổi cách theo dõi hoặc Serial Schema.
+                    Đã phát sinh lô in hoặc đã nhập kho — không thể thay đổi cách theo dõi hoặc Serial Schema.
                   </FieldDescription>
                 ) : null}
                 {errors.trackingMode ? (

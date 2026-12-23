@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Commands;
@@ -9,7 +10,7 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
-/// <summary>Two requests touch the same stock at once: the later save gets 409 and no stock is lost.</summary>
+/// <summary>Two requests touch the same stock at once: the later save gets 409 and no stock is lost or duplicated.</summary>
 public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsyncLifetime
 {
     private const string ConcurrencyMessage = "Stock was changed by another request. Reload and try again.";
@@ -121,10 +122,90 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         await AssertBalanceAsync(3, templateId, available: 30, inTransit: 0);
     }
 
+    [Fact]
+    public async Task Racing_receipts_of_overlapping_serials_let_only_one_win()
+    {
+        var templateId = await CreateTemplateAsync("SERIALIZED");
+
+        ApiResult<long> winner = null!;
+        host.CustodySaveRace.RunBeforeNextSave(async () =>
+            winner = await RecordReceiptAsync("PN-B", templateId, 1, "RC-0001", "RC-0010"));
+        var loser = await RecordReceiptAsync("PN-A", templateId, 1, "RC-0010", "RC-0019");
+
+        Assert.Equal(HttpStatusCode.Created, winner.Status);
+        Assert.Equal(HttpStatusCode.Conflict, loser.Status);
+        Assert.Equal("The serial range overlaps an existing stock receipt for this template.", loser.Message);
+        Assert.Equal(["RC-0001..RC-0010 AVAILABLE"], await HoldingsAsync(1));
+
+        // The next serial after the winner's range is still free.
+        await ReceiveAsync("PN-C", templateId, 1, "RC-0011", "RC-0020");
+        Assert.Equal(["RC-0001..RC-0020 AVAILABLE"], await HoldingsAsync(1));
+    }
+
+    [Fact]
+    public async Task Receipts_that_deadlock_on_each_others_serials_report_a_conflict()
+    {
+        var templateId = await CreateTemplateAsync("SERIALIZED");
+        await using var rival = new NpgsqlConnection(_testDb.ConnectionString);
+        await rival.OpenAsync();
+        // Only the request may notice the deadlock, so it is always the one PostgreSQL cancels.
+        await ExecuteAsync(rival, "SET deadlock_timeout = '1min'");
+        await using var rivalTransaction = await rival.BeginTransactionAsync();
+        await ExecuteAsync(rival, """
+            INSERT INTO stock_receipt (code, receiving_custodian_id, received_on, recorded_by)
+            VALUES ('PN-B', 1, '2026-12-06', 'rival')
+            """);
+        await InsertRivalLineAsync(rival, templateId, 11, 20);
+
+        // The request saves 0001-0010, then waits for the rival's 0011-0020.
+        var request = _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
+            "PN-A", 1, new DateOnly(2026, 12, 6), null,
+            [
+                new StockReceiptLineInput(templateId, 1, _unitId, 1000m, null, "RC-0001", "RC-0010"),
+                new StockReceiptLineInput(templateId, 1, _unitId, 1000m, null, "RC-0011", "RC-0020"),
+            ]));
+        await WaitForBlockedSessionAsync();
+
+        // The rival now waits for the request's 0001-0010, which closes the circle.
+        await InsertRivalLineAsync(rival, templateId, 1, 10);
+        await rivalTransaction.RollbackAsync();
+
+        AssertConcurrencyConflict(await request);
+        Assert.Empty(await HoldingsAsync(1));
+    }
+
     private static void AssertConcurrencyConflict(ApiResult<long> result)
     {
         Assert.Equal(HttpStatusCode.Conflict, result.Status);
         Assert.Equal(ConcurrencyMessage, result.Message);
+    }
+
+    private static async Task ExecuteAsync(NpgsqlConnection connection, string sql)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private Task InsertRivalLineAsync(NpgsqlConnection rival, long templateId, long from, long to) =>
+        ExecuteAsync(rival, $"""
+            INSERT INTO stock_receipt_line (stock_receipt_id, template_id, quantity, packaging_unit_id, unit_price,
+                serial_count, seq_from, seq_to, serial_from, serial_to)
+            SELECT id, {templateId}, 1, {_unitId}, 1000, {to - from + 1}, {from}, {to}, 'RC-{from:0000}', 'RC-{to:0000}'
+            FROM stock_receipt WHERE code = 'PN-B'
+            """);
+
+    private async Task WaitForBlockedSessionAsync()
+    {
+        await using var connection = new NpgsqlConnection(_testDb.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+            connection);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        while ((long)(await command.ExecuteScalarAsync(timeout.Token))! == 0)
+        {
+            await Task.Delay(10, timeout.Token);
+        }
     }
 
     private async Task<long> CreateTemplateAsync(string trackingMode)
@@ -146,13 +227,14 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         return created.Data;
     }
 
-    private async Task ReceiveAsync(string code, long templateId, int quantity, string? from = null, string? to = null)
-    {
-        var receipt = await _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
+    private async Task ReceiveAsync(string code, long templateId, int quantity, string? from = null, string? to = null) =>
+        Assert.Equal(HttpStatusCode.Created, (await RecordReceiptAsync(code, templateId, quantity, from, to)).Status);
+
+    private Task<ApiResult<long>> RecordReceiptAsync(
+        string code, long templateId, int quantity, string? from = null, string? to = null) =>
+        _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
             code, 1, new DateOnly(2026, 12, 6), null,
             [new StockReceiptLineInput(templateId, quantity, _unitId, 1000m, null, from, to)]));
-        Assert.Equal(HttpStatusCode.Created, receipt.Status);
-    }
 
     private Task<ApiResult<long>> AllocateAsync(
         string code, long fromId, long toId, long templateId, int quantity, string? from = null, string? to = null) =>
