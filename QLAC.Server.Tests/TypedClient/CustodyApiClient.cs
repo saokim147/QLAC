@@ -11,6 +11,7 @@ internal sealed class CustodyApiClient : TypedApiClient
 {
     private const string ReceiptsUrl = "/api/v1/custody/stock-receipts";
     private const string AllocationsUrl = "/api/v1/custody/allocations";
+    private const string RecallsUrl = "/api/v1/custody/recalls";
 
     public CustodyApiClient(HttpClient http)
         : base(http)
@@ -45,6 +46,27 @@ internal sealed class CustodyApiClient : TypedApiClient
 
     public Task<ApiResult<Allocation>> GetAllocationAsync(long id) =>
         GetAsync<Allocation>($"{AllocationsUrl}/{id}");
+
+    public Task<ApiResult<long>> CreateRecallAsync(CreateRecallRequest request) =>
+        PostAsync<long>(RecallsUrl, request);
+
+    /// <summary>Runs a recall step: return, confirm, send-back, cancel or reject.</summary>
+    public Task<ApiResult<object>> RecallStepAsync(long id, string step, object request) =>
+        PostAsync<object>($"{RecallsUrl}/{id}/{step}", request);
+
+    public Task<ApiResult<Recall[]>> ListRecallsAsync(ListRecalls? query = null)
+    {
+        query ??= new ListRecalls();
+        return GetAsync<Recall[]>(QueryHelpers.AddQueryString(RecallsUrl, new Dictionary<string, string?>
+        {
+            ["superiorCustodianId"] = query.SuperiorCustodianId?.ToString(),
+            ["subordinateCustodianId"] = query.SubordinateCustodianId?.ToString(),
+            ["status"] = query.Status,
+        }));
+    }
+
+    public Task<ApiResult<Recall>> GetRecallAsync(long id) =>
+        GetAsync<Recall>($"{RecallsUrl}/{id}");
 
     public Task<ApiResult<CustodianStock>> GetCustodianStockAsync(long custodianId) =>
         GetAsync<CustodianStock>($"/api/v1/custody/custodians/{custodianId}/stock");

@@ -12,6 +12,8 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
     public DbSet<StockReceiptLine> StockReceiptLines => Set<StockReceiptLine>();
     public DbSet<Allocation> Allocations => Set<Allocation>();
     public DbSet<AllocationLine> AllocationLines => Set<AllocationLine>();
+    public DbSet<Custodian> Custodians => Set<Custodian>();
+    public DbSet<Recall> Recalls => Set<Recall>();
     public DbSet<SerialHolding> SerialHoldings => Set<SerialHolding>();
     public DbSet<QuantityBalance> QuantityBalances => Set<QuantityBalance>();
 
@@ -61,18 +63,66 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
             .HasForeignKey(l => l.AllocationId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        var custodian = model.Entity<Custodian>();
+        custodian.ToTable("custodian");
+        custodian.Property(c => c.Id).ValueGeneratedNever();
+        custodian.HasOne<Custodian>()
+            .WithMany()
+            .HasForeignKey(c => c.ParentId)
+            .OnDelete(DeleteBehavior.Restrict);
+        // Same units as CUSTODIANS in frontend/src/reference-data.ts.
+        custodian.HasData(
+            new Custodian { Id = 1 },
+            new Custodian { Id = 2, ParentId = 1 },
+            new Custodian { Id = 3, ParentId = 1 },
+            new Custodian { Id = 4, ParentId = 1 },
+            new Custodian { Id = 101, ParentId = 2 },
+            new Custodian { Id = 102, ParentId = 3 },
+            new Custodian { Id = 201, ParentId = 101 });
+
+        var recall = model.Entity<Recall>();
+        recall.ToTable("recall", t => t.HasCheckConstraint(
+            "ck_recall_status", "status IN ('REQUESTED','RETURNED','CONFIRMED','CANCELLED','REJECTED')"));
+        recall.HasIndex(r => r.Code).IsUnique();
+        recall.HasIndex(r => new { r.SubordinateCustodianId, r.Status });
+        recall.HasOne<Custodian>().WithMany().HasForeignKey(r => r.SuperiorCustodianId).OnDelete(DeleteBehavior.Restrict);
+        recall.HasOne<Custodian>().WithMany().HasForeignKey(r => r.SubordinateCustodianId).OnDelete(DeleteBehavior.Restrict);
+        recall.HasMany(r => r.Lines).WithOne().HasForeignKey(l => l.RecallId).OnDelete(DeleteBehavior.Cascade);
+        recall.HasMany(r => r.Returns).WithOne().HasForeignKey(x => x.RecallId).OnDelete(DeleteBehavior.Cascade);
+
+        var recallLine = model.Entity<RecallLine>();
+        recallLine.ToTable("recall_line", t => t.HasCheckConstraint("ck_recall_line_quantity", "quantity > 0"));
+        recallLine.HasIndex(l => new { l.RecallId, l.TemplateId }).IsUnique();
+
+        var recallReturn = model.Entity<RecallReturn>();
+        recallReturn.ToTable("recall_return");
+        recallReturn.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.RecallReturnId).OnDelete(DeleteBehavior.Cascade);
+
+        model.Entity<RecallReturnLine>().ToTable("recall_return_line", t =>
+        {
+            t.HasCheckConstraint("ck_recall_return_line_quantity", "quantity > 0");
+            t.HasCheckConstraint(
+                "ck_recall_return_line_serials",
+                "(seq_from IS NULL AND seq_to IS NULL AND serial_from IS NULL AND serial_to IS NULL) OR " +
+                "(seq_from IS NOT NULL AND seq_to IS NOT NULL AND serial_from IS NOT NULL AND serial_to IS NOT NULL AND quantity = (seq_to - seq_from + 1))");
+        });
+
         var holding = model.Entity<SerialHolding>();
         holding.ToTable("serial_holding", t =>
         {
             t.HasCheckConstraint("ck_serial_holding_range", "seq_from <= seq_to");
             t.HasCheckConstraint(
                 "ck_serial_holding_status",
-                "(status = 'AVAILABLE' AND locked_by_allocation_id IS NULL) OR " +
-                "(status = 'IN_TRANSIT' AND locked_by_allocation_id IS NOT NULL)");
+                "(status = 'AVAILABLE' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id) = 0) OR " +
+                "(status = 'IN_TRANSIT' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id) = 1)");
         });
         holding.HasOne<Allocation>()
             .WithMany()
             .HasForeignKey(h => h.LockedByAllocationId)
+            .OnDelete(DeleteBehavior.Restrict);
+        holding.HasOne<Recall>()
+            .WithMany()
+            .HasForeignKey(h => h.LockedByRecallId)
             .OnDelete(DeleteBehavior.Restrict);
         holding.HasIndex(h => new { h.TemplateId, h.CustodianId, h.Status, h.SeqFrom });
         holding.HasIndex(h => h.LockedByAllocationId);
@@ -84,8 +134,9 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
         });
         balance.HasKey(b => new { b.TemplateId, b.CustodianId }).HasName(QuantityBalanceKey);
 
-        // Concurrent stock movements must not overwrite each other: a stale row fails the save.
+        // Concurrent changes must not overwrite each other: a stale row fails the save.
         holding.Property<uint>("RowVersion").IsRowVersion();
+        recall.Property<uint>("RowVersion").IsRowVersion();
         balance.Property<uint>("RowVersion").IsRowVersion();
 
         foreach (var entity in model.Model.GetEntityTypes())

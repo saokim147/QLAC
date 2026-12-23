@@ -35,6 +35,28 @@ public sealed class CustodyEndpoints : IEndpoint
         allocations.MapGet("", ListAllocations);
         allocations.MapGet("/{id:long}", GetAllocation);
 
+        var recalls = custody.MapGroup("/recalls");
+        recalls.MapPost("", CreateRecall)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
+        recalls.MapGet("", ListRecalls);
+        recalls.MapGet("/{id:long}", GetRecall);
+        recalls.MapPost("/{id:long}/return", ReturnRecall)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
+        recalls.MapPost("/{id:long}/confirm", ConfirmRecall)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
+        recalls.MapPost("/{id:long}/send-back", SendBackRecall)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
+        recalls.MapPost("/{id:long}/cancel", CancelRecall)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
+        recalls.MapPost("/{id:long}/reject", RejectRecall)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
+
         custody.MapGet("/custodians/{custodianId:long}/stock", GetCustodianStock);
     }
 
@@ -100,6 +122,83 @@ public sealed class CustodyEndpoints : IEndpoint
     {
         var allocation = await bus.InvokeAsync<Allocation?>(new GetAllocation(id), ct);
         return ApiResponses.Found(allocation, "Allocation");
+    }
+
+    private static async Task<IResult> CreateRecall(
+        CreateRecallRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var id = await bus.InvokeAsync<long>(request, ct);
+        return ApiResponses.Created($"/api/v1/custody/recalls/{id}", id, "Recall requested.");
+    }
+
+    private static async Task<IResult> ListRecalls(
+        [AsParameters] ListRecalls query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var recalls = await bus.InvokeAsync<Recall[]>(query, ct);
+        return ApiResponses.Ok(recalls);
+    }
+
+    private static async Task<IResult> GetRecall(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var recall = await bus.InvokeAsync<Recall?>(new GetRecall(id), ct);
+        return ApiResponses.Found(recall, "Recall");
+    }
+
+    private static async Task<IResult> ReturnRecall(
+        long id,
+        ReturnRecallRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new ReturnRecall(id, request), ct);
+        return ApiResponses.Changed(found, "Recall");
+    }
+
+    private static async Task<IResult> ConfirmRecall(
+        long id,
+        ConfirmRecallRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new ConfirmRecall(id, request.ActingCustodianId), ct);
+        return ApiResponses.Changed(found, "Recall");
+    }
+
+    private static async Task<IResult> SendBackRecall(
+        long id,
+        RecallReasonRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new SendBackRecall(id, request.ActingCustodianId, request.Reason), ct);
+        return ApiResponses.Changed(found, "Recall");
+    }
+
+    private static async Task<IResult> CancelRecall(
+        long id,
+        RecallReasonRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new CancelRecall(id, request.ActingCustodianId, request.Reason), ct);
+        return ApiResponses.Changed(found, "Recall");
+    }
+
+    private static async Task<IResult> RejectRecall(
+        long id,
+        RecallReasonRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new RejectRecall(id, request.ActingCustodianId, request.Reason), ct);
+        return ApiResponses.Changed(found, "Recall");
     }
 
     private static async Task<IResult> GetCustodianStock(

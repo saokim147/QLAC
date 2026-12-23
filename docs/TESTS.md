@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 56 methods (74 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 74 methods (96 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 51 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 9 | The full stack running | No, run it locally |
 
@@ -375,7 +375,88 @@ Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP 
 1. Race two confirmations that both create #2's first balance; expect the later one to get 409.
 2. Retry it; expect both quantities in #2 and nothing left in transit.
 
-### 1.12 Paging (`Pagination/PagedListTests.cs`)
+### 1.12 Recall rules (`Custody/RecallTests.cs`)
+
+Setup: a new migrated database per test, using the seeded hierarchy 1 → 2 → 101 → 201 and 1 → 3 → 102. "Conflict" means `CustodyConflictException`.
+
+**`Serialized_recall_moves_stock_only_on_confirmation_and_merges_it_back`**
+1. #1 holds serials 41–100 and #2 holds 1–40. #1 requests 40; expect no stock change.
+2. #2 returns 31–40 and 1–30; expect both in transit, locked by the recall only, and #1 unchanged.
+3. #1 confirms; expect #2 empty, #1 holding one range 1–100, and both usernames stamped.
+
+**`Quantity_recall_may_return_less_with_a_reason_and_then_closes`**
+1. #1 requests 50. #2 returns 30 without a reason; expect a validation error on `ShortfallReason` and no stock change.
+2. #2 returns 30 with a reason and #1 confirms; expect 30 moved and the reason kept.
+3. #2 tries to return the other 20; expect a conflict, because the recall is closed.
+
+**`Sent_back_return_restores_stock_and_keeps_both_attempts`**
+1. #2 returns serials and quantity stock; #1 sends it back with a reason.
+2. Expect all of #2's stock available again and the recall back in `REQUESTED`.
+3. #2 returns fewer serials and #1 confirms; expect only those moved and both attempts in the history.
+
+**`Each_step_is_allowed_only_from_its_status_and_by_its_own_side`**
+1. In every status, try each of return, confirm, send back, cancel and reject from the wrong side, and each step that status does not allow; expect conflicts.
+2. Expect only the confirmed recall to have moved stock, and an unknown id to return `false`.
+
+**`Only_the_direct_superior_can_recall`** (5 cases: grandparent, sibling, own superior, another branch, itself)
+1. Expect a conflict and no recall saved.
+
+**`Requests_cannot_exceed_available_stock_minus_other_open_requests`**
+1. #2 has 130 available and 20 in transit. Request 131; expect a conflict.
+2. Request 100, then 31; expect the second to conflict. Request 30; expect success.
+3. Reject the first recall; expect its 100 to be requestable again.
+4. Use an unknown custodian and an unknown template; expect validation errors.
+
+**`Invalid_return_lines_are_rejected_with_their_line_number_and_leave_stock_unchanged`**
+1. Pair a valid line with a wrong prefix, wrong length, reversed range, missing serials, wrong count or template not requested; expect a validation error on that line's field.
+2. Pair it with serials held by #1, in transit, partly in transit or overlapping, or return more than requested; expect conflicts.
+3. Expect stock and the recall unchanged.
+
+**`Requests_do_not_reserve_stock_so_a_return_is_checked_again`**
+1. #1 requests 80 of #2's 100, then #2 allocates 50 away.
+2. Return 80; expect a conflict. Return 50 with a reason; expect success.
+
+**`Recall_and_allocation_in_transit_for_one_template_settle_independently`**
+1. Put an allocation and a recall of the same templates in transit from #2.
+2. Confirm the recall; expect the allocation still in transit. Confirm the allocation; expect both sides correct.
+
+**`Recalled_stock_can_be_lent_to_a_sibling_but_a_retired_template_only_comes_back`**
+1. Recall from #2 and allocate to #3, the AC08 loan path; expect #3 to hold the serials.
+2. Retire the template and recall again; expect success. Allocate it; expect a conflict.
+
+**`Branch_locked_stock_comes_back_to_its_owner_but_no_higher`**
+1. #1 recalls a template owned by #2; expect a conflict.
+2. #2 recalls it from #101; expect it back in #2.
+
+**`Upgrading_a_database_with_an_allocation_in_transit_keeps_it_confirmable`**
+1. Go back to the schema before recalls and insert an allocation with serials in transit.
+2. Migrate forward, confirm that allocation, then recall the same serials; expect #1 to hold everything as one range.
+
+### 1.13 Recall API (`Custody/RecallApiTests.cs`)
+
+Setup: a new seeded database per test with a quantity template, 40 units at #1 and 60 at #2. `kt.tsc` acts for #1 and `qldl.angiang` for #2. Races use `SaveRaceInterceptor` (see 1.11).
+
+**`Http_flow_stamps_the_signed_in_users_and_filters_the_list`**
+1. Create a recall; expect 201, its `Location`, and list filters that find or exclude it.
+2. Return, send back, return again and confirm, with false usernames in two bodies; expect 204 each time, the real usernames stored and 50 units moved.
+
+**`Errors_map_to_400_404_and_409`**
+1. Send missing fields, a due date before the request date, or two lines for one template; expect 400.
+2. Reuse a code, request too much, or confirm too early; expect 409.
+3. Send a blank reason; expect 400. Use an unknown id on every route; expect 404.
+
+**`Recall_endpoints_need_a_session_and_writes_need_custody_operator`**
+1. Expect 401 without a session and 403 for a user with no role, on every route tried.
+2. A `catalog_editor` can read the list; expect 403 on every write.
+
+**`Return_racing_an_allocation_of_the_same_stock_gets_409`** and **`Cancel_racing_a_return_gets_409_and_stock_stays_in_transit`**
+1. Expect the request that saves first to win, the other to get 409, and stock to match the winner.
+
+**`Second_request_for_the_last_stock_waits_for_the_first_and_gets_409`**
+1. Send a second request for 40 while the first is saving 40 of the 60 available; expect it to wait.
+2. Expect 201 for the first, 409 for the second, and one recall saved.
+
+### 1.14 Paging (`Pagination/PagedListTests.cs`)
 
 These are plain unit tests with no database.
 
@@ -399,7 +480,7 @@ These are plain unit tests with no database.
 1. Build page 5 of 45 rows, 20 per page.
 2. Expect no items, the metadata kept, a previous page and no next page.
 
-### 1.13 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
+### 1.15 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
 
 These use an in-memory configuration. The two tests that load secrets use a stub HTTP handler, so no OpenBao server is needed.
 

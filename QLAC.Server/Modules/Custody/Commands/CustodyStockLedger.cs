@@ -159,19 +159,20 @@ internal static class CustodyStockLedger
         string? serialFrom,
         string? serialTo,
         int quantity,
-        SerialSchema schema)
+        SerialSchema schema,
+        string fieldPrefix = "")
     {
         if (!SerialNumberCodec.TryParseSequence(serialFrom, schema, out var seqFrom) ||
             !SerialNumberCodec.TryParseSequence(serialTo, schema, out var seqTo) ||
             seqFrom > seqTo)
         {
-            throw Invalid("SerialFrom", "Provide an ordered serial range matching the template's serial schema.");
+            throw Invalid($"{fieldPrefix}SerialFrom", "Provide an ordered serial range matching the template's serial schema.");
         }
 
         var countLong = seqTo - seqFrom + 1;
         if (countLong > int.MaxValue || countLong < quantity || countLong % quantity != 0)
         {
-            throw Invalid("Quantity", "Serial range count must be a positive multiple of quantity.");
+            throw Invalid($"{fieldPrefix}Quantity", "Serial range count must be a positive multiple of quantity.");
         }
 
         return (seqFrom, seqTo, (int)countLong);

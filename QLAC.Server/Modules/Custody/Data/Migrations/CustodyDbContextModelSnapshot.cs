@@ -140,6 +140,59 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.Custodian", b =>
+                {
+                    b.Property<long>("Id")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    b.Property<long?>("ParentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("parent_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.ToTable("custodian", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L
+                        },
+                        new
+                        {
+                            Id = 2L,
+                            ParentId = 1L
+                        },
+                        new
+                        {
+                            Id = 3L,
+                            ParentId = 1L
+                        },
+                        new
+                        {
+                            Id = 4L,
+                            ParentId = 1L
+                        },
+                        new
+                        {
+                            Id = 101L,
+                            ParentId = 2L
+                        },
+                        new
+                        {
+                            Id = 102L,
+                            ParentId = 3L
+                        },
+                        new
+                        {
+                            Id = 201L,
+                            ParentId = 101L
+                        });
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.QuantityBalance", b =>
                 {
                     b.Property<long>("TemplateId")
@@ -177,6 +230,222 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.Recall", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CloseReason")
+                        .HasColumnType("text")
+                        .HasColumnName("close_reason");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<string>("ClosedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("closed_by");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<DateOnly?>("DueOn")
+                        .HasColumnType("date")
+                        .HasColumnName("due_on");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("requested_by");
+
+                    b.Property<DateOnly>("RequestedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("requested_on");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<long>("SubordinateCustodianId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("subordinate_custodian_id");
+
+                    b.Property<long>("SuperiorCustodianId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("superior_custodian_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("SuperiorCustodianId");
+
+                    b.HasIndex("SubordinateCustodianId", "Status");
+
+                    b.ToTable("recall", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recall_status", "status IN ('REQUESTED','RETURNED','CONFIRMED','CANCELLED','REJECTED')");
+                        });
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.RecallLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<long>("RecallId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recall_id");
+
+                    b.Property<long>("TemplateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("template_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecallId", "TemplateId")
+                        .IsUnique();
+
+                    b.ToTable("recall_line", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recall_line_quantity", "quantity > 0");
+                        });
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.RecallReturn", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("RecallId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recall_id");
+
+                    b.Property<DateTimeOffset>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("returned_at");
+
+                    b.Property<string>("ReturnedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("returned_by");
+
+                    b.Property<DateOnly>("ReturnedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("returned_on");
+
+                    b.Property<string>("ScheduleRef")
+                        .HasColumnType("text")
+                        .HasColumnName("schedule_ref");
+
+                    b.Property<DateTimeOffset?>("SentBackAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_back_at");
+
+                    b.Property<string>("SentBackBy")
+                        .HasColumnType("text")
+                        .HasColumnName("sent_back_by");
+
+                    b.Property<string>("SentBackReason")
+                        .HasColumnType("text")
+                        .HasColumnName("sent_back_reason");
+
+                    b.Property<string>("ShortfallReason")
+                        .HasColumnType("text")
+                        .HasColumnName("shortfall_reason");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecallId");
+
+                    b.ToTable("recall_return", (string)null);
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.RecallReturnLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<long>("RecallReturnId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recall_return_id");
+
+                    b.Property<long?>("SeqFrom")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq_from");
+
+                    b.Property<long?>("SeqTo")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq_to");
+
+                    b.Property<string>("SerialFrom")
+                        .HasColumnType("text")
+                        .HasColumnName("serial_from");
+
+                    b.Property<string>("SerialTo")
+                        .HasColumnType("text")
+                        .HasColumnName("serial_to");
+
+                    b.Property<long>("TemplateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("template_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecallReturnId");
+
+                    b.ToTable("recall_return_line", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recall_return_line_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_recall_return_line_serials", "(seq_from IS NULL AND seq_to IS NULL AND serial_from IS NULL AND serial_to IS NULL) OR (seq_from IS NOT NULL AND seq_to IS NOT NULL AND serial_from IS NOT NULL AND serial_to IS NOT NULL AND quantity = (seq_to - seq_from + 1))");
+                        });
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.SerialHolding", b =>
                 {
                     b.Property<long>("Id")
@@ -193,6 +462,10 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                     b.Property<long?>("LockedByAllocationId")
                         .HasColumnType("bigint")
                         .HasColumnName("locked_by_allocation_id");
+
+                    b.Property<long?>("LockedByRecallId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("locked_by_recall_id");
 
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
@@ -231,13 +504,15 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
 
                     b.HasIndex("LockedByAllocationId");
 
+                    b.HasIndex("LockedByRecallId");
+
                     b.HasIndex("TemplateId", "CustodianId", "Status", "SeqFrom");
 
                     b.ToTable("serial_holding", null, t =>
                         {
                             t.HasCheckConstraint("ck_serial_holding_range", "seq_from <= seq_to");
 
-                            t.HasCheckConstraint("ck_serial_holding_status", "(status = 'AVAILABLE' AND locked_by_allocation_id IS NULL) OR (status = 'IN_TRANSIT' AND locked_by_allocation_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_serial_holding_status", "(status = 'AVAILABLE' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id) = 0) OR (status = 'IN_TRANSIT' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id) = 1)");
                         });
                 });
 
@@ -357,11 +632,66 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.Custodian", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.Custodian", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.Recall", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.Custodian", null)
+                        .WithMany()
+                        .HasForeignKey("SubordinateCustodianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.Custodian", null)
+                        .WithMany()
+                        .HasForeignKey("SuperiorCustodianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.RecallLine", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.Recall", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("RecallId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.RecallReturn", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.Recall", null)
+                        .WithMany("Returns")
+                        .HasForeignKey("RecallId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.RecallReturnLine", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.RecallReturn", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("RecallReturnId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.SerialHolding", b =>
                 {
                     b.HasOne("QLAC.Server.Modules.Custody.Data.Allocation", null)
                         .WithMany()
                         .HasForeignKey("LockedByAllocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.Recall", null)
+                        .WithMany()
+                        .HasForeignKey("LockedByRecallId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -375,6 +705,18 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                 });
 
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.Allocation", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.Recall", b =>
+                {
+                    b.Navigation("Lines");
+
+                    b.Navigation("Returns");
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.RecallReturn", b =>
                 {
                     b.Navigation("Lines");
                 });
