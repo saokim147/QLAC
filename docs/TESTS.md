@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 77 methods (99 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 82 methods (106 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 65 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 10 | The full stack running | No, run it locally |
 
@@ -448,6 +448,10 @@ Setup: a new migrated database per test, using the seeded hierarchy 1 → 2 → 
 4. Rename the template; expect it to work.
 5. Confirm the recall; expect #1 to hold 1–10.
 
+**`Recall_stranded_by_an_earlier_tracking_change_can_still_be_confirmed`**
+1. #2 returns serials 1–10, then the template is switched to quantity tracking directly in the database, as older data may contain.
+2. #1 confirms; expect #1 to hold 1–10 and #2 to hold 11–30.
+
 ### 1.13 Recall API (`Custody/RecallApiTests.cs`)
 
 Setup: a new seeded database per test with a quantity template, 40 units at #1 and 60 at #2. `kt.tsc` acts for #1 and `qldl.angiang` for #2. Races use `SaveRaceInterceptor` (see 1.11).
@@ -472,7 +476,27 @@ Setup: a new seeded database per test with a quantity template, 40 units at #1 a
 1. Send a second request for 40 while the first is saving 40 of the 60 available; expect it to wait.
 2. Expect 201 for the first, 409 for the second, and one recall saved.
 
-### 1.14 Paging (`Pagination/PagedListTests.cs`)
+### 1.14 Stock movements (`Custody/CustodyStockTests.cs`)
+
+Setup: a new migrated database per test. These call `CustodyStock` directly, with made-up templates and no catalog data.
+
+**`Random_movements_never_create_lose_or_overlap_stock`** (3 cases, one per random seed)
+1. Run 120 random steps: receive stock, reserve it for an allocation or a recall, and release it to the receiver or back to the giver. Some reservations ask for more than the giver has; expect `CustodyConflictException`.
+2. After every step, compare each serial's holder and voucher, and each custodian's balance, with a simple model kept by the test.
+3. Expect available ranges that touch to be one holding, and `CountAvailableAsync` to match.
+4. Expect every kind of step to have happened at least once.
+
+**`A_shortage_names_the_line_and_what_is_left`**
+1. Reserve two lines of 60 from 100 units; expect a message naming line 2 and the 40 left.
+2. Reserve serials only partly in stock; expect a message naming the line and the serials.
+
+**`Only_the_lines_that_were_reserved_can_be_released`**
+1. Release with a line missing, a shorter serial range, or a larger quantity; expect `InvalidOperationException` each time.
+
+**`Stock_cannot_be_reserved_for_a_voucher_that_is_not_being_saved`**
+1. Reserve for an allocation that was not added to the context; expect `InvalidOperationException`.
+
+### 1.15 Paging (`Pagination/PagedListTests.cs`)
 
 These are plain unit tests with no database.
 
@@ -496,7 +520,7 @@ These are plain unit tests with no database.
 1. Build page 5 of 45 rows, 20 per page.
 2. Expect no items, the metadata kept, a previous page and no next page.
 
-### 1.15 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
+### 1.16 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
 
 These use an in-memory configuration. The two tests that load secrets use a stub HTTP handler, so no OpenBao server is needed.
 

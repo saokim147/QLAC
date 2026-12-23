@@ -72,6 +72,10 @@ _Avoid_: Inventory, ledger, stockroom
 The quantity of **Publications** or **Certificates** a **Custodian** holds that are not yet issued (*Tồn kho / số ấn chỉ còn tồn*).
 _Avoid_: On-hand, tồn, stock level
 
+**Stock in Transit** 🔶:
+Stock tied to an **Allocation** or **Recall** whose receipt is not yet confirmed (*Ấn chỉ đang giao nhận*); it stays in the giving **Custodian**'s custody but cannot be used for anything else.
+_Avoid_: Locked stock, reserved stock, pending stock
+
 **Certificate Book**:
 A bound physical container (*Quyển / Tập ấn chỉ*) holding a contiguous **Serial Range** of **Certificates** (such as 10 or 25 sets per book), typically paired with a binding stub (*cùi cuốn*) and, for personal lines, a book-end summary register (*bảng kê tổng hợp*).
 _Avoid_: Bundle, stack, pad
@@ -101,7 +105,7 @@ A **Subordinate**'s formal ask (*Bảng đề nghị cấp ấn chỉ*) for a qu
 _Avoid_: Đề nghị cấp, requisition, request slip
 
 **Allocation**:
-A formal downward transfer (*Cấp phát ấn chỉ*, also called *phân phối* — `AC01`) of **Publications** or **Certificates** from a **Superior** to a **Subordinate**, initiated by an **Allocation Request**. When custody passes — on handover or on the Subordinate's confirmation — is not stated (H7).
+A formal downward transfer (*Cấp phát ấn chỉ*, also called *phân phối* — `AC01`) of **Publications** or **Certificates** from a **Superior** to a **Subordinate**, initiated by an **Allocation Request**. Custody passes when the Subordinate confirms receipt; until then it is **Stock in Transit**.
 _Avoid_: Issuance (selling to a customer), export, cấp (unqualified)
 
 **Allocation Adjustment**:
