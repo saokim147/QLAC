@@ -27,6 +27,19 @@ public sealed class CustodyEndpoints : IEndpoint
         receipts.MapGet("", ListStockReceipts);
         receipts.MapGet("/{id:long}", GetStockReceipt);
 
+        var requests = custody.MapGroup("/allocation-requests");
+        requests.MapPost("", SubmitAllocationRequest)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
+        requests.MapGet("", ListAllocationRequests);
+        requests.MapGet("/{id:long}", GetAllocationRequest);
+        requests.MapPost("/{id:long}/reject", RejectAllocationRequest)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
+        requests.MapPost("/{id:long}/withdraw", WithdrawAllocationRequest)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
+
         var allocations = custody.MapGroup("/allocations");
         allocations.MapPost("", CreateAllocation)
             .RequireAuthorization(AuthPolicies.CustodyWrite)
@@ -89,6 +102,53 @@ public sealed class CustodyEndpoints : IEndpoint
     {
         var receipt = await bus.InvokeAsync<StockReceipt?>(new GetStockReceipt(id), ct);
         return ApiResponses.Found(receipt, "Stock receipt");
+    }
+
+    private static async Task<IResult> SubmitAllocationRequest(
+        SubmitAllocationRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var id = await bus.InvokeAsync<long>(request, ct);
+        return ApiResponses.Created($"/api/v1/custody/allocation-requests/{id}", id, "Allocation requested.");
+    }
+
+    private static async Task<IResult> ListAllocationRequests(
+        [AsParameters] ListAllocationRequests query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var requests = await bus.InvokeAsync<AllocationRequest[]>(query, ct);
+        return ApiResponses.Ok(requests);
+    }
+
+    private static async Task<IResult> GetAllocationRequest(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var request = await bus.InvokeAsync<AllocationRequest?>(new GetAllocationRequest(id), ct);
+        return ApiResponses.Found(request, "Allocation request");
+    }
+
+    private static async Task<IResult> RejectAllocationRequest(
+        long id,
+        CloseAllocationRequestBody request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new RejectAllocationRequest(id, request.ActingCustodianId, request.Reason), ct);
+        return ApiResponses.Changed(found, "Allocation request");
+    }
+
+    private static async Task<IResult> WithdrawAllocationRequest(
+        long id,
+        CloseAllocationRequestBody request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new WithdrawAllocationRequest(id, request.ActingCustodianId, request.Reason), ct);
+        return ApiResponses.Changed(found, "Allocation request");
     }
 
     private static async Task<IResult> CreateAllocation(

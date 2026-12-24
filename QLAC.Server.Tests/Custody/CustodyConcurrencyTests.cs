@@ -157,6 +157,44 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         await AssertBalanceAsync(2, templateId, available: 10, inTransit: 0);
     }
 
+    [Theory]
+    [InlineData("allocate")]
+    [InlineData("reject")]
+    [InlineData("withdraw")]
+    public async Task Allocation_for_a_request_waits_for_whoever_is_closing_it_and_is_refused(string rival)
+    {
+        var templateId = await CreateTemplateAsync("QUANTITY");
+        await ReceiveAsync("PN-RC", templateId, 100);
+        var requestId = await RequestAsync(templateId, 10);
+
+        Task<ApiResult<long>> allocation = null!;
+        host.CustodySaveRace.RunBeforeNextSave(async () =>
+            allocation = await StartBlockedAsync(() => AllocateForRequestAsync("CP-LATE", requestId, templateId, 10)));
+        Assert.Equal(rival == "allocate" ? HttpStatusCode.Created : HttpStatusCode.NoContent, rival == "allocate"
+            ? (await AllocateForRequestAsync("CP-1", requestId, templateId, 10)).Status
+            : (await _custody.CloseAllocationRequestAsync(requestId, rival, new(rival == "reject" ? 1 : 2, "x"))).Status);
+
+        Assert.Equal(HttpStatusCode.Conflict, (await allocation).Status);
+        var reserved = rival == "allocate" ? 10 : 0;
+        await AssertBalanceAsync(1, templateId, available: 100 - reserved, inTransit: reserved);
+    }
+
+    [Fact]
+    public async Task Rejection_waits_for_a_running_allocation_and_is_refused()
+    {
+        var templateId = await CreateTemplateAsync("QUANTITY");
+        await ReceiveAsync("PN-RC", templateId, 100);
+        var requestId = await RequestAsync(templateId, 10);
+
+        Task<ApiResult<object>> rejection = null!;
+        host.CustodySaveRace.RunBeforeNextSave(async () => rejection = await StartBlockedAsync(
+            () => _custody.CloseAllocationRequestAsync(requestId, "reject", new(1, "x"))));
+        Assert.Equal(HttpStatusCode.Created, (await AllocateForRequestAsync("CP-1", requestId, templateId, 10)).Status);
+
+        Assert.Equal(HttpStatusCode.Conflict, (await rejection).Status);
+        Assert.Equal("ALLOCATED", (await _custody.GetAllocationRequestAsync(requestId)).Data.Status);
+    }
+
     [Fact]
     public async Task Racing_receipts_of_overlapping_serials_let_only_one_win()
     {
@@ -276,6 +314,19 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         _custody.CreateAllocationAsync(new CreateAllocationRequest(
             code, fromId, toId, new DateOnly(2026, 12, 7), null,
             [new AllocationLineInput(templateId, quantity, _unitId, from, to)]));
+
+    private async Task<long> RequestAsync(long templateId, int quantity)
+    {
+        var request = await _custody.SubmitAllocationRequestAsync(new SubmitAllocationRequest(
+            "DN-RC", 2, new DateOnly(2026, 12, 7), [new AllocationRequestLineInput(templateId, quantity)]));
+        Assert.Equal(HttpStatusCode.Created, request.Status);
+        return request.Data;
+    }
+
+    private Task<ApiResult<long>> AllocateForRequestAsync(string code, long requestId, long templateId, int quantity) =>
+        _custody.CreateAllocationAsync(new CreateAllocationRequest(
+            code, 1, 2, new DateOnly(2026, 12, 7), null,
+            [new AllocationLineInput(templateId, quantity, _unitId)], null, requestId));
 
     private Task<ApiResult<object>> AdjustAsync(long id, long templateId, int quantity) =>
         _custody.AdjustAllocationAsync(id, new AdjustAllocationRequest(

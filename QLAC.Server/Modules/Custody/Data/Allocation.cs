@@ -6,6 +6,8 @@ public sealed class Allocation
     public required string Code { get; set; }
     public long FromCustodianId { get; set; }
     public long ToCustodianId { get; set; }
+    /// <summary>The request this allocation answers; empty when the superior allocated without one.</summary>
+    public long? AllocationRequestId { get; set; }
     public string? ReceivingAgentCode { get; set; }
     public DateOnly AllocatedOn { get; set; }
     public required string Status { get; set; }

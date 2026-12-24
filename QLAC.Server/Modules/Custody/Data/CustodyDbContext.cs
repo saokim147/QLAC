@@ -15,6 +15,7 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
     public DbSet<StockReceiptLine> StockReceiptLines => Set<StockReceiptLine>();
     public DbSet<Allocation> Allocations => Set<Allocation>();
     public DbSet<AllocationLine> AllocationLines => Set<AllocationLine>();
+    public DbSet<AllocationRequest> AllocationRequests => Set<AllocationRequest>();
     public DbSet<Custodian> Custodians => Set<Custodian>();
     public DbSet<Recall> Recalls => Set<Recall>();
     public DbSet<SerialHolding> SerialHoldings => Set<SerialHolding>();
@@ -88,6 +89,21 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
             new Custodian { Id = 101, ParentId = 2 },
             new Custodian { Id = 102, ParentId = 3 },
             new Custodian { Id = 201, ParentId = 101 });
+
+        var request = model.Entity<AllocationRequest>();
+        request.ToTable("allocation_request", t => t.HasCheckConstraint(
+            "ck_allocation_request_status", "status IN ('REQUESTED','ALLOCATED','REJECTED','WITHDRAWN')"));
+        request.HasIndex(r => r.Code).IsUnique();
+        request.HasIndex(r => new { r.SuperiorCustodianId, r.Status });
+        request.HasOne<Custodian>().WithMany().HasForeignKey(r => r.RequestingCustodianId).OnDelete(DeleteBehavior.Restrict);
+        request.HasOne<Custodian>().WithMany().HasForeignKey(r => r.SuperiorCustodianId).OnDelete(DeleteBehavior.Restrict);
+        request.HasMany(r => r.Lines).WithOne().HasForeignKey(l => l.AllocationRequestId).OnDelete(DeleteBehavior.Cascade);
+        // One-to-one: the unique index also keeps a second allocation from answering the same request.
+        request.HasOne(r => r.Allocation).WithOne().HasForeignKey<Allocation>(a => a.AllocationRequestId).OnDelete(DeleteBehavior.Restrict);
+
+        var requestLine = model.Entity<AllocationRequestLine>();
+        requestLine.ToTable("allocation_request_line", t => t.HasCheckConstraint("ck_allocation_request_line_quantity", "quantity > 0"));
+        requestLine.HasIndex(l => new { l.AllocationRequestId, l.TemplateId }).IsUnique();
 
         var recall = model.Entity<Recall>();
         recall.ToTable("recall", t => t.HasCheckConstraint(

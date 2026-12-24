@@ -31,13 +31,15 @@ public sealed record CreateAllocationRequest(
     DateOnly AllocatedOn,
     string? RecordedBy,
     IReadOnlyList<AllocationLineInput> Lines,
-    string? ReceivingAgentCode = null)
+    string? ReceivingAgentCode = null,
+    long? AllocationRequestId = null)
 {
     internal Allocation ToAllocation() => new()
     {
         Code = Code,
         FromCustodianId = FromCustodianId,
         ToCustodianId = ToCustodianId,
+        AllocationRequestId = AllocationRequestId,
         ReceivingAgentCode = ReceivingAgentCode,
         AllocatedOn = AllocatedOn,
         Status = "PENDING_CONFIRMATION",
@@ -119,6 +121,14 @@ public static class CreateAllocationHandler
             if (await db.Allocations.AnyAsync(a => a.Code == allocation.Code, ct))
             {
                 throw new CustodyConflictException($"Allocation code '{allocation.Code}' is already in use.");
+            }
+
+            if (allocation.AllocationRequestId is { } requestId)
+            {
+                var request = await AllocationRequestRules.LoadLockedAsync(db, requestId, ct)
+                    ?? throw VoucherLineRules.Invalid(nameof(allocation.AllocationRequestId), "Unknown allocation request.");
+                AllocationRequestRules.Close(request, AllocationRequestStatus.Allocated, allocation.RecordedBy);
+                AllocationRequestRules.EnsureAnsweredBy(request, allocation);
             }
 
             allocation.Status = "PENDING_CONFIRMATION";

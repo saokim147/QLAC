@@ -23,9 +23,14 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 | **Custody** | Stock Receipts | Read (List) | `GET /api/custody/stock-receipts` | `ListStockReceipts` (Query) | Includes lines |
 | **Custody** | Stock Receipts | Read (By ID) | `GET /api/custody/stock-receipts/{id}` | `GetStockReceipt` (Query) | Includes lines |
 | **Custody** | Stock Receipts | Update / Delete | — | — | Not implemented |
-| **Custody** | Allocations | Create | `POST /api/custody/allocations` | `CreateAllocationRequest` (Command) | Only to a direct subordinate in the `custodian` table; branch-locked stock only to its owner unit or below. Cross-module Catalog reads via `IMessageBus` |
+| **Custody** | Allocation Requests | Create | `POST /api/custody/allocation-requests` | `SubmitAllocationRequest` (Command) | Goes to the requester's direct superior; reserves no stock. Quantities count serials, or management units when unserialized |
+| **Custody** | Allocation Requests | Read (List) | `GET /api/custody/allocation-requests` | `ListAllocationRequests` (Query) | Optional query filters: `superiorCustodianId`, `requestingCustodianId`, `status`. Includes lines and the resulting allocation |
+| **Custody** | Allocation Requests | Read (By ID) | `GET /api/custody/allocation-requests/{id}` | `GetAllocationRequest` (Query) | Same as the list |
+| **Custody** | Allocation Requests | Reject (Action) | `POST /api/custody/allocation-requests/{id}/reject` | `RejectAllocationRequest` (Command) | Superior, with a reason; `REQUESTED` → `REJECTED` |
+| **Custody** | Allocation Requests | Withdraw (Action) | `POST /api/custody/allocation-requests/{id}/withdraw` | `WithdrawAllocationRequest` (Command) | Requester, with a reason; `REQUESTED` → `WITHDRAWN` |
+| **Custody** | Allocations | Create | `POST /api/custody/allocations` | `CreateAllocationRequest` (Command) | Only to a direct subordinate in the `custodian` table; branch-locked stock only to its owner unit or below. With `allocationRequestId` it answers that request (`REQUESTED` → `ALLOCATED`) and cannot exceed it. Cross-module Catalog reads via `IMessageBus` |
 | **Custody** | Allocations | Confirm (Action) | `POST /api/custody/allocations/{id}/confirm` | `ConfirmAllocationReceipt` (Command) | Cross-module Catalog reads via `IMessageBus` |
-| **Custody** | Allocations | Adjust (Action) | `POST /api/custody/allocations/{id}/adjust` | `AdjustAllocation` (Command) | Sender, with a reason, before confirmation; replaces the recipient, agent and lines and keeps the previous ones |
+| **Custody** | Allocations | Adjust (Action) | `POST /api/custody/allocations/{id}/adjust` | `AdjustAllocation` (Command) | Sender, with a reason, before confirmation; replaces the recipient, agent and lines and keeps the previous ones. The recipient cannot change when the allocation answers a request |
 | **Custody** | Allocations | Read (List) | `GET /api/custody/allocations` | `ListAllocations` (Query) | Optional query filters: `fromCustodianId`, `toCustodianId`, `status` |
 | **Custody** | Allocations | Read (By ID) | `GET /api/custody/allocations/{id}` | `GetAllocation` (Query) | Includes lines and every adjustment |
 | **Custody** | Allocations | Update / Delete | — | — | Not implemented |
