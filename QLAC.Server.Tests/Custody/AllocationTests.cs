@@ -731,12 +731,11 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
             TrackingMode: "QUANTITY",
             PlyCount: 1,
             ContentMode: "BLANK"));
-        foreach (var custodianId in new long[] { 1, 2, 999 })
-        {
-            await InvokeAsync<long>(new RecordStockReceiptRequest(
-                $"PN-{custodianId}", custodianId, new DateOnly(2026, 12, 6), null,
-                [new StockReceiptLineInput(templateId, 100, unit.Id, 500m)]));
-        }
+        await ReceiveAsync(1);
+        await ReceiveAsync(2);
+        var unknownReceiver = await Assert.ThrowsAsync<ValidationException>(() => ReceiveAsync(999));
+        Assert.Equal("ReceivingCustodianId", Assert.Single(unknownReceiver.Errors).PropertyName);
+        Assert.Equal([1, 2], (await InvokeAsync<StockReceipt[]>(new ListStockReceipts())).Select(r => r.ReceivingCustodianId).Order());
 
         // Grandchild, sibling, own superior, another branch's department.
         foreach (var (from, to) in new (long, long)[] { (1, 101), (2, 3), (2, 1), (2, 102) })
@@ -765,6 +764,10 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await AllocateAsync(1, 2);
         await AllocateAsync(2, 101);
         Assert.Equal(2, (await InvokeAsync<Allocation[]>(new ListAllocations())).Length);
+
+        Task<long> ReceiveAsync(long custodianId) => InvokeAsync<long>(new RecordStockReceiptRequest(
+            $"PN-{custodianId}", custodianId, new DateOnly(2026, 12, 6), null,
+            [new StockReceiptLineInput(templateId, 100, unit.Id, 500m)]));
 
         Task<long> AllocateAsync(long from, long to) => InvokeAsync<long>(new CreateAllocationRequest(
             $"CP-{from}-{to}", from, to, new DateOnly(2026, 12, 7), null,
