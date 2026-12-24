@@ -7,4 +7,5 @@ public sealed class QuantityBalance
     public long ManagementUnitId { get; set; }
     public int AvailableQuantity { get; set; }
     public int InTransitQuantity { get; set; }
+    public int IssuedQuantity { get; set; }
 }

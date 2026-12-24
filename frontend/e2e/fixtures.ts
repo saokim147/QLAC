@@ -4,6 +4,7 @@ import { AllocationsPage } from './pages/allocations.page';
 import { API_BASE, idFromEnvelope } from './pages/base.page';
 import { AppShellPage } from './pages/app-shell.page';
 import { CustodianStockPage } from './pages/custodian-stock.page';
+import { DeclarationsPage } from './pages/declarations.page';
 import { PrintBatchesPage } from './pages/print-batches.page';
 import { RequestsPage } from './pages/requests.page';
 import { RecallsPage } from './pages/recalls.page';
@@ -19,6 +20,7 @@ interface AppFixtures {
   allocationsPage: AllocationsPage;
   requestsPage: RequestsPage;
   recallsPage: RecallsPage;
+  declarationsPage: DeclarationsPage;
   adminUsersPage: AdminUsersPage;
   runTag: string;
   trackTemplate: (id: number) => void;
@@ -74,6 +76,9 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
   },
   recallsPage: async ({ page }, use) => {
     await use(new RecallsPage(page));
+  },
+  declarationsPage: async ({ page }, use) => {
+    await use(new DeclarationsPage(page));
   },
   adminUsersPage: async ({ page }, use) => {
     await use(new AdminUsersPage(page));

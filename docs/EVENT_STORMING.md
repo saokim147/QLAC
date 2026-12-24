@@ -228,6 +228,8 @@ Ordered by how much they change the model.
 
 **H2 · "Đã phát hành" is one label for two different facts.** A Temporary Declaration [S AC06.03] and an official settlement [S AC07.04] both set the status to *"Đã phát hành"*; only the recorded source differs, and only the second has settlement value. *Are these two statuses, or one status plus a separate settlement flag?*
 
+Working design since 2026-12-24, not yet confirmed: one stock status, issued, linked to the Temporary Declaration that set it. Settlement (AC07) is not built and would be recorded separately.
+
 **H3 · A yes-or-no answer is not enough to validate a blank.** Slide 4 has QLAC answer *"Có, không có"*, and iBMI today only checks the barcode's structure [T s2]. Nothing says whether the blank must be unused, held by the unit or agent doing the issuance, of a template still in use, or not lost. *What must be true of a Certificate for iBMI to accept it?*
 
 **H4 · Not every blank has a serial number.** Four of the seven personal-line forms in Table 10 are *"Không số"*, and [PDF] confirm the Bình Dương, An Giang and Bà Rịa – Vũng Tàu forms are loose sheets printed four to an A4 page, with a blank `Số GCN:` line where one exists at all. Two more are *"không số trên tập"* with only a book-level range [S Table 10] — yet the print designs of those two booklets carry a per-sheet serial placeholder (`…/IE 15`, `…/IB 15`) [PDF]. Every process AC01–AC07 and the Stock Receipt screen assume a from–to serial span. *Is a template without serials tracked by quantity only, and are those booklets individually numbered or not?*
@@ -282,7 +284,7 @@ A first design-level sketch. Rules marked 🔶 are proposals; where a rule is si
 
 | 🟡 Aggregate | 🔵 Commands it accepts | 🟠 Events it emits | Rules the documents state | Rules only implied 🔶, or missing |
 |---|---|---|---|---|
-| Certificate Template | Approve; retire | E01 | Has a promulgation decision and an approval date; carries a packaging unit and a count per unit; has a "still in use" flag [E Ấn phẩm] [S Table 11] | 🔶 Stock of a retired template can no longer be allocated or issued |
+| Certificate Template | Approve; retire | E01 | Has a promulgation decision and an approval date; carries a packaging unit and a count per unit; has a "still in use" flag [E Ấn phẩm] [S Table 11] | 🔶 Stock of a retired template can no longer be allocated; a sale reported late can still be declared |
 | Stock Receipt | Record | E03, E04 | One receipt may cover several templates; every receipt has its own code; lines carry quantity, from-serial, to-serial, unit price and amount; supporting documents are attached [S §5.2] [E Kho] | 🔶 Serial spans of one template never overlap |
 | Certificate | Transfer custody; mark issued, lost, voided or replaced | E14, E23, E26, E31, E38, E41, E43, E71 | One holder and one status at a time (*ai đang nắm giữ*, *tình trạng*) [S §5.2] | 🔶 Only the current holder can issue it, and only once; a lost or voided Certificate can never be issued |
 | Allocation | Request; approve or reject; record the handover; confirm receipt; adjust | E11–E17 | The Superior records the actual serials; the Subordinate confirms receipt; an adjustment refers back to the original Allocation [S AC01] | 🔶 Serials must come from the Superior's own stock. The missing approval on an adjustment (H8) is a gap, not a rule |

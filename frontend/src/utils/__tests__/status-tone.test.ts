@@ -3,7 +3,8 @@ import { getStatusTone } from '@/utils/status-tone';
 
 describe('getStatusTone', () => {
   it.each([
-    ['holdings', ['AVAILABLE', 'IN_TRANSIT']],
+    ['holdings', ['AVAILABLE', 'IN_TRANSIT', 'ISSUED']],
+    ['temporary declarations', ['RECORDED', 'CANCELLED']],
     ['allocations', ['PENDING_CONFIRMATION', 'CONFIRMED']],
     ['allocation requests', ['REQUESTED', 'ALLOCATED', 'REJECTED', 'WITHDRAWN']],
     ['recalls', ['REQUESTED', 'RETURNED', 'CONFIRMED', 'CANCELLED', 'REJECTED', 'OVERDUE']],

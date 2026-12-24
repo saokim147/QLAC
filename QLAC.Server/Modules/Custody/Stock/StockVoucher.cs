@@ -4,14 +4,17 @@ namespace QLAC.Server.Modules.Custody.Stock;
 
 internal sealed record StockVoucher
 {
-    private StockVoucher(Allocation? allocation, Recall? recall, long giverId) =>
-        (Allocation, Recall, GiverId) = (allocation, recall, giverId);
+    private StockVoucher(long giverId) => GiverId = giverId;
 
-    public Allocation? Allocation { get; }
-    public Recall? Recall { get; }
+    public Allocation? Allocation { get; private init; }
+    public Recall? Recall { get; private init; }
+    public TemporaryDeclaration? Declaration { get; private init; }
     public long GiverId { get; }
 
-    public static StockVoucher Of(Allocation allocation) => new(allocation, null, allocation.FromCustodianId);
+    public static StockVoucher Of(Allocation allocation) => new(allocation.FromCustodianId) { Allocation = allocation };
 
-    public static StockVoucher Of(Recall recall) => new(null, recall, recall.SubordinateCustodianId);
+    public static StockVoucher Of(Recall recall) => new(recall.SubordinateCustodianId) { Recall = recall };
+
+    public static StockVoucher Of(TemporaryDeclaration declaration) =>
+        new(declaration.HolderCustodianId) { Declaration = declaration };
 }

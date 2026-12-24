@@ -1,5 +1,5 @@
 export type AllocationStatus = 'PENDING_CONFIRMATION' | 'CONFIRMED';
-export type HoldingStatus = 'AVAILABLE' | 'IN_TRANSIT';
+export type HoldingStatus = 'AVAILABLE' | 'IN_TRANSIT' | 'ISSUED';
 
 export interface StockReceiptLine {
   id: number;
@@ -256,6 +256,61 @@ export interface RecallQueryFilter {
   status?: RecallStatus | null;
 }
 
+export type TemporaryDeclarationStatus = 'RECORDED' | 'CANCELLED';
+export type IssuanceSource = 'PHONE' | 'FAX' | 'QUICK_REPORT';
+
+export interface TemporaryDeclarationLine {
+  id: number;
+  templateId: number;
+  quantity: number;
+  serialFrom: string | null;
+  serialTo: string | null;
+}
+
+export interface TemporaryDeclaration {
+  id: number;
+  holderCustodianId: number;
+  declaringCustodianId: number;
+  issuedAt: string;
+  source: IssuanceSource;
+  status: TemporaryDeclarationStatus;
+  recordedBy: string;
+  recordedAt: string;
+  cancelledBy: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  lines: TemporaryDeclarationLine[];
+}
+
+export interface RecordTemporaryDeclarationRequest {
+  declaringCustodianId: number;
+  holderCustodianId: number;
+  issuedAt: string;
+  source: IssuanceSource;
+  lines: Array<{
+    templateId: number;
+    quantity: number | null;
+    serialFrom: string | null;
+    serialTo: string | null;
+  }>;
+}
+
+export interface CancelTemporaryDeclarationRequest {
+  actingCustodianId: number;
+  reason: string;
+}
+
+export interface TemporaryDeclarationQueryFilter {
+  holderCustodianId?: number | null;
+  status?: TemporaryDeclarationStatus | null;
+}
+
+export interface SerialMatch {
+  serial: string;
+  holding: SerialHolding;
+  declaration: TemporaryDeclaration | null;
+}
+
 export interface SerialHolding {
   id: number;
   templateId: number;
@@ -267,6 +322,7 @@ export interface SerialHolding {
   status: HoldingStatus;
   lockedByAllocationId: number | null;
   lockedByRecallId: number | null;
+  temporaryDeclarationId: number | null;
 }
 
 export interface QuantityBalance {
@@ -275,6 +331,7 @@ export interface QuantityBalance {
   managementUnitId: number;
   availableQuantity: number;
   inTransitQuantity: number;
+  issuedQuantity: number;
 }
 
 export interface CustodianStock {

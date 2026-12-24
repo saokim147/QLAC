@@ -169,7 +169,7 @@ Where QLAC learned that a **Certificate** was issued (*Nguồn thông tin cung c
 _Avoid_: Channel, declaration type
 
 **Temporary Declaration**:
-An early notification (*Khai báo phát sinh tạm thời* — `AC06`) of a sold **Certificate** submitted via phone, fax, or rapid report for operational visibility that carries no revenue or commission settlement authority.
+An early notification (*Khai báo phát sinh tạm thời* — `AC06`) of a sold **Certificate** submitted via phone, fax, or rapid report for operational visibility that carries no revenue or commission settlement authority. A unit above the **Custodian** who sold it records it; the **Certificate** stays in that Custodian's custody but leaves its **Stock Balance**. The unit that recorded it can cancel it with a reason, which puts the stock back.
 _Avoid_: Provisional policy, soft issuance
 
 **Usage Schedule**:

@@ -1,0 +1,244 @@
+using FluentValidation;
+using QLAC.Server.Modules.Catalog.Commands;
+using QLAC.Server.Modules.Catalog.Data;
+using QLAC.Server.Modules.Custody;
+using QLAC.Server.Modules.Custody.Commands;
+using QLAC.Server.Modules.Custody.Data;
+using QLAC.Server.Modules.Custody.Queries;
+using Xunit;
+
+namespace QLAC.Server.Tests.Custody;
+
+public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, IAsyncLifetime
+{
+    private static readonly DateOnly Day = new(2026, 12, 10);
+    private static readonly DateTimeOffset IssuedAt = new(2026, 12, 11, 14, 0, 0, TimeSpan.FromHours(7));
+
+    private ModuleTestDatabase _database = null!;
+    private long _unitId;
+    private long _serialSchemaId;
+    private long _serialId;
+    private long _quantityId;
+    private int _codes;
+
+    public async Task InitializeAsync()
+    {
+        _database = await host.CreateDatabaseAsync();
+        var unit = new PackagingUnit { Name = "Tờ" };
+        var schema = new SerialSchema { Kind = "PREFIXED", Prefix = "TD-", SequenceLength = 4 };
+        await _database.SeedCatalogAsync(unit, schema);
+        (_unitId, _serialSchemaId) = (unit.Id, schema.Id);
+        _serialId = await TemplateAsync("SERIALIZED", _serialSchemaId);
+        _quantityId = await TemplateAsync("QUANTITY", null);
+
+        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), 1, Day, null,
+        [
+            new StockReceiptLineInput(_serialId, 100, _unitId, 1000m, null, Serial(1), Serial(100)),
+            new StockReceiptLineInput(_quantityId, 100, _unitId, 1000m),
+        ]));
+        await TransferAsync(1, 2, 1, 40, 50);
+        await TransferAsync(2, 101, 1, 20, 30);
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Declared_stock_leaves_the_available_stock_and_cancelling_brings_it_back()
+    {
+        var id = await DeclareAsync(2, 101, Range(5, 5), Range(8, 10), new(_quantityId, 12));
+
+        Assert.Equal(
+            "1-4 AVAILABLE,5-5 ISSUED,6-7 AVAILABLE,8-10 ISSUED,11-20 AVAILABLE", await SerialsAsync(101));
+        Assert.Equal((18, 0, 12), await BalanceAsync(101));
+        var recorded = await GetAsync(id);
+        Assert.Equal(
+            (TemporaryDeclarationStatus.Recorded, IssuanceSource.Phone, IssuedAt, "system"),
+            (recorded.Status, recorded.Source, recorded.IssuedAt, recorded.RecordedBy));
+        Assert.Equal([1, 3, 12], recorded.Lines.OrderBy(l => l.Id).Select(l => l.Quantity).ToArray());
+
+        Assert.True(await CancelAsync(id, 2));
+        Assert.Equal("1-20 AVAILABLE", await SerialsAsync(101));
+        Assert.Equal((30, 0, 0), await BalanceAsync(101));
+        var cancelled = await GetAsync(id);
+        Assert.Equal(
+            (TemporaryDeclarationStatus.Cancelled, "system", "Nhầm số"),
+            (cancelled.Status, cancelled.CancelledBy, cancelled.CancelReason));
+    }
+
+    [Fact]
+    public async Task Issued_stock_cannot_be_declared_again_allocated_or_recalled()
+    {
+        await DeclareAsync(2, 101, Range(1, 20), new(_quantityId, 25));
+
+        await AssertConflictAsync(() => DeclareAsync(2, 101, Range(5, 5)));
+        await AssertConflictAsync(() => DeclareAsync(1, 101, new TemporaryDeclarationLineInput(_quantityId, 6)));
+        await AssertConflictAsync(() => InvokeAsync<long>(new CreateAllocationRequest(
+            NextCode(), 101, 201, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(5), Serial(5))])));
+        await AssertConflictAsync(() => InvokeAsync<long>(new CreateRecallRequest(
+            NextCode(), 2, 101, Day, "Dư tồn", [new RecallLineInput(_serialId, 1)])));
+
+        Assert.Equal("1-20 ISSUED", await SerialsAsync(101));
+        Assert.Equal((5, 0, 25), await BalanceAsync(101));
+    }
+
+    [Fact]
+    public async Task Stock_in_transit_cannot_be_declared_and_an_open_recall_cannot_take_back_what_was_sold()
+    {
+        await InvokeAsync<long>(new CreateAllocationRequest(
+            NextCode(), 101, 201, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(1), Serial(10))]));
+        await AssertConflictAsync(() => DeclareAsync(2, 101, Range(10, 10)));
+
+        var recallId = await InvokeAsync<long>(new CreateRecallRequest(
+            NextCode(), 2, 101, Day, "Dư tồn", [new RecallLineInput(_serialId, 10)]));
+        await DeclareAsync(2, 101, Range(20, 20));
+        Task<bool> ReturnAsync(int to, string? shortfall) => InvokeAsync<bool>(new ReturnRecall(recallId, new ReturnRecallRequest(
+            101, Day, [new RecallReturnLineInput(_serialId, null, Serial(11), Serial(to))], null, shortfall)));
+        await AssertConflictAsync(() => ReturnAsync(20, null));
+        Assert.True(await ReturnAsync(19, "Đã bán 1 tờ"));
+        Assert.Equal("1-10 IN_TRANSIT,11-19 IN_TRANSIT,20-20 ISSUED", await SerialsAsync(101));
+    }
+
+    [Theory]
+    [InlineData(2, 101, true)]
+    [InlineData(1, 101, true)]
+    [InlineData(101, 101, false)]
+    [InlineData(201, 101, false)]
+    [InlineData(3, 101, false)]
+    [InlineData(999, 101, false)]
+    public async Task Only_a_unit_above_the_holder_can_declare(long declaring, long holder, bool allowed)
+    {
+        if (allowed)
+        {
+            await DeclareAsync(declaring, holder, Range(1, 1));
+            return;
+        }
+
+        await AssertConflictAsync(() => DeclareAsync(declaring, holder, Range(1, 1)));
+        Assert.Empty(await InvokeAsync<TemporaryDeclaration[]>(new ListTemporaryDeclarations()));
+    }
+
+    [Fact]
+    public async Task Invalid_lines_name_the_field_and_leave_stock_unchanged()
+    {
+        async Task InvalidAsync(string field, TemporaryDeclarationLineInput bad)
+        {
+            var error = await Assert.ThrowsAsync<ValidationException>(() => DeclareAsync(2, 101, Range(1, 2), bad));
+            Assert.Equal(field, Assert.Single(error.Errors).PropertyName);
+        }
+
+        await InvalidAsync("Lines[1].SerialFrom", new(_serialId, null, "XX-0003", "XX-0003"));
+        await InvalidAsync("Lines[1].SerialFrom", new(_serialId, 5));
+        await InvalidAsync("Lines[1].Quantity", new(_serialId, 5, Serial(3), Serial(4)));
+        await InvalidAsync("Lines[1].Quantity", new(_quantityId));
+        await InvalidAsync("Lines[1].SerialFrom", new(_quantityId, 1, Serial(3), Serial(3)));
+        await InvalidAsync("Lines[1].TemplateId", new(999, 1));
+        await AssertConflictAsync(() => DeclareAsync(2, 101, Range(1, 5), Range(5, 6)));
+        await AssertConflictAsync(() => DeclareAsync(2, 101, Range(1, 2), Range(20, 21)));
+        await Assert.ThrowsAsync<ValidationException>(() => DeclareAsync(2, 999, Range(1, 1)));
+
+        Assert.Equal("1-20 AVAILABLE", await SerialsAsync(101));
+    }
+
+    [Fact]
+    public async Task Only_the_declaring_unit_can_cancel_and_only_once()
+    {
+        var id = await DeclareAsync(2, 101, Range(1, 5));
+
+        await AssertConflictAsync(() => CancelAsync(id, 1));
+        await AssertConflictAsync(() => CancelAsync(id, 101));
+        Assert.True(await CancelAsync(id, 2));
+        await AssertConflictAsync(() => CancelAsync(id, 2));
+        Assert.False(await CancelAsync(9999, 2));
+
+        await DeclareAsync(2, 101, Range(1, 5));
+        Assert.Equal("1-5 ISSUED,6-20 AVAILABLE", await SerialsAsync(101));
+    }
+
+    [Fact]
+    public async Task A_late_report_can_be_declared_after_the_template_is_retired()
+    {
+        Assert.True(await InvokeAsync<bool>(new RetireCertificateTemplate(_serialId)));
+
+        await DeclareAsync(2, 101, Range(1, 1));
+
+        Assert.Equal("1-1 ISSUED,2-20 AVAILABLE", await SerialsAsync(101));
+    }
+
+    [Fact]
+    public async Task Finding_a_serial_shows_its_holder_and_status_across_units_and_templates()
+    {
+        Assert.True(await InvokeAsync<bool>(new RetireCertificateTemplate(_serialId)));
+        var otherId = await TemplateAsync("SERIALIZED", _serialSchemaId);
+        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), 3, Day, null,
+            [new StockReceiptLineInput(otherId, 10, _unitId, 1000m, null, Serial(1), Serial(10))]));
+        var id = await DeclareAsync(2, 101, Range(5, 6));
+
+        var matches = await InvokeAsync<SerialMatch[]>(new FindSerial($" {Serial(5)} "));
+        Assert.Equal(
+            [(_serialId, 101L, "ISSUED", (long?)id), (otherId, 3L, "AVAILABLE", null)],
+            matches.Select(m => (m.Holding.TemplateId, m.Holding.CustodianId, m.Holding.Status, m.Declaration?.Id)).ToArray());
+        Assert.Equal(1, Assert.Single(await InvokeAsync<SerialMatch[]>(new FindSerial(Serial(41)))).Holding.CustodianId);
+
+        foreach (var unknown in new[] { Serial(101), "TD-5", "5", "" })
+        {
+            Assert.Empty(await InvokeAsync<SerialMatch[]>(new FindSerial(unknown)));
+        }
+    }
+
+    private static string Serial(int sequence) => $"TD-{sequence:0000}";
+
+    private TemporaryDeclarationLineInput Range(int from, int to) => new(_serialId, null, Serial(from), Serial(to));
+
+    private static Task<CustodyConflictException> AssertConflictAsync(Func<Task> action) =>
+        Assert.ThrowsAsync<CustodyConflictException>(action);
+
+    private string NextCode() => $"T-{++_codes}";
+
+    private async Task<T> InvokeAsync<T>(object message)
+    {
+        await using var scope = _database.CreateScope();
+        return await scope.InvokeAsync<T>(message);
+    }
+
+    private Task<long> TemplateAsync(string trackingMode, long? schemaId) =>
+        InvokeAsync<long>(new CreateCertificateTemplateRequest(
+            NextCode(), 1, "Declaration template", "QD-TD", new DateOnly(2026, 12, 1), "HQ_SHARED",
+            _unitId, _unitId, trackingMode, 1, "BLANK", schemaId));
+
+    private async Task TransferAsync(long from, long to, int serialFrom, int serialTo, int quantity)
+    {
+        var id = await InvokeAsync<long>(new CreateAllocationRequest(NextCode(), from, to, Day, null,
+        [
+            new AllocationLineInput(_serialId, 1, _unitId, Serial(serialFrom), Serial(serialTo)),
+            new AllocationLineInput(_quantityId, quantity, _unitId),
+        ]));
+        Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(id, to)));
+    }
+
+    private Task<long> DeclareAsync(long declaring, long holder, params TemporaryDeclarationLineInput[] lines) =>
+        InvokeAsync<long>(new RecordTemporaryDeclarationRequest(declaring, holder, IssuedAt, IssuanceSource.Phone, lines));
+
+    private Task<bool> CancelAsync(long id, long custodianId) =>
+        InvokeAsync<bool>(new CancelTemporaryDeclaration(id, custodianId, "Nhầm số"));
+
+    private async Task<TemporaryDeclaration> GetAsync(long id) =>
+        (await InvokeAsync<TemporaryDeclaration?>(new GetTemporaryDeclaration(id)))!;
+
+    private async Task<string> SerialsAsync(long custodianId) => string.Join(",",
+        (await InvokeAsync<CustodianStock>(new GetCustodianStock(custodianId)))
+            .SerialHoldings.Select(h => $"{h.SeqFrom}-{h.SeqTo} {h.Status}"));
+
+    private async Task<(int Available, int InTransit, int Issued)> BalanceAsync(long custodianId)
+    {
+        var balance = Assert.Single(
+            (await InvokeAsync<CustodianStock>(new GetCustodianStock(custodianId))).QuantityBalances,
+            b => b.TemplateId == _quantityId);
+        return (balance.AvailableQuantity, balance.InTransitQuantity, balance.IssuedQuantity);
+    }
+}

@@ -53,6 +53,9 @@ function describeLock(holding: SerialHolding): string {
   if (holding.lockedByRecallId != null) return translate('Thu hồi #{lockedByRecallId}', {
     lockedByRecallId: holding.lockedByRecallId,
   });
+  if (holding.temporaryDeclarationId != null) return translate('Khai báo phát sinh #{temporaryDeclarationId}', {
+    temporaryDeclarationId: holding.temporaryDeclarationId,
+  });
   return '';
 }
 
@@ -111,11 +114,16 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     const balances = stock?.quantityBalances ?? [];
     let availableSerials = 0;
     let inTransitSerials = 0;
+    let issuedCertificates = 0;
     const distinctTemplates = new Set<number>();
 
     for (const h of holdings) {
-      distinctTemplates.add(h.templateId);
       const count = h.seqTo - h.seqFrom + 1;
+      if (h.status === 'ISSUED') {
+        issuedCertificates += count;
+        continue;
+      }
+      distinctTemplates.add(h.templateId);
       if (h.status === 'AVAILABLE') availableSerials += count;
       else inTransitSerials += count;
     }
@@ -126,12 +134,14 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
         distinctTemplates.add(b.templateId);
       }
       availableQuantity += b.availableQuantity;
+      issuedCertificates += b.issuedQuantity;
     }
 
     return {
       availableSerials,
       inTransitSerials,
       availableQuantity,
+      issuedCertificates,
       heldTemplateCount: distinctTemplates.size,
     };
   }, [stock]);
@@ -186,7 +196,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     } else {
       downloadCsv(
         `ton-kho-so-luong-don-vi-${selectedCustodianId}.csv`,
-        [tr('Đơn vị'), tr('Mã mẫu'), tr('Tên mẫu'), tr('Đơn vị quản lý'), tr('Khả dụng'), tr('Đang giao nhận'), tr('Tổng cộng')],
+        [tr('Đơn vị'), tr('Mã mẫu'), tr('Tên mẫu'), tr('Đơn vị quản lý'), tr('Khả dụng'), tr('Đang giao nhận'), tr('Tổng cộng'), tr('Đã phát hành')],
         filteredBalances.map((b) => {
           const tpl = templateById.get(b.templateId);
           return [
@@ -197,6 +207,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
             b.availableQuantity,
             b.inTransitQuantity,
             b.availableQuantity + b.inTransitQuantity,
+            b.issuedQuantity,
           ];
         }),
       );
@@ -212,6 +223,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     { value: 'ALL', label: tr('Tất cả trạng thái') },
     { value: 'AVAILABLE', label: tr('Khả dụng (AVAILABLE)') },
     { value: 'IN_TRANSIT', label: tr('Đang giao nhận (IN_TRANSIT)') },
+    { value: 'ISSUED', label: tr('Đã phát hành (ISSUED)') },
   ];
 
   const filteredSerialTotal = filteredHoldings.reduce((s, h) => s + (h.seqTo - h.seqFrom + 1), 0);
@@ -234,7 +246,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
 
       <ApiErrorBanner error={loadError} />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Card size="sm">
           <CardHeader>
             <CardDescription>{tr('Tổng tờ có seri khả dụng')}</CardDescription>
@@ -265,6 +277,14 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
               className="font-mono text-2xl tabular-nums"
             >
               {formatNumber(kpi.availableQuantity)}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>{tr('Đã phát hành')}</CardDescription>
+            <CardTitle data-testid="kpi-issued" className="font-mono text-2xl tabular-nums">
+              {formatNumber(kpi.issuedCertificates)}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -496,6 +516,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                       <TableHead className="text-right">{tr('Khả dụng')}</TableHead>
                       <TableHead className="text-right">{tr('Đang giao nhận')}</TableHead>
                       <TableHead className="text-right">{tr('Tổng cộng')}</TableHead>
+                      <TableHead className="text-right">{tr('Đã phát hành')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -529,6 +550,9 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                           </TableCell>
                           <TableCell className="text-right font-mono text-xs font-medium">
                             {formatNumber(b.availableQuantity + b.inTransitQuantity)}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs">
+                            {formatNumber(b.issuedQuantity)}
                           </TableCell>
                         </TableRow>
                       );

@@ -4,10 +4,10 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 102 methods (130 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 83 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 114 methods (147 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 86 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 13 | The full stack running | No, run it locally |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 14 | The full stack running | No, run it locally |
 
 ```bash
 # Backend
@@ -28,6 +28,7 @@ pnpm test:e2e:report    # open the last HTML report
 - **SERIALIZED / QUANTITY**: a template's tracking mode. Serialized stock is held as serial ranges; quantity stock is held as a count.
 - **HQ_SHARED / BRANCH_LOCKED**: a template's ownership scope. Only the owner unit can receive a branch-locked template, and its stock stays with that unit and the units below it.
 - **AVAILABLE / IN_TRANSIT**: the state of held stock. Allocating stock puts it in transit; the recipient's confirmation makes it available on their side.
+- **ISSUED**: held stock reported as sold by a temporary declaration. It stays with its holder but cannot be moved or declared again.
 - **Business roles**: `catalog_editor` and `custody_operator`. A role decides what a user may do, never on which custodian.
 
 ---
@@ -601,7 +602,62 @@ Setup: a new migrated database per test, with serials 1–100 of one template an
 1. Leave out the code or lines, repeat a template, ask for 0, or use an unknown custodian or template; expect a validation error on that field.
 2. Reuse a code, ask as headquarters, or ask for a retired template or one locked to another unit; expect conflicts. Ask from below the owner unit; expect success.
 
-### 1.18 Paging (`Pagination/PagedListTests.cs`)
+### 1.18 Temporary declarations (`Custody/TemporaryDeclarationTests.cs`)
+
+Setup: a new seeded database per test with a serialized template (`TD-0001`–`0100`) and a quantity template (100 units) received at #1, then moved down the chain: #2 gets 1–40 and 50 units, and passes 1–20 and 30 units to #101.
+
+**`Declared_stock_leaves_the_available_stock_and_cancelling_brings_it_back`**
+1. #2 declares serial 5, serials 8–10 and 12 units sold by #101; expect those issued, the rest available, and the source, issue time and user recorded.
+2. #2 cancels with a reason; expect all of #101's stock available again as one range, and who cancelled and why recorded.
+
+**`Issued_stock_cannot_be_declared_again_allocated_or_recalled`**
+1. Declare all 20 serials and 25 of the 30 units.
+2. Declare a serial again, declare 6 units, allocate a serial and recall one; expect a conflict each time and stock unchanged.
+
+**`Stock_in_transit_cannot_be_declared_and_an_open_recall_cannot_take_back_what_was_sold`**
+1. Put 1–10 in transit to #201 and declare 10; expect a conflict.
+2. Request a recall of 10, then declare 20. Return 11–20; expect a conflict. Return 11–19 with a reason; expect success.
+
+**`Only_a_unit_above_the_holder_can_declare`** (6 cases: direct superior, headquarters, the holder, its subordinate, another branch, an unknown unit)
+1. Expect the first two to succeed, and a conflict with nothing saved for the others.
+
+**`Invalid_lines_name_the_field_and_leave_stock_unchanged`**
+1. Pair a valid line with a wrong prefix, missing serials, a quantity that does not match its serials, a missing quantity, serials on a quantity template or an unknown template; expect a validation error on that field of line 2.
+2. Declare overlapping lines, or serials the unit does not hold; expect conflicts. Use an unknown holder; expect a validation error.
+3. Expect stock unchanged.
+
+**`Only_the_declaring_unit_can_cancel_and_only_once`**
+1. Cancel as #1 and as #101; expect conflicts. Cancel as #2; expect success, then a conflict the second time. Expect an unknown id to return `false`.
+2. Declare the same serials again; expect success.
+
+**`A_late_report_can_be_declared_after_the_template_is_retired`**
+1. Retire the template and declare a serial; expect it issued.
+
+**`Finding_a_serial_shows_its_holder_and_status_across_units_and_templates`**
+1. Retire the template, reuse its serial schema on a new one and receive the same serials at #3. Declare serial 5 of the first.
+2. Find serial 5; expect both, one issued at #101 with its declaration and one available at #3.
+3. Look up a serial never received, a badly formatted one and a blank; expect nothing.
+
+### 1.19 Temporary declaration API (`Custody/TemporaryDeclarationApiTests.cs`)
+
+Setup: a new seeded database per test with 20 serials moved from #1 to #2. `kt.tsc` acts for #1. The race uses `SaveRaceInterceptor` (see 1.11).
+
+**`Http_flow_stamps_the_signed_in_user_and_finds_the_serial`**
+1. Declare a serial; expect 201, its `Location`, the real username, and the serial search to show it issued by phone.
+2. Cancel; expect 204, list filters that find or exclude it, and the serial available again.
+
+**`Errors_map_to_400_404_and_409`**
+1. Send missing units, a future issue time, an unknown source and no lines; expect 400 naming each field.
+2. Declare a serial twice, or cancel from another unit; expect 409. Cancel with a blank reason; expect 400. Use an unknown id; expect 404.
+
+**`Declaration_endpoints_need_a_session_and_writes_need_custody_operator`**
+1. Expect 401 without a session and 403 for a user with no role, on every route.
+2. A `catalog_editor` can list, open and search; expect 403 on every write.
+
+**`Declaring_a_serial_that_is_being_allocated_at_the_same_time_gets_409`**
+1. Allocate a serial while its declaration is being saved; expect the allocation to win, 409 for the declaration, and nothing declared.
+
+### 1.20 Paging (`Pagination/PagedListTests.cs`)
 
 These are plain unit tests with no database.
 
@@ -625,7 +681,7 @@ These are plain unit tests with no database.
 1. Build page 5 of 45 rows, 20 per page.
 2. Expect no items, the metadata kept, a previous page and no next page.
 
-### 1.19 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
+### 1.21 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
 
 These use an in-memory configuration. The two tests that load secrets use a stub HTTP handler, so no OpenBao server is needed.
 
@@ -735,7 +791,7 @@ Setup: the axios transport is replaced by a stub that records requests and retur
 | `offers each side only the steps its status allows` | List the steps for the superior, the subordinate and another unit in each status; expect only what the server allows, and none once closed. |
 | `marks only unreturned recalls past their due date as overdue` | Check the day after, the due date itself, a returned recall and one with no due date; expect only the first to be overdue. |
 | `counts the latest return and ignores one that was sent back` | Count with no return, two returns, and one sent back; expect none, the last total, and none. |
-| `sums available stock without what is in transit` | Add up two available ranges, one in transit and two quantity balances; expect only available stock. |
+| `sums available stock without what is in transit or issued` | Add up two available ranges, one in transit, one issued and two quantity balances; expect only available stock. |
 | `cuts a suggested range to what is still owed` | Suggest from a long range and a short one; expect 20 serials, then the whole short range. |
 | `knows the direct subordinates of each unit` | Look up #1, #2, #3, #101 and #201; expect the hierarchy seeded in the database. |
 
@@ -785,6 +841,8 @@ Setup: helpers build valid form values, and each test changes only what it check
 | Allocation request | `needs a code, a positive quantity and one line per template` | Validate a correct request; expect success. Try a blank code, no lines, a quantity of 0, then two lines for one template; expect the error on that field. |
 | Recall request | `needs a reason, one line per template and a due date after the request` | Validate a correct request; expect success. Try a blank reason, a due date before the request date, then two lines for one template; expect the error on that field. |
 | Recall return | `checks return lines, totals and the shortfall reason` | Return the requested 20 serials and 5 units; expect success. Return more, less without a reason, or a wrong prefix; expect the error on that field. Return less with a reason; expect success. |
+| Temporary declaration | `checks the unit, time, source and every line` | Validate a correct declaration; expect success. Leave out the unit, time, source or lines, use a future date, a wrong prefix, a reversed range or a quantity of 0; expect the error on that field. |
+| Temporary declaration | `sends a single serial as a range of one and the local time as an instant` | Build the request from a line with no end serial; expect the start serial used for both ends, and the local date and time sent in UTC. |
 | Login | `trims login username while preserving exact password characters` | Parse padded credentials; expect only the username trimmed. Try blank credentials; expect them rejected. |
 | Register | `validates registration fields and password confirmation match` | Parse a valid padded form; expect success. Try mismatched passwords; expect an error on the confirmation. Try a bad username, email and short password; expect an error on each. |
 
@@ -879,7 +937,7 @@ These keep the frontend consistent with the server's `SerialNumberCodec.cs`.
 
 ### 2.11 Status colours (`src/utils/__tests__/status-tone.test.ts`)
 
-**`gives every status of … its own colour`** (holdings, allocations, allocation requests, recalls, templates, users)
+**`gives every status of … its own colour`** (holdings, temporary declarations, allocations, allocation requests, recalls, templates, users)
 1. Look up the colour of every status in the group; expect no two to match.
 
 **`shows an unknown server status in grey`**
@@ -926,7 +984,7 @@ These drive the real app in a browser, against the real server, database and Key
 - **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.
 - **Unique codes**: `runTag` adds a unique suffix to codes, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
 - **Login**: tests that open a page without logging in are signed in as `qlac.system`. Seeded users share the password `Qlac@123`.
-- **Timeout**: 45 s per test; the quantity, serialized, recall, adjustment and request tests allow 120 s, and the validation test 90 s.
+- **Timeout**: 45 s per test; the quantity, serialized, recall, adjustment, request and declaration tests allow 120 s, and the validation test 90 s.
 - **Cleanup**: templates passed to `trackTemplate` are retired after the test, even if it fails. Receipts and allocations remain.
 - **Browser errors**: a passing test fails if the page threw an uncaught exception.
 - **Page objects**: `e2e/pages/` holds the clicks and form filling for each screen.
@@ -1063,7 +1121,18 @@ These drive the real app in a browser, against the real server, database and Key
 6. Click "Tìm mới"; expect the full list.
 7. Sort by ID; expect ID 1 first. Go to page 2; expect its first ID to be higher than the last on page 1.
 
-### 3.11 Role assignment (`user-role-assignment.spec.ts`)
+### 3.11 Temporary declaration (`temporary-declaration.spec.ts`)
+
+**`temporary declaration: find a serial -> declare it sold -> cancel`**
+1. Through the API, move serials `250000101`–`250000110` from #1 to #2.
+2. As #2, find `250000105`; expect it available at #2, with no button to declare it.
+3. As #1, click "Khai báo đã bán" on the result; expect the form with that serial filled in.
+4. Extend the range past the stock and submit; expect 409 and a banner. Clear the time; expect a field error.
+5. Submit the single serial; expect 201, the search result to show it issued by phone, and the declaration in the list.
+6. On #2's stock page, expect that serial issued and `250000101`–`250000104` available.
+7. As #2, expect no cancel button. As #1, cancel with a reason; expect 204, the reason shown and the serial available again.
+
+### 3.12 Role assignment (`user-role-assignment.spec.ts`)
 
 Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password and grants it `admin`.
 
@@ -1077,7 +1146,7 @@ Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password 
 7. Log in as the new user; expect no pending card and headquarters (#1) as the default. Switch to #4; expect it to work.
 8. Delete the user from Keycloak, even if the test failed.
 
-### 3.12 Validation and conflicts (`validation-and-conflicts.spec.ts`)
+### 3.13 Validation and conflicts (`validation-and-conflicts.spec.ts`)
 
 **`blocks invalid create/edit forms client-side, surfaces 409 conflicts, enforces post-print and retirement locks`** (90 s timeout)
 1. Submit an empty template form; expect an error on the code field.

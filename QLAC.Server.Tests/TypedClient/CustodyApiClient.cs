@@ -12,6 +12,7 @@ internal sealed class CustodyApiClient : TypedApiClient
     private const string AllocationsUrl = "/api/v1/custody/allocations";
     private const string RequestsUrl = "/api/v1/custody/allocation-requests";
     private const string RecallsUrl = "/api/v1/custody/recalls";
+    private const string DeclarationsUrl = "/api/v1/custody/temporary-declarations";
 
     public CustodyApiClient(HttpClient http)
         : base(http)
@@ -89,6 +90,28 @@ internal sealed class CustodyApiClient : TypedApiClient
 
     public Task<ApiResult<Recall>> GetRecallAsync(long id) =>
         GetAsync<Recall>($"{RecallsUrl}/{id}");
+
+    public Task<ApiResult<long>> RecordTemporaryDeclarationAsync(RecordTemporaryDeclarationRequest request) =>
+        PostAsync<long>(DeclarationsUrl, request);
+
+    public Task<ApiResult<object>> CancelTemporaryDeclarationAsync(long id, CancelTemporaryDeclarationRequest request) =>
+        PostAsync<object>($"{DeclarationsUrl}/{id}/cancel", request);
+
+    public Task<ApiResult<TemporaryDeclaration[]>> ListTemporaryDeclarationsAsync(ListTemporaryDeclarations? query = null)
+    {
+        query ??= new ListTemporaryDeclarations();
+        return GetAsync<TemporaryDeclaration[]>(QueryHelpers.AddQueryString(DeclarationsUrl, new Dictionary<string, string?>
+        {
+            ["holderCustodianId"] = query.HolderCustodianId?.ToString(),
+            ["status"] = query.Status,
+        }));
+    }
+
+    public Task<ApiResult<TemporaryDeclaration>> GetTemporaryDeclarationAsync(long id) =>
+        GetAsync<TemporaryDeclaration>($"{DeclarationsUrl}/{id}");
+
+    public Task<ApiResult<SerialMatch[]>> FindSerialAsync(string serial) =>
+        GetAsync<SerialMatch[]>(QueryHelpers.AddQueryString("/api/v1/custody/serials", "serial", serial));
 
     public Task<ApiResult<CustodianStock>> GetCustodianStockAsync(long custodianId) =>
         GetAsync<CustodianStock>($"/api/v1/custody/custodians/{custodianId}/stock");
