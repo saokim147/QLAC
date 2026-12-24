@@ -330,7 +330,7 @@ Setup: a new migrated database per test. Each test seeds its own units, printers
 10. Expect only the two valid allocations, with 0021–0030 in #1, 0011–0020 in #2 and 0001–0010 in #3.
 
 **`Stock_goes_only_to_a_direct_subordinate_and_branch_locked_stock_stays_with_its_branch`**
-1. Receive 100 units each into #1, #2 and #999, which is not in the hierarchy.
+1. Receive 100 units each into #1 and #2; expect success. Receive into #999, which is not in the hierarchy; expect a validation error and no receipt.
 2. Allocate to a grandchild, a sibling, the sender's own superior and another branch's department; expect conflicts.
 3. Allocate from #999, then to #999; expect a validation error on that field.
 4. Lock the template to #2 while #1 still holds stock, then allocate from #1 to #3; expect a conflict naming line 1, and no allocation saved.
