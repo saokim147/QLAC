@@ -18,6 +18,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
+import { useTranslate } from '@/i18n/translate';
 import { useCustodianStock, useReturnRecall } from '@/hooks/custody';
 import { getCustodianShortLabel, getPackagingUnitName, getSerialSchema } from '@/reference-data';
 import {
@@ -47,6 +48,7 @@ const emptyLine = (templateId: number) => ({
 });
 
 export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSheetProps) {
+  const tr = useTranslate();
   const returnMutation = useReturnRecall();
   const stockQuery = useCustodianStock(recall.subordinateCustodianId);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -94,7 +96,7 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
           }),
         },
       });
-      toast.success(`Đã trả ấn chỉ theo phiếu ${recall.code}, chờ cấp trên xác nhận.`);
+      toast.success(tr('Đã trả ấn chỉ theo phiếu {code}, chờ cấp trên xác nhận.', { code: recall.code }));
       onClose();
     } catch (err) {
       setSubmitError(err);
@@ -106,10 +108,13 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
-          <SheetTitle>Trả ấn chỉ — {recall.code}</SheetTitle>
+          <SheetTitle>{tr('Trả ấn chỉ')} — {recall.code}</SheetTitle>
           <SheetDescription>
-            {getCustodianShortLabel(recall.subordinateCustodianId)} trả về{' '}
-            {getCustodianShortLabel(recall.superiorCustodianId)}. Lý do thu hồi: {recall.reason}
+            {tr('{subordinateCustodian} trả về {superiorCustodian}. Lý do thu hồi: {reason}', {
+              subordinateCustodian: getCustodianShortLabel(recall.subordinateCustodianId),
+              superiorCustodian: getCustodianShortLabel(recall.superiorCustodianId),
+              reason: recall.reason,
+            })}
           </SheetDescription>
         </SheetHeader>
 
@@ -121,14 +126,14 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
           <ApiErrorBanner error={submitError} />
           {lastAttempt?.sentBackReason ? (
             <p className="rounded-md border border-dashed p-2.5 text-sm">
-              Lần trả trước bị trả lại: <strong>{lastAttempt.sentBackReason}</strong>
+              {tr('Lần trả trước bị trả lại')}: <strong>{lastAttempt.sentBackReason}</strong>
             </p>
           ) : null}
 
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(errors.returnedOn) || undefined}>
-                <FieldLabel htmlFor="return-date">Ngày trả *</FieldLabel>
+                <FieldLabel htmlFor="return-date">{tr('Ngày trả')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="returnedOn"
@@ -139,8 +144,8 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
                 {errors.returnedOn ? <FieldError>{errors.returnedOn.message}</FieldError> : null}
               </Field>
               <Field>
-                <FieldLabel htmlFor="return-schedule">Số bảng kê</FieldLabel>
-                <Input id="return-schedule" {...form.register('scheduleRef')} placeholder="Tùy chọn" />
+                <FieldLabel htmlFor="return-schedule">{tr('Số bảng kê')}</FieldLabel>
+                <Input id="return-schedule" {...form.register('scheduleRef')} placeholder={tr('Tùy chọn')} />
               </Field>
             </div>
           </FieldGroup>
@@ -154,7 +159,7 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
             const template = templateById.get(templateId);
             const serialized = template?.certificateDetail?.trackingMode === 'SERIALIZED';
             const serialSchema = getSerialSchema(template?.certificateDetail?.serialSchemaId);
-            const unit = serialized ? 'seri' : getPackagingUnitName(template?.managementUnitId);
+            const unit = serialized ? tr('seri') : getPackagingUnitName(template?.managementUnitId);
             const total = totals.get(templateId) ?? 0;
             const holdings = (stockQuery.data?.serialHoldings ?? []).filter(
               (h) => h.templateId === requested.templateId && h.status === 'AVAILABLE',
@@ -182,17 +187,17 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
                     {template ? `${template.code} — ${template.name}` : `#${templateId}`}
                   </h2>
                   <span data-testid={`return-total-${templateId}`}>
-                    Trả {formatNumber(total)} / {formatNumber(requested.quantity)} {unit}
+                    {tr('Trả')} {formatNumber(total)} / {formatNumber(requested.quantity)} {unit}
                   </span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                   {serialized ? (
                     holdings.length === 0 ? (
-                      'Không còn dải seri khả dụng.'
+                      tr('Không còn dải seri khả dụng.')
                     ) : (
                       <>
-                        Dải khả dụng:
+                        {tr('Dải khả dụng')}:
                         {holdings.map((h) => (
                           <Button
                             key={h.id}
@@ -208,7 +213,10 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
                       </>
                     )
                   ) : (
-                    `Khả dụng: ${formatNumber(balance?.availableQuantity ?? 0)} ${unit}`
+                    tr('Khả dụng: {availableQuantity} {unit}', {
+                      availableQuantity: formatNumber(balance?.availableQuantity ?? 0),
+                      unit,
+                    })
                   )}
                 </div>
 
@@ -219,10 +227,10 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
                       {serialized ? (
                         <>
                           <Field data-invalid={Boolean(lineErrors?.serialFrom) || undefined}>
-                            <FieldLabel htmlFor={`return-from-${field.id}`}>Từ seri *</FieldLabel>
+                            <FieldLabel htmlFor={`return-from-${field.id}`}>{tr('Từ seri')} *</FieldLabel>
                             <Input
                               id={`return-from-${field.id}`}
-                              aria-label={`Từ seri dòng ${index + 1}`}
+                              aria-label={tr('Từ seri dòng {line}', { line: index + 1 })}
                               placeholder={serialSchema ? describeSerialPattern(serialSchema) : undefined}
                               {...form.register(`lines.${index}.serialFrom`)}
                               aria-invalid={Boolean(lineErrors?.serialFrom) || undefined}
@@ -232,20 +240,20 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
                             ) : null}
                           </Field>
                           <Field>
-                            <FieldLabel htmlFor={`return-to-${field.id}`}>Đến seri *</FieldLabel>
+                            <FieldLabel htmlFor={`return-to-${field.id}`}>{tr('Đến seri')} *</FieldLabel>
                             <Input
                               id={`return-to-${field.id}`}
-                              aria-label={`Đến seri dòng ${index + 1}`}
+                              aria-label={tr('Đến seri dòng {line}', { line: index + 1 })}
                               {...form.register(`lines.${index}.serialTo`)}
                             />
                           </Field>
                         </>
                       ) : (
                         <Field data-invalid={Boolean(lineErrors?.quantity) || undefined}>
-                          <FieldLabel htmlFor={`return-qty-${field.id}`}>Số lượng trả ({unit}) *</FieldLabel>
+                          <FieldLabel htmlFor={`return-qty-${field.id}`}>{tr('Số lượng trả')} ({unit}) *</FieldLabel>
                           <Input
                             id={`return-qty-${field.id}`}
-                            aria-label={`Số lượng dòng ${index + 1}`}
+                            aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
                             type="number"
                             min={1}
                             {...form.register(`lines.${index}.quantity`)}
@@ -260,7 +268,7 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
                           variant="ghost"
                           size="icon-sm"
                           className="mt-6"
-                          aria-label={`Xóa dòng ${index + 1}`}
+                          aria-label={tr('Xóa dòng {line}', { line: index + 1 })}
                           onClick={() => remove(index)}
                         >
                           <Trash2 />
@@ -279,7 +287,7 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
                     onClick={() => append(emptyLine(requested.templateId))}
                   >
                     <Plus data-icon="inline-start" />
-                    {serialized ? 'Thêm dải seri' : 'Thêm dòng'}
+                    {serialized ? tr('Thêm dải seri') : tr('Thêm dòng')}
                   </Button>
                 ) : null}
               </section>
@@ -288,7 +296,7 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
 
           {isShort ? (
             <Field data-invalid={Boolean(errors.shortfallReason) || undefined}>
-              <FieldLabel htmlFor="return-shortfall">Lý do trả thiếu *</FieldLabel>
+              <FieldLabel htmlFor="return-shortfall">{tr('Lý do trả thiếu')} *</FieldLabel>
               <Input
                 id="return-shortfall"
                 {...form.register('shortfallReason')}
@@ -300,11 +308,11 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
 
           <SheetFooter className="mt-auto px-0">
             <Button type="button" variant="outline" onClick={onClose}>
-              Hủy
+              {tr('Hủy')}
             </Button>
             <Button type="submit" disabled={returnMutation.isPending}>
               {returnMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-              Trả ấn chỉ
+              {tr('Trả ấn chỉ')}
             </Button>
           </SheetFooter>
         </form>

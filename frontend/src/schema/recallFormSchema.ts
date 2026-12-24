@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { translate, messageKey } from '@/i18n/translate';
 import { getSerialSchema } from '@/reference-data';
 import type { PublicationTemplate } from '@/types/catalog';
 import type { RecallLine } from '@/types/custody';
@@ -20,14 +21,14 @@ export const recallRequestFormSchema = z
           quantity: positiveIntText('Số lượng phải là số nguyên lớn hơn 0.'),
         }),
       )
-      .min(1, { message: 'Phiếu thu hồi cần ít nhất một dòng.' }),
+      .min(1, { message: messageKey('Phiếu thu hồi cần ít nhất một dòng.') }),
   })
   .superRefine((data, ctx) => {
     if (data.dueOn !== '' && data.dueOn < data.requestedOn) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['dueOn'],
-        message: 'Hạn trả không được trước ngày yêu cầu.',
+        message: translate('Hạn trả không được trước ngày yêu cầu.'),
       });
     }
     data.lines.forEach((line, index) => {
@@ -35,7 +36,7 @@ export const recallRequestFormSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['lines', index, 'templateId'],
-          message: 'Mỗi mẫu chỉ dùng một dòng.',
+          message: translate('Mỗi mẫu chỉ dùng một dòng.'),
         });
       }
     });
@@ -56,7 +57,7 @@ const recallReturnBaseSchema = z.object({
         serialTo: z.string(),
       }),
     )
-    .min(1, { message: 'Cần trả ít nhất một dòng.' }),
+    .min(1, { message: messageKey('Cần trả ít nhất một dòng.') }),
 });
 
 export type RecallReturnFormValues = z.infer<typeof recallReturnBaseSchema>;
@@ -76,7 +77,7 @@ export function buildRecallReturnFormSchema(
         const parsed = schema ? parseSerialRange(line.serialFrom, line.serialTo, schema) : null;
         if (parsed && !parsed.ok) issue(['lines', index, 'serialFrom'], parsed.error);
       } else if (countLine(line, undefined) === 0) {
-        issue(['lines', index, 'quantity'], 'Số lượng phải là số nguyên lớn hơn 0.');
+        issue(['lines', index, 'quantity'], translate('Số lượng phải là số nguyên lớn hơn 0.'));
       }
     });
 
@@ -89,12 +90,15 @@ export function buildRecallReturnFormSchema(
           templateById.get(String(templateId))?.certificateDetail?.trackingMode === 'SERIALIZED'
             ? 'serialFrom'
             : 'quantity';
-        issue(['lines', index, field], `Tổng trả ${total} vượt quá ${quantity} được yêu cầu.`);
+        issue(['lines', index, field], translate('Tổng trả {total} vượt quá {quantity} được yêu cầu.', {
+          total,
+          quantity,
+        }));
       }
     }
     const isShort = requested.some((r) => (totals.get(String(r.templateId)) ?? 0) < r.quantity);
     if (isShort && data.shortfallReason.trim() === '') {
-      issue(['shortfallReason'], 'Trả thiếu so với yêu cầu thì phải ghi lý do.');
+      issue(['shortfallReason'], translate('Trả thiếu so với yêu cầu thì phải ghi lý do.'));
     }
   });
 }

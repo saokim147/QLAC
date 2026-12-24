@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useTranslate } from '@/i18n/translate';
 import {
   getSelectableCustodianIds,
   useActiveCustodianId,
@@ -34,6 +35,8 @@ import { usePendingAllocationCount, usePendingRecalls, usePendingRequests } from
 import { CUSTODIANS, getCustodianShortLabel } from '@/reference-data';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { cn } from '@/utils/cn';
+import { LanguageSwitch } from '@/components/shared/language-switch';
+import { formatTime } from '@/utils/format';
 
 export type AppRoute =
   | 'stock'
@@ -111,13 +114,8 @@ function NavSection({ title, items, route, onNavigate }: NavSectionProps) {
   );
 }
 
-function formatExpiryShort(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleTimeString('vi-VN');
-}
-
 export function AppShell({ route, onNavigate, children }: AppShellProps) {
+  const tr = useTranslate();
   const { data: user } = useCurrentUser();
   const logoutMutation = useLogout();
   const activeCustodianId = useActiveCustodianId();
@@ -141,25 +139,25 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
   }));
 
   const custodyItems: NavItem[] = [
-    { route: 'stock', label: 'Tồn kho đơn vị', icon: Warehouse },
-    { route: 'receipts', label: 'Nhận ấn chỉ (Nhập kho)', icon: PackageCheck },
+    { route: 'stock', label: tr('Tồn kho đơn vị'), icon: Warehouse },
+    { route: 'receipts', label: tr('Nhận ấn chỉ (Nhập kho)'), icon: PackageCheck },
     {
       route: 'allocation-requests',
-      label: 'Đề nghị cấp ấn chỉ',
+      label: tr('Đề nghị cấp ấn chỉ'),
       icon: ClipboardList,
       badgeCount: pendingRequests?.length,
       badgeTestId: 'pending-request-badge',
     },
     {
       route: 'allocations',
-      label: 'Cấp phát & Xác nhận',
+      label: tr('Cấp phát & Xác nhận'),
       icon: ArrowLeftRight,
       badgeCount: pendingConfirmCount,
       badgeTestId: 'pending-confirm-badge',
     },
     {
       route: 'recalls',
-      label: 'Thu hồi ấn chỉ',
+      label: tr('Thu hồi ấn chỉ'),
       icon: Undo2,
       badgeCount: pendingRecalls.length,
       badgeTestId: 'pending-recall-badge',
@@ -167,11 +165,11 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
   ];
 
   const catalogItems: NavItem[] = [
-    { route: 'templates', label: 'Mẫu ấn chỉ', icon: FileSpreadsheet },
-    { route: 'print-batches', label: 'Lô in ấn chỉ', icon: Printer },
+    { route: 'templates', label: tr('Mẫu ấn chỉ|nav'), icon: FileSpreadsheet },
+    { route: 'print-batches', label: tr('Lô in ấn chỉ'), icon: Printer },
   ];
 
-  const adminItems: NavItem[] = [{ route: 'admin-users', label: 'Người dùng', icon: Users }];
+  const adminItems: NavItem[] = [{ route: 'admin-users', label: tr('Người dùng'), icon: Users }];
 
   return (
     <div className="flex min-h-screen w-full bg-muted/30 text-foreground">
@@ -182,15 +180,15 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
           </div>
           <div className="flex flex-col">
             <span className="text-sm font-semibold leading-tight">QLAC</span>
-            <span className="text-xs text-muted-foreground">Quản lý Ấn chỉ Bảo hiểm</span>
+            <span className="text-xs text-muted-foreground">{tr('Quản lý Ấn chỉ Bảo hiểm')}</span>
           </div>
         </div>
         <Separator />
-        <nav aria-label="Điều hướng chính" className="flex flex-1 flex-col gap-5 p-3">
-          <NavSection title="Ấn chỉ & Tồn kho" items={custodyItems} route={route} onNavigate={onNavigate} />
-          <NavSection title="Danh mục dùng chung" items={catalogItems} route={route} onNavigate={onNavigate} />
+        <nav aria-label={tr('Điều hướng chính')} className="flex flex-1 flex-col gap-5 p-3">
+          <NavSection title={tr('Ấn chỉ & Tồn kho')} items={custodyItems} route={route} onNavigate={onNavigate} />
+          <NavSection title={tr('Danh mục dùng chung')} items={catalogItems} route={route} onNavigate={onNavigate} />
           {isAdmin ? (
-            <NavSection title="Quản trị hệ thống" items={adminItems} route={route} onNavigate={onNavigate} />
+            <NavSection title={tr('Quản trị hệ thống')} items={adminItems} route={route} onNavigate={onNavigate} />
           ) : null}
         </nav>
 
@@ -204,7 +202,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
               <Building2 className="size-4 text-muted-foreground" />
-              <span className="text-xs font-medium text-muted-foreground">Đơn vị làm việc</span>
+              <span className="text-xs font-medium text-muted-foreground">{tr('Đơn vị làm việc')}</span>
               {custodianItems.length > 1 ? (
                 <Select
                   items={custodianItems}
@@ -218,7 +216,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
                   }}
                 >
                   <SelectTrigger
-                    aria-label="Đơn vị làm việc"
+                    aria-label={tr('Đơn vị làm việc')}
                     data-testid="active-custodian-select"
                     className="w-60"
                   >
@@ -243,6 +241,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <LanguageSwitch />
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -252,16 +251,16 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
                   >
                     <User className="size-3.5 text-muted-foreground" />
                     <span className="font-medium">{activeUser}</span>
-                    {canEditCatalog ? <Badge variant="outline">Danh mục</Badge> : null}
-                    {canOperateCustody ? <Badge variant="outline">Ấn chỉ</Badge> : null}
-                    {isAdmin ? <Badge variant="outline">Quản trị</Badge> : null}
+                    {canEditCatalog ? <Badge variant="outline">{tr('Danh mục')}</Badge> : null}
+                    {canOperateCustody ? <Badge variant="outline">{tr('Ấn chỉ')}</Badge> : null}
+                    {isAdmin ? <Badge variant="outline">{tr('Quản trị')}</Badge> : null}
                   </div>
                 }
               />
               <TooltipContent>
                 <div className="space-y-0.5 text-xs">
-                  <div>Access token hết hạn: {formatExpiryShort(accessTokenExpiresAt)}</div>
-                  <div>Phiên (refresh) hết hạn: {formatExpiryShort(refreshTokenExpiresAt)}</div>
+                  <div>{tr('Access token hết hạn')}: {formatTime(accessTokenExpiresAt)}</div>
+                  <div>{tr('Phiên (refresh) hết hạn')}: {formatTime(refreshTokenExpiresAt)}</div>
                 </div>
               </TooltipContent>
             </Tooltip>
@@ -274,7 +273,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
               data-testid="logout-button"
             >
               <LogOut className="size-3.5" />
-              Đăng xuất
+              {tr('Đăng xuất')}
             </Button>
           </div>
         </header>

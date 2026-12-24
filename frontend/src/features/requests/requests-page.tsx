@@ -25,22 +25,24 @@ import {
   type RequestAction,
 } from './request-helpers';
 import { SubmitRequestSheet } from './submit-request-sheet';
+import { useTranslate, type PlainMessageKey } from '@/i18n/translate';
 
-const ACTION_LABELS: Record<RequestAction, string> = {
+const ACTION_LABELS: Record<RequestAction, PlainMessageKey> = {
   allocate: 'Cấp phát',
   reject: 'Từ chối',
   withdraw: 'Rút đề nghị',
 };
-const STATUS_ITEMS = [
-  { value: 'ALL', label: 'Tất cả trạng thái' },
-  ...Object.entries(REQUEST_STATUS_LABELS).map(([value, label]) => ({ value, label })),
-];
-const CUSTODIAN_ITEMS = [
-  { value: 'ALL', label: 'Tất cả đơn vị' },
-  ...CUSTODIANS.filter((c) => c.parentId !== null).map((c) => ({ value: String(c.id), label: c.shortLabel })),
-];
 
 export function RequestsPage() {
+  const tr = useTranslate();
+  const statusItems = [
+    { value: 'ALL', label: tr('Tất cả trạng thái') },
+    ...Object.entries(REQUEST_STATUS_LABELS).map(([value, label]) => ({ value, label: tr(label) })),
+  ];
+  const custodianItems = [
+    { value: 'ALL', label: tr('Tất cả đơn vị') },
+    ...CUSTODIANS.filter((c) => c.parentId !== null).map((c) => ({ value: String(c.id), label: c.shortLabel })),
+  ];
   const activeCustodianId = useActiveCustodianId();
   const canOperateCustody = useCanOperateCustody();
   const [tab, setTab] = useState<'all' | 'pending'>('all');
@@ -66,7 +68,7 @@ export function RequestsPage() {
   const unitName = (id: number) => {
     const template = templateById.get(id);
     return template?.certificateDetail?.trackingMode === 'SERIALIZED'
-      ? 'seri'
+      ? tr('seri')
       : getPackagingUnitName(template?.managementUnitId);
   };
 
@@ -82,15 +84,15 @@ export function RequestsPage() {
       <TableCell />
       <TableCell colSpan={7} className="text-xs whitespace-normal">
         <div className="flex flex-col gap-2 py-1">
-          {request.note ? <p>Ghi chú: {request.note}</p> : null}
+          {request.note ? <p>{tr('Ghi chú')}: {request.note}</p> : null}
           {request.closeReason ? (
             <p>
-              {REQUEST_STATUS_LABELS[request.status]}: <strong>{request.closeReason}</strong>
+              {tr(REQUEST_STATUS_LABELS[request.status])}: <strong>{request.closeReason}</strong>
             </p>
           ) : null}
           {request.allocation ? (
             <p>
-              Phiếu cấp phát: <strong className="font-mono">{request.allocation.code}</strong>
+              {tr('Phiếu cấp phát')}: <strong className="font-mono">{request.allocation.code}</strong>
             </p>
           ) : null}
           <ul className="flex flex-col gap-1">
@@ -98,9 +100,9 @@ export function RequestsPage() {
               const allocated = getAllocatedQuantity(request, line.templateId);
               return (
                 <li key={line.id}>
-                  <strong>{templateById.get(line.templateId)?.code ?? `#${line.templateId}`}</strong>: đề nghị{' '}
+                  <strong>{templateById.get(line.templateId)?.code ?? `#${line.templateId}`}</strong>: {tr('đề nghị')}{' '}
                   {formatNumber(line.quantity)} {unitName(line.templateId)}
-                  {allocated !== null ? `, cấp ${formatNumber(allocated)}` : ''}
+                  {allocated !== null ? tr(', cấp {allocated}', { allocated: formatNumber(allocated) }) : ''}
                 </li>
               );
             })}
@@ -120,12 +122,12 @@ export function RequestsPage() {
               <ClipboardList />
             </EmptyMedia>
             <EmptyTitle>
-              {tab === 'pending' ? 'Không có đề nghị nào chờ đơn vị bạn duyệt' : 'Chưa có đề nghị cấp nào'}
+              {tab === 'pending' ? tr('Không có đề nghị nào chờ đơn vị bạn duyệt') : tr('Chưa có đề nghị cấp nào')}
             </EmptyTitle>
             <EmptyDescription>
               {tab === 'pending'
-                ? 'Đề nghị từ cấp dưới trực tiếp sẽ hiện ở đây.'
-                : 'Cấp dưới gửi đề nghị khi cần thêm ấn chỉ từ cấp trên trực tiếp.'}
+                ? tr('Đề nghị từ cấp dưới trực tiếp sẽ hiện ở đây.')
+                : tr('Cấp dưới gửi đề nghị khi cần thêm ấn chỉ từ cấp trên trực tiếp.')}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -137,13 +139,13 @@ export function RequestsPage() {
         <TableHeader>
           <TableRow>
             <TableHead className="w-10" />
-            <TableHead>Mã đề nghị</TableHead>
-            <TableHead>Ngày đề nghị</TableHead>
-            <TableHead>Đơn vị đề nghị → Cấp trên</TableHead>
-            <TableHead>Đại lý</TableHead>
-            <TableHead>Trạng thái</TableHead>
-            <TableHead>Người đề nghị / Xử lý</TableHead>
-            <TableHead className="text-right">Thao tác</TableHead>
+            <TableHead>{tr('Mã đề nghị')}</TableHead>
+            <TableHead>{tr('Ngày đề nghị')}</TableHead>
+            <TableHead>{tr('Đơn vị đề nghị → Cấp trên')}</TableHead>
+            <TableHead>{tr('Đại lý')}</TableHead>
+            <TableHead>{tr('Trạng thái')}</TableHead>
+            <TableHead>{tr('Người đề nghị / Xử lý')}</TableHead>
+            <TableHead className="text-right">{tr('Thao tác')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -158,7 +160,7 @@ export function RequestsPage() {
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      aria-label={`Mở rộng đề nghị ${request.code}`}
+                      aria-label={tr('Mở rộng đề nghị {code}', { code: request.code })}
                       aria-expanded={isOpen}
                       onClick={() => toggle(request.id)}
                     >
@@ -173,7 +175,7 @@ export function RequestsPage() {
                   </TableCell>
                   <TableCell className="text-xs">{request.receivingAgentCode ?? '—'}</TableCell>
                   <TableCell>
-                    <StatusBadge status={request.status}>{REQUEST_STATUS_LABELS[request.status]}</StatusBadge>
+                    <StatusBadge status={request.status}>{tr(REQUEST_STATUS_LABELS[request.status])}</StatusBadge>
                   </TableCell>
                   <TableCell className="text-xs">
                     {request.requestedBy}
@@ -189,7 +191,7 @@ export function RequestsPage() {
                           variant={action === 'allocate' ? 'default' : 'outline'}
                           onClick={() => setStep({ request, action })}
                         >
-                          {ACTION_LABELS[action]}
+                          {tr(ACTION_LABELS[action])}
                         </Button>
                       ))}
                     </div>
@@ -208,15 +210,15 @@ export function RequestsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Đề nghị cấp ấn chỉ</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{tr('Đề nghị cấp ấn chỉ')}</h1>
           <p className="text-sm text-muted-foreground">
-            Cấp dưới gửi đề nghị, cấp trên trực tiếp cấp phát theo đề nghị hoặc từ chối.
+            {tr('Cấp dưới gửi đề nghị, cấp trên trực tiếp cấp phát theo đề nghị hoặc từ chối.')}
           </p>
         </div>
         {canOperateCustody && superiorId !== null ? (
           <Button onClick={() => setSubmitOpen(true)}>
             <Plus data-icon="inline-start" />
-            Lập đề nghị
+            {tr('Lập đề nghị')}
           </Button>
         ) : null}
       </div>
@@ -225,26 +227,28 @@ export function RequestsPage() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v === 'pending' ? 'pending' : 'all')}>
         <TabsList>
-          <TabsTrigger value="all">Tất cả đề nghị</TabsTrigger>
-          <TabsTrigger value="pending">Chờ đơn vị tôi duyệt ({pendingQuery.data?.length ?? 0})</TabsTrigger>
+          <TabsTrigger value="all">{tr('Tất cả đề nghị')}</TabsTrigger>
+          <TabsTrigger value="pending">{tr('Chờ đơn vị tôi duyệt')} ({pendingQuery.data?.length ?? 0})</TabsTrigger>
         </TabsList>
       </Tabs>
 
       <Card>
         <CardHeader className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>
-            {tab === 'pending' ? `Đề nghị chờ ${getCustodianShortLabel(activeCustodianId)} duyệt` : 'Đề nghị cấp'}
+            {tab === 'pending' ? tr('Đề nghị chờ {custodian} duyệt', {
+              custodian: getCustodianShortLabel(activeCustodianId),
+            }) : tr('Đề nghị cấp')}
           </CardTitle>
           {tab === 'all' ? (
             <div className="flex flex-wrap gap-2">
-              <FilterSelect label="Lọc đơn vị đề nghị" items={CUSTODIAN_ITEMS} value={requester} onChange={setRequester} />
-              <FilterSelect label="Lọc trạng thái đề nghị" items={STATUS_ITEMS} value={status} onChange={setStatus} />
+              <FilterSelect label={tr('Lọc đơn vị đề nghị')} items={custodianItems} value={requester} onChange={setRequester} />
+              <FilterSelect label={tr('Lọc trạng thái đề nghị')} items={statusItems} value={status} onChange={setStatus} />
             </div>
           ) : null}
         </CardHeader>
         <CardContent>
           {renderGrid()}
-          <StatusFooter left={`${requests.length} đề nghị`} />
+          <StatusFooter left={tr('{count} đề nghị', { count: requests.length })} />
         </CardContent>
       </Card>
 

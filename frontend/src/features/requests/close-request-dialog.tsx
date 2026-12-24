@@ -15,8 +15,11 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useCloseAllocationRequest } from '@/hooks/custody';
 import type { AllocationRequest, CloseRequestStep } from '@/types/custody';
+import { useTranslate, type PlainMessageKey } from '@/i18n/translate';
 
-const COPY: Record<CloseRequestStep, { title: string; description: string; submit: string; done: string }> = {
+type DialogCopy = Record<'title' | 'description' | 'submit' | 'done', PlainMessageKey>;
+
+const COPY: Record<CloseRequestStep, DialogCopy> = {
   reject: {
     title: 'Từ chối đề nghị',
     description: 'Đơn vị đề nghị sẽ thấy lý do này. Nếu vẫn cần ấn chỉ, họ phải gửi đề nghị mới.',
@@ -39,6 +42,7 @@ interface CloseRequestDialogProps {
 }
 
 export function CloseRequestDialog({ request, step, custodianId, onClose }: CloseRequestDialogProps) {
+  const tr = useTranslate();
   const mutation = useCloseAllocationRequest();
   const [reason, setReason] = useState('');
   const [reasonMissing, setReasonMissing] = useState(false);
@@ -56,7 +60,7 @@ export function CloseRequestDialog({ request, step, custodianId, onClose }: Clos
         step,
         payload: { actingCustodianId: custodianId, reason: reason.trim() },
       });
-      toast.success(`${copy.done} ${request.code}.`);
+      toast.success(`${tr(copy.done)} ${request.code}.`);
       onClose();
     } catch {
       return;
@@ -68,15 +72,15 @@ export function CloseRequestDialog({ request, step, custodianId, onClose }: Clos
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {copy.title} — {request.code}
+            {tr(copy.title)} — {request.code}
           </DialogTitle>
-          <DialogDescription>{copy.description}</DialogDescription>
+          <DialogDescription>{tr(copy.description)}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
           <ApiErrorBanner error={mutation.error} />
           <Field data-invalid={reasonMissing || undefined}>
-            <FieldLabel htmlFor="close-request-reason">Lý do *</FieldLabel>
+            <FieldLabel htmlFor="close-request-reason">{tr('Lý do')} *</FieldLabel>
             <Input
               id="close-request-reason"
               value={reason}
@@ -86,15 +90,15 @@ export function CloseRequestDialog({ request, step, custodianId, onClose }: Clos
               }}
               aria-invalid={reasonMissing || undefined}
             />
-            {reasonMissing ? <FieldError>Vui lòng nhập lý do.</FieldError> : null}
+            {reasonMissing ? <FieldError>{tr('Vui lòng nhập lý do.')}</FieldError> : null}
           </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Đóng
+              {tr('Đóng')}
             </Button>
             <Button type="submit" variant="destructive" disabled={mutation.isPending}>
               {mutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-              {copy.submit}
+              {tr(copy.submit)}
             </Button>
           </DialogFooter>
         </form>

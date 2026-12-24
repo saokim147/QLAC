@@ -25,30 +25,32 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useTranslate } from '@/i18n/translate';
 import { useUsers } from '@/hooks/admin';
 import { useCurrentUser } from '@/hooks/auth';
 import { getCustodianShortLabel } from '@/reference-data';
 import type { QlacRole, UserListQuery } from '@/types/admin';
 import { cn } from '@/utils/cn';
 import { UserDetailSheet } from './user-detail-sheet';
-import { formatFullName, NO_ROLE_LABEL, ROLE_LABELS } from './user-labels';
+import { formatFullName, NO_ROLE_LABEL, getRoleLabel, ROLE_LABELS } from './user-labels';
 
 const ALL = 'ALL';
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 
-const roleItems = [
-  { value: ALL, label: 'Tất cả vai trò' },
-  ...(Object.keys(ROLE_LABELS) as QlacRole[]).map((role) => ({ value: role, label: ROLE_LABELS[role] })),
-];
 
-const statusItems = [
-  { value: ALL, label: 'Tất cả trạng thái' },
-  { value: 'true', label: 'Đang hoạt động' },
-  { value: 'false', label: 'Đã khóa' },
-];
 
 export function UsersPage() {
+  const tr = useTranslate();
+  const roleItems = [
+    { value: ALL, label: tr('Tất cả vai trò') },
+    ...Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label: tr(label) })),
+  ];
+  const statusItems = [
+    { value: ALL, label: tr('Tất cả trạng thái') },
+    { value: 'true', label: tr('Đang hoạt động') },
+    { value: 'false', label: tr('Đã khóa') },
+  ];
   const { data: currentUser } = useCurrentUser();
   const isAdmin = currentUser?.isAdmin ?? false;
 
@@ -84,8 +86,8 @@ export function UsersPage() {
           <EmptyMedia variant="icon">
             <ShieldAlert />
           </EmptyMedia>
-          <EmptyTitle>Không có quyền truy cập</EmptyTitle>
-          <EmptyDescription>Chỉ tài khoản quản trị hệ thống mới xem được danh sách người dùng.</EmptyDescription>
+          <EmptyTitle>{tr('Không có quyền truy cập')}</EmptyTitle>
+          <EmptyDescription>{tr('Chỉ tài khoản quản trị hệ thống mới xem được danh sách người dùng.')}</EmptyDescription>
         </EmptyHeader>
       </Empty>
     );
@@ -94,10 +96,9 @@ export function UsersPage() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Quản lý người dùng</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Quản lý người dùng')}</h1>
         <p className="text-sm text-muted-foreground">
-          Danh sách tài khoản trên Keycloak, vai trò và đơn vị mặc định. Nhấp vào một dòng để
-          xem chi tiết.
+          {tr('Danh sách tài khoản trên Keycloak, vai trò và đơn vị mặc định. Nhấp vào một dòng để xem chi tiết.')}
         </p>
       </div>
 
@@ -105,14 +106,14 @@ export function UsersPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Bộ lọc tìm kiếm</CardTitle>
-          <CardDescription>Tìm theo tên đăng nhập, email hoặc họ tên; lọc theo vai trò và trạng thái.</CardDescription>
+          <CardTitle>{tr('Bộ lọc tìm kiếm')}</CardTitle>
+          <CardDescription>{tr('Tìm theo tên đăng nhập, email hoặc họ tên; lọc theo vai trò và trạng thái.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
             <Input
-              aria-label="Tìm người dùng"
-              placeholder="Tên đăng nhập / Email / Họ tên..."
+              aria-label={tr('Tìm người dùng')}
+              placeholder={tr('Tên đăng nhập / Email / Họ tên...')}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
             />
@@ -124,7 +125,7 @@ export function UsersPage() {
                 setPage(1);
               }}
             >
-              <SelectTrigger aria-label="Lọc vai trò" className="w-full">
+              <SelectTrigger aria-label={tr('Lọc vai trò')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -145,7 +146,7 @@ export function UsersPage() {
                 setPage(1);
               }}
             >
-              <SelectTrigger aria-label="Lọc trạng thái" className="w-full">
+              <SelectTrigger aria-label={tr('Lọc trạng thái')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -168,7 +169,7 @@ export function UsersPage() {
               }}
             >
               <RotateCcw data-icon="inline-start" />
-              Tìm mới
+              {tr('Tìm mới')}
             </Button>
           </div>
         </CardContent>
@@ -194,8 +195,8 @@ export function UsersPage() {
                   <EmptyMedia variant="icon">
                     <Users />
                   </EmptyMedia>
-                  <EmptyTitle>Không có người dùng phù hợp</EmptyTitle>
-                  <EmptyDescription>Thay đổi điều kiện lọc để xem thêm người dùng.</EmptyDescription>
+                  <EmptyTitle>{tr('Không có người dùng phù hợp')}</EmptyTitle>
+                  <EmptyDescription>{tr('Thay đổi điều kiện lọc để xem thêm người dùng.')}</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (
@@ -203,13 +204,13 @@ export function UsersPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Tên đăng nhập</TableHead>
-                      <TableHead>Họ tên</TableHead>
+                      <TableHead>{tr('Tên đăng nhập')}</TableHead>
+                      <TableHead>{tr('Họ tên')}</TableHead>
                       <TableHead>Email</TableHead>
-                      <TableHead>Vai trò</TableHead>
-                      <TableHead>Đơn vị mặc định</TableHead>
-                      <TableHead>Phân quyền</TableHead>
-                      <TableHead>Trạng thái</TableHead>
+                      <TableHead>{tr('Vai trò')}</TableHead>
+                      <TableHead>{tr('Đơn vị mặc định')}</TableHead>
+                      <TableHead>{tr('Phân quyền')}</TableHead>
+                      <TableHead>{tr('Trạng thái')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -228,21 +229,21 @@ export function UsersPage() {
                             {user.roles.length > 0
                               ? user.roles.map((r) => (
                                   <Badge key={r} variant={r === 'admin' ? 'default' : 'outline'}>
-                                    {ROLE_LABELS[r] ?? r}
+                                    {getRoleLabel(r)}
                                   </Badge>
                                 ))
-                              : <span className="text-muted-foreground">{NO_ROLE_LABEL}</span>}
+                              : <span className="text-muted-foreground">{tr(NO_ROLE_LABEL)}</span>}
                           </span>
                         </TableCell>
                         <TableCell>{getCustodianShortLabel(user.primaryCustodianId)}</TableCell>
                         <TableCell>
                           <StatusBadge status={user.isOnboarded ? 'ONBOARDED' : 'NOT_ONBOARDED'}>
-                            {user.isOnboarded ? 'Đã phân quyền' : 'Chưa phân quyền'}
+                            {user.isOnboarded ? tr('Đã phân quyền') : tr('Chưa phân quyền')}
                           </StatusBadge>
                         </TableCell>
                         <TableCell>
                           <StatusBadge status={user.enabled ? 'ENABLED' : 'LOCKED'}>
-                            {user.enabled ? 'Hoạt động' : 'Đã khóa'}
+                            {user.enabled ? tr('Hoạt động') : tr('Đã khóa')}
                           </StatusBadge>
                         </TableCell>
                       </TableRow>
@@ -251,7 +252,11 @@ export function UsersPage() {
                 </Table>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-sm text-muted-foreground">
-                    {result.totalCount} người dùng • Trang {result.page} / {Math.max(result.totalPages, 1)}
+                    {tr('{count} người dùng • Trang {page} / {totalPages}', {
+                      count: result.totalCount,
+                      page: result.page,
+                      totalPages: Math.max(result.totalPages, 1),
+                    })}
                   </span>
                   <ListPager result={result} onPageChange={setPage} />
                 </div>

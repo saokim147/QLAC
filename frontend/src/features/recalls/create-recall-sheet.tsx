@@ -26,6 +26,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
+import { useTranslate } from '@/i18n/translate';
 import { useActiveCustodianId } from '@/hooks/auth';
 import { useCreateRecall, useCustodianStock, useRecalls } from '@/hooks/custody';
 import { getCustodianShortLabel, getPackagingUnitName, getSubordinates } from '@/reference-data';
@@ -45,6 +46,7 @@ interface CreateRecallSheetProps {
 const EMPTY_LINE = { templateId: '', quantity: '' };
 
 export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecallSheetProps) {
+  const tr = useTranslate();
   const superiorId = useActiveCustodianId();
   const createMutation = useCreateRecall();
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -97,7 +99,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
     .filter((t) => available.has(t.id))
     .map((t) => ({
       value: String(t.id),
-      label: `${t.code} v${t.version} — ${t.name}${t.status === 'ACTIVE' ? '' : ' (ngừng sử dụng)'}`,
+      label: `${t.code} v${t.version} — ${t.name}${t.status === 'ACTIVE' ? '' : tr(' (ngừng sử dụng)')}`,
     }));
   const subordinateItems = subordinates.map((c) => ({ value: String(c.id), label: c.shortLabel }));
 
@@ -113,7 +115,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
         reason: values.reason,
         lines: values.lines.map((l) => ({ templateId: Number(l.templateId), quantity: Number(l.quantity) })),
       });
-      toast.success(`Đã gửi yêu cầu thu hồi ${values.code}.`);
+      toast.success(tr('Đã gửi yêu cầu thu hồi {code}.', { code: values.code }));
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);
@@ -125,10 +127,11 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
-          <SheetTitle>Lập phiếu thu hồi ấn chỉ</SheetTitle>
+          <SheetTitle>{tr('Lập phiếu thu hồi ấn chỉ')}</SheetTitle>
           <SheetDescription>
-            {getCustodianShortLabel(superiorId)} yêu cầu đơn vị cấp dưới trực tiếp trả lại ấn chỉ chưa phát
-            hành. Tồn kho chỉ thay đổi khi cấp dưới trả.
+            {tr('{superior} yêu cầu đơn vị cấp dưới trực tiếp trả lại ấn chỉ chưa phát hành. Tồn kho chỉ thay đổi khi cấp dưới trả.', {
+              superior: getCustodianShortLabel(superiorId),
+            })}
           </SheetDescription>
         </SheetHeader>
 
@@ -142,18 +145,18 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(errors.code) || undefined}>
-                <FieldLabel htmlFor="recall-code">Mã phiếu thu hồi *</FieldLabel>
+                <FieldLabel htmlFor="recall-code">{tr('Mã phiếu thu hồi')} *</FieldLabel>
                 <Input
                   id="recall-code"
                   {...form.register('code')}
                   aria-invalid={Boolean(errors.code) || undefined}
-                  placeholder="VD: TH260001"
+                  placeholder={tr('VD: TH260001')}
                 />
                 {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
               </Field>
 
               <Field data-invalid={Boolean(errors.subordinateCustodianId) || undefined}>
-                <FieldLabel>Thu hồi từ đơn vị *</FieldLabel>
+                <FieldLabel>{tr('Thu hồi từ đơn vị')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="subordinateCustodianId"
@@ -167,7 +170,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
                         replace([EMPTY_LINE]);
                       }}
                     >
-                      <SelectTrigger aria-label="Thu hồi từ đơn vị" className="w-full">
+                      <SelectTrigger aria-label={tr('Thu hồi từ đơn vị')} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
@@ -188,7 +191,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
               </Field>
 
               <Field data-invalid={Boolean(errors.requestedOn) || undefined}>
-                <FieldLabel htmlFor="recall-requested-on">Ngày yêu cầu *</FieldLabel>
+                <FieldLabel htmlFor="recall-requested-on">{tr('Ngày yêu cầu')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="requestedOn"
@@ -200,14 +203,14 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
               </Field>
 
               <Field data-invalid={Boolean(errors.dueOn) || undefined}>
-                <FieldLabel htmlFor="recall-due-on">Hạn trả</FieldLabel>
+                <FieldLabel htmlFor="recall-due-on">{tr('Hạn trả')}</FieldLabel>
                 <Controller
                   control={form.control}
                   name="dueOn"
                   render={({ field }) => (
                     <DatePicker
                       id="recall-due-on"
-                      placeholder="Tùy chọn"
+                      placeholder={tr('Tùy chọn')}
                       value={field.value}
                       onValueChange={field.onChange}
                     />
@@ -218,7 +221,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
             </div>
 
             <Field data-invalid={Boolean(errors.reason) || undefined}>
-              <FieldLabel htmlFor="recall-reason">Lý do thu hồi *</FieldLabel>
+              <FieldLabel htmlFor="recall-reason">{tr('Lý do thu hồi')} *</FieldLabel>
               <Input
                 id="recall-reason"
                 {...form.register('reason')}
@@ -229,14 +232,14 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
           </FieldGroup>
 
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Ấn chỉ cần thu hồi ({fields.length})</h2>
+            <h2 className="text-sm font-semibold">{tr('Ấn chỉ cần thu hồi')} ({fields.length})</h2>
             <Button type="button" variant="outline" size="sm" onClick={() => append(EMPTY_LINE)}>
               <Plus data-icon="inline-start" />
-              Thêm dòng
+              {tr('Thêm dòng')}
             </Button>
           </div>
           {subordinateId != null && stockQuery.data && templateItems.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Đơn vị này không còn ấn chỉ khả dụng để thu hồi.</p>
+            <p className="text-sm text-muted-foreground">{tr('Đơn vị này không còn ấn chỉ khả dụng để thu hồi.')}</p>
           ) : null}
 
           {fields.map((field, index) => {
@@ -244,21 +247,23 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
             const template = templates.find((t) => String(t.id) === lines[index]?.templateId);
             const unit =
               template?.certificateDetail?.trackingMode === 'SERIALIZED'
-                ? 'seri'
+                ? tr('seri')
                 : getPackagingUnitName(template?.managementUnitId);
             const alreadyRequested = template ? (requested.get(template.id) ?? 0) : 0;
 
             return (
               <div key={field.id} className="flex items-start gap-3 rounded-lg border bg-card p-3">
                 <Field className="flex-1" data-invalid={Boolean(lineErrors?.templateId) || undefined}>
-                  <FieldLabel>Mẫu ấn chỉ *</FieldLabel>
+                  <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
                   <Controller
                     control={form.control}
                     name={`lines.${index}.templateId`}
                     render={({ field: lineField }) => (
                       <Select items={templateItems} value={lineField.value} onValueChange={(v) => v && lineField.onChange(v)}>
-                        <SelectTrigger aria-label={`Mẫu ấn chỉ dòng ${index + 1}`} className="w-full">
-                          <SelectValue placeholder="Chọn mẫu đang tồn kho" />
+                        <SelectTrigger aria-label={tr('Mẫu ấn chỉ dòng {line}', {
+                          line: index + 1,
+                        })} className="w-full">
+                          <SelectValue placeholder={tr('Chọn mẫu đang tồn kho')} />
                         </SelectTrigger>
                         <SelectContent alignItemWithTrigger={false}>
                           <SelectGroup>
@@ -277,11 +282,11 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
 
                 <Field className="w-56" data-invalid={Boolean(lineErrors?.quantity) || undefined}>
                   <FieldLabel htmlFor={`recall-qty-${field.id}`}>
-                    Số lượng{template ? ` (${unit})` : ''} *
+                    {tr('Số lượng')}{template ? ` (${unit})` : ''} *
                   </FieldLabel>
                   <Input
                     id={`recall-qty-${field.id}`}
-                    aria-label={`Số lượng dòng ${index + 1}`}
+                    aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
                     type="number"
                     min={1}
                     {...form.register(`lines.${index}.quantity`)}
@@ -289,8 +294,10 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
                   />
                   {template ? (
                     <FieldDescription>
-                      Khả dụng {formatNumber(available.get(template.id) ?? 0)}
-                      {alreadyRequested > 0 ? `, phiếu khác đã yêu cầu ${formatNumber(alreadyRequested)}` : ''}
+                      {tr('Khả dụng')} {formatNumber(available.get(template.id) ?? 0)}
+                      {alreadyRequested > 0 ? tr(', phiếu khác đã yêu cầu {alreadyRequested}', {
+                        alreadyRequested: formatNumber(alreadyRequested),
+                      }) : ''}
                     </FieldDescription>
                   ) : null}
                   {lineErrors?.quantity ? <FieldError>{lineErrors.quantity.message}</FieldError> : null}
@@ -302,7 +309,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
                     variant="ghost"
                     size="icon-sm"
                     className="mt-6"
-                    aria-label={`Xóa dòng ${index + 1}`}
+                    aria-label={tr('Xóa dòng {line}', { line: index + 1 })}
                     onClick={() => remove(index)}
                   >
                     <Trash2 />
@@ -314,11 +321,11 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
 
           <SheetFooter className="mt-auto px-0">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Hủy
+              {tr('Hủy')}
             </Button>
             <Button type="submit" disabled={createMutation.isPending}>
               {createMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-              Gửi yêu cầu thu hồi
+              {tr('Gửi yêu cầu thu hồi')}
             </Button>
           </SheetFooter>
         </form>

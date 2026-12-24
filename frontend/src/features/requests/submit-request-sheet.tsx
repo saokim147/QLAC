@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { sumAvailableStock } from '@/features/recalls/recall-helpers';
+import { useTranslate } from '@/i18n/translate';
 import { useCustodianStock, useSubmitAllocationRequest } from '@/hooks/custody';
 import { getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
 import { allocationRequestFormSchema, type AllocationRequestFormValues } from '@/schema/requestFormSchema';
@@ -59,6 +60,7 @@ export function SubmitRequestSheet({
   superiorId,
   templates,
 }: SubmitRequestSheetProps) {
+  const tr = useTranslate();
   const submitMutation = useSubmitAllocationRequest();
   const [submitError, setSubmitError] = useState<unknown>(null);
   const form = useForm<AllocationRequestFormValues>({
@@ -92,7 +94,10 @@ export function SubmitRequestSheet({
         note: values.note,
         lines: values.lines.map((l) => ({ templateId: Number(l.templateId), quantity: Number(l.quantity) })),
       });
-      toast.success(`Đã gửi đề nghị ${values.code} đến ${getCustodianShortLabel(superiorId)}.`);
+      toast.success(tr('Đã gửi đề nghị {code} đến {superior}.', {
+        code: values.code,
+        superior: getCustodianShortLabel(superiorId),
+      }));
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);
@@ -104,10 +109,12 @@ export function SubmitRequestSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
-          <SheetTitle>Lập đề nghị cấp ấn chỉ</SheetTitle>
+          <SheetTitle>{tr('Lập đề nghị cấp ấn chỉ')}</SheetTitle>
           <SheetDescription>
-            {getCustodianShortLabel(custodianId)} đề nghị {getCustodianShortLabel(superiorId)} cấp ấn chỉ. Cấp
-            trên sẽ chọn dải seri khi cấp phát.
+            {tr('{custodian} đề nghị {superior} cấp ấn chỉ. Cấp trên sẽ chọn dải seri khi cấp phát.', {
+              custodian: getCustodianShortLabel(custodianId),
+              superior: getCustodianShortLabel(superiorId),
+            })}
           </SheetDescription>
         </SheetHeader>
 
@@ -121,18 +128,18 @@ export function SubmitRequestSheet({
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field data-invalid={Boolean(errors.code) || undefined}>
-                <FieldLabel htmlFor="request-code">Mã đề nghị *</FieldLabel>
+                <FieldLabel htmlFor="request-code">{tr('Mã đề nghị')} *</FieldLabel>
                 <Input
                   id="request-code"
                   {...form.register('code')}
                   aria-invalid={Boolean(errors.code) || undefined}
-                  placeholder="VD: DN260001"
+                  placeholder={tr('VD: DN260001')}
                 />
                 {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
               </Field>
 
               <Field data-invalid={Boolean(errors.requestedOn) || undefined}>
-                <FieldLabel htmlFor="request-date">Ngày đề nghị *</FieldLabel>
+                <FieldLabel htmlFor="request-date">{tr('Ngày đề nghị')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="requestedOn"
@@ -144,26 +151,26 @@ export function SubmitRequestSheet({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="request-agent">Mã đại lý nhận</FieldLabel>
+                <FieldLabel htmlFor="request-agent">{tr('Mã đại lý nhận')}</FieldLabel>
                 <Input
                   id="request-agent"
                   {...form.register('receivingAgentCode')}
-                  placeholder="Tùy chọn (VD: DL-AG-01)"
+                  placeholder={tr('Tùy chọn (VD: DL-AG-01)')}
                 />
               </Field>
             </div>
 
             <Field>
-              <FieldLabel htmlFor="request-note">Ghi chú</FieldLabel>
-              <Input id="request-note" {...form.register('note')} placeholder="Tùy chọn" />
+              <FieldLabel htmlFor="request-note">{tr('Ghi chú')}</FieldLabel>
+              <Input id="request-note" {...form.register('note')} placeholder={tr('Tùy chọn')} />
             </Field>
           </FieldGroup>
 
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Ấn chỉ đề nghị ({fields.length})</h2>
+            <h2 className="text-sm font-semibold">{tr('Ấn chỉ đề nghị')} ({fields.length})</h2>
             <Button type="button" variant="outline" size="sm" onClick={() => append(EMPTY_LINE)}>
               <Plus data-icon="inline-start" />
-              Thêm dòng
+              {tr('Thêm dòng')}
             </Button>
           </div>
 
@@ -171,12 +178,12 @@ export function SubmitRequestSheet({
             const lineErrors = errors.lines?.[index];
             const template = templates.find((t) => String(t.id) === lines[index]?.templateId);
             const isSerialized = template?.certificateDetail?.trackingMode === 'SERIALIZED';
-            const unit = isSerialized ? 'số seri' : getPackagingUnitName(template?.managementUnitId);
+            const unit = isSerialized ? tr('số seri') : getPackagingUnitName(template?.managementUnitId);
 
             return (
               <div key={field.id} className="flex items-start gap-3 rounded-lg border bg-card p-3">
                 <Field className="flex-1" data-invalid={Boolean(lineErrors?.templateId) || undefined}>
-                  <FieldLabel>Mẫu ấn chỉ *</FieldLabel>
+                  <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
                   <Controller
                     control={form.control}
                     name={`lines.${index}.templateId`}
@@ -186,8 +193,10 @@ export function SubmitRequestSheet({
                         value={lineField.value}
                         onValueChange={(v) => v && lineField.onChange(v)}
                       >
-                        <SelectTrigger aria-label={`Mẫu ấn chỉ dòng ${index + 1}`} className="w-full">
-                          <SelectValue placeholder="Chọn mẫu ấn chỉ" />
+                        <SelectTrigger aria-label={tr('Mẫu ấn chỉ dòng {line}', {
+                          line: index + 1,
+                        })} className="w-full">
+                          <SelectValue placeholder={tr('Chọn mẫu ấn chỉ')} />
                         </SelectTrigger>
                         <SelectContent alignItemWithTrigger={false}>
                           <SelectGroup>
@@ -206,11 +215,11 @@ export function SubmitRequestSheet({
 
                 <Field className="w-56" data-invalid={Boolean(lineErrors?.quantity) || undefined}>
                   <FieldLabel htmlFor={`request-qty-${field.id}`}>
-                    Số lượng{template ? ` (${unit})` : ''} *
+                    {tr('Số lượng')}{template ? ` (${unit})` : ''} *
                   </FieldLabel>
                   <Input
                     id={`request-qty-${field.id}`}
-                    aria-label={`Số lượng dòng ${index + 1}`}
+                    aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
                     type="number"
                     min={1}
                     {...form.register(`lines.${index}.quantity`)}
@@ -218,8 +227,8 @@ export function SubmitRequestSheet({
                   />
                   {template ? (
                     <FieldDescription>
-                      {isSerialized ? 'Nhập tổng số tờ có seri, không nhập số quyển. ' : ''}
-                      Đơn vị bạn còn {formatNumber(available.get(template.id) ?? 0)}.
+                      {isSerialized ? tr('Nhập tổng số tờ có seri, không nhập số quyển. ') : ''}
+                      {tr('Đơn vị bạn còn')} {formatNumber(available.get(template.id) ?? 0)}.
                     </FieldDescription>
                   ) : null}
                   {lineErrors?.quantity ? <FieldError>{lineErrors.quantity.message}</FieldError> : null}
@@ -231,7 +240,7 @@ export function SubmitRequestSheet({
                     variant="ghost"
                     size="icon-sm"
                     className="mt-6"
-                    aria-label={`Xóa dòng ${index + 1}`}
+                    aria-label={tr('Xóa dòng {line}', { line: index + 1 })}
                     onClick={() => remove(index)}
                   >
                     <Trash2 />
@@ -243,11 +252,11 @@ export function SubmitRequestSheet({
 
           <SheetFooter className="mt-auto px-0">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Hủy
+              {tr('Hủy')}
             </Button>
             <Button type="submit" disabled={submitMutation.isPending}>
               {submitMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-              Gửi đề nghị
+              {tr('Gửi đề nghị')}
             </Button>
           </SheetFooter>
         </form>

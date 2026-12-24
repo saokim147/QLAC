@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idValue, isoDateText, positiveIntText, requiredText } from './form-field';
+import { translate, messageKey } from '@/i18n/translate';
 
 export const allocationRequestFormSchema = z
   .object({
@@ -14,7 +15,7 @@ export const allocationRequestFormSchema = z
           quantity: positiveIntText('Số lượng phải là số nguyên lớn hơn 0.'),
         }),
       )
-      .min(1, { message: 'Đề nghị cần ít nhất một dòng.' }),
+      .min(1, { message: messageKey('Đề nghị cần ít nhất một dòng.') }),
   })
   .superRefine((data, ctx) => {
     data.lines.forEach((line, index) => {
@@ -22,7 +23,7 @@ export const allocationRequestFormSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['lines', index, 'templateId'],
-          message: 'Mỗi mẫu chỉ dùng một dòng.',
+          message: translate('Mỗi mẫu chỉ dùng một dòng.'),
         });
       }
     });

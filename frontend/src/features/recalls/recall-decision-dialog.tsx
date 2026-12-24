@@ -18,8 +18,11 @@ import type { PublicationTemplate } from '@/types/catalog';
 import type { Recall, RecallDecision } from '@/types/custody';
 import { formatNumber } from '@/utils/format';
 import { getLastReturn } from './recall-helpers';
+import { useTranslate, type PlainMessageKey } from '@/i18n/translate';
 
-const COPY: Record<RecallDecision, { title: string; description: string; submit: string; done: string }> = {
+type DialogCopy = Record<'title' | 'description' | 'submit' | 'done', PlainMessageKey>;
+
+const COPY: Record<RecallDecision, DialogCopy> = {
   confirm: {
     title: 'Xác nhận nhận lại ấn chỉ',
     description: 'Toàn bộ ấn chỉ trong lần trả này sẽ vào tồn kho khả dụng của đơn vị bạn và phiếu được đóng.',
@@ -61,6 +64,7 @@ export function RecallDecisionDialog({
   templates,
   onClose,
 }: RecallDecisionDialogProps) {
+  const tr = useTranslate();
   const mutation = useDecideRecall();
   const [reason, setReason] = useState('');
   const [reasonMissing, setReasonMissing] = useState(false);
@@ -80,7 +84,7 @@ export function RecallDecisionDialog({
         decision,
         payload: { actingCustodianId: custodianId, ...(needsReason ? { reason: reason.trim() } : {}) },
       });
-      toast.success(`${copy.done} ${recall.code}.`);
+      toast.success(`${tr(copy.done)} ${recall.code}.`);
       onClose();
     } catch {
       return;
@@ -92,9 +96,9 @@ export function RecallDecisionDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {copy.title} — {recall.code}
+            {tr(copy.title)} — {recall.code}
           </DialogTitle>
-          <DialogDescription>{copy.description}</DialogDescription>
+          <DialogDescription>{tr(copy.description)}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
@@ -109,17 +113,17 @@ export function RecallDecisionDialog({
                     {formatNumber(line.quantity)}
                   </span>
                   <span className="font-mono">
-                    {line.serialFrom ? `${line.serialFrom} → ${line.serialTo}` : 'Không seri'}
+                    {line.serialFrom ? `${line.serialFrom} → ${line.serialTo}` : tr('Không seri')}
                   </span>
                 </li>
               ))}
-              {attempt.shortfallReason ? <li>Lý do trả thiếu: {attempt.shortfallReason}</li> : null}
+              {attempt.shortfallReason ? <li>{tr('Lý do trả thiếu')}: {attempt.shortfallReason}</li> : null}
             </ul>
           ) : null}
 
           {needsReason ? (
             <Field data-invalid={reasonMissing || undefined}>
-              <FieldLabel htmlFor="recall-decision-reason">Lý do *</FieldLabel>
+              <FieldLabel htmlFor="recall-decision-reason">{tr('Lý do')} *</FieldLabel>
               <Input
                 id="recall-decision-reason"
                 value={reason}
@@ -129,13 +133,13 @@ export function RecallDecisionDialog({
                 }}
                 aria-invalid={reasonMissing || undefined}
               />
-              {reasonMissing ? <FieldError>Vui lòng nhập lý do.</FieldError> : null}
+              {reasonMissing ? <FieldError>{tr('Vui lòng nhập lý do.')}</FieldError> : null}
             </Field>
           ) : null}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Đóng
+              {tr('Đóng')}
             </Button>
             <Button
               type="submit"
@@ -143,7 +147,7 @@ export function RecallDecisionDialog({
               disabled={mutation.isPending}
             >
               {mutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-              {copy.submit}
+              {tr(copy.submit)}
             </Button>
           </DialogFooter>
         </form>

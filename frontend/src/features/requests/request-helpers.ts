@@ -1,9 +1,10 @@
 import type { AllocationRequest, AllocationRequestStatus } from '@/types/custody';
+import type { PlainMessageKey } from '@/i18n/translate';
 
-export const REQUEST_STATUS_LABELS: Record<AllocationRequestStatus, string> = {
+export const REQUEST_STATUS_LABELS: Record<AllocationRequestStatus, PlainMessageKey> = {
   REQUESTED: 'Chờ duyệt',
   ALLOCATED: 'Đã cấp phát',
-  REJECTED: 'Từ chối',
+  REJECTED: 'Từ chối|status',
   WITHDRAWN: 'Đã rút',
 };
 

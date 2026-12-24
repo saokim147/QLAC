@@ -29,8 +29,9 @@ import {
   type RecallAction,
 } from './recall-helpers';
 import { ReturnRecallSheet } from './return-recall-sheet';
+import { useTranslate, type PlainMessageKey } from '@/i18n/translate';
 
-const ACTION_LABELS: Record<RecallAction, string> = {
+const ACTION_LABELS: Record<RecallAction, PlainMessageKey> = {
   return: 'Trả ấn chỉ',
   confirm: 'Xác nhận nhận',
   'send-back': 'Trả lại phiếu',
@@ -38,16 +39,17 @@ const ACTION_LABELS: Record<RecallAction, string> = {
   reject: 'Từ chối',
 };
 
-const STATUS_ITEMS = [
-  { value: 'ALL', label: 'Tất cả trạng thái' },
-  ...Object.entries(RECALL_STATUS_LABELS).map(([value, label]) => ({ value, label })),
-];
-const CUSTODIAN_ITEMS = [
-  { value: 'ALL', label: 'Tất cả đơn vị' },
-  ...CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel })),
-];
 
 export function RecallsPage() {
+  const tr = useTranslate();
+  const statusItems = [
+    { value: 'ALL', label: tr('Tất cả trạng thái') },
+    ...Object.entries(RECALL_STATUS_LABELS).map(([value, label]) => ({ value, label: tr(label) })),
+  ];
+  const custodianItems = [
+    { value: 'ALL', label: tr('Tất cả đơn vị') },
+    ...CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel })),
+  ];
   const activeCustodianId = useActiveCustodianId();
   const canOperateCustody = useCanOperateCustody();
   const [tab, setTab] = useState<'all' | 'pending'>('all');
@@ -76,7 +78,7 @@ export function RecallsPage() {
   const unitName = (id: number) => {
     const template = templateById.get(id);
     return template?.certificateDetail?.trackingMode === 'SERIALIZED'
-      ? 'seri'
+      ? tr('seri')
       : getPackagingUnitName(template?.managementUnitId);
   };
 
@@ -91,22 +93,22 @@ export function RecallsPage() {
     downloadCsv(
       'phieu-thu-hoi-an-chi.csv',
       [
-        'Mã phiếu',
-        'Ngày yêu cầu',
-        'Hạn trả',
-        'Cấp trên',
-        'Cấp dưới',
-        'Trạng thái',
-        'Lý do thu hồi',
-        'Người yêu cầu',
-        'Người đóng phiếu',
-        'Lý do đóng phiếu',
-        'Mã mẫu',
-        'Số yêu cầu',
-        'Số trả',
-        'Đơn vị tính',
-        'Dải seri trả',
-        'Lý do trả thiếu',
+        tr('Mã phiếu'),
+        tr('Ngày yêu cầu'),
+        tr('Hạn trả'),
+        tr('Cấp trên'),
+        tr('Cấp dưới'),
+        tr('Trạng thái'),
+        tr('Lý do thu hồi'),
+        tr('Người yêu cầu'),
+        tr('Người đóng phiếu'),
+        tr('Lý do đóng phiếu'),
+        tr('Mã mẫu'),
+        tr('Số yêu cầu'),
+        tr('Số trả'),
+        tr('Đơn vị tính'),
+        tr('Dải seri trả'),
+        tr('Lý do trả thiếu'),
       ],
       recalls.flatMap((r) =>
         r.lines.map((line) => {
@@ -118,7 +120,7 @@ export function RecallsPage() {
             r.dueOn,
             getCustodianShortLabel(r.superiorCustodianId),
             getCustodianShortLabel(r.subordinateCustodianId),
-            RECALL_STATUS_LABELS[r.status],
+            tr(RECALL_STATUS_LABELS[r.status]),
             r.reason,
             r.requestedBy,
             r.closedBy,
@@ -143,11 +145,11 @@ export function RecallsPage() {
       <TableCell colSpan={6} className="text-xs whitespace-normal">
         <div className="flex flex-col gap-3 py-1">
           <p>
-            Lý do thu hồi: <strong>{recall.reason}</strong>
+            {tr('Lý do thu hồi')}: <strong>{recall.reason}</strong>
             {recall.closeReason ? (
               <>
                 {' '}
-                · {RECALL_STATUS_LABELS[recall.status]}: <strong>{recall.closeReason}</strong>
+                · {tr(RECALL_STATUS_LABELS[recall.status])}: <strong>{recall.closeReason}</strong>
               </>
             ) : null}
           </p>
@@ -156,12 +158,11 @@ export function RecallsPage() {
               const returned = getReturnedQuantity(recall, line.templateId);
               return (
                 <li key={line.id}>
-                  <strong>{templateCode(line.templateId)}</strong>: yêu cầu {formatNumber(line.quantity)}{' '}
+                  <strong>{templateCode(line.templateId)}</strong>: {tr('yêu cầu')} {formatNumber(line.quantity)}{' '}
                   {unitName(line.templateId)}
-                  {returned != null
-                    ? `, trả ${formatNumber(returned)}${
-                        returned < line.quantity ? `, thiếu ${formatNumber(line.quantity - returned)}` : ''
-                      }`
+                  {returned != null ? tr(', trả {returned}', { returned: formatNumber(returned) }) : ''}
+                  {returned != null && returned < line.quantity
+                    ? tr(', thiếu {missing}', { missing: formatNumber(line.quantity - returned) })
                     : ''}
                 </li>
               );
@@ -170,8 +171,8 @@ export function RecallsPage() {
           {recall.returns.map((attempt, index) => (
             <div key={attempt.id} data-testid="recall-return-attempt" className="border-l-2 pl-3">
               <p>
-                Lần trả {index + 1} — {attempt.returnedOn}, {attempt.returnedBy}
-                {attempt.scheduleRef ? `, bảng kê ${attempt.scheduleRef}` : ''}
+                {tr('Lần trả')} {index + 1} — {attempt.returnedOn}, {attempt.returnedBy}
+                {attempt.scheduleRef ? tr(', bảng kê {scheduleRef}', { scheduleRef: attempt.scheduleRef }) : ''}
               </p>
               <ul className="font-mono">
                 {attempt.lines.map((line) => (
@@ -181,10 +182,13 @@ export function RecallsPage() {
                   </li>
                 ))}
               </ul>
-              {attempt.shortfallReason ? <p>Lý do trả thiếu: {attempt.shortfallReason}</p> : null}
+              {attempt.shortfallReason ? <p>{tr('Lý do trả thiếu')}: {attempt.shortfallReason}</p> : null}
               {attempt.sentBackBy ? (
                 <p className="text-destructive">
-                  {attempt.sentBackBy} trả lại phiếu: {attempt.sentBackReason}
+                  {tr('{sentBackBy} trả lại phiếu: {sentBackReason}', {
+                    sentBackBy: attempt.sentBackBy,
+                    sentBackReason: attempt.sentBackReason ?? '—',
+                  })}
                 </p>
               ) : null}
             </div>
@@ -204,12 +208,12 @@ export function RecallsPage() {
               <Undo2 />
             </EmptyMedia>
             <EmptyTitle>
-              {tab === 'pending' ? 'Không có phiếu chờ đơn vị bạn xử lý' : 'Chưa có phiếu thu hồi nào'}
+              {tab === 'pending' ? tr('Không có phiếu chờ đơn vị bạn xử lý') : tr('Chưa có phiếu thu hồi nào')}
             </EmptyTitle>
             <EmptyDescription>
               {tab === 'pending'
-                ? 'Phiếu cần trả hoặc cần xác nhận nhận lại sẽ hiện ở đây.'
-                : 'Cấp trên lập phiếu để lấy lại ấn chỉ chưa phát hành từ cấp dưới trực tiếp.'}
+                ? tr('Phiếu cần trả hoặc cần xác nhận nhận lại sẽ hiện ở đây.')
+                : tr('Cấp trên lập phiếu để lấy lại ấn chỉ chưa phát hành từ cấp dưới trực tiếp.')}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -221,12 +225,12 @@ export function RecallsPage() {
         <TableHeader>
           <TableRow>
             <TableHead className="w-10" />
-            <TableHead>Mã phiếu</TableHead>
-            <TableHead>Ngày yêu cầu / Hạn trả</TableHead>
-            <TableHead>Cấp dưới → Cấp trên</TableHead>
-            <TableHead>Trạng thái</TableHead>
-            <TableHead>Người yêu cầu / Đóng</TableHead>
-            <TableHead className="text-right">Thao tác</TableHead>
+            <TableHead>{tr('Mã phiếu')}</TableHead>
+            <TableHead>{tr('Ngày yêu cầu / Hạn trả')}</TableHead>
+            <TableHead>{tr('Cấp dưới → Cấp trên')}</TableHead>
+            <TableHead>{tr('Trạng thái')}</TableHead>
+            <TableHead>{tr('Người yêu cầu / Đóng')}</TableHead>
+            <TableHead className="text-right">{tr('Thao tác')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -241,7 +245,7 @@ export function RecallsPage() {
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      aria-label={`Mở rộng phiếu thu hồi ${recall.code}`}
+                      aria-label={tr('Mở rộng phiếu thu hồi {code}', { code: recall.code })}
                       aria-expanded={isOpen}
                       onClick={() => toggle(recall.id)}
                     >
@@ -259,9 +263,9 @@ export function RecallsPage() {
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
                       <StatusBadge status={recall.status}>
-                        {RECALL_STATUS_LABELS[recall.status]}
+                        {tr(RECALL_STATUS_LABELS[recall.status])}
                       </StatusBadge>
-                      {isRecallOverdue(recall, today) ? <StatusBadge status="OVERDUE">Quá hạn</StatusBadge> : null}
+                      {isRecallOverdue(recall, today) ? <StatusBadge status="OVERDUE">{tr('Quá hạn')}</StatusBadge> : null}
                     </div>
                   </TableCell>
                   <TableCell className="text-xs">
@@ -278,7 +282,7 @@ export function RecallsPage() {
                           variant={action === 'return' || action === 'confirm' ? 'default' : 'outline'}
                           onClick={() => setStep({ recall, action })}
                         >
-                          {ACTION_LABELS[action]}
+                          {tr(ACTION_LABELS[action])}
                         </Button>
                       ))}
                     </div>
@@ -297,21 +301,21 @@ export function RecallsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Thu hồi ấn chỉ</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{tr('Thu hồi ấn chỉ')}</h1>
           <p className="text-sm text-muted-foreground">
-            Cấp trên yêu cầu, cấp dưới trực tiếp trả ấn chỉ chưa phát hành, cấp trên xác nhận đã nhận.
+            {tr('Cấp trên yêu cầu, cấp dưới trực tiếp trả ấn chỉ chưa phát hành, cấp trên xác nhận đã nhận.')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canCreate ? (
             <Button onClick={() => setCreateOpen(true)}>
               <Plus data-icon="inline-start" />
-              Lập phiếu thu hồi
+              {tr('Lập phiếu thu hồi')}
             </Button>
           ) : null}
           <Button variant="outline" onClick={handleExportCsv}>
             <Download data-icon="inline-start" />
-            Xuất CSV
+            {tr('Xuất CSV')}
           </Button>
         </div>
       </div>
@@ -320,26 +324,28 @@ export function RecallsPage() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v === 'pending' ? 'pending' : 'all')}>
         <TabsList>
-          <TabsTrigger value="all">Tất cả phiếu thu hồi</TabsTrigger>
-          <TabsTrigger value="pending">Chờ đơn vị tôi xử lý ({pendingQuery.data.length})</TabsTrigger>
+          <TabsTrigger value="all">{tr('Tất cả phiếu thu hồi')}</TabsTrigger>
+          <TabsTrigger value="pending">{tr('Chờ đơn vị tôi xử lý')} ({pendingQuery.data.length})</TabsTrigger>
         </TabsList>
       </Tabs>
 
       <Card>
         <CardHeader className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>
-            {tab === 'pending' ? `Phiếu chờ ${getCustodianShortLabel(activeCustodianId)} xử lý` : 'Phiếu thu hồi'}
+            {tab === 'pending' ? tr('Phiếu chờ {custodian} xử lý', {
+              custodian: getCustodianShortLabel(activeCustodianId),
+            }) : tr('Phiếu thu hồi')}
           </CardTitle>
           {tab === 'all' ? (
             <div className="flex flex-wrap gap-2">
-              <FilterSelect label="Lọc đơn vị cấp dưới" items={CUSTODIAN_ITEMS} value={subordinate} onChange={setSubordinate} />
-              <FilterSelect label="Lọc trạng thái thu hồi" items={STATUS_ITEMS} value={status} onChange={setStatus} />
+              <FilterSelect label={tr('Lọc đơn vị cấp dưới')} items={custodianItems} value={subordinate} onChange={setSubordinate} />
+              <FilterSelect label={tr('Lọc trạng thái thu hồi')} items={statusItems} value={status} onChange={setStatus} />
             </div>
           ) : null}
         </CardHeader>
         <CardContent>
           {renderGrid()}
-          <StatusFooter left={`${recalls.length} phiếu`} />
+          <StatusFooter left={tr('{count} phiếu', { count: recalls.length })} />
         </CardContent>
       </Card>
 

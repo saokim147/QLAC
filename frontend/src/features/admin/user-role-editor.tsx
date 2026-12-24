@@ -6,8 +6,9 @@ import { Button } from '@/components/ui/button';
 import { useAssignUserRoles } from '@/hooks/admin';
 import type { AssignableRole, UserDetail } from '@/types/admin';
 import { ASSIGNABLE_ROLES, ROLE_LABELS } from './user-labels';
+import { useTranslate, type PlainMessageKey } from '@/i18n/translate';
 
-const ROLE_HINTS: Record<AssignableRole, string> = {
+const ROLE_HINTS: Record<AssignableRole, PlainMessageKey> = {
   catalog_editor: 'Tạo và chỉnh sửa mẫu ấn chỉ, lô in.',
   custody_operator: 'Nhập kho, cấp phát và xác nhận ấn chỉ.',
 };
@@ -17,6 +18,7 @@ function sameRoles(a: readonly AssignableRole[], b: readonly AssignableRole[]): 
 }
 
 export function UserRoleEditor({ user }: { user: UserDetail }) {
+  const tr = useTranslate();
   const saved = ASSIGNABLE_ROLES.filter((role) => user.roles.includes(role));
   const [selected, setSelected] = useState<AssignableRole[]>(saved);
   const assign = useAssignUserRoles();
@@ -33,7 +35,7 @@ export function UserRoleEditor({ user }: { user: UserDetail }) {
       { id: user.id, roles: selected },
       {
         onSuccess: () => {
-          toast.success(`Đã cập nhật vai trò cho ${user.username}.`);
+          toast.success(tr('Đã cập nhật vai trò cho {username}.', { username: user.username }));
         },
       },
     );
@@ -42,16 +44,16 @@ export function UserRoleEditor({ user }: { user: UserDetail }) {
   return (
     <section className="flex flex-col gap-3 rounded-md border p-3" data-testid="user-role-editor">
       <div>
-        <h3 className="text-sm font-medium">Gán vai trò</h3>
+        <h3 className="text-sm font-medium">{tr('Gán vai trò')}</h3>
         <p className="text-xs text-muted-foreground">
-          Chọn vai trò nghiệp vụ cho tài khoản. Vai trò quản trị không thể gán tại đây.
+          {tr('Chọn vai trò nghiệp vụ cho tài khoản. Vai trò quản trị không thể gán tại đây.')}
         </p>
       </div>
 
       <ApiErrorBanner error={assign.error} />
 
       <fieldset className="flex flex-col gap-2" disabled={assign.isPending}>
-        <legend className="sr-only">Vai trò nghiệp vụ</legend>
+        <legend className="sr-only">{tr('Vai trò nghiệp vụ')}</legend>
         {ASSIGNABLE_ROLES.map((role) => (
           <label key={role} className="flex cursor-pointer items-start gap-2 text-sm">
             <input
@@ -62,8 +64,8 @@ export function UserRoleEditor({ user }: { user: UserDetail }) {
               data-testid={`role-checkbox-${role}`}
             />
             <span>
-              <span className="font-medium">{ROLE_LABELS[role]}</span>
-              <span className="block text-xs text-muted-foreground">{ROLE_HINTS[role]}</span>
+              <span className="font-medium">{tr(ROLE_LABELS[role])}</span>
+              <span className="block text-xs text-muted-foreground">{tr(ROLE_HINTS[role])}</span>
             </span>
           </label>
         ))}
@@ -71,14 +73,14 @@ export function UserRoleEditor({ user }: { user: UserDetail }) {
 
       {user.roles.includes('admin') ? (
         <p className="text-xs text-muted-foreground">
-          Tài khoản đang giữ vai trò {ROLE_LABELS.admin}; vai trò này được giữ nguyên khi lưu.
+          {tr('Tài khoản đang giữ vai trò Quản trị; vai trò này được giữ nguyên khi lưu.')}
         </p>
       ) : null}
 
       <div className="flex justify-end">
         <Button onClick={save} disabled={!dirty || assign.isPending} data-testid="save-user-roles-button">
           <Save data-icon="inline-start" />
-          Lưu vai trò
+          {tr('Lưu vai trò')}
         </Button>
       </div>
     </section>
