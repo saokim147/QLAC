@@ -11,6 +11,7 @@ internal sealed class CustodyApiClient : TypedApiClient
 {
     private const string ReceiptsUrl = "/api/v1/custody/stock-receipts";
     private const string AllocationsUrl = "/api/v1/custody/allocations";
+    private const string RequestsUrl = "/api/v1/custody/allocation-requests";
     private const string RecallsUrl = "/api/v1/custody/recalls";
 
     public CustodyApiClient(HttpClient http)
@@ -49,6 +50,27 @@ internal sealed class CustodyApiClient : TypedApiClient
 
     public Task<ApiResult<Allocation>> GetAllocationAsync(long id) =>
         GetAsync<Allocation>($"{AllocationsUrl}/{id}");
+
+    public Task<ApiResult<long>> SubmitAllocationRequestAsync(SubmitAllocationRequest request) =>
+        PostAsync<long>(RequestsUrl, request);
+
+    /// <summary>Closes a request without an allocation: reject or withdraw.</summary>
+    public Task<ApiResult<object>> CloseAllocationRequestAsync(long id, string step, CloseAllocationRequestBody request) =>
+        PostAsync<object>($"{RequestsUrl}/{id}/{step}", request);
+
+    public Task<ApiResult<AllocationRequest[]>> ListAllocationRequestsAsync(ListAllocationRequests? query = null)
+    {
+        query ??= new ListAllocationRequests();
+        return GetAsync<AllocationRequest[]>(QueryHelpers.AddQueryString(RequestsUrl, new Dictionary<string, string?>
+        {
+            ["superiorCustodianId"] = query.SuperiorCustodianId?.ToString(),
+            ["requestingCustodianId"] = query.RequestingCustodianId?.ToString(),
+            ["status"] = query.Status,
+        }));
+    }
+
+    public Task<ApiResult<AllocationRequest>> GetAllocationRequestAsync(long id) =>
+        GetAsync<AllocationRequest>($"{RequestsUrl}/{id}");
 
     public Task<ApiResult<long>> CreateRecallAsync(CreateRecallRequest request) =>
         PostAsync<long>(RecallsUrl, request);

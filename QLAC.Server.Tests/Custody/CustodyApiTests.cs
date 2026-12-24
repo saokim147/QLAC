@@ -92,8 +92,23 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
         Assert.Equal("PN-API-01", getReceipt.Data.Code);
         Assert.Equal(50, Assert.Single(getReceipt.Data.Lines).SerialCount);
 
+        var request = await _custody.SubmitAllocationRequestAsync(new SubmitAllocationRequest(
+            "DN-API-01", 2, new DateOnly(2026, 12, 6), [new AllocationRequestLineInput(templateId, 40)], "AG-99", "Gấp"));
+        Assert.Equal(HttpStatusCode.Created, request.Status);
+        Assert.Equal($"/api/v1/custody/allocation-requests/{request.Data}", request.Location);
+        var refused = await _custody.SubmitAllocationRequestAsync(new SubmitAllocationRequest(
+            "DN-API-02", 2, new DateOnly(2026, 12, 6), [new AllocationRequestLineInput(templateId, 5)]));
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await _custody.CloseAllocationRequestAsync(refused.Data, "reject", new(1, "Chưa quyết toán"))).Status);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await _custody.CloseAllocationRequestAsync(refused.Data, "withdraw", new(2, "x"))).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await _custody.CloseAllocationRequestAsync(9999, "reject", new(1, "x"))).Status);
+        Assert.Equal("DN-API-01", Assert.Single((await _custody.ListAllocationRequestsAsync(
+            new ListAllocationRequests(SuperiorCustodianId: 1, Status: "REQUESTED"))).Data).Code);
+
         var allocation = await _custody.CreateAllocationAsync(new CreateAllocationRequest(
             Code: "CP-API-01",
+            AllocationRequestId: request.Data,
             FromCustodianId: 1,
             ToCustodianId: 2,
             AllocatedOn: new DateOnly(2026, 12, 7),
@@ -110,6 +125,8 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
             ]));
         Assert.Equal(HttpStatusCode.Created, allocation.Status);
         var allocationId = allocation.Data;
+        var answered = (await _custody.GetAllocationRequestAsync(request.Data)).Data;
+        Assert.Equal(("ALLOCATED", "Gấp", allocationId), (answered.Status, answered.Note, answered.Allocation!.Id));
 
         var pendingForRecipient = (await _custody.ListAllocationsAsync(
             new ListAllocations(ToCustodianId: 2, Status: "PENDING_CONFIRMATION"))).Data;

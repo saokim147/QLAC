@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 88 methods (112 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 95 methods (121 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 66 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 11 | The full stack running | No, run it locally |
 
@@ -390,6 +390,13 @@ Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP 
 **`Adjustment_waits_for_a_running_confirmation_and_is_refused`**
 1. Adjust while a confirmation is saving; expect it to wait, then get 409, with the original 10 in #2.
 
+**`Allocation_for_a_request_waits_for_whoever_is_closing_it_and_is_refused`** (3 cases)
+1. Start an allocation for a request while another allocation, a rejection or a withdrawal is being saved; expect it to wait.
+2. Expect 409, and only the first allocation's stock reserved.
+
+**`Rejection_waits_for_a_running_allocation_and_is_refused`**
+1. Reject a request while an allocation for it is being saved; expect the rejection to wait, then 409. Expect `ALLOCATED`.
+
 **`Racing_receipts_of_overlapping_serials_let_only_one_win`**
 1. Race receipts of `RC-0001`–`0010` and `RC-0010`–`0019`; expect one 201 and one 409 naming the overlap, with 0001–0010 in stock once.
 2. Receive 0011–0020; expect 201, because ranges may touch.
@@ -530,7 +537,33 @@ Setup: a new migrated database per test, with serials 1–30 and 100 units at #1
 1. Allocate serials, then retire both templates.
 2. Add a line of the other template; expect a conflict. Reduce the serials; expect success.
 
-### 1.16 Paging (`Pagination/PagedListTests.cs`)
+### 1.16 Allocation requests (`Custody/AllocationRequestTests.cs`)
+
+Setup: a new migrated database per test, with serials 1–100 of one template and 100 units of two others at #1.
+
+**`Superior_allocates_what_was_asked_or_less_and_the_request_closes`**
+1. As #2, request 40 serials and 30 units; expect it to go to #1 and reserve nothing.
+2. Allocate 40 serials in two ranges, one counted in books, and 20 units; expect the request to be `ALLOCATED` and to show the allocation.
+3. Allocate against it again, reject it or withdraw it; expect conflicts. Confirm the allocation; expect success.
+
+**`Allocation_that_does_not_answer_the_request_is_refused_and_leaves_it_open`**
+1. Allocate a template that was not requested, one serial too many, or to another custodian; expect conflicts, naming the line. Use an unknown request; expect a validation error.
+2. Use up the stock, then allocate; expect a conflict. Expect the request still open and only the other allocation saved.
+
+**`Adjustment_keeps_the_custodian_that_asked_but_records_what_was_really_given`**
+1. Adjust an allocation made for a request to another recipient; expect a conflict.
+2. Adjust it to more than was requested; expect success, because an adjustment records what was handed over.
+
+**`Open_request_can_be_rejected_by_the_superior_or_withdrawn_by_the_requester`**
+1. Reject as someone other than the direct superior, or withdraw as someone other than the requester; expect conflicts. Leave out the reason; expect validation errors.
+2. Reject one request and withdraw another; expect the status, reason and user to be kept. Close one again; expect a conflict.
+3. Filter the list by superior, requester and status.
+
+**`Invalid_requests_are_refused`**
+1. Leave out the code or lines, repeat a template, ask for 0, or use an unknown custodian or template; expect a validation error on that field.
+2. Reuse a code, ask as headquarters, or ask for a retired template or one locked to another unit; expect conflicts. Ask from below the owner unit; expect success.
+
+### 1.17 Paging (`Pagination/PagedListTests.cs`)
 
 These are plain unit tests with no database.
 
@@ -554,7 +587,7 @@ These are plain unit tests with no database.
 1. Build page 5 of 45 rows, 20 per page.
 2. Expect no items, the metadata kept, a previous page and no next page.
 
-### 1.17 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
+### 1.18 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
 
 These use an in-memory configuration. The two tests that load secrets use a stub HTTP handler, so no OpenBao server is needed.
 

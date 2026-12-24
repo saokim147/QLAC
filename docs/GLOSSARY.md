@@ -101,11 +101,11 @@ An intake voucher (*Phiếu nhập kho*) recording newly printed **Publications*
 _Avoid_: Goods receipt, import slip, PN
 
 **Allocation Request**:
-A **Subordinate**'s formal ask (*Bảng đề nghị cấp ấn chỉ*) for a quantity of **Certificates**, naming the **Retail Agent** to receive them and leaving the **Serial Range** for the **Superior** to fill in.
+A **Subordinate**'s formal ask (*Bảng đề nghị cấp ấn chỉ*) for a quantity of **Certificates**, naming the **Retail Agent** to receive them and leaving the **Serial Range** for the **Superior** to fill in. It reserves no stock. The Superior answers it with one **Allocation** of the same quantity or less, or rejects it with a reason; until then the Subordinate can withdraw it.
 _Avoid_: Đề nghị cấp, requisition, request slip
 
 **Allocation**:
-A formal downward transfer (*Cấp phát ấn chỉ*, also called *phân phối* — `AC01`) of **Publications** or **Certificates** from a **Superior** to a **Subordinate**, initiated by an **Allocation Request**. Custody passes when the Subordinate confirms receipt; until then it is **Stock in Transit**.
+A formal downward transfer (*Cấp phát ấn chỉ*, also called *phân phối* — `AC01`) of **Publications** or **Certificates** from a **Superior** to a **Subordinate**, made in answer to an **Allocation Request** or directly by the Superior. Custody passes when the Subordinate confirms receipt; until then it is **Stock in Transit**.
 _Avoid_: Issuance (selling to a customer), export, cấp (unqualified)
 
 **Allocation Adjustment**:

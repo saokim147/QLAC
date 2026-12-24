@@ -248,6 +248,8 @@ Decided on 2026-12-24: only the Superior who gave the stock can adjust, with a r
 
 **H9 · Every rejection is a dead end.** A refused allocation [S AC01.04], a refused loss report [S AC04.04] and a failed settlement check [S AC07.03] all jump straight to "end" — no reason captured, nobody told, no resubmission. *What should happen on each?*
 
+Decided on 2026-12-24 for allocation requests: a rejection needs a reason, which the Subordinate sees on the request. Nobody is notified outside the system, and the Subordinate sends a new request instead of reopening the old one. Making the Allocation is the approval, one Allocation answers one request, and a Superior may still allocate without a request. Rejected loss reports and settlements are still open.
+
 **H10 · Reissuance leaves the old blank in limbo.** AC02 ends with the new serial being entered [S AC02.11]; the entity document adds only *"hủy CNBH cũ, cấp CNBH mới với nội dung như cũ"* [E Kho]. Nothing says what status the old Certificate gets, whether old and new are linked, whose stock the replacement blank comes from, or whether iBMI must also reissue the policy. *What happens to the old Certificate, and is the replacement a new policy or the same one?*
 
 **H11 · Nothing ever voids or destroys a blank.** "Hư hỏng, hủy bỏ" appear in the input list [S §1] and "đã hủy" in the consumption report [E Báo cáo]; the entity document asks *"hủy khi nào? bởi ai?"* [E Kho]. No process answers. Also uncovered: stock of a retired template (`Còn sử dụng = 0` [S Table 11]) and branch stock bearing a departed signatory [PDF]. *What is the void-and-destroy process, and who approves it?*

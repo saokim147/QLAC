@@ -73,6 +73,11 @@ public static class AdjustAllocationHandler
                 throw new CustodyConflictException("A confirmed allocation cannot be adjusted. Recall the stock instead.");
             }
 
+            if (allocation.AllocationRequestId is not null && allocation.ToCustodianId != request.ToCustodianId)
+            {
+                throw new CustodyConflictException("This allocation answers a request, so it must stay with the custodian that asked.");
+            }
+
             var reservedLines = allocation.ToStockLines();
             var alreadyAllocated = allocation.Lines.Select(l => l.TemplateId).ToHashSet();
             allocation.Adjustments.Add(new AllocationAdjustment
