@@ -34,11 +34,13 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
+import { suggestReturnRange, sumAvailableStock } from '@/features/recalls/recall-helpers';
 import { useAdjustAllocation, useCreateAllocation, useCustodianStock } from '@/hooks/custody';
 import { ApiClientError } from '@/api/client';
 import type { AllocateDraftPrefill } from '@/stores/workspace-store';
 import {
   CUSTODIANS,
+  getCustodianShortLabel,
   getPackagingUnitName,
   getSerialSchema,
   getSubordinates,
@@ -49,8 +51,9 @@ import {
   type AllocationLineValues,
   type AllocationFormValues,
 } from '@/schema/allocationFormSchema';
+import { sumLines } from '@/schema/voucher-lines';
 import type { PublicationTemplate } from '@/types/catalog';
-import type { Allocation, CreateAllocationRequest } from '@/types/custody';
+import type { Allocation, AllocationRequest, CreateAllocationRequest, SerialHolding } from '@/types/custody';
 import { applyServerFieldErrors } from '@/utils/form-errors';
 import { todayIsoDate } from '@/utils/date';
 import { formatNumber } from '@/utils/format';
@@ -68,6 +71,8 @@ interface CreateAllocationSheetProps {
   prefill: AllocateDraftPrefill | null;
   /** The allocation being corrected; null to create a new one. */
   adjusting: Allocation | null;
+  /** The request this new allocation answers; fixes both units and limits the lines to what was asked. */
+  answering?: AllocationRequest | null;
 }
 
 function toLineValues(line: Allocation['lines'][number]): AllocationLineValues {
@@ -101,6 +106,28 @@ function createEmptyLineValues(
   };
 }
 
+/** One line per requested template that can still be allocated; serials are for the superior to choose. */
+function toRequestedLineValues(
+  request: AllocationRequest,
+  activeTemplates: PublicationTemplate[],
+): AllocationLineValues[] {
+  return request.lines.flatMap((line) => {
+    const template = activeTemplates.find((t) => t.id === line.templateId);
+    return template
+      ? [
+          {
+            templateId: String(line.templateId),
+            quantity: String(line.quantity),
+            packagingUnitId: String(template.managementUnitId),
+            serialFrom: '',
+            serialTo: '',
+            multiRangeText: '',
+          },
+        ]
+      : [];
+  });
+}
+
 function pickDefaultRecipient(fromId: number): string {
   const [first] = getSubordinates(fromId);
   return first ? String(first.id) : '';
@@ -112,6 +139,7 @@ export function CreateAllocationSheet({
   templates,
   prefill,
   adjusting,
+  answering = null,
 }: CreateAllocationSheetProps) {
   const activeCustodianId = useActiveCustodianId();
   const activeUser = useActiveUsername();
@@ -121,9 +149,11 @@ export function CreateAllocationSheet({
   const activeTemplates = useMemo(
     () =>
       templates.filter(
-        (t) => t.status === 'ACTIVE' || adjusting?.lines.some((l) => l.templateId === t.id),
+        (t) =>
+          (t.status === 'ACTIVE' && (!answering || answering.lines.some((l) => l.templateId === t.id))) ||
+          adjusting?.lines.some((l) => l.templateId === t.id),
       ),
-    [templates, adjusting],
+    [templates, adjusting, answering],
   );
 
   const templateById = useMemo(
@@ -132,8 +162,11 @@ export function CreateAllocationSheet({
   );
 
   const resolverSchema = useMemo(
-    () => buildAllocationFormSchema(templateById, { needsReason: adjusting !== null }),
-    [templateById, adjusting],
+    () => buildAllocationFormSchema(templateById, {
+        needsReason: adjusting !== null,
+        requested: answering?.lines,
+      }),
+    [templateById, adjusting, answering],
   );
 
   const form = useForm<AllocationFormValues>({
@@ -162,6 +195,9 @@ export function CreateAllocationSheet({
   );
   const senderStock = senderStockQuery.data ?? null;
   const loadingStock = senderStockQuery.isPending;
+  const requesterStockQuery = useCustodianStock(answering?.requestingCustodianId, open);
+  const requesterStock = useMemo(() => sumAvailableStock(requesterStockQuery.data), [requesterStockQuery.data]);
+  const allocated = sumLines(lines, templateById);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -182,22 +218,24 @@ export function CreateAllocationSheet({
       setSubmitError(null);
       setMultiRangeErrors({});
     } else if (open) {
-      const initialFrom = prefill?.fromCustodianId ?? activeCustodianId;
+      const initialFrom = answering?.superiorCustodianId ?? prefill?.fromCustodianId ?? activeCustodianId;
       form.reset({
         code: '',
         fromCustodianId: String(initialFrom),
-        toCustodianId: pickDefaultRecipient(initialFrom),
+        toCustodianId: answering ? String(answering.requestingCustodianId) : pickDefaultRecipient(initialFrom),
         allocatedOn: todayIsoDate(),
         recordedBy: activeUser,
-        receivingAgentCode: '',
+        receivingAgentCode: answering?.receivingAgentCode ?? '',
         reason: '',
-        lines: [createEmptyLineValues(activeTemplates, prefill)],
+        lines: answering
+          ? toRequestedLineValues(answering, activeTemplates)
+          : [createEmptyLineValues(activeTemplates, prefill)],
       });
       setSubmitError(null);
       setMultiRangeErrors({});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, prefill, adjusting, activeCustodianId, activeUser]);
+  }, [open, prefill, adjusting, answering, activeCustodianId, activeUser]);
 
   useEffect(() => {
     if (!open || activeTemplates.length === 0) return;
@@ -272,6 +310,27 @@ export function CreateAllocationSheet({
     setMultiRangeErrors({});
   };
 
+  /** Fills a line from an available range, cut to what the request still lacks when answering one. */
+  const handlePickHolding = (index: number, holding: SerialHolding) => {
+    const { templateId } = form.getValues(`lines.${index}`);
+    const template = templateById.get(templateId);
+    const schema = getSerialSchema(template?.certificateDetail?.serialSchemaId);
+    const requested = answering?.lines.find((l) => String(l.templateId) === templateId);
+    if (!requested || !template || !schema) {
+      updateLine(index, { serialFrom: holding.serialFrom, serialTo: holding.serialTo });
+      return;
+    }
+    const others = form.getValues('lines').filter((_, i) => i !== index);
+    const remaining = requested.quantity - (sumLines(others, templateById).get(templateId) ?? 0);
+    const range = suggestReturnRange(holding, remaining, schema);
+    const parsed = parseSerialRange(range.serialFrom, range.serialTo, schema);
+    updateLine(index, {
+      ...range,
+      quantity: parsed.ok ? String(parsed.value.serialCount) : String(remaining),
+      packagingUnitId: String(template.managementUnitId),
+    });
+  };
+
   const handleValidSubmit = async (values: AllocationFormValues) => {
     setSubmitting(true);
     setSubmitError(null);
@@ -283,6 +342,7 @@ export function CreateAllocationSheet({
       allocatedOn: values.allocatedOn,
       recordedBy: values.recordedBy,
       receivingAgentCode: values.receivingAgentCode || null,
+      allocationRequestId: answering?.id ?? null,
       lines: values.lines.map((line) => {
         const tpl = templateById.get(line.templateId);
         const isQty = tpl?.certificateDetail?.trackingMode === 'QUANTITY';
@@ -329,7 +389,11 @@ export function CreateAllocationSheet({
       <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-3xl">
         <SheetHeader>
           <SheetTitle>
-            {adjusting ? `Điều chỉnh phiếu cấp phát ${adjusting.code}` : 'Lập phiếu cấp phát ấn chỉ'}
+            {adjusting
+              ? `Điều chỉnh phiếu cấp phát ${adjusting.code}`
+              : answering
+                ? `Cấp phát theo đề nghị ${answering.code}`
+                : 'Lập phiếu cấp phát ấn chỉ'}
           </SheetTitle>
           <SheetDescription>
             {adjusting
@@ -340,6 +404,28 @@ export function CreateAllocationSheet({
 
         <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate className="flex flex-1 flex-col gap-4 px-4 pb-4">
           <ApiErrorBanner error={submitError} />
+
+          {answering ? (
+            <div data-testid="answered-request" className="flex flex-col gap-1 rounded-lg border bg-muted/40 p-3 text-xs">
+              <p>
+                {getCustodianShortLabel(answering.requestingCustodianId)} đề nghị ngày {answering.requestedOn}
+                {answering.note ? `: ${answering.note}` : ''}
+              </p>
+              <ul className="flex flex-col gap-1">
+                {answering.lines.map((line) => {
+                  const template = templateById.get(String(line.templateId));
+                  return (
+                    <li key={line.id}>
+                      <strong>{template?.code ?? `#${line.templateId}`}</strong>: đề nghị {formatNumber(line.quantity)},
+                      phiếu này cấp {formatNumber(allocated.get(String(line.templateId)) ?? 0)}, đơn vị đề nghị còn tồn{' '}
+                      {requesterStockQuery.data ? formatNumber(requesterStock.get(line.templateId) ?? 0) : '…'}
+                      {template?.status === 'ACTIVE' ? '' : ' — mẫu đã ngừng sử dụng, không cấp được'}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
 
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -364,7 +450,7 @@ export function CreateAllocationSheet({
                     <Select
                       items={senderItems}
                       value={field.value}
-                      disabled={adjusting !== null}
+                      disabled={adjusting !== null || answering !== null}
                       onValueChange={(v) => {
                         if (!v) return;
                         field.onChange(v);
@@ -401,6 +487,7 @@ export function CreateAllocationSheet({
                     <Select
                       items={recipientItems}
                       value={field.value}
+                      disabled={answering !== null || adjusting?.allocationRequestId != null}
                       onValueChange={(v) => v && field.onChange(v)}
                     >
                       <SelectTrigger aria-label="Cấp cho đơn vị" className="w-full">
@@ -610,12 +697,7 @@ export function CreateAllocationSheet({
                                   type="button"
                                   size="xs"
                                   variant="secondary"
-                                  onClick={() =>
-                                    updateLine(index, {
-                                      serialFrom: h.serialFrom,
-                                      serialTo: h.serialTo,
-                                    })
-                                  }
+                                  onClick={() => handlePickHolding(index, h)}
                                 >
                                   {h.serialFrom} → {h.serialTo} ({formatNumber(h.seqTo - h.seqFrom + 1)} tờ)
                                 </Button>

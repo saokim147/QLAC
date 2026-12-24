@@ -22,9 +22,9 @@ import { useCustodianStock, useReturnRecall } from '@/hooks/custody';
 import { getCustodianShortLabel, getPackagingUnitName, getSerialSchema } from '@/reference-data';
 import {
   buildRecallReturnFormSchema,
-  sumReturnLines,
   type RecallReturnFormValues,
 } from '@/schema/recallFormSchema';
+import { sumLines } from '@/schema/voucher-lines';
 import type { PublicationTemplate } from '@/types/catalog';
 import type { Recall } from '@/types/custody';
 import { todayIsoDate } from '@/utils/date';
@@ -66,7 +66,7 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
   const errors = form.formState.errors;
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'lines' });
   const values = form.watch('lines');
-  const totals = sumReturnLines(values, templateById);
+  const totals = sumLines(values, templateById);
   const isShort = recall.lines.some((l) => (totals.get(String(l.templateId)) ?? 0) < l.quantity);
   const lastAttempt = getLastReturn(recall);
 

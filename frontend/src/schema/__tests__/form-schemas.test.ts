@@ -16,6 +16,7 @@ import {
   recallRequestFormSchema,
   type RecallReturnFormValues,
 } from '@/schema/recallFormSchema';
+import { allocationRequestFormSchema } from '@/schema/requestFormSchema';
 import {
   buildAllocationFormSchema,
   type AllocationFormValues,
@@ -273,6 +274,17 @@ describe('buildAllocationFormSchema', () => {
     expect(adjusting.safeParse(allocationValues({ reason: 'Giao thiếu' })).success).toBe(true);
   });
 
+  it('gives no more serials than were requested, over all lines', () => {
+    const answering = buildAllocationFormSchema(templateById, { requested: [{ id: 1, templateId: 6, quantity: 100 }] });
+    const values = allocationValues();
+    const extra = { ...values.lines[0], quantity: '1', serialFrom: 'AC-00201', serialTo: 'AC-00201' };
+
+    expect(answering.safeParse(values).success).toBe(true);
+    expect(
+      answering.safeParse({ ...values, lines: [...values.lines, extra] }).error?.issues.map((i) => i.path),
+    ).toEqual([['lines', 1, 'quantity']]);
+  });
+
   it('sends only to a direct subordinate', () => {
     const errorPaths = (fromCustodianId: string, toCustodianId: string) =>
       schema
@@ -351,6 +363,21 @@ describe('authFormSchema', () => {
       expect(paths).toContain('email');
       expect(paths).toContain('password');
     }
+  });
+});
+
+describe('allocationRequestFormSchema', () => {
+  it('needs a code, a positive quantity and one line per template', () => {
+    const line = { templateId: '6', quantity: '40' };
+    const values = { code: 'DN1', requestedOn: '2026-12-01', receivingAgentCode: '', note: '', lines: [line] };
+    const errorPaths = (overrides: Partial<typeof values>) =>
+      allocationRequestFormSchema.safeParse({ ...values, ...overrides }).error?.issues.map((i) => i.path.join('.'));
+
+    expect(errorPaths({})).toBeUndefined();
+    expect(errorPaths({ code: ' ' })).toEqual(['code']);
+    expect(errorPaths({ lines: [] })).toEqual(['lines']);
+    expect(errorPaths({ lines: [{ ...line, quantity: '0' }] })).toEqual(['lines.0.quantity']);
+    expect(errorPaths({ lines: [line, line] })).toEqual(['lines.1.templateId']);
   });
 });
 

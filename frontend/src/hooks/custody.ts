@@ -1,21 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   adjustAllocation,
+  closeAllocationRequest,
   confirmAllocation,
   createAllocation,
   createRecall,
   decideRecall,
   getCustodianStock,
+  listAllocationRequests,
   listAllocations,
   listRecalls,
   listStockReceipts,
   recordStockReceipt,
   returnRecall,
+  submitAllocationRequest,
 } from '@/api/custody';
 import type {
   AdjustAllocationRequest,
   Allocation,
   AllocationQueryFilter,
+  AllocationRequest,
+  AllocationRequestQueryFilter,
+  CloseAllocationRequestBody,
+  CloseRequestStep,
   ConfirmAllocationReceiptRequest,
   CreateAllocationRequest,
   CreateRecallRequest,
@@ -27,6 +34,7 @@ import type {
   RecordStockReceiptRequest,
   ReturnRecallRequest,
   StockReceipt,
+  SubmitAllocationRequest,
 } from '@/types/custody';
 
 /** Cache keys of the Custody module; invalidating a prefix refreshes every variant below it. */
@@ -37,6 +45,9 @@ export const custodyKeys = {
   allocations: ['custody', 'allocations'] as const,
   allocationList: (filter?: AllocationQueryFilter) =>
     ['custody', 'allocations', 'list', filter ?? {}] as const,
+  requests: ['custody', 'allocation-requests'] as const,
+  requestList: (filter: AllocationRequestQueryFilter) =>
+    ['custody', 'allocation-requests', 'list', filter] as const,
   recalls: ['custody', 'recalls'] as const,
   recallList: (filter: RecallQueryFilter) => ['custody', 'recalls', 'list', filter] as const,
   pendingConfirmations: (custodianId: number) =>
@@ -66,6 +77,18 @@ export function usePendingAllocationCount(custodianId: number) {
     select: (allocations) => allocations.length,
     staleTime: 0,
   });
+}
+
+export function useAllocationRequests(filter: AllocationRequestQueryFilter) {
+  return useQuery<AllocationRequest[]>({
+    queryKey: custodyKeys.requestList(filter),
+    queryFn: () => listAllocationRequests(filter),
+  });
+}
+
+/** Open requests this custodian must answer (drives the nav badge). */
+export function usePendingRequests(custodianId: number) {
+  return useAllocationRequests({ superiorCustodianId: custodianId, status: 'REQUESTED' });
 }
 
 export function useRecalls(filter: RecallQueryFilter, enabled = true) {
@@ -108,41 +131,44 @@ export function useRecordStockReceipt() {
   });
 }
 
+/** Refreshes even after a failure: the other side may have changed the allocation or request in the meantime. */
+function useAllocationMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.allocations });
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.requests });
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
+    },
+  });
+}
+
 export function useCreateAllocation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: CreateAllocationRequest) => createAllocation(payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: custodyKeys.allocations });
-      void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
-    },
-  });
+  return useAllocationMutation((payload: CreateAllocationRequest) => createAllocation(payload));
 }
 
-/** Refreshes even after a failure: the recipient may have confirmed in the meantime. */
 export function useAdjustAllocation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: AdjustAllocationRequest }) =>
-      adjustAllocation(id, payload),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: custodyKeys.allocations });
-      void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
-    },
-  });
+  return useAllocationMutation(({ id, payload }: { id: number; payload: AdjustAllocationRequest }) =>
+    adjustAllocation(id, payload),
+  );
 }
 
-/** Refreshes even after a failure: the sender may have adjusted the allocation in the meantime. */
 export function useConfirmAllocation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: ConfirmAllocationReceiptRequest }) =>
-      confirmAllocation(id, payload),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: custodyKeys.allocations });
-      void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
-    },
-  });
+  return useAllocationMutation(({ id, payload }: { id: number; payload: ConfirmAllocationReceiptRequest }) =>
+    confirmAllocation(id, payload),
+  );
+}
+
+export function useSubmitAllocationRequest() {
+  return useAllocationMutation((payload: SubmitAllocationRequest) => submitAllocationRequest(payload));
+}
+
+export function useCloseAllocationRequest() {
+  return useAllocationMutation(
+    ({ id, step, payload }: { id: number; step: CloseRequestStep; payload: CloseAllocationRequestBody }) =>
+      closeAllocationRequest(id, step, payload),
+  );
 }
 
 /** Refreshes recalls and stock even after a failure: a 409 means the screen was out of date. */

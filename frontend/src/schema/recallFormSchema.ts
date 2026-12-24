@@ -4,6 +4,7 @@ import type { PublicationTemplate } from '@/types/catalog';
 import type { RecallLine } from '@/types/custody';
 import { parseSerialRange } from '@/utils/serial-range';
 import { idValue, isoDateText, positiveIntText, requiredText } from './form-field';
+import { countLine, sumLines } from './voucher-lines';
 
 /** Recall sheets: the superior's request and the subordinate's return. */
 
@@ -61,32 +62,6 @@ const recallReturnBaseSchema = z.object({
 });
 
 export type RecallReturnFormValues = z.infer<typeof recallReturnBaseSchema>;
-export type RecallReturnLineValues = RecallReturnFormValues['lines'][number];
-
-/** Serials in the line's range, or its quantity; 0 while the line is incomplete or invalid. */
-export function countReturnLine(line: RecallReturnLineValues, template: PublicationTemplate | undefined): number {
-  const detail = template?.certificateDetail;
-  if (detail?.trackingMode === 'SERIALIZED') {
-    const schema = getSerialSchema(detail.serialSchemaId);
-    const parsed = schema ? parseSerialRange(line.serialFrom, line.serialTo, schema) : null;
-    return parsed?.ok ? parsed.value.serialCount : 0;
-  }
-  const quantity = Number(line.quantity);
-  return Number.isInteger(quantity) && quantity > 0 ? quantity : 0;
-}
-
-/** Total returned per template id. */
-export function sumReturnLines(
-  lines: readonly RecallReturnLineValues[],
-  templateById: Map<string, PublicationTemplate>,
-): Map<string, number> {
-  const totals = new Map<string, number>();
-  for (const line of lines) {
-    const count = countReturnLine(line, templateById.get(line.templateId));
-    totals.set(line.templateId, (totals.get(line.templateId) ?? 0) + count);
-  }
-  return totals;
-}
 
 /** Whether serials are really in stock is decided by the server; this checks format, totals and the reason. */
 export function buildRecallReturnFormSchema(
@@ -103,12 +78,12 @@ export function buildRecallReturnFormSchema(
         const schema = getSerialSchema(detail.serialSchemaId);
         const parsed = schema ? parseSerialRange(line.serialFrom, line.serialTo, schema) : null;
         if (parsed && !parsed.ok) issue(['lines', index, 'serialFrom'], parsed.error);
-      } else if (countReturnLine(line, undefined) === 0) {
+      } else if (countLine(line, undefined) === 0) {
         issue(['lines', index, 'quantity'], 'Số lượng phải là số nguyên lớn hơn 0.');
       }
     });
 
-    const totals = sumReturnLines(data.lines, templateById);
+    const totals = sumLines(data.lines, templateById);
     for (const { templateId, quantity } of requested) {
       const total = totals.get(String(templateId)) ?? 0;
       if (total > quantity) {

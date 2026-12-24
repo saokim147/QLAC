@@ -374,6 +374,7 @@ export function AllocationsPage() {
                           Xác nhận: {alloc.confirmedBy}
                         </span>
                       ) : null}
+                      {alloc.allocationRequestId !== null ? <span>Theo đề nghị của cấp dưới</span> : null}
                       {alloc.adjustments.length > 0 ? (
                         <span className="text-muted-foreground">
                           Đã điều chỉnh {alloc.adjustments.length} lần

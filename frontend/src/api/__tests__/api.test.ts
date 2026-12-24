@@ -8,7 +8,13 @@ import {
   updateCertificateTemplate,
   uploadCertificateTemplateImage,
 } from '../catalog';
-import { adjustAllocation, confirmAllocation, createAllocation, recordStockReceipt } from '../custody';
+import {
+  adjustAllocation,
+  confirmAllocation,
+  createAllocation,
+  recordStockReceipt,
+  submitAllocationRequest,
+} from '../custody';
 import { buildLoginUrl, buildRegisterUrl, getCurrentUser, logoutSession } from '../auth';
 import {
   ApiClientError,
@@ -242,6 +248,18 @@ describe('api client contract gotchas', () => {
       receivingAgentCode: null,
       lines: [{ quantity: 30, serialFrom: null, serialTo: null }],
     });
+
+    await submitAllocationRequest({
+      code: 'DN1',
+      requestingCustodianId: 2,
+      requestedOn: '2026-01-10',
+      receivingAgentCode: '',
+      note: ' ',
+      lines: [{ templateId: 5, quantity: 40 }],
+    });
+    const submitted = transport.mock.calls[3][0];
+    expect(submitted.url).toBe('/custody/allocation-requests');
+    expect(JSON.parse(submitted.data as string)).toMatchObject({ receivingAgentCode: null, note: null });
   });
 
   it('puts every paging and filter option in the request params and returns the page', async () => {

@@ -1,19 +1,12 @@
 import { Fragment, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Download, Plus, Undo2 } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { FilterSelect } from '@/components/shared/filter-select';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -53,32 +46,6 @@ const CUSTODIAN_ITEMS = [
   { value: 'ALL', label: 'Tất cả đơn vị' },
   ...CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel })),
 ];
-
-interface FilterSelectProps {
-  label: string;
-  items: Array<{ value: string; label: string }>;
-  value: string;
-  onChange: (value: string) => void;
-}
-
-function FilterSelect({ label, items, value, onChange }: FilterSelectProps) {
-  return (
-    <Select items={items} value={value} onValueChange={(v) => onChange(v ?? 'ALL')}>
-      <SelectTrigger aria-label={label} className="w-56">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false}>
-        <SelectGroup>
-          {items.map((i) => (
-            <SelectItem key={i.value} value={i.value}>
-              {i.label}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
-  );
-}
 
 export function RecallsPage() {
   const activeCustodianId = useActiveCustodianId();

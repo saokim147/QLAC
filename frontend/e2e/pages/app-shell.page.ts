@@ -1,11 +1,12 @@
 import { expect } from '@playwright/test';
 import { API_BASE, BasePage } from './base.page';
 
-export type ShellRoute = 'stock' | 'receipts' | 'allocations' | 'recalls' | 'templates' | 'print-batches' | 'admin-users';
+export type ShellRoute = 'stock' | 'receipts' | 'allocation-requests' | 'allocations' | 'recalls' | 'templates' | 'print-batches' | 'admin-users';
 
 const ROUTE_LABELS: Record<ShellRoute, string> = {
   stock: 'Tồn kho đơn vị',
   receipts: 'Nhận ấn chỉ (Nhập kho)',
+  'allocation-requests': 'Đề nghị cấp ấn chỉ',
   allocations: 'Cấp phát & Xác nhận',
   recalls: 'Thu hồi ấn chỉ',
   templates: 'Mẫu ấn chỉ',
@@ -27,6 +28,7 @@ export class AppShellPage extends BasePage {
   readonly authenticatedUser = this.page.getByTestId('authenticated-user');
   readonly logoutButton = this.page.getByTestId('logout-button');
   readonly pendingBadge = this.page.getByTestId('pending-confirm-badge');
+  readonly pendingRequestBadge = this.page.getByTestId('pending-request-badge');
   readonly pendingRecallBadge = this.page.getByTestId('pending-recall-badge');
   readonly authSigninCard = this.page.getByTestId('auth-signin-card');
   readonly ssoLoginLink = this.page.getByTestId('sso-login-link');
