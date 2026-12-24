@@ -1,17 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   adjustAllocation,
+  cancelTemporaryDeclaration,
   closeAllocationRequest,
   confirmAllocation,
   createAllocation,
   createRecall,
   decideRecall,
+  findSerial,
   getCustodianStock,
   listAllocationRequests,
   listAllocations,
   listRecalls,
   listStockReceipts,
+  listTemporaryDeclarations,
   recordStockReceipt,
+  recordTemporaryDeclaration,
   returnRecall,
   submitAllocationRequest,
 } from '@/api/custody';
@@ -21,6 +25,7 @@ import type {
   AllocationQueryFilter,
   AllocationRequest,
   AllocationRequestQueryFilter,
+  CancelTemporaryDeclarationRequest,
   CloseAllocationRequestBody,
   CloseRequestStep,
   ConfirmAllocationReceiptRequest,
@@ -32,14 +37,22 @@ import type {
   RecallDecisionRequest,
   RecallQueryFilter,
   RecordStockReceiptRequest,
+  RecordTemporaryDeclarationRequest,
   ReturnRecallRequest,
+  SerialMatch,
   StockReceipt,
   SubmitAllocationRequest,
+  TemporaryDeclaration,
+  TemporaryDeclarationQueryFilter,
 } from '@/types/custody';
 
 export const custodyKeys = {
   stock: ['custody', 'stock'] as const,
   custodianStock: (custodianId: number) => ['custody', 'stock', custodianId] as const,
+  serial: (serial: string) => ['custody', 'stock', 'serial', serial] as const,
+  declarations: ['custody', 'temporary-declarations'] as const,
+  declarationList: (filter: TemporaryDeclarationQueryFilter) =>
+    ['custody', 'temporary-declarations', 'list', filter] as const,
   stockReceipts: ['custody', 'stock-receipts'] as const,
   allocations: ['custody', 'allocations'] as const,
   allocationList: (filter?: AllocationQueryFilter) =>
@@ -110,6 +123,22 @@ export function useCustodianStock(custodianId: number | null | undefined, enable
     queryKey: custodyKeys.custodianStock(custodianId ?? 0),
     queryFn: () => getCustodianStock(custodianId as number),
     enabled: enabled && custodianId != null,
+  });
+}
+
+export function useSerialLookup(serial: string) {
+  return useQuery<SerialMatch[]>({
+    queryKey: custodyKeys.serial(serial),
+    queryFn: () => findSerial(serial),
+    enabled: serial !== '',
+    staleTime: 0,
+  });
+}
+
+export function useTemporaryDeclarations(filter: TemporaryDeclarationQueryFilter) {
+  return useQuery<TemporaryDeclaration[]>({
+    queryKey: custodyKeys.declarationList(filter),
+    queryFn: () => listTemporaryDeclarations(filter),
   });
 }
 
@@ -188,5 +217,26 @@ export function useDecideRecall() {
   return useRecallMutation(
     ({ id, decision, payload }: { id: number; decision: RecallDecision; payload: RecallDecisionRequest }) =>
       decideRecall(id, decision, payload),
+  );
+}
+
+function useDeclarationMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.declarations });
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
+    },
+  });
+}
+
+export function useRecordTemporaryDeclaration() {
+  return useDeclarationMutation((payload: RecordTemporaryDeclarationRequest) => recordTemporaryDeclaration(payload));
+}
+
+export function useCancelTemporaryDeclaration() {
+  return useDeclarationMutation(({ id, payload }: { id: number; payload: CancelTemporaryDeclarationRequest }) =>
+    cancelTemporaryDeclaration(id, payload),
   );
 }

@@ -11,6 +11,7 @@ internal sealed class CustodyStock(CustodyDbContext db)
 {
     private const string Available = "AVAILABLE";
     private const string InTransit = "IN_TRANSIT";
+    private const string Issued = "ISSUED";
 
     public async Task ReceiveAsync(
         long custodianId,
@@ -48,9 +49,10 @@ internal sealed class CustodyStock(CustodyDbContext db)
                     var schema = templates[line.TemplateId].SerialSchema
                         ?? throw new InvalidOperationException($"Template {line.TemplateId} has no serial schema.");
                     await TakeAvailableAsync(voucher.GiverId, serials, schema, ct);
-                    var holding = NewHolding(voucher.GiverId, serials, InTransit);
+                    var holding = NewHolding(voucher.GiverId, serials, voucher.Declaration is null ? InTransit : Issued);
                     holding.LockedByAllocationId = voucher.Allocation is null ? null : voucherId;
                     holding.LockedByRecallId = voucher.Recall is null ? null : voucherId;
+                    holding.TemporaryDeclarationId = voucher.Declaration is null ? null : voucherId;
                     db.SerialHoldings.Add(holding);
                     break;
                 case QuantityLine units:
@@ -63,7 +65,7 @@ internal sealed class CustodyStock(CustodyDbContext db)
                     }
 
                     balance.AvailableQuantity -= units.Quantity;
-                    balance.InTransitQuantity += units.Quantity;
+                    AddHeld(balance, voucher, units.Quantity);
                     break;
             }
         }
@@ -76,19 +78,21 @@ internal sealed class CustodyStock(CustodyDbContext db)
         CancellationToken ct)
     {
         var voucherId = GetVoucherId(voucher);
-        var held = await db.SerialHoldings
+        var heldSerials = await db.SerialHoldings
             .Where(voucher.Allocation is not null
                 ? h => h.LockedByAllocationId == voucherId
-                : h => h.LockedByRecallId == voucherId)
+                : voucher.Recall is not null
+                    ? h => h.LockedByRecallId == voucherId
+                    : h => h.TemporaryDeclarationId == voucherId)
             .ToListAsync(ct);
         var serialLines = lines.OfType<SerialLine>().ToList();
-        if (!held.Select(h => (h.TemplateId, h.SeqFrom, h.SeqTo)).ToHashSet()
+        if (!heldSerials.Select(h => (h.TemplateId, h.SeqFrom, h.SeqTo)).ToHashSet()
             .SetEquals(serialLines.Select(l => (l.TemplateId, l.SeqFrom, l.SeqTo))))
         {
-            throw new InvalidOperationException("The voucher's serials do not match its stock in transit.");
+            throw new InvalidOperationException("The voucher's serials do not match the stock it holds.");
         }
 
-        db.SerialHoldings.RemoveRange(held);
+        db.SerialHoldings.RemoveRange(heldSerials);
         foreach (var line in serialLines)
         {
             await AddAvailableAsync(toCustodianId, line, ct);
@@ -97,12 +101,13 @@ internal sealed class CustodyStock(CustodyDbContext db)
         foreach (var line in lines.OfType<QuantityLine>())
         {
             var giver = await FindBalanceAsync(line.TemplateId, voucher.GiverId, ct);
-            if (giver is null || giver.InTransitQuantity < line.Quantity)
+            var held = voucher.Declaration is null ? giver?.InTransitQuantity : giver?.IssuedQuantity;
+            if (giver is null || held < line.Quantity)
             {
-                throw new InvalidOperationException($"Less stock of template {line.TemplateId} is in transit than the voucher says.");
+                throw new InvalidOperationException($"The voucher holds more of template {line.TemplateId} than its giver has set aside.");
             }
 
-            giver.InTransitQuantity -= line.Quantity;
+            AddHeld(giver, voucher, -line.Quantity);
             var receiver = await GetOrAddBalanceAsync(line.TemplateId, toCustodianId, giver.ManagementUnitId, ct);
             receiver.AvailableQuantity += line.Quantity;
         }
@@ -115,6 +120,18 @@ internal sealed class CustodyStock(CustodyDbContext db)
         await db.QuantityBalances
             .Where(b => b.TemplateId == templateId && b.CustodianId == custodianId)
             .SumAsync(b => (long)b.AvailableQuantity, ct);
+
+    private static void AddHeld(QuantityBalance balance, StockVoucher voucher, int quantity)
+    {
+        if (voucher.Declaration is null)
+        {
+            balance.InTransitQuantity += quantity;
+        }
+        else
+        {
+            balance.IssuedQuantity += quantity;
+        }
+    }
 
     private async Task AddAvailableAsync(long custodianId, SerialLine line, CancellationToken ct)
     {
@@ -212,7 +229,7 @@ internal sealed class CustodyStock(CustodyDbContext db)
 
     private long GetVoucherId(StockVoucher voucher)
     {
-        object entity = (object?)voucher.Allocation ?? voucher.Recall!;
+        object entity = (object?)voucher.Allocation ?? (object?)voucher.Recall ?? voucher.Declaration!;
         var entry = db.Entry(entity);
         return entry.State == EntityState.Detached
             ? throw new InvalidOperationException("Add the voucher to the context before moving its stock.")

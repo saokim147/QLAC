@@ -2,6 +2,7 @@ using FluentValidation;
 using FluentValidation.Results;
 using QLAC.Server.Modules.Catalog;
 using QLAC.Server.Modules.Catalog.Data;
+using QLAC.Server.Modules.Catalog.Queries;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
@@ -31,6 +32,29 @@ internal static class VoucherLineRules
         }
 
         return (seqFrom, seqTo, (int)countLong);
+    }
+
+    public static (int Quantity, long? SeqFrom, long? SeqTo) ParseCountedLine(
+        CatalogTemplateSnapshot snapshot, int? quantity, string? serialFrom, string? serialTo, int index)
+    {
+        if (!IsSerialized(snapshot.Template))
+        {
+            if (serialFrom is not null || serialTo is not null)
+            {
+                throw Invalid($"Lines[{index}].SerialFrom", "Unserialized templates must not include a serial range.");
+            }
+
+            return (quantity ?? throw Invalid($"Lines[{index}].Quantity", "Enter a quantity."), null, null);
+        }
+
+        var (seqFrom, seqTo, count) = ParseValidatedRange(
+            serialFrom, serialTo, 1, snapshot.SerialSchema!, $"Lines[{index}].");
+        if (quantity is not null && quantity != count)
+        {
+            throw Invalid($"Lines[{index}].Quantity", $"The serial range holds {count} serials.");
+        }
+
+        return (count, seqFrom, seqTo);
     }
 
     public static void EnsureNoInternalSerialOverlaps(

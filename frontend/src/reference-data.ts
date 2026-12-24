@@ -238,3 +238,7 @@ export function getCustodianShortLabel(id: number | null | undefined): string {
 export function getSubordinates(id: number): CustodianRef[] {
   return CUSTODIANS.filter((c) => c.parentId === id);
 }
+
+export function getUnitsBelow(id: number): CustodianRef[] {
+  return getSubordinates(id).flatMap((unit) => [unit, ...getUnitsBelow(unit.id)]);
+}

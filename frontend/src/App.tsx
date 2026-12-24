@@ -17,6 +17,7 @@ import { UsersPage } from '@/features/admin/users-page';
 import { AllocationsPage } from '@/features/allocations/allocations-page';
 import { parseBatchListSearch } from '@/features/batches/batch-list-search';
 import { PrintBatchesPage } from '@/features/batches/print-batches-page';
+import { DeclarationsPage } from '@/features/declarations/declarations-page';
 import { StockReceiptsPage } from '@/features/receipts/stock-receipts-page';
 import { RequestsPage } from '@/features/requests/requests-page';
 import { RecallsPage } from '@/features/recalls/recalls-page';
@@ -31,6 +32,7 @@ const VALID_ROUTES: Record<AppRoute, true> = {
   'allocation-requests': true,
   allocations: true,
   recalls: true,
+  'temporary-declarations': true,
   templates: true,
   'print-batches': true,
   'admin-users': true,
@@ -91,6 +93,12 @@ const recallsRoute = createRoute({
   component: RecallsPage,
 });
 
+const temporaryDeclarationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/temporary-declarations',
+  component: DeclarationsPage,
+});
+
 const templatesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/templates',
@@ -116,6 +124,7 @@ const routeTree = rootRoute.addChildren([
   allocationRequestsRoute,
   allocationsRoute,
   recallsRoute,
+  temporaryDeclarationsRoute,
   templatesRoute,
   printBatchesRoute,
   adminUsersRoute,

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   ArrowLeftRight,
+  BadgeCheck,
   Building2,
   ClipboardList,
   FileSpreadsheet,
@@ -44,6 +45,7 @@ export type AppRoute =
   | 'allocation-requests'
   | 'allocations'
   | 'recalls'
+  | 'temporary-declarations'
   | 'templates'
   | 'print-batches'
   | 'admin-users';
@@ -162,6 +164,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
       badgeCount: pendingRecalls.length,
       badgeTestId: 'pending-recall-badge',
     },
+    { route: 'temporary-declarations', label: tr('Khai báo phát sinh'), icon: BadgeCheck },
   ];
 
   const catalogItems: NavItem[] = [

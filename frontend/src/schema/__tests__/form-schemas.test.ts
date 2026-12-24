@@ -16,6 +16,11 @@ import {
   recallRequestFormSchema,
   type RecallReturnFormValues,
 } from '@/schema/recallFormSchema';
+import {
+  buildDeclarationFormSchema,
+  toDeclarationPayload,
+  type DeclarationFormValues,
+} from '@/schema/declarationFormSchema';
 import { allocationRequestFormSchema } from '@/schema/requestFormSchema';
 import {
   buildAllocationFormSchema,
@@ -431,5 +436,52 @@ describe('recall schemas', () => {
     expect(parse('AC-00001', 'AC-00019', '5')).toEqual(['shortfallReason']);
     expect(parse('AC-00001', 'AC-00019', '5', 'Mất 1 tờ')).toEqual([]);
     expect(parse('XX-00001', 'AC-00020', '5', 'x')).toEqual(['lines.0.serialFrom']);
+  });
+});
+
+describe('temporary declaration schema', () => {
+  const templateById = new Map([
+    ['6', serializedTemplate],
+    ['7', quantityTemplate],
+  ]);
+  const values: DeclarationFormValues = {
+    holderCustodianId: '101',
+    issuedOn: '2026-01-10',
+    issuedTime: '14:00',
+    source: 'FAX',
+    lines: [
+      { templateId: '6', quantity: '', serialFrom: 'AC-00005', serialTo: '' },
+      { templateId: '7', quantity: '3', serialFrom: '', serialTo: '' },
+    ],
+  };
+  const errorPaths = (overrides: Partial<DeclarationFormValues>) =>
+    buildDeclarationFormSchema(templateById)
+      .safeParse({ ...values, ...overrides })
+      .error?.issues.map((i) => i.path.join('.'));
+
+  it('checks the unit, time, source and every line', () => {
+    const [serialLine, quantityLine] = values.lines;
+    expect(errorPaths({})).toBeUndefined();
+    expect(errorPaths({ holderCustodianId: '' })).toEqual(['holderCustodianId']);
+    expect(errorPaths({ issuedTime: '' })).toEqual(['issuedTime']);
+    expect(errorPaths({ issuedOn: '2999-01-01' })).toEqual(['issuedTime']);
+    expect(errorPaths({ source: '' as 'FAX' })).toEqual(['source']);
+    expect(errorPaths({ lines: [] })).toEqual(['lines']);
+    expect(errorPaths({ lines: [{ ...serialLine, serialFrom: 'XX-1' }] })).toEqual(['lines.0.serialFrom']);
+    expect(errorPaths({ lines: [{ ...serialLine, serialTo: 'AC-00004' }] })).toEqual(['lines.0.serialFrom']);
+    expect(errorPaths({ lines: [{ ...quantityLine, quantity: '0' }] })).toEqual(['lines.0.quantity']);
+  });
+
+  it('sends a single serial as a range of one and the local time as an instant', () => {
+    expect(toDeclarationPayload(values, 2, templateById)).toEqual({
+      declaringCustodianId: 2,
+      holderCustodianId: 101,
+      issuedAt: new Date(2026, 0, 10, 14, 0).toISOString(),
+      source: 'FAX',
+      lines: [
+        { templateId: 6, quantity: null, serialFrom: 'AC-00005', serialTo: 'AC-00005' },
+        { templateId: 7, quantity: 3, serialFrom: null, serialTo: null },
+      ],
+    });
   });
 });

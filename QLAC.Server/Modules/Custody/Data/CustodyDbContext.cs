@@ -17,6 +17,7 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
     public DbSet<AllocationRequest> AllocationRequests => Set<AllocationRequest>();
     public DbSet<Custodian> Custodians => Set<Custodian>();
     public DbSet<Recall> Recalls => Set<Recall>();
+    public DbSet<TemporaryDeclaration> TemporaryDeclarations => Set<TemporaryDeclaration>();
     public DbSet<SerialHolding> SerialHoldings => Set<SerialHolding>();
     public DbSet<QuantityBalance> QuantityBalances => Set<QuantityBalance>();
 
@@ -129,14 +130,35 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
                 "(seq_from IS NOT NULL AND seq_to IS NOT NULL AND serial_from IS NOT NULL AND serial_to IS NOT NULL AND quantity = (seq_to - seq_from + 1))");
         });
 
+        var declaration = model.Entity<TemporaryDeclaration>();
+        declaration.ToTable("temporary_declaration", t =>
+        {
+            t.HasCheckConstraint("ck_temporary_declaration_status", "status IN ('RECORDED','CANCELLED')");
+            t.HasCheckConstraint("ck_temporary_declaration_source", "source IN ('PHONE','FAX','QUICK_REPORT')");
+        });
+        declaration.HasIndex(d => new { d.HolderCustodianId, d.Status });
+        declaration.HasOne<Custodian>().WithMany().HasForeignKey(d => d.HolderCustodianId).OnDelete(DeleteBehavior.Restrict);
+        declaration.HasOne<Custodian>().WithMany().HasForeignKey(d => d.DeclaringCustodianId).OnDelete(DeleteBehavior.Restrict);
+        declaration.HasMany(d => d.Lines).WithOne().HasForeignKey(l => l.TemporaryDeclarationId).OnDelete(DeleteBehavior.Cascade);
+
+        model.Entity<TemporaryDeclarationLine>().ToTable("temporary_declaration_line", t =>
+        {
+            t.HasCheckConstraint("ck_temporary_declaration_line_quantity", "quantity > 0");
+            t.HasCheckConstraint(
+                "ck_temporary_declaration_line_serials",
+                "(seq_from IS NULL AND seq_to IS NULL AND serial_from IS NULL AND serial_to IS NULL) OR " +
+                "(seq_from IS NOT NULL AND seq_to IS NOT NULL AND serial_from IS NOT NULL AND serial_to IS NOT NULL AND quantity = (seq_to - seq_from + 1))");
+        });
+
         var holding = model.Entity<SerialHolding>();
         holding.ToTable("serial_holding", t =>
         {
             t.HasCheckConstraint("ck_serial_holding_range", "seq_from <= seq_to");
             t.HasCheckConstraint(
                 "ck_serial_holding_status",
-                "(status = 'AVAILABLE' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id) = 0) OR " +
-                "(status = 'IN_TRANSIT' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id) = 1)");
+                "(status = 'AVAILABLE' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id, temporary_declaration_id) = 0) OR " +
+                "(status = 'IN_TRANSIT' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id) = 1 AND temporary_declaration_id IS NULL) OR " +
+                "(status = 'ISSUED' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id) = 0 AND temporary_declaration_id IS NOT NULL)");
         });
         holding.HasOne<Allocation>()
             .WithMany()
@@ -146,19 +168,24 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
             .WithMany()
             .HasForeignKey(h => h.LockedByRecallId)
             .OnDelete(DeleteBehavior.Restrict);
+        holding.HasOne<TemporaryDeclaration>()
+            .WithMany()
+            .HasForeignKey(h => h.TemporaryDeclarationId)
+            .OnDelete(DeleteBehavior.Restrict);
         holding.HasIndex(h => new { h.TemplateId, h.CustodianId, h.Status, h.SeqFrom });
         holding.HasIndex(h => h.LockedByAllocationId);
 
         var balance = model.Entity<QuantityBalance>();
         balance.ToTable("quantity_balance", t =>
         {
-            t.HasCheckConstraint("ck_quantity_balance_non_negative", "available_quantity >= 0 AND in_transit_quantity >= 0");
+            t.HasCheckConstraint("ck_quantity_balance_non_negative", "available_quantity >= 0 AND in_transit_quantity >= 0 AND issued_quantity >= 0");
         });
         balance.HasKey(b => new { b.TemplateId, b.CustodianId }).HasName(QuantityBalanceKey);
 
         holding.Property<uint>("RowVersion").IsRowVersion();
         recall.Property<uint>("RowVersion").IsRowVersion();
         balance.Property<uint>("RowVersion").IsRowVersion();
+        declaration.Property<uint>("RowVersion").IsRowVersion();
 
         foreach (var entity in model.Model.GetEntityTypes())
         {

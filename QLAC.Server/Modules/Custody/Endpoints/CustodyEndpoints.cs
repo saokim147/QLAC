@@ -75,6 +75,17 @@ public sealed class CustodyEndpoints : IEndpoint
             .RequireAuthorization(AuthPolicies.CustodyWrite)
             .Produces(StatusCodes.Status204NoContent);
 
+        var declarations = custody.MapGroup("/temporary-declarations");
+        declarations.MapPost("", RecordTemporaryDeclaration)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
+        declarations.MapGet("", ListTemporaryDeclarations);
+        declarations.MapGet("/{id:long}", GetTemporaryDeclaration);
+        declarations.MapPost("/{id:long}/cancel", CancelTemporaryDeclaration)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
+
+        custody.MapGet("/serials", FindSerial);
         custody.MapGet("/custodians/{custodianId:long}/stock", GetCustodianStock);
     }
 
@@ -275,6 +286,53 @@ public sealed class CustodyEndpoints : IEndpoint
     {
         var found = await bus.InvokeAsync<bool>(new RejectRecall(id, request.ActingCustodianId, request.Reason), ct);
         return ApiResponses.Changed(found, "Recall");
+    }
+
+    private static async Task<IResult> RecordTemporaryDeclaration(
+        RecordTemporaryDeclarationRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var id = await bus.InvokeAsync<long>(request, ct);
+        return ApiResponses.Created($"/api/v1/custody/temporary-declarations/{id}", id, "Temporary declaration recorded.");
+    }
+
+    private static async Task<IResult> ListTemporaryDeclarations(
+        [AsParameters] ListTemporaryDeclarations query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var declarations = await bus.InvokeAsync<TemporaryDeclaration[]>(query, ct);
+        return ApiResponses.Ok(declarations);
+    }
+
+    private static async Task<IResult> GetTemporaryDeclaration(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var declaration = await bus.InvokeAsync<TemporaryDeclaration?>(new GetTemporaryDeclaration(id), ct);
+        return ApiResponses.Found(declaration, "Temporary declaration");
+    }
+
+    private static async Task<IResult> CancelTemporaryDeclaration(
+        long id,
+        CancelTemporaryDeclarationRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(
+            new CancelTemporaryDeclaration(id, request.ActingCustodianId, request.Reason), ct);
+        return ApiResponses.Changed(found, "Temporary declaration");
+    }
+
+    private static async Task<IResult> FindSerial(
+        [AsParameters] FindSerial query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var matches = await bus.InvokeAsync<SerialMatch[]>(query, ct);
+        return ApiResponses.Ok(matches);
     }
 
     private static async Task<IResult> GetCustodianStock(

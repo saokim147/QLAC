@@ -6,6 +6,7 @@ import type {
   AllocationQueryFilter,
   AllocationRequest,
   AllocationRequestQueryFilter,
+  CancelTemporaryDeclarationRequest,
   CloseAllocationRequestBody,
   CloseRequestStep,
   ConfirmAllocationReceiptRequest,
@@ -17,9 +18,13 @@ import type {
   RecallDecisionRequest,
   RecallQueryFilter,
   RecordStockReceiptRequest,
+  RecordTemporaryDeclarationRequest,
   ReturnRecallRequest,
+  SerialMatch,
   StockReceipt,
   SubmitAllocationRequest,
+  TemporaryDeclaration,
+  TemporaryDeclarationQueryFilter,
 } from '@/types/custody';
 
 function sanitizeStockReceiptPayload(input: RecordStockReceiptRequest): RecordStockReceiptRequest {
@@ -180,6 +185,28 @@ export function returnRecall(id: number, payload: ReturnRecallRequest) {
 
 export function decideRecall(id: number, decision: RecallDecision, payload: RecallDecisionRequest) {
   return request<void>({ url: `/custody/recalls/${id}/${decision}`, method: 'POST', data: payload });
+}
+
+export function listTemporaryDeclarations(filter?: TemporaryDeclarationQueryFilter) {
+  return request<TemporaryDeclaration[]>({
+    url: '/custody/temporary-declarations',
+    params: {
+      holderCustodianId: filter?.holderCustodianId ?? undefined,
+      status: filter?.status ?? undefined,
+    },
+  });
+}
+
+export function recordTemporaryDeclaration(payload: RecordTemporaryDeclarationRequest) {
+  return request<number>({ url: '/custody/temporary-declarations', method: 'POST', data: payload });
+}
+
+export function cancelTemporaryDeclaration(id: number, payload: CancelTemporaryDeclarationRequest) {
+  return request<void>({ url: `/custody/temporary-declarations/${id}/cancel`, method: 'POST', data: payload });
+}
+
+export function findSerial(serial: string) {
+  return request<SerialMatch[]>({ url: '/custody/serials', params: { serial } });
 }
 
 export function getCustodianStock(custodianId: number) {

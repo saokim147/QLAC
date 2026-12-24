@@ -111,11 +111,8 @@ public static class ReturnRecallHandler
         var requested = recall.Lines.SingleOrDefault(l => l.TemplateId == templateId)
             ?? throw VoucherLineRules.Invalid($"{firstField}.TemplateId", "This template was not requested by the recall.");
         var snapshot = await RecallRules.GetTemplateAsync(bus, templateId, $"{firstField}.TemplateId", ct);
-        var serialized = VoucherLineRules.IsSerialized(snapshot.Template);
 
-        var parsed = inputs.Select(x => (x.Index, Line: serialized
-            ? ParseSerialLine(x.Line, x.Index, snapshot.SerialSchema!)
-            : ParseQuantityLine(x.Line, x.Index))).ToArray();
+        var parsed = inputs.Select(x => (x.Index, Line: ParseLine(snapshot, x.Line, x.Index))).ToArray();
 
         VoucherLineRules.EnsureNoInternalSerialOverlaps(
             parsed.Where(x => x.Line.SeqFrom is not null).Select(x => (templateId, x.Line.SeqFrom!.Value, x.Line.SeqTo!.Value)),
@@ -136,40 +133,18 @@ public static class ReturnRecallHandler
         return snapshot;
     }
 
-    private static RecallReturnLine ParseSerialLine(
-        RecallReturnLineInput input, int index, Catalog.Data.SerialSchema schema)
+    private static RecallReturnLine ParseLine(CatalogTemplateSnapshot snapshot, RecallReturnLineInput input, int index)
     {
-        var (seqFrom, seqTo, count) = VoucherLineRules.ParseValidatedRange(
-            input.SerialFrom, input.SerialTo, 1, schema, $"Lines[{index}].");
-        if (input.Quantity is { } quantity && quantity != count)
-        {
-            throw VoucherLineRules.Invalid($"Lines[{index}].Quantity", $"The serial range holds {count} serials.");
-        }
-
+        var (quantity, seqFrom, seqTo) = VoucherLineRules.ParseCountedLine(
+            snapshot, input.Quantity, input.SerialFrom, input.SerialTo, index);
         return new RecallReturnLine
         {
             TemplateId = input.TemplateId,
-            Quantity = count,
+            Quantity = quantity,
             SeqFrom = seqFrom,
             SeqTo = seqTo,
             SerialFrom = input.SerialFrom,
             SerialTo = input.SerialTo
-        };
-    }
-
-    private static RecallReturnLine ParseQuantityLine(RecallReturnLineInput input, int index)
-    {
-        if (input.SerialFrom is not null || input.SerialTo is not null)
-        {
-            throw VoucherLineRules.Invalid(
-                $"Lines[{index}].SerialFrom", "Unserialized templates must not include a serial range.");
-        }
-
-        return new RecallReturnLine
-        {
-            TemplateId = input.TemplateId,
-            Quantity = input.Quantity
-                ?? throw VoucherLineRules.Invalid($"Lines[{index}].Quantity", "Enter the returned quantity.")
         };
     }
 }

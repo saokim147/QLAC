@@ -15,4 +15,8 @@ internal static class VoucherLines
     public static StockLine[] ToStockLines(this RecallReturn attempt) =>
         [.. attempt.Lines.Select((l, i) => StockLine.From(
             i + 1, l.TemplateId, l.Quantity, l.SeqFrom, l.SeqTo, l.SerialFrom, l.SerialTo))];
+
+    public static StockLine[] ToStockLines(this TemporaryDeclaration declaration) =>
+        [.. declaration.Lines.Select((l, i) => StockLine.From(
+            i + 1, l.TemplateId, l.Quantity, l.SeqFrom, l.SeqTo, l.SerialFrom, l.SerialTo))];
 }
