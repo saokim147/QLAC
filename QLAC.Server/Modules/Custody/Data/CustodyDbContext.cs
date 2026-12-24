@@ -66,6 +66,12 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
             .HasForeignKey(l => l.AllocationId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        allocation.HasMany(a => a.Adjustments).WithOne().HasForeignKey(x => x.AllocationId).OnDelete(DeleteBehavior.Cascade);
+        var adjustment = model.Entity<AllocationAdjustment>();
+        adjustment.ToTable("allocation_adjustment");
+        adjustment.HasMany(x => x.PreviousLines).WithOne().HasForeignKey(l => l.AllocationAdjustmentId).OnDelete(DeleteBehavior.Cascade);
+        model.Entity<AllocationAdjustmentLine>().ToTable("allocation_adjustment_line");
+
         var custodian = model.Entity<Custodian>();
         custodian.ToTable("custodian");
         custodian.Property(c => c.Id).ValueGeneratedNever();

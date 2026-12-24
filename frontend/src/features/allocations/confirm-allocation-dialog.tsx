@@ -60,7 +60,11 @@ export function ConfirmAllocationDialog({
     try {
       await confirmMutation.mutateAsync({
         id: allocation.id,
-        payload: { confirmedByCustodianId: allocation.toCustodianId, confirmedBy },
+        payload: {
+          confirmedByCustodianId: allocation.toCustodianId,
+          confirmedBy,
+          expectedAdjustments: allocation.adjustments.length,
+        },
       });
       toast.success(`Đã xác nhận nhận phiếu cấp phát ${allocation.code}.`);
       onOpenChange(false);
@@ -106,6 +110,14 @@ export function ConfirmAllocationDialog({
                 <span className="text-muted-foreground">Ngày cấp:</span>
                 <span>{allocation.allocatedOn}</span>
               </div>
+              {allocation.adjustments.length > 0 ? (
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Đã điều chỉnh:</span>
+                  <span className="text-right">
+                    {allocation.adjustments.length} lần — {allocation.adjustments[allocation.adjustments.length - 1].reason}
+                  </span>
+                </div>
+              ) : null}
               <div className="mt-1 flex flex-col gap-1 border-t pt-2">
                 <span className="font-medium">Chi tiết ấn chỉ bàn giao:</span>
                 {allocation.lines.map((line) => {

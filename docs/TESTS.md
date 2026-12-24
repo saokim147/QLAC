@@ -4,9 +4,9 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 83 methods (107 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 65 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 10 | The full stack running | No, run it locally |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 88 methods (112 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 66 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 11 | The full stack running | No, run it locally |
 
 ```bash
 # Backend
@@ -350,15 +350,16 @@ Setup: a new seeded database per test, plus a unit, a printer and an `API-0001` 
 2. Expect the receipt's `Location` header to point to it, and its line to count 50 serials.
 3. Allocate 0011–0030 to #2; expect 201.
 4. List #2's pending allocations; expect this one. List its confirmed ones; expect none.
-5. Confirm as #2; expect 204.
-6. Expect #1 to hold 0001–0010 and 0031–0050, and #2 to hold 0011–0030.
+5. Adjust it to another agent with the same serials; expect 204, and the new agent and the reason in the allocation.
+6. Confirm as #2; expect 204. Adjust again; expect 409.
+7. Expect #1 to hold 0001–0010 and 0031–0050, and #2 to hold 0011–0030.
 
 **`Http_endpoints_map_fluent_validation_conflicts_and_missing_resources_to_api_responses`**
 1. Create a template.
 2. Post a receipt with no code and no lines; expect 400 with errors on `Code` and `Lines`.
 3. Post an allocation from #5 to #5 with only a start serial; expect 400 with errors on `ToCustodianId` and `SerialFrom`.
 4. Confirm with custodian 0; expect 400.
-5. Read an unknown receipt and allocation, and confirm an unknown allocation; expect 404 each time.
+5. Post an adjustment with no sender, reason or lines; expect 400 on those fields. Read an unknown receipt and allocation, and adjust and confirm an unknown allocation; expect 404 each time.
 6. Post a valid receipt, then another with the same code; expect 201 then 409.
 7. Allocate serials #1 does not hold; expect 409.
 8. List allocations; expect none.
@@ -381,6 +382,13 @@ Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP 
 **`First_delivery_racing_a_receipt_into_the_same_custodian_reports_a_stock_conflict_and_succeeds_on_retry`**
 1. Race a confirmation with a receipt into #2; both create #2's first balance. Expect the later one to get 409.
 2. Retry it; expect both quantities in #2 and nothing left in transit.
+
+**`Confirmation_waits_for_a_running_adjustment_and_is_refused_if_the_recipient_has_not_seen_it`**
+1. Confirm while an adjustment from 10 to 7 is saving; expect the confirmation to wait, then get 409 because the recipient had seen no adjustment.
+2. Confirm again having seen one; expect 204 and 7 in #2.
+
+**`Adjustment_waits_for_a_running_confirmation_and_is_refused`**
+1. Adjust while a confirmation is saving; expect it to wait, then get 409, with the original 10 in #2.
 
 **`Racing_receipts_of_overlapping_serials_let_only_one_win`**
 1. Race receipts of `RC-0001`–`0010` and `RC-0010`–`0019`; expect one 201 and one 409 naming the overlap, with 0001–0010 in stock once.
@@ -488,7 +496,7 @@ Setup: a new seeded database per test with a quantity template, 40 units at #1 a
 Setup: a new migrated database per test. These call `CustodyStock` directly, with made-up templates and no catalog data.
 
 **`Random_movements_never_create_lose_or_overlap_stock`** (3 cases, one per random seed)
-1. Run 120 random steps: receive stock, reserve it for an allocation or a recall, and release it to the receiver or back to the giver. Some reservations ask for more than the giver has; expect `CustodyConflictException`.
+1. Run 120 random steps: receive stock, reserve it for an allocation or a recall, and release it to the receiver or back to the giver, or release it and reserve different lines in the same save. Some reservations ask for more than the giver has; expect `CustodyConflictException`.
 2. After every step, compare each serial's holder and voucher, and each custodian's balance, with a simple model kept by the test.
 3. Expect available ranges that touch to be one holding, and `CountAvailableAsync` to match.
 4. Expect every kind of step to have happened at least once.
@@ -503,7 +511,26 @@ Setup: a new migrated database per test. These call `CustodyStock` directly, wit
 **`Stock_cannot_be_reserved_for_a_voucher_that_is_not_being_saved`**
 1. Reserve for an allocation that was not added to the context; expect `InvalidOperationException`.
 
-### 1.15 Paging (`Pagination/PagedListTests.cs`)
+### 1.15 Allocation adjustments (`Custody/AllocationAdjustmentTests.cs`)
+
+Setup: a new migrated database per test, with serials 1–30 and 100 units at #1. Adjusted allocations start as #1 → #2.
+
+**`Adjustment_moves_the_reserved_stock_and_keeps_what_the_allocation_said_before`**
+1. Allocate serials 11–20 and 90 units, then adjust to #3 with 16–25 and 95 units; expect 11–15 back in stock and 95 units in transit.
+2. Adjust again to serials 1–30 only; expect all units back.
+3. Expect the new recipient and agent, and both adjustments with their reason, user and previous recipient, agent and lines.
+4. Confirm as #2; expect a conflict. Confirm as #3; expect it to hold 1–30. Adjust again; expect a conflict.
+
+**`Refused_adjustments_change_nothing`**
+1. Adjust as the recipient, to a grandchild, with overlapping lines, with 101 units, or with serials held by another allocation; expect conflicts, naming the line for shortages.
+2. Leave out the reason or the lines, or name an unknown recipient; expect a validation error on that field. Use an unknown id; expect `false`.
+3. Expect stock and the allocation unchanged.
+
+**`Retired_template_can_be_corrected_but_not_added`**
+1. Allocate serials, then retire both templates.
+2. Add a line of the other template; expect a conflict. Reduce the serials; expect success.
+
+### 1.16 Paging (`Pagination/PagedListTests.cs`)
 
 These are plain unit tests with no database.
 
@@ -527,7 +554,7 @@ These are plain unit tests with no database.
 1. Build page 5 of 45 rows, 20 per page.
 2. Expect no items, the metadata kept, a previous page and no next page.
 
-### 1.16 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
+### 1.17 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
 
 These use an in-memory configuration. The two tests that load secrets use a stub HTTP handler, so no OpenBao server is needed.
 
@@ -584,6 +611,7 @@ Setup: the axios transport is replaced by a stub that records requests and retur
 1. Record a receipt with a blank attachment and blank serials.
 2. Expect the new ID back, and those fields sent as null.
 3. Create an allocation with a blank agent code and blank serials; expect those sent as null too.
+4. Adjust an allocation with a padded reason, a blank agent code and blank serials; expect the reason trimmed and the blanks sent as null.
 
 **`puts every paging and filter option in the request params and returns the page`**
 1. List templates with every filter set, then with only paging and sorting.
@@ -657,6 +685,7 @@ Setup: helpers build valid form values, and each test changes only what it check
 | Receipt | `requires serials for SERIALIZED lines and forbids them for QUANTITY lines` | Omit serials on a serialized line, then add them to a quantity line; expect both rejected. |
 | Receipt | `rejects an empty line array` | Validate a receipt with no lines; expect it rejected. |
 | Allocation | `accepts a valid allocation` | Validate a correct allocation; expect success. |
+| Allocation | `needs a reason only when adjusting` | Validate an adjustment with a blank reason; expect the error on the reason. Give one; expect success. |
 | Allocation | `sends only to a direct subordinate` | Send from #2 to #101; expect success. Send to itself, a sibling, its superior, a grandchild or another branch's department; expect the error on the recipient. |
 | Allocation | `validates serial ranges per line like receipts` | Use a start serial with the wrong prefix; expect the error on that line's start serial. |
 | Recall request | `needs a reason, one line per template and a due date after the request` | Validate a correct request; expect success. Try a blank reason, a due date before the request date, then two lines for one template; expect the error on that field. |
@@ -773,7 +802,7 @@ These drive the real app in a browser, against the real server, database and Key
 - **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.
 - **Unique codes**: `runTag` adds a unique suffix to codes, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
 - **Login**: tests that open a page without logging in are signed in as `qlac.system`. Seeded users share the password `Qlac@123`.
-- **Timeout**: 45 s per test; the quantity, serialized and recall lifecycle tests allow 120 s, and the validation test 90 s.
+- **Timeout**: 45 s per test; the quantity, serialized, recall and adjustment tests allow 120 s, and the validation test 90 s.
 - **Cleanup**: templates passed to `trackTemplate` are retired after the test, even if it fails. Receipts and allocations remain.
 - **Browser errors**: a passing test fails if the page threw an uncaught exception.
 - **Page objects**: `e2e/pages/` holds the clicks and form filling for each screen.
@@ -798,7 +827,20 @@ These drive the real app in a browser, against the real server, database and Key
 5. Open confirmed allocations; expect it to show `qldl.angiang`.
 6. Log out and call the stock API; expect 401.
 
-### 3.2 Inquiry, roles and export (`inquiry-roles-and-export.spec.ts`)
+### 3.2 Allocation adjustment (`allocation-adjustment.spec.ts`)
+
+**`adjustment: correct a pending allocation -> stale confirmation refused -> confirm the new figures`**
+1. Through the API, give #1 serials `250000001`–`250000100` and allocate the first 40 to #2 for agent `DL-CU`.
+2. As #1, open the adjustment; expect the sender to be locked and the serials filled in. Change them to `250000011`–`250000030` and the agent to `DL-MOI`.
+3. Save without a reason; expect a field error. Give one; expect 204.
+4. Expect the row to show the new agent and one adjustment, and its history to hold the old agent and serials.
+5. On the stock page, expect three ranges: available, in transit, available.
+6. As #2, expect no adjust button. Open the confirm dialog; expect the reason and the new serials.
+7. While it is open, adjust again through the API to `250000011`–`250000025`. Confirm; expect 409.
+8. Close the dialog; expect the row to show two adjustments. Confirm again; expect 204 and #2 to hold those 15 serials.
+9. As #1, expect the allocation to be `CONFIRMED` with no adjust button.
+
+### 3.3 Inquiry, roles and export (`inquiry-roles-and-export.spec.ts`)
 
 **`expands 3-level receipt rollups, matches serial containment, enforces capability gating, and exports BOM CSV`**
 1. Log in as `qldl.binhduong` (#3) and note the current stock totals.
@@ -813,7 +855,7 @@ These drive the real app in a browser, against the real server, database and Key
 10. Log in as `pkt02.binhduong` (#102); expect a confirm button, and a sidebar badge matching the number of pending rows.
 11. Confirm; expect the row to go and the badge to still match.
 
-### 3.3 Quantity stock lifecycle (`quantity-lifecycle.spec.ts`)
+### 3.4 Quantity stock lifecycle (`quantity-lifecycle.spec.ts`)
 
 **`hides serial fields, locks packaging unit to managementUnitId, sends null serials, and updates QuantityBalances`**
 1. As the system user, switch to custodian #3 and note the available quantity.
@@ -829,7 +871,7 @@ These drive the real app in a browser, against the real server, database and Key
 11. Expect #102 to have 150 available.
 12. Switch back to `qldl.binhduong` (#3); expect 350 available and nothing in transit.
 
-### 3.4 Recall (`recall-lifecycle.spec.ts`)
+### 3.5 Recall (`recall-lifecycle.spec.ts`)
 
 **`recall: request -> short return -> sent back -> full return -> confirm`**
 1. Through the API, give #1 serials `250000041`–`250000100` and #2 `250000001`–`250000040`.
@@ -841,7 +883,7 @@ These drive the real app in a browser, against the real server, database and Key
 7. As #1, confirm; expect the recall closed, both attempts listed and the CSV row to hold the final figures.
 8. Expect #1 to hold two available ranges, `250000001`–`250000030` and `250000041`–`250000100`.
 
-### 3.5 Routing and reload (`routing-and-persistence.spec.ts`)
+### 3.6 Routing and reload (`routing-and-persistence.spec.ts`)
 
 **`preserves hash route, authenticated user, and custodian scope after page.reload()`**
 1. Log in as `qldl.binhduong` and open the allocations page.
@@ -849,7 +891,7 @@ These drive the real app in a browser, against the real server, database and Key
 3. Open the print batches page by URL; expect it to load.
 4. Open an unknown route; expect the stock page.
 
-### 3.6 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
+### 3.7 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
 
 **`template -> print batch -> receipt auto-fill -> 3-way split allocation -> handover confirm -> adjacent merge`**
 1. Create a serialized template using schema #1.
@@ -866,7 +908,7 @@ These drive the real app in a browser, against the real server, database and Key
 12. Allocate the adjacent `250000301`–`250000400` to #2, and confirm as `qldl.angiang`.
 13. Expect #2 to hold one merged range, `250000101`–`250000400`.
 
-### 3.7 Template list paging (`template-pagination.spec.ts`)
+### 3.8 Template list paging (`template-pagination.spec.ts`)
 
 **`the server pages, filters and sorts the template list`**
 1. Create three templates through the API, so there are more than 10 in total.
@@ -877,7 +919,7 @@ These drive the real app in a browser, against the real server, database and Key
 6. Click "Tìm mới"; expect the full list.
 7. Sort by ID; expect ID 1 first. Go to page 2; expect its first ID to be higher than the last on page 1.
 
-### 3.8 Role assignment (`user-role-assignment.spec.ts`)
+### 3.9 Role assignment (`user-role-assignment.spec.ts`)
 
 Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password and grants it `admin`.
 
@@ -891,7 +933,7 @@ Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password 
 7. Log in as the new user; expect no pending card and headquarters (#1) as the default. Switch to #4; expect it to work.
 8. Delete the user from Keycloak, even if the test failed.
 
-### 3.9 Validation and conflicts (`validation-and-conflicts.spec.ts`)
+### 3.10 Validation and conflicts (`validation-and-conflicts.spec.ts`)
 
 **`blocks invalid create/edit forms client-side, surfaces 409 conflicts, enforces post-print and retirement locks`** (90 s timeout)
 1. Submit an empty template form; expect an error on the code field.

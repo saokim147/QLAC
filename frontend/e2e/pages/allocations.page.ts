@@ -27,6 +27,7 @@ export class AllocationsPage extends BasePage {
   readonly allocationRows = this.page.getByTestId('allocation-level1-row');
   readonly level2Rows = this.page.getByTestId('allocation-level2-row');
   readonly level3Rows = this.page.getByTestId('allocation-level3-row');
+  readonly adjustments = this.page.getByTestId('allocation-adjustment');
   readonly addLineButton = this.dialog.getByRole('button', { name: 'Thêm dòng' });
   readonly confirmAckButton = this.page.getByRole('button', { name: 'Xác nhận đã nhận' });
   readonly confirmedByInput = this.page.getByLabel('Người xác nhận nhận *');
@@ -102,6 +103,18 @@ export class AllocationsPage extends BasePage {
   /** Submits the open Create sheet and returns the POST response. */
   submit(): Promise<Response> {
     return this.clickForResponse('Lập phiếu cấp phát', 'POST', `${API_BASE}/custody/allocations`);
+  }
+
+  /** Opens the sheet that corrects a pending allocation. */
+  async openAdjust(code: string): Promise<void> {
+    await this.allocationRow(code).getByRole('button', { name: 'Điều chỉnh' }).click();
+    await expect(
+      this.page.getByRole('heading', { name: `Điều chỉnh phiếu cấp phát ${code}` }),
+    ).toBeVisible();
+  }
+
+  submitAdjust(): Promise<Response> {
+    return this.clickForResponse('Lưu điều chỉnh', 'POST', '/adjust');
   }
 
   async confirmAllocation(code: string, confirmedBy?: string): Promise<void> {

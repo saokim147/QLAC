@@ -70,6 +70,21 @@ export interface Allocation {
   confirmedBy: string | null;
   confirmedAt: string | null; // ISO-8601 DateTimeOffset
   lines: AllocationLine[];
+  /** Every correction made before confirmation, oldest first. */
+  adjustments: AllocationAdjustment[];
+}
+
+/** A correction of an allocation; `previous*` is what the allocation said before it. */
+export interface AllocationAdjustment {
+  id: number;
+  reason: string;
+  adjustedBy: string;
+  adjustedAt: string; // ISO-8601 DateTimeOffset
+  previousToCustodianId: number;
+  previousReceivingAgentCode: string | null;
+  previousLines: Array<
+    Pick<AllocationLine, 'id' | 'templateId' | 'quantity' | 'packagingUnitId' | 'serialFrom' | 'serialTo'>
+  >;
 }
 
 export interface AllocationLineInput {
@@ -90,9 +105,20 @@ export interface CreateAllocationRequest {
   receivingAgentCode?: string | null;
 }
 
+/** Replaces the allocation's recipient, agent and lines completely. */
+export interface AdjustAllocationRequest {
+  actingCustodianId: number;
+  toCustodianId: number;
+  reason: string;
+  lines: AllocationLineInput[];
+  receivingAgentCode?: string | null;
+}
+
 export interface ConfirmAllocationReceiptRequest {
   confirmedByCustodianId: number;
   confirmedBy: string;
+  /** How many adjustments the user has seen; the server refuses if there are more. */
+  expectedAdjustments?: number;
 }
 
 /** Server-side filter of the allocations list; a field left out (or null) is not applied. */

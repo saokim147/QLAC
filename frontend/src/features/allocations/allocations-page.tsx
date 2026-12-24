@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   Download,
+  Pencil,
   Plus,
   RotateCcw,
 } from 'lucide-react';
@@ -103,6 +104,7 @@ export function AllocationsPage() {
   // Sheets / dialogs
   const [createOpen, setCreateOpen] = useState(false);
   const [activePrefill, setActivePrefill] = useState<AllocateDraftPrefill | null>(null);
+  const [adjustTarget, setAdjustTarget] = useState<Allocation | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<Allocation | null>(null);
 
   // Mirrors custodyKeys.pendingConfirmations so the badge and the pending tab share one cache entry.
@@ -238,6 +240,39 @@ export function AllocationsPage() {
     { value: 'CONFIRMED', label: 'Đã xác nhận (CONFIRMED)' },
   ];
 
+  const renderAdjustments = (alloc: Allocation) => (
+    <TableRow className="bg-muted/15 text-xs">
+      <TableCell />
+      <TableCell colSpan={7} className="whitespace-normal">
+        <div className="flex flex-col gap-2">
+          {alloc.adjustments.map((adjustment, index) => (
+            <div key={adjustment.id} data-testid="allocation-adjustment" className="border-l-2 pl-3">
+              <p>
+                Điều chỉnh lần {index + 1} — {new Date(adjustment.adjustedAt).toLocaleString('vi-VN')},{' '}
+                {adjustment.adjustedBy}: {adjustment.reason}
+              </p>
+              <p className="text-muted-foreground">
+                Trước đó: cấp cho {getCustodianShortLabel(adjustment.previousToCustodianId)}
+                {adjustment.previousReceivingAgentCode
+                  ? `, đại lý ${adjustment.previousReceivingAgentCode}`
+                  : ''}
+              </p>
+              <ul className="font-mono text-muted-foreground">
+                {adjustment.previousLines.map((line) => (
+                  <li key={line.id}>
+                    {templateById.get(line.templateId)?.code ?? `#${line.templateId}`}:{' '}
+                    {formatNumber(line.quantity)} {getPackagingUnitName(line.packagingUnitId)}
+                    {line.serialFrom ? ` (${line.serialFrom} → ${line.serialTo})` : ''}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </TableCell>
+    </TableRow>
+  );
+
   const renderGrid = () => {
     if (loading) {
       return (
@@ -294,6 +329,10 @@ export function AllocationsPage() {
               canOperateCustody &&
               alloc.status === 'PENDING_CONFIRMATION' &&
               alloc.toCustodianId === activeCustodianId;
+            const canAdjust =
+              canOperateCustody &&
+              alloc.status === 'PENDING_CONFIRMATION' &&
+              alloc.fromCustodianId === activeCustodianId;
 
             return (
               <Fragment key={alloc.id}>
@@ -335,6 +374,11 @@ export function AllocationsPage() {
                           Xác nhận: {alloc.confirmedBy}
                         </span>
                       ) : null}
+                      {alloc.adjustments.length > 0 ? (
+                        <span className="text-muted-foreground">
+                          Đã điều chỉnh {alloc.adjustments.length} lần
+                        </span>
+                      ) : null}
                     </div>
                   </TableCell>
                   <TableCell className="text-right">
@@ -342,6 +386,11 @@ export function AllocationsPage() {
                       <Button size="xs" onClick={() => setConfirmTarget(alloc)}>
                         <CheckCircle2 data-icon="inline-start" />
                         Xác nhận nhận
+                      </Button>
+                    ) : canAdjust ? (
+                      <Button size="xs" variant="outline" onClick={() => setAdjustTarget(alloc)}>
+                        <Pencil data-icon="inline-start" />
+                        Điều chỉnh
                       </Button>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
@@ -420,6 +469,7 @@ export function AllocationsPage() {
                       );
                     })
                   : null}
+                {isOpen && alloc.adjustments.length > 0 ? renderAdjustments(alloc) : null}
               </Fragment>
             );
           })}
@@ -591,13 +641,17 @@ export function AllocationsPage() {
       </Tabs>
 
       <CreateAllocationSheet
-        open={createOpen}
+        open={createOpen || adjustTarget !== null}
         onOpenChange={(o) => {
           setCreateOpen(o);
-          if (!o) setActivePrefill(null);
+          if (!o) {
+            setActivePrefill(null);
+            setAdjustTarget(null);
+          }
         }}
         templates={templates}
         prefill={activePrefill}
+        adjusting={adjustTarget}
       />
 
       <ConfirmAllocationDialog

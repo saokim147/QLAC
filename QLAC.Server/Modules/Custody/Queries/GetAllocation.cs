@@ -21,7 +21,9 @@ public static class GetAllocationHandler
         }
 
         var allocation = await db.Allocations.AsNoTracking()
-            .Include(a => a.Lines)
+            .Include(a => a.Lines.OrderBy(l => l.Id))
+            .Include(a => a.Adjustments.OrderBy(x => x.Id)).ThenInclude(x => x.PreviousLines.OrderBy(l => l.Id))
+            .AsSplitQuery()
             .SingleOrDefaultAsync(a => a.Id == query.Id, ct);
 
         if (allocation is not null &&

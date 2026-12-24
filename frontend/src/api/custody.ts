@@ -1,6 +1,8 @@
 import { normalizeOptionalString, request } from '@/api/client';
 import type {
+  AdjustAllocationRequest,
   Allocation,
+  AllocationLineInput,
   AllocationQueryFilter,
   ConfirmAllocationReceiptRequest,
   CreateAllocationRequest,
@@ -50,17 +52,21 @@ export function recordStockReceipt(payload: RecordStockReceiptRequest) {
 
 // Allocations
 
+function sanitizeAllocationLines(lines: AllocationLineInput[]): AllocationLineInput[] {
+  return lines.map((line) => ({
+    ...line,
+    serialFrom: normalizeOptionalString(line.serialFrom),
+    serialTo: normalizeOptionalString(line.serialTo),
+  }));
+}
+
 function sanitizeAllocationPayload(input: CreateAllocationRequest): CreateAllocationRequest {
   return {
     ...input,
     code: input.code.trim(),
     recordedBy: input.recordedBy.trim(),
     receivingAgentCode: normalizeOptionalString(input.receivingAgentCode),
-    lines: input.lines.map((line) => ({
-      ...line,
-      serialFrom: normalizeOptionalString(line.serialFrom),
-      serialTo: normalizeOptionalString(line.serialTo),
-    })),
+    lines: sanitizeAllocationLines(input.lines),
   };
 }
 
@@ -87,6 +93,19 @@ export function createAllocation(payload: CreateAllocationRequest) {
   });
 }
 
+export function adjustAllocation(id: number, payload: AdjustAllocationRequest) {
+  return request<void>({
+    url: `/custody/allocations/${id}/adjust`,
+    method: 'POST',
+    data: {
+      ...payload,
+      reason: payload.reason.trim(),
+      receivingAgentCode: normalizeOptionalString(payload.receivingAgentCode),
+      lines: sanitizeAllocationLines(payload.lines),
+    },
+  });
+}
+
 export function confirmAllocation(id: number, payload: ConfirmAllocationReceiptRequest) {
   return request<void>({
     url: `/custody/allocations/${id}/confirm`,
@@ -94,6 +113,7 @@ export function confirmAllocation(id: number, payload: ConfirmAllocationReceiptR
     data: {
       confirmedByCustodianId: payload.confirmedByCustodianId,
       confirmedBy: payload.confirmedBy.trim(),
+      expectedAdjustments: payload.expectedAdjustments,
     },
   });
 }

@@ -246,6 +246,7 @@ describe('buildAllocationFormSchema', () => {
       allocatedOn: '2026-01-01',
       recordedBy: 'user',
       receivingAgentCode: '',
+      reason: '',
       lines: [
         {
           templateId: '6',
@@ -263,6 +264,13 @@ describe('buildAllocationFormSchema', () => {
 
   it('accepts a valid allocation', () => {
     expect(schema.safeParse(allocationValues()).success).toBe(true);
+  });
+
+  it('needs a reason only when adjusting', () => {
+    const adjusting = buildAllocationFormSchema(templateById, { needsReason: true });
+
+    expect(adjusting.safeParse(allocationValues({ reason: ' ' })).error?.issues.map((i) => i.path)).toEqual([['reason']]);
+    expect(adjusting.safeParse(allocationValues({ reason: 'Giao thiếu' })).success).toBe(true);
   });
 
   it('sends only to a direct subordinate', () => {

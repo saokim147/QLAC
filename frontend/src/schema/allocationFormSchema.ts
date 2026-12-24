@@ -13,6 +13,8 @@ export const allocationHeaderSchema = z.object({
   allocatedOn: isoDateText('Vui lòng chọn ngày cấp phát.'),
   recordedBy: requiredText('Vui lòng nhập người lập phiếu.'),
   receivingAgentCode: z.string(),
+  /** Why an existing allocation is corrected; unused when creating one. */
+  reason: z.string(),
 });
 
 export const allocationLineSchema = z.object({
@@ -35,8 +37,19 @@ export type AllocationLineValues = z.infer<typeof allocationLineSchema>;
  * Builds the allocation schema against the visible templates. The recipient must
  * be a direct subordinate of the sender, and serial rules mirror the stock receipt ledger.
  */
-export function buildAllocationFormSchema(templateById: Map<string, PublicationTemplate>) {
+export function buildAllocationFormSchema(
+  templateById: Map<string, PublicationTemplate>,
+  { needsReason = false } = {},
+) {
   return allocationFormBaseSchema.superRefine((data, ctx) => {
+    if (needsReason && data.reason.trim() === '') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['reason'],
+        message: 'Vui lòng nhập lý do điều chỉnh.',
+      });
+    }
+
     if (
       data.fromCustodianId.trim() !== '' &&
       data.toCustodianId.trim() !== '' &&

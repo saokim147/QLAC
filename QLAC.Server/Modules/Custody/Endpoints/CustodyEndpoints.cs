@@ -34,6 +34,9 @@ public sealed class CustodyEndpoints : IEndpoint
         allocations.MapPost("/{id:long}/confirm", ConfirmAllocation)
             .RequireAuthorization(AuthPolicies.CustodyWrite)
             .Produces(StatusCodes.Status204NoContent);
+        allocations.MapPost("/{id:long}/adjust", AdjustAllocation)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
         allocations.MapGet("", ListAllocations);
         allocations.MapGet("/{id:long}", GetAllocation);
 
@@ -104,7 +107,18 @@ public sealed class CustodyEndpoints : IEndpoint
         CancellationToken ct)
     {
         var found = await bus.InvokeAsync<bool>(
-            new ConfirmAllocationReceipt(id, request.ConfirmedByCustodianId, request.ConfirmedBy), ct);
+            new ConfirmAllocationReceipt(
+                id, request.ConfirmedByCustodianId, request.ConfirmedBy, request.ExpectedAdjustments), ct);
+        return ApiResponses.Changed(found, "Allocation");
+    }
+
+    private static async Task<IResult> AdjustAllocation(
+        long id,
+        AdjustAllocationRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new AdjustAllocation(id, request), ct);
         return ApiResponses.Changed(found, "Allocation");
     }
 

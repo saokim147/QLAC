@@ -122,6 +122,42 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
     }
 
     [Fact]
+    public async Task Confirmation_waits_for_a_running_adjustment_and_is_refused_if_the_recipient_has_not_seen_it()
+    {
+        var templateId = await CreateTemplateAsync("QUANTITY");
+        await ReceiveAsync("PN-RC", templateId, 100);
+        var id = (await AllocateAsync("CP-1", 1, 2, templateId, 10)).Data;
+        Task<HttpStatusCode> ConfirmSeenAsync(int adjustments) => _custody.ConfirmAllocationAsync(
+            id, new ConfirmAllocationReceiptRequest(2, ExpectedAdjustments: adjustments));
+
+        Task<HttpStatusCode> confirmation = null!;
+        host.CustodySaveRace.RunBeforeNextSave(async () => confirmation = await StartBlockedAsync(() => ConfirmSeenAsync(0)));
+        Assert.Equal(HttpStatusCode.NoContent, (await AdjustAsync(id, templateId, 7)).Status);
+
+        Assert.Equal(HttpStatusCode.Conflict, await confirmation);
+        await AssertBalanceAsync(1, templateId, available: 93, inTransit: 7);
+        Assert.Equal(HttpStatusCode.NoContent, await ConfirmSeenAsync(1));
+        await AssertBalanceAsync(2, templateId, available: 7, inTransit: 0);
+    }
+
+    [Fact]
+    public async Task Adjustment_waits_for_a_running_confirmation_and_is_refused()
+    {
+        var templateId = await CreateTemplateAsync("QUANTITY");
+        await ReceiveAsync("PN-RC", templateId, 100);
+        var id = (await AllocateAsync("CP-1", 1, 2, templateId, 10)).Data;
+
+        Task<ApiResult<object>> adjustment = null!;
+        host.CustodySaveRace.RunBeforeNextSave(
+            async () => adjustment = await StartBlockedAsync(() => AdjustAsync(id, templateId, 7)));
+        await ConfirmAsync(id, 2);
+
+        Assert.Equal(HttpStatusCode.Conflict, (await adjustment).Status);
+        await AssertBalanceAsync(1, templateId, available: 90, inTransit: 0);
+        await AssertBalanceAsync(2, templateId, available: 10, inTransit: 0);
+    }
+
+    [Fact]
     public async Task Racing_receipts_of_overlapping_serials_let_only_one_win()
     {
         var templateId = await CreateTemplateAsync("SERIALIZED");
@@ -240,6 +276,18 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         _custody.CreateAllocationAsync(new CreateAllocationRequest(
             code, fromId, toId, new DateOnly(2026, 12, 7), null,
             [new AllocationLineInput(templateId, quantity, _unitId, from, to)]));
+
+    private Task<ApiResult<object>> AdjustAsync(long id, long templateId, int quantity) =>
+        _custody.AdjustAllocationAsync(id, new AdjustAllocationRequest(
+            1, 2, "Giao thiếu", [new AllocationLineInput(templateId, quantity, _unitId)]));
+
+    /// <summary>Starts a request that must still be waiting for the current one. Wrapped, so that awaiting this does not await it.</summary>
+    private static async Task<Task<T>> StartBlockedAsync<T>(Func<Task<T>> send)
+    {
+        var request = send();
+        Assert.NotSame(request, await Task.WhenAny(request, Task.Delay(TimeSpan.FromMilliseconds(500))));
+        return request;
+    }
 
     private async Task ConfirmAsync(long allocationId, long custodianId) =>
         Assert.Equal(HttpStatusCode.NoContent, await _custody.ConfirmAllocationAsync(
