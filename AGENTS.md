@@ -4,7 +4,7 @@
 QLAC is an insurance certificate/print management system: a .NET 10 modular-monolith minimal API (`QLAC.Server`) orchestrated by .NET Aspire (`QLAC.AppHost`), with a React 19 + Vite + TypeScript frontend (`frontend/`) served from the server's `wwwroot` at publish time. Domain: certificate templates (ownership scope, tracking modes, serial schemas), print batches with serial ranges, printers, packaging units.
 
 ## Architecture & Data Flow
-- **Aspire AppHost** boots two resources: the server project and a Vite app (pnpm). Dev dashboard at `qlac.dev.localhost` (HTTPS 17017). Publish flattens to one container (`PublishWithContainerFiles`).
+- **Aspire AppHost** boots two resources: the server project and a Vite app (pnpm). Dev dashboard at `qlac.dev.localhost` (HTTPS 17017). `aspire publish` instead describes the AWS demo (`DeploymentStack.cs`): a Docker Compose file with Traefik, the server (frontend inside), Keycloak and PostgreSQL.
 - **Modular monolith**: feature modules live in `QLAC.Server/Modules/<Module>/`; shared helpers in two class libraries: `QLAC.BuildingBlocks.Core` (`Endpoint/`, `Http/`, `Pagination/` — ASP.NET Core + EF Core only) and `QLAC.BuildingBlocks` (`Auth/`, `Secrets/`, `Storage/` — references Core). Currently three modules: `Modules/Catalog/`, `Modules/Custody/`, `Modules/Identity/` (BFF auth endpoints + Keycloak token lifecycle; user admin at `/admin/users` (list/detail, plus `PUT /admin/users/{id}/roles` for business roles — `admin` is never assignable) via the Keycloak Admin API as the `qlac-admin-api` service account (Keycloak 26.6+ needs the `kc-admin-api` default client scope on it, which `KeycloakDevelopmentReconciler` ensures); `DefaultAdminBootstrapper` ensures the `admin` realm role and a default admin at startup; middleware stays in `QLAC.BuildingBlocks/Auth/`). Roles decide what an actor may do, never where: any business role (`catalog_editor`, `custody_operator`) onboards the user on every custodian, and `admin` implies every business permission (`ActorContext.HasGlobalCustodianScope`). The `custodian_id`/`allowed_custodian_ids` Keycloak attributes only pick the default working custodian (headquarters #1 when absent).
 - **CQRS-lite request flow**:
   1. HTTP request hits a minimal-API route on an `IEndpoint` implementation (`Endpoint/EndpointExtensions` reflection-scans and maps them).
@@ -22,7 +22,8 @@ QLAC is an insurance certificate/print management system: a .NET 10 modular-mono
 |`QLAC.BuildingBlocks.Core/`|Class library (ASP.NET Core + EF Core only): `IEndpoint` scanning + `ApiResponse` envelope (`Endpoint/`); paging (`IPagedList<T>`, `PagedQuery`, `ToPagedListAsync` in `Pagination/`); `IRestClient` (`Http/`)|
 |`QLAC.BuildingBlocks/`|Class library referencing Core: actor/auth middleware (`Auth/`); OpenBao config (`Secrets/`); S3 object storage (`Storage/`)|
 | `QLAC.Server/Modules/Catalog/` | Endpoints, commands (+validators), repository, `CatalogDbContext` & migrations |
-| `QLAC.AppHost/` | Aspire orchestration (`AppHost.cs`) |
+| `QLAC.AppHost/` | Aspire orchestration: `AppHost.cs` (local run), `DeploymentStack.cs` + `deploy/` (AWS demo) |
+| `infra/` | OpenTofu stack, server scripts, and setup/teardown scripts for the AWS demo (read `infra/README.md` first) |
 | `QLAC.Server.Tests/` | xUnit integration tests |
 | `frontend/src/` | React SPA (Vite dev proxy `/api` → server) |
 
@@ -41,8 +42,11 @@ pnpm dev        # vite
 pnpm build      # tsc -b && vite build
 pnpm lint       # eslint
 
-# Publish (container runtime required)
+# Write the AWS demo's Compose file (deploys run from .github/workflows/deploy.yml)
 aspire publish
+
+# Infrastructure (no AWS access needed)
+tofu fmt -check -recursive infra && tofu -chdir=infra init -backend=false && tofu -chdir=infra validate
 ```
 
 ## Code Conventions & Common Patterns
@@ -74,7 +78,7 @@ aspire publish
 ## Testing & QA
 - xUnit 2.9.3, integration-style: real `CatalogDbContext` on PostgreSQL (`Testcontainers.PostgreSql`) with `Database.MigrateAsync()`, exercising repositories directly. No mocking libraries.
 - Pattern: fresh `DbContext` per phase (seed → act → assert with a separate reader context); assert on exception **and** post-state.
-- CI (`.github/workflows/integration.yml`) runs on PRs to main only: the backend test project when backend files change, and frontend lint, build and Vitest logic tests when `frontend/` changes. Playwright e2e is not run in CI. `docs/TESTS.md` describes every test; update it when tests change.
+- CI (`.github/workflows/integration.yml`) runs on PRs to main only: the backend test project when backend files change, and frontend lint, build and Vitest logic tests when `frontend/` changes. Changes under `infra/` or the workflows also get OpenTofu and shellcheck checks. Playwright e2e is not run in CI. Merges to `main` deploy the AWS demo while the `AWS_DEPLOY_ENABLED` repository variable is `true`. `docs/TESTS.md` describes every test; update it when tests change.
 - Filter: `dotnet test --filter "FullyQualifiedName~PrintBatchTests"`.
 
 ## External Docs

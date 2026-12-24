@@ -139,3 +139,40 @@ jobs:
         if: (!cancelled()) && steps.install.outcome == 'success'
         working-directory: frontend
         run: pnpm test:logic
+
+  infrastructure:
+    name: Infrastructure checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check for infrastructure changes
+        id: changes
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            infra:
+              - 'infra/**'
+              - '.github/workflows/**'
+
+      - name: Checkout repository
+        if: steps.changes.outputs.infra == 'true'
+        uses: actions/checkout@v7
+
+      - name: Setup OpenTofu
+        if: steps.changes.outputs.infra == 'true'
+        uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: 1.13.13
+
+      # Needs no AWS access: pull requests to a public repository must never get any.
+      - name: Check the OpenTofu code
+        if: steps.changes.outputs.infra == 'true'
+        run: |
+          tofu fmt -check -recursive infra
+          tofu -chdir=infra init -backend=false -input=false
+          tofu -chdir=infra validate
+          tofu -chdir=infra test
+
+      - name: Check the scripts
+        if: steps.changes.outputs.infra == 'true'
+        run: shellcheck -x -P SCRIPTDIR infra/scripts/*.sh infra/server/*.sh

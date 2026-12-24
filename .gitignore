@@ -41,3 +41,16 @@ test-results/
 .DS_Store
 *.sw?
 .pnpm-store
+
+# OpenTofu
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+*.tfvars
+*.tfvars.json
+
+# Private keys
+*.pem
+*.key

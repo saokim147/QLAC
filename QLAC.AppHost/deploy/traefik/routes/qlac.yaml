@@ -1,0 +1,50 @@
+# To put another service behind Traefik, add a router and a service here or in a new file next to this one.
+http:
+  routers:
+    app:
+      rule: Host(`{{ env "APP_HOST" }}`)
+      entryPoints: [websecure]
+      middlewares: [compress]
+      service: server
+
+    # Health endpoints are for the container checks, not the internet.
+    app-health:
+      rule: Host(`{{ env "APP_HOST" }}`) && (PathPrefix(`/health`) || PathPrefix(`/alive`))
+      entryPoints: [websecure]
+      middlewares: [nobody]
+      service: server
+
+    keycloak:
+      rule: Host(`{{ env "AUTH_HOST" }}`)
+      entryPoints: [websecure]
+      middlewares: [compress]
+      service: keycloak
+
+    # The admin API is only for QLAC.Server, which reaches Traefik from the private Docker network.
+    keycloak-admin:
+      rule: Host(`{{ env "AUTH_HOST" }}`) && (PathPrefix(`/admin`) || PathPrefix(`/realms/master`))
+      entryPoints: [websecure]
+      middlewares: [private-network]
+      service: keycloak
+
+  middlewares:
+    compress:
+      compress: {}
+    private-network:
+      ipAllowList:
+        sourceRange: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+        rejectStatusCode: 404
+    nobody:
+      ipAllowList:
+        sourceRange: [127.0.0.1/32]
+        rejectStatusCode: 404
+
+  services:
+    server:
+      loadBalancer:
+        servers:
+          - url: http://server:8080
+    keycloak:
+      loadBalancer:
+        servers:
+          - url: http://keycloak:8080
