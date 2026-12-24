@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   ArrowLeftRight,
   Building2,
+  ClipboardList,
   FileSpreadsheet,
   LogOut,
   PackageCheck,
@@ -29,7 +30,7 @@ import {
   useCurrentUser,
   useLogout,
 } from '@/hooks/auth';
-import { usePendingAllocationCount, usePendingRecalls } from '@/hooks/custody';
+import { usePendingAllocationCount, usePendingRecalls, usePendingRequests } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel } from '@/reference-data';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { cn } from '@/utils/cn';
@@ -37,6 +38,7 @@ import { cn } from '@/utils/cn';
 export type AppRoute =
   | 'stock'
   | 'receipts'
+  | 'allocation-requests'
   | 'allocations'
   | 'recalls'
   | 'templates'
@@ -130,6 +132,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
   const refreshTokenExpiresAt = user?.refreshTokenExpiresAt ?? null;
 
   const { data: pendingConfirmCount } = usePendingAllocationCount(activeCustodianId);
+  const { data: pendingRequests } = usePendingRequests(activeCustodianId);
   const { data: pendingRecalls } = usePendingRecalls(activeCustodianId);
 
   const custodianItems = CUSTODIANS.filter((c) => selectableCustodianIds.includes(c.id)).map((c) => ({
@@ -140,6 +143,13 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
   const custodyItems: NavItem[] = [
     { route: 'stock', label: 'Tồn kho đơn vị', icon: Warehouse },
     { route: 'receipts', label: 'Nhận ấn chỉ (Nhập kho)', icon: PackageCheck },
+    {
+      route: 'allocation-requests',
+      label: 'Đề nghị cấp ấn chỉ',
+      icon: ClipboardList,
+      badgeCount: pendingRequests?.length,
+      badgeTestId: 'pending-request-badge',
+    },
     {
       route: 'allocations',
       label: 'Cấp phát & Xác nhận',

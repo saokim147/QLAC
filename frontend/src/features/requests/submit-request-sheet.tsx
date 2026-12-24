@@ -1,0 +1,258 @@
+import { useEffect, useMemo, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Plus, Trash2 } from 'lucide-react';
+import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { ApiClientError } from '@/api/client';
+import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DatePicker } from '@/components/shared/date-picker';
+import { Button } from '@/components/ui/button';
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { Spinner } from '@/components/ui/spinner';
+import { sumAvailableStock } from '@/features/recalls/recall-helpers';
+import { useCustodianStock, useSubmitAllocationRequest } from '@/hooks/custody';
+import { getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
+import { allocationRequestFormSchema, type AllocationRequestFormValues } from '@/schema/requestFormSchema';
+import type { PublicationTemplate } from '@/types/catalog';
+import { todayIsoDate } from '@/utils/date';
+import { applyServerFieldErrors } from '@/utils/form-errors';
+import { formatNumber } from '@/utils/format';
+
+interface SubmitRequestSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The unit asking for stock. */
+  custodianId: number;
+  superiorId: number;
+  templates: PublicationTemplate[];
+}
+
+const EMPTY_LINE = { templateId: '', quantity: '' };
+const emptyForm = (): AllocationRequestFormValues => ({
+  code: '',
+  requestedOn: todayIsoDate(),
+  receivingAgentCode: '',
+  note: '',
+  lines: [EMPTY_LINE],
+});
+
+export function SubmitRequestSheet({
+  open,
+  onOpenChange,
+  custodianId,
+  superiorId,
+  templates,
+}: SubmitRequestSheetProps) {
+  const submitMutation = useSubmitAllocationRequest();
+  const [submitError, setSubmitError] = useState<unknown>(null);
+  const form = useForm<AllocationRequestFormValues>({
+    resolver: zodResolver(allocationRequestFormSchema),
+    defaultValues: emptyForm(),
+  });
+  const errors = form.formState.errors;
+  const { fields, append, remove } = useFieldArray({ control: form.control, name: 'lines' });
+  const lines = form.watch('lines');
+
+  useEffect(() => {
+    if (!open) return;
+    form.reset(emptyForm());
+    setSubmitError(null);
+  }, [open, custodianId, form]);
+
+  const stockQuery = useCustodianStock(custodianId, open);
+  const available = useMemo(() => sumAvailableStock(stockQuery.data), [stockQuery.data]);
+  const templateItems = templates
+    .filter((t) => t.status === 'ACTIVE')
+    .map((t) => ({ value: String(t.id), label: `${t.code} v${t.version} — ${t.name}` }));
+
+  const handleValidSubmit = async (values: AllocationRequestFormValues) => {
+    setSubmitError(null);
+    try {
+      await submitMutation.mutateAsync({
+        code: values.code,
+        requestingCustodianId: custodianId,
+        requestedOn: values.requestedOn,
+        receivingAgentCode: values.receivingAgentCode,
+        note: values.note,
+        lines: values.lines.map((l) => ({ templateId: Number(l.templateId), quantity: Number(l.quantity) })),
+      });
+      toast.success(`Đã gửi đề nghị ${values.code} đến ${getCustodianShortLabel(superiorId)}.`);
+      onOpenChange(false);
+    } catch (err) {
+      setSubmitError(err);
+      if (err instanceof ApiClientError) applyServerFieldErrors(form.setError, err.fieldErrors);
+    }
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
+        <SheetHeader>
+          <SheetTitle>Lập đề nghị cấp ấn chỉ</SheetTitle>
+          <SheetDescription>
+            {getCustodianShortLabel(custodianId)} đề nghị {getCustodianShortLabel(superiorId)} cấp ấn chỉ. Cấp
+            trên sẽ chọn dải seri khi cấp phát.
+          </SheetDescription>
+        </SheetHeader>
+
+        <form
+          onSubmit={form.handleSubmit(handleValidSubmit)}
+          noValidate
+          className="flex flex-1 flex-col gap-4 px-4 pb-4"
+        >
+          <ApiErrorBanner error={submitError} />
+
+          <FieldGroup>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Field data-invalid={Boolean(errors.code) || undefined}>
+                <FieldLabel htmlFor="request-code">Mã đề nghị *</FieldLabel>
+                <Input
+                  id="request-code"
+                  {...form.register('code')}
+                  aria-invalid={Boolean(errors.code) || undefined}
+                  placeholder="VD: DN260001"
+                />
+                {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
+              </Field>
+
+              <Field data-invalid={Boolean(errors.requestedOn) || undefined}>
+                <FieldLabel htmlFor="request-date">Ngày đề nghị *</FieldLabel>
+                <Controller
+                  control={form.control}
+                  name="requestedOn"
+                  render={({ field }) => (
+                    <DatePicker id="request-date" value={field.value} onValueChange={field.onChange} />
+                  )}
+                />
+                {errors.requestedOn ? <FieldError>{errors.requestedOn.message}</FieldError> : null}
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="request-agent">Mã đại lý nhận</FieldLabel>
+                <Input
+                  id="request-agent"
+                  {...form.register('receivingAgentCode')}
+                  placeholder="Tùy chọn (VD: DL-AG-01)"
+                />
+              </Field>
+            </div>
+
+            <Field>
+              <FieldLabel htmlFor="request-note">Ghi chú</FieldLabel>
+              <Input id="request-note" {...form.register('note')} placeholder="Tùy chọn" />
+            </Field>
+          </FieldGroup>
+
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Ấn chỉ đề nghị ({fields.length})</h2>
+            <Button type="button" variant="outline" size="sm" onClick={() => append(EMPTY_LINE)}>
+              <Plus data-icon="inline-start" />
+              Thêm dòng
+            </Button>
+          </div>
+
+          {fields.map((field, index) => {
+            const lineErrors = errors.lines?.[index];
+            const template = templates.find((t) => String(t.id) === lines[index]?.templateId);
+            const isSerialized = template?.certificateDetail?.trackingMode === 'SERIALIZED';
+            const unit = isSerialized ? 'số seri' : getPackagingUnitName(template?.managementUnitId);
+
+            return (
+              <div key={field.id} className="flex items-start gap-3 rounded-lg border bg-card p-3">
+                <Field className="flex-1" data-invalid={Boolean(lineErrors?.templateId) || undefined}>
+                  <FieldLabel>Mẫu ấn chỉ *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name={`lines.${index}.templateId`}
+                    render={({ field: lineField }) => (
+                      <Select
+                        items={templateItems}
+                        value={lineField.value}
+                        onValueChange={(v) => v && lineField.onChange(v)}
+                      >
+                        <SelectTrigger aria-label={`Mẫu ấn chỉ dòng ${index + 1}`} className="w-full">
+                          <SelectValue placeholder="Chọn mẫu ấn chỉ" />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {templateItems.map((i) => (
+                              <SelectItem key={i.value} value={i.value}>
+                                {i.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {lineErrors?.templateId ? <FieldError>{lineErrors.templateId.message}</FieldError> : null}
+                </Field>
+
+                <Field className="w-56" data-invalid={Boolean(lineErrors?.quantity) || undefined}>
+                  <FieldLabel htmlFor={`request-qty-${field.id}`}>
+                    Số lượng{template ? ` (${unit})` : ''} *
+                  </FieldLabel>
+                  <Input
+                    id={`request-qty-${field.id}`}
+                    aria-label={`Số lượng dòng ${index + 1}`}
+                    type="number"
+                    min={1}
+                    {...form.register(`lines.${index}.quantity`)}
+                    aria-invalid={Boolean(lineErrors?.quantity) || undefined}
+                  />
+                  {template ? (
+                    <FieldDescription>
+                      {isSerialized ? 'Nhập tổng số tờ có seri, không nhập số quyển. ' : ''}
+                      Đơn vị bạn còn {formatNumber(available.get(template.id) ?? 0)}.
+                    </FieldDescription>
+                  ) : null}
+                  {lineErrors?.quantity ? <FieldError>{lineErrors.quantity.message}</FieldError> : null}
+                </Field>
+
+                {fields.length > 1 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="mt-6"
+                    aria-label={`Xóa dòng ${index + 1}`}
+                    onClick={() => remove(index)}
+                  >
+                    <Trash2 />
+                  </Button>
+                ) : null}
+              </div>
+            );
+          })}
+
+          <SheetFooter className="mt-auto px-0">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" disabled={submitMutation.isPending}>
+              {submitMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
+              Gửi đề nghị
+            </Button>
+          </SheetFooter>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}

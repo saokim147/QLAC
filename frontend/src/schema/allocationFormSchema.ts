@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { getSerialSchema, getSubordinates } from '@/reference-data';
 import type { PublicationTemplate } from '@/types/catalog';
+import type { AllocationRequestLine } from '@/types/custody';
 import { checkSerialDivisibility, parseSerialRange } from '@/utils/serial-range';
 import { idValue, isoDateText, positiveIntText, requiredText } from './form-field';
+import { sumLines } from './voucher-lines';
 
 /** Allocation sheet: header plus a line array (useFieldArray). */
 
@@ -36,10 +38,11 @@ export type AllocationLineValues = z.infer<typeof allocationLineSchema>;
 /**
  * Builds the allocation schema against the visible templates. The recipient must
  * be a direct subordinate of the sender, and serial rules mirror the stock receipt ledger.
+ * `requested` caps the total per template when the allocation answers a request.
  */
 export function buildAllocationFormSchema(
   templateById: Map<string, PublicationTemplate>,
-  { needsReason = false } = {},
+  { needsReason = false, requested }: { needsReason?: boolean; requested?: readonly AllocationRequestLine[] } = {},
 ) {
   return allocationFormBaseSchema.superRefine((data, ctx) => {
     if (needsReason && data.reason.trim() === '') {
@@ -60,6 +63,18 @@ export function buildAllocationFormSchema(
         path: ['toCustodianId'],
         message: 'Chỉ được cấp cho đơn vị cấp dưới trực tiếp.',
       });
+    }
+
+    const totals = sumLines(data.lines, templateById);
+    for (const { templateId, quantity } of requested ?? []) {
+      const total = totals.get(String(templateId)) ?? 0;
+      if (total > quantity) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['lines', data.lines.map((l) => l.templateId).lastIndexOf(String(templateId)), 'quantity'],
+          message: `Tổng cấp ${total} vượt quá ${quantity} được đề nghị.`,
+        });
+      }
     }
 
     data.lines.forEach((line, index) => {

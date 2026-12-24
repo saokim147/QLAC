@@ -16,6 +16,7 @@ import { UsersPage } from '@/features/admin/users-page';
 import { AllocationsPage } from '@/features/allocations/allocations-page';
 import { PrintBatchesPage } from '@/features/batches/print-batches-page';
 import { StockReceiptsPage } from '@/features/receipts/stock-receipts-page';
+import { RequestsPage } from '@/features/requests/requests-page';
 import { RecallsPage } from '@/features/recalls/recalls-page';
 import { CustodianStockPage } from '@/features/stock/custodian-stock-page';
 import { CertificateTemplatesPage } from '@/features/templates/certificate-templates-page';
@@ -23,6 +24,7 @@ import { CertificateTemplatesPage } from '@/features/templates/certificate-templ
 const VALID_ROUTES: Record<AppRoute, true> = {
   stock: true,
   receipts: true,
+  'allocation-requests': true,
   allocations: true,
   recalls: true,
   templates: true,
@@ -68,6 +70,12 @@ const receiptsRoute = createRoute({
   component: StockReceiptsPage,
 });
 
+const allocationRequestsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/allocation-requests',
+  component: RequestsPage,
+});
+
 const allocationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/allocations',
@@ -101,6 +109,7 @@ const adminUsersRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   stockRoute,
   receiptsRoute,
+  allocationRequestsRoute,
   allocationsRoute,
   recallsRoute,
   templatesRoute,

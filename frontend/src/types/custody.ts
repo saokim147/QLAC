@@ -63,6 +63,8 @@ export interface Allocation {
   code: string;
   fromCustodianId: number;
   toCustodianId: number;
+  /** The request this allocation answers; null when made without one. */
+  allocationRequestId: number | null;
   receivingAgentCode: string | null;
   allocatedOn: string; // YYYY-MM-DD
   status: AllocationStatus;
@@ -103,6 +105,7 @@ export interface CreateAllocationRequest {
   recordedBy: string;
   lines: AllocationLineInput[];
   receivingAgentCode?: string | null;
+  allocationRequestId?: number | null;
 }
 
 /** Replaces the allocation's recipient, agent and lines completely. */
@@ -126,6 +129,57 @@ export interface AllocationQueryFilter {
   fromCustodianId?: number | null;
   toCustodianId?: number | null;
   status?: AllocationStatus | '' | null;
+}
+
+export type AllocationRequestStatus = 'REQUESTED' | 'ALLOCATED' | 'REJECTED' | 'WITHDRAWN';
+
+/** A subordinate asking its direct superior for stock. */
+export interface AllocationRequest {
+  id: number;
+  code: string;
+  requestingCustodianId: number;
+  superiorCustodianId: number;
+  receivingAgentCode: string | null;
+  requestedOn: string; // YYYY-MM-DD
+  note: string | null;
+  status: AllocationRequestStatus;
+  requestedBy: string;
+  requestedAt: string;
+  closedBy: string | null;
+  closedAt: string | null;
+  closeReason: string | null;
+  lines: AllocationRequestLine[];
+  /** What the superior gave, once it did. */
+  allocation: Allocation | null;
+}
+
+export interface AllocationRequestLine {
+  id: number;
+  templateId: number;
+  /** Serials for SERIALIZED templates, management units for QUANTITY ones. */
+  quantity: number;
+}
+
+export interface SubmitAllocationRequest {
+  code: string;
+  requestingCustodianId: number;
+  requestedOn: string;
+  lines: Array<{ templateId: number; quantity: number }>;
+  receivingAgentCode?: string | null;
+  note?: string | null;
+}
+
+export type CloseRequestStep = 'reject' | 'withdraw';
+
+export interface CloseAllocationRequestBody {
+  actingCustodianId: number;
+  reason: string;
+}
+
+export interface AllocationRequestQueryFilter {
+  superiorCustodianId?: number | null;
+  requestingCustodianId?: number | null;
+  status?: AllocationRequestStatus | null;
 }
 
 export type RecallStatus = 'REQUESTED' | 'RETURNED' | 'CONFIRMED' | 'CANCELLED' | 'REJECTED';

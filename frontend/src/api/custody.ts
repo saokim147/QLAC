@@ -4,6 +4,10 @@ import type {
   Allocation,
   AllocationLineInput,
   AllocationQueryFilter,
+  AllocationRequest,
+  AllocationRequestQueryFilter,
+  CloseAllocationRequestBody,
+  CloseRequestStep,
   ConfirmAllocationReceiptRequest,
   CreateAllocationRequest,
   CreateRecallRequest,
@@ -15,6 +19,7 @@ import type {
   RecordStockReceiptRequest,
   ReturnRecallRequest,
   StockReceipt,
+  SubmitAllocationRequest,
 } from '@/types/custody';
 
 // Stock Receipts
@@ -116,6 +121,35 @@ export function confirmAllocation(id: number, payload: ConfirmAllocationReceiptR
       expectedAdjustments: payload.expectedAdjustments,
     },
   });
+}
+
+// Allocation Requests
+
+export function listAllocationRequests(filter?: AllocationRequestQueryFilter) {
+  return request<AllocationRequest[]>({
+    url: '/custody/allocation-requests',
+    params: {
+      superiorCustodianId: filter?.superiorCustodianId ?? undefined,
+      requestingCustodianId: filter?.requestingCustodianId ?? undefined,
+      status: filter?.status ?? undefined,
+    },
+  });
+}
+
+export function submitAllocationRequest(payload: SubmitAllocationRequest) {
+  return request<number>({
+    url: '/custody/allocation-requests',
+    method: 'POST',
+    data: {
+      ...payload,
+      receivingAgentCode: normalizeOptionalString(payload.receivingAgentCode),
+      note: normalizeOptionalString(payload.note),
+    },
+  });
+}
+
+export function closeAllocationRequest(id: number, step: CloseRequestStep, payload: CloseAllocationRequestBody) {
+  return request<void>({ url: `/custody/allocation-requests/${id}/${step}`, method: 'POST', data: payload });
 }
 
 // Recalls

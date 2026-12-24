@@ -5,6 +5,7 @@ describe('getStatusTone', () => {
   it.each([
     ['holdings', ['AVAILABLE', 'IN_TRANSIT']],
     ['allocations', ['PENDING_CONFIRMATION', 'CONFIRMED']],
+    ['allocation requests', ['REQUESTED', 'ALLOCATED', 'REJECTED', 'WITHDRAWN']],
     ['recalls', ['REQUESTED', 'RETURNED', 'CONFIRMED', 'CANCELLED', 'REJECTED', 'OVERDUE']],
     ['templates', ['ACTIVE', 'RETIRED']],
     ['users', ['ENABLED', 'LOCKED', 'ONBOARDED', 'NOT_ONBOARDED', 'EMAIL_VERIFIED', 'EMAIL_UNVERIFIED']],

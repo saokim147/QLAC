@@ -1,10 +1,11 @@
 import type { TemplateStatus } from '@/types/catalog';
-import type { AllocationStatus, HoldingStatus, RecallStatus } from '@/types/custody';
+import type { AllocationRequestStatus, AllocationStatus, HoldingStatus, RecallStatus } from '@/types/custody';
 
 type UserStatus = 'ENABLED' | 'LOCKED' | 'ONBOARDED' | 'NOT_ONBOARDED' | 'EMAIL_VERIFIED' | 'EMAIL_UNVERIFIED';
 
 export type Status =
   | AllocationStatus
+  | AllocationRequestStatus
   | HoldingStatus
   | RecallStatus
   | TemplateStatus
@@ -29,6 +30,8 @@ const STATUS_TONES = new Map<string, string>(Object.entries({
   CONFIRMED: GREEN,
 
   REQUESTED: AMBER,
+  ALLOCATED: GREEN,
+  WITHDRAWN: GREY,
   RETURNED: BLUE,
   REJECTED: RED,
   CANCELLED: GREY,
