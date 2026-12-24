@@ -6,7 +6,7 @@ What every automated test in QLAC does, step by step.
 |---|---|---|---|---|---|
 | [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 88 methods (112 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 66 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 10 | The full stack running | No, run it locally |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 11 | The full stack running | No, run it locally |
 
 ```bash
 # Backend
@@ -802,7 +802,7 @@ These drive the real app in a browser, against the real server, database and Key
 - **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.
 - **Unique codes**: `runTag` adds a unique suffix to codes, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
 - **Login**: tests that open a page without logging in are signed in as `qlac.system`. Seeded users share the password `Qlac@123`.
-- **Timeout**: 45 s per test; the quantity, serialized and recall lifecycle tests allow 120 s, and the validation test 90 s.
+- **Timeout**: 45 s per test; the quantity, serialized, recall and adjustment tests allow 120 s, and the validation test 90 s.
 - **Cleanup**: templates passed to `trackTemplate` are retired after the test, even if it fails. Receipts and allocations remain.
 - **Browser errors**: a passing test fails if the page threw an uncaught exception.
 - **Page objects**: `e2e/pages/` holds the clicks and form filling for each screen.
@@ -827,7 +827,20 @@ These drive the real app in a browser, against the real server, database and Key
 5. Open confirmed allocations; expect it to show `qldl.angiang`.
 6. Log out and call the stock API; expect 401.
 
-### 3.2 Inquiry, roles and export (`inquiry-roles-and-export.spec.ts`)
+### 3.2 Allocation adjustment (`allocation-adjustment.spec.ts`)
+
+**`adjustment: correct a pending allocation -> stale confirmation refused -> confirm the new figures`**
+1. Through the API, give #1 serials `250000001`–`250000100` and allocate the first 40 to #2 for agent `DL-CU`.
+2. As #1, open the adjustment; expect the sender to be locked and the serials filled in. Change them to `250000011`–`250000030` and the agent to `DL-MOI`.
+3. Save without a reason; expect a field error. Give one; expect 204.
+4. Expect the row to show the new agent and one adjustment, and its history to hold the old agent and serials.
+5. On the stock page, expect three ranges: available, in transit, available.
+6. As #2, expect no adjust button. Open the confirm dialog; expect the reason and the new serials.
+7. While it is open, adjust again through the API to `250000011`–`250000025`. Confirm; expect 409.
+8. Close the dialog; expect the row to show two adjustments. Confirm again; expect 204 and #2 to hold those 15 serials.
+9. As #1, expect the allocation to be `CONFIRMED` with no adjust button.
+
+### 3.3 Inquiry, roles and export (`inquiry-roles-and-export.spec.ts`)
 
 **`expands 3-level receipt rollups, matches serial containment, enforces capability gating, and exports BOM CSV`**
 1. Log in as `qldl.binhduong` (#3) and note the current stock totals.
@@ -842,7 +855,7 @@ These drive the real app in a browser, against the real server, database and Key
 10. Log in as `pkt02.binhduong` (#102); expect a confirm button, and a sidebar badge matching the number of pending rows.
 11. Confirm; expect the row to go and the badge to still match.
 
-### 3.3 Quantity stock lifecycle (`quantity-lifecycle.spec.ts`)
+### 3.4 Quantity stock lifecycle (`quantity-lifecycle.spec.ts`)
 
 **`hides serial fields, locks packaging unit to managementUnitId, sends null serials, and updates QuantityBalances`**
 1. As the system user, switch to custodian #3 and note the available quantity.
@@ -858,7 +871,7 @@ These drive the real app in a browser, against the real server, database and Key
 11. Expect #102 to have 150 available.
 12. Switch back to `qldl.binhduong` (#3); expect 350 available and nothing in transit.
 
-### 3.4 Recall (`recall-lifecycle.spec.ts`)
+### 3.5 Recall (`recall-lifecycle.spec.ts`)
 
 **`recall: request -> short return -> sent back -> full return -> confirm`**
 1. Through the API, give #1 serials `250000041`–`250000100` and #2 `250000001`–`250000040`.
@@ -870,7 +883,7 @@ These drive the real app in a browser, against the real server, database and Key
 7. As #1, confirm; expect the recall closed, both attempts listed and the CSV row to hold the final figures.
 8. Expect #1 to hold two available ranges, `250000001`–`250000030` and `250000041`–`250000100`.
 
-### 3.5 Routing and reload (`routing-and-persistence.spec.ts`)
+### 3.6 Routing and reload (`routing-and-persistence.spec.ts`)
 
 **`preserves hash route, authenticated user, and custodian scope after page.reload()`**
 1. Log in as `qldl.binhduong` and open the allocations page.
@@ -878,7 +891,7 @@ These drive the real app in a browser, against the real server, database and Key
 3. Open the print batches page by URL; expect it to load.
 4. Open an unknown route; expect the stock page.
 
-### 3.6 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
+### 3.7 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
 
 **`template -> print batch -> receipt auto-fill -> 3-way split allocation -> handover confirm -> adjacent merge`**
 1. Create a serialized template using schema #1.
@@ -895,7 +908,7 @@ These drive the real app in a browser, against the real server, database and Key
 12. Allocate the adjacent `250000301`–`250000400` to #2, and confirm as `qldl.angiang`.
 13. Expect #2 to hold one merged range, `250000101`–`250000400`.
 
-### 3.7 Template list paging (`template-pagination.spec.ts`)
+### 3.8 Template list paging (`template-pagination.spec.ts`)
 
 **`the server pages, filters and sorts the template list`**
 1. Create three templates through the API, so there are more than 10 in total.
@@ -906,7 +919,7 @@ These drive the real app in a browser, against the real server, database and Key
 6. Click "Tìm mới"; expect the full list.
 7. Sort by ID; expect ID 1 first. Go to page 2; expect its first ID to be higher than the last on page 1.
 
-### 3.8 Role assignment (`user-role-assignment.spec.ts`)
+### 3.9 Role assignment (`user-role-assignment.spec.ts`)
 
 Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password and grants it `admin`.
 
@@ -920,7 +933,7 @@ Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password 
 7. Log in as the new user; expect no pending card and headquarters (#1) as the default. Switch to #4; expect it to work.
 8. Delete the user from Keycloak, even if the test failed.
 
-### 3.9 Validation and conflicts (`validation-and-conflicts.spec.ts`)
+### 3.10 Validation and conflicts (`validation-and-conflicts.spec.ts`)
 
 **`blocks invalid create/edit forms client-side, surfaces 409 conflicts, enforces post-print and retirement locks`** (90 s timeout)
 1. Submit an empty template form; expect an error on the code field.
