@@ -1,5 +1,3 @@
-# One public subnet. No NAT gateway or load balancer: each costs more per month than it is worth here.
-
 resource "aws_vpc" "main" {
   cidr_block           = "10.20.0.0/16"
   enable_dns_hostnames = true
@@ -38,7 +36,6 @@ resource "aws_security_group" "server" {
   vpc_id      = aws_vpc.main.id
 }
 
-# Port 80 is needed for certificate checks and to redirect visitors to HTTPS.
 resource "aws_vpc_security_group_ingress_rule" "web" {
   for_each = toset(["80", "443"])
 

@@ -20,14 +20,12 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
 
     await shell.gotoRoute('templates');
 
-    // 1. Empty create is blocked client-side (zod): required fields flag before any request
     await templatesPage.openCreate();
     await templatesPage.submitExpectingFieldErrors('Tạo mẫu ấn chỉ');
     await expect(templatesPage.fieldByLabel('Mã mẫu ấn chỉ *')).toHaveAttribute('data-invalid', 'true');
     await expect(templatesPage.fieldError('Mã mẫu ấn chỉ *')).toBeVisible();
     await templatesPage.cancel();
 
-    // 2. Create valid SERIALIZED template using schema #6 (AC-00001)
     const val1Id = await templatesPage.createTemplate({
       code: val1Code,
       version: 1,
@@ -40,7 +38,6 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     });
     trackTemplate(val1Id);
 
-    // 3. Clearing a required field on edit is caught client-side (zod) before the PUT
     await templatesPage.doubleClickRow(val1Code);
     await templatesPage.input('Mã mẫu ấn chỉ *').fill('');
     await templatesPage.submitExpectingFieldErrors('Lưu thay đổi');
@@ -48,12 +45,10 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     await expect(templatesPage.fieldError('Mã mẫu ấn chỉ *')).toBeVisible();
     await templatesPage.cancel();
 
-    // Edit happy path: PUT 204 and the list refreshes with the new name
     const renamed = `Mẫu kiểm tra (sửa) ${runTag}`;
     expect((await templatesPage.edit(val1Code, { 'Tên mẫu ấn chỉ *': renamed })).status()).toBe(204);
     await expect(templatesPage.rowByCode(val1Code)).toContainText(renamed);
 
-    // 4a. 409 when reusing code + version of an existing template (inputs preserved)
     await templatesPage.openCreate();
     await templatesPage.fillForm({
       code: val1Code,
@@ -67,7 +62,6 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     await expect(templatesPage.apiErrorBanner).toContainText('already in use');
     await templatesPage.cancel();
 
-    // 4b. 409 when reusing an active template's serial_schema_id (inputs preserved)
     await templatesPage.openCreate();
     await templatesPage.fillForm({
       code: val2Code,
@@ -83,7 +77,6 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     await expect(templatesPage.input('Mã mẫu ấn chỉ *')).toHaveValue(val2Code);
     await templatesPage.cancel();
 
-    // 5. Print Batch for VAL1 -> overlapping range 409 -> invalid currency blocked client-side (zod)
     await shell.navigateViaSidebar('print-batches');
     const batchId = await batchesPage.createBatch({
       templateCode: val1Code,
@@ -118,11 +111,9 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     await expect(batchesPage.fieldError('Tiền tệ (3 ký tự) *')).toBeVisible();
     await batchesPage.cancel();
 
-    // Edit happy path: PUT 204
     expect((await batchesPage.edit(batchId, { 'Đơn giá in *': '2500' })).status()).toBe(204);
     await expect(batchesPage.rowById(batchId)).toContainText('2.500');
 
-    // Delete an unreferenced batch via the AlertDialog -> 204, row gone
     const spareBatchId = await batchesPage.createBatch({
       templateCode: val1Code,
       quantity: 10,
@@ -135,14 +126,12 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     expect((await batchesPage.delete(spareBatchId)).status()).toBe(204);
     await expect(batchesPage.rowById(spareBatchId)).toHaveCount(0);
 
-    // Post-print lock on Template edit
     await shell.navigateViaSidebar('templates');
     await templatesPage.doubleClickRow(val1Code);
     await expect(page.getByTestId('tpl-tracking-mode')).toBeDisabled();
     await expect(page.getByTestId('tpl-serial-schema')).toBeDisabled();
     await templatesPage.cancel();
 
-    // 6. BRANCH_LOCKED 409 on Stock Receipt for a non-owner custodian; nothing is persisted
     const branchId = await templatesPage.createTemplate({
       code: branchCode,
       version: 1,
@@ -171,7 +160,6 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     await receiptsPage.cancel();
     await expect(receiptsPage.receiptRow(branchReceiptCode)).toHaveCount(0);
 
-    // 7. Retire BRANCH_LOCKED template -> read-only inspect & excluded from create dropdowns
     await shell.navigateViaSidebar('templates');
     await templatesPage.retireTemplate(branchCode);
     await expect(templatesPage.rowByCode(branchCode)).toContainText('RETIRED');

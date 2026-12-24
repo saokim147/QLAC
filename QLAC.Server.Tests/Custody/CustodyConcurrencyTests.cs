@@ -10,7 +10,6 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
-/// <summary>Two requests touch the same stock at once: the later save gets 409 and no stock is lost or duplicated.</summary>
 public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsyncLifetime
 {
     private const string ConcurrencyMessage = "Stock was changed by another request. Reload and try again.";
@@ -89,7 +88,6 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         await ConfirmAsync((await AllocateAsync("CP-1", 1, 2, templateId, 1, "RC-0001", "RC-0010")).Data, 2);
         var pending = (await AllocateAsync("CP-2", 1, 2, templateId, 1, "RC-0011", "RC-0020")).Data;
 
-        // The confirmation grows #2's holding from 0001-0010 to 0001-0020 while #2 allocates the old range.
         host.CustodySaveRace.RunBeforeNextSave(() => ConfirmAsync(pending, 2));
         var loser = await AllocateAsync("CP-A", 2, 101, templateId, 1, "RC-0001", "RC-0010");
 
@@ -104,7 +102,6 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         await ReceiveAsync("PN-RC", templateId, 100);
         var first = (await AllocateAsync("CP-1", 1, 2, templateId, 10)).Data;
 
-        // The receipt and the confirmation both create #2's balance row, and touch no other row in common.
         host.CustodySaveRace.RunBeforeNextSave(async () => Assert.Equal(
             HttpStatusCode.Created,
             (await RecordReceiptAsync("PN-2", templateId, 20, receiverId: 2)).Status));
@@ -210,7 +207,6 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         Assert.Equal("The serial range overlaps an existing stock receipt for this template.", loser.Message);
         Assert.Equal(["RC-0001..RC-0010 AVAILABLE"], await HoldingsAsync(1));
 
-        // The next serial after the winner's range is still free.
         await ReceiveAsync("PN-C", templateId, 1, "RC-0011", "RC-0020");
         Assert.Equal(["RC-0001..RC-0020 AVAILABLE"], await HoldingsAsync(1));
     }
@@ -221,7 +217,6 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         var templateId = await CreateTemplateAsync("SERIALIZED");
         await using var rival = new NpgsqlConnection(_testDb.ConnectionString);
         await rival.OpenAsync();
-        // Only the request may notice the deadlock, so it is always the one PostgreSQL cancels.
         await ExecuteAsync(rival, "SET deadlock_timeout = '1min'");
         await using var rivalTransaction = await rival.BeginTransactionAsync();
         await ExecuteAsync(rival, """
@@ -230,7 +225,6 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
             """);
         await InsertRivalLineAsync(rival, templateId, 11, 20);
 
-        // The request saves 0001-0010, then waits for the rival's 0011-0020.
         var request = _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
             "PN-A", 1, new DateOnly(2026, 12, 6), null,
             [
@@ -239,7 +233,6 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
             ]));
         await WaitForBlockedSessionAsync();
 
-        // The rival now waits for the request's 0001-0010, which closes the circle.
         await InsertRivalLineAsync(rival, templateId, 1, 10);
         await rivalTransaction.RollbackAsync();
 
@@ -332,7 +325,6 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         _custody.AdjustAllocationAsync(id, new AdjustAllocationRequest(
             1, 2, "Giao thiếu", [new AllocationLineInput(templateId, quantity, _unitId)]));
 
-    /// <summary>Starts a request that must still be waiting for the current one. Wrapped, so that awaiting this does not await it.</summary>
     private static async Task<Task<T>> StartBlockedAsync<T>(Func<Task<T>> send)
     {
         var request = send();

@@ -14,18 +14,15 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     await expect(shell.ssoLoginLink).toBeVisible();
     await expect(shell.ssoRegisterLink).toBeVisible();
 
-    // Redirect via OIDC PKCE to Keycloak serving the compiled React Keycloakify login page
     await shell.ssoLoginLink.click();
     await expect(shell.loginForm).toBeVisible();
     expect(new URL(page.url()).origin).not.toBe(appOrigin);
 
-    // Invalid login renders an inline error banner inside the Keycloakify React login theme
     await shell.loginUsernameInput.fill('kt.tsc');
     await shell.loginPasswordInput.fill('WrongPassword!');
     await shell.loginSubmitButton.click();
     await expect(page.getByTestId('api-error-banner')).toBeVisible();
 
-    // Switch to the Keycloakify React registration tab
     await shell.authTabRegister.click();
     await expect(shell.registerForm).toBeVisible();
     await shell.registerLastNameInput.fill('User');
@@ -36,7 +33,6 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     await shell.registerConfirmPasswordInput.fill('Qlac@1234');
     await shell.registerSubmitButton.click();
 
-    // OIDC callback completes back on the SPA origin -> pending onboarding card
     await expect(page.getByTestId('auth-pending-onboarding-card')).toBeVisible();
     expect(new URL(page.url()).origin).toBe(appOrigin);
     await expect(page.getByTestId('auth-pending-onboarding-card')).toContainText(username);
@@ -75,7 +71,6 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     const receiptCode = `PN-SSO-${runTag}`;
     const allocCode = `CP-SSO-${runTag}`;
 
-    // 1. Login as HQ (kt.tsc, #1)
     await shell.loginWithKeycloak('kt.tsc');
 
     const meRes = await page.request.get(`${API_BASE}/auth/me`);
@@ -127,10 +122,8 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
       201,
     );
 
-    // Logout kt.tsc
     await shell.logout();
 
-    // 2. Login as BM An Giang (qldl.angiang, #2) and confirm the allocation
     await shell.loginWithKeycloak('qldl.angiang');
     await shell.navigateViaSidebar('allocations');
     await allocationsPage.selectTab('pending');
@@ -138,11 +131,9 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     await allocationsPage.confirmAllocation(allocCode);
     await expect(allocationsPage.allocationRow(allocCode)).toHaveCount(0);
 
-    // Verify server stamped ConfirmedBy = qldl.angiang
     await allocationsPage.selectTab('confirmed');
     await expect(allocationsPage.allocationRow(allocCode)).toContainText('qldl.angiang');
 
-    // Logout and verify protected API returns 401
     await shell.logout();
     const afterLogout = await page.request.get(`${API_BASE}/custody/custodians/2/stock`);
     expect(afterLogout.status()).toBe(401);

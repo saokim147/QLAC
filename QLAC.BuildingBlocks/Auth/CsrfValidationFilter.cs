@@ -3,10 +3,6 @@ using QLAC.BuildingBlocks.Endpoint;
 
 namespace QLAC.BuildingBlocks.Auth;
 
-/// <summary>
-/// Enforces <c>X-CSRF-TOKEN</c> on mutating API calls authenticated via BFF cookies;
-/// stateless Bearer JWT clients are exempt.
-/// </summary>
 public sealed class CsrfValidationFilter(IAntiforgery antiforgery) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)

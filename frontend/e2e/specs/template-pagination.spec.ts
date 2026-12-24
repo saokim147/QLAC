@@ -9,7 +9,6 @@ test.describe('Template list pagination', () => {
     runTag,
     trackTemplate,
   }) => {
-    // Three extra templates on top of the seeded ones make the list longer than one page of ten.
     const codes = ['A', 'B', 'C'].map((letter) => `PG${letter}-${runTag}`);
     for (const code of codes) {
       trackTemplate(
@@ -34,13 +33,11 @@ test.describe('Template list pagination', () => {
     await templatesPage.setPageSize(10);
     const { total } = await templatesPage.currentRange();
     expect(total).toBeGreaterThanOrEqual(11);
-    // Retired templates from earlier runs stay listed, so there may be more than two pages.
     const secondPageEnd = Math.min(20, total);
     await templatesPage.expectRows(1, 10, total);
     const firstPageIds = await templatesPage.rowIds();
     expect(firstPageIds).toHaveLength(10);
 
-    // 1. Next, Previous and a page number each load their own rows
     await templatesPage.pagerButton('Trang sau').click();
     await templatesPage.expectRows(11, secondPageEnd, total);
     const secondPageIds = await templatesPage.rowIds();
@@ -53,12 +50,10 @@ test.describe('Template list pagination', () => {
     await templatesPage.pagerButton(/^2$/).click();
     await templatesPage.expectRows(11, secondPageEnd, total);
 
-    // 2. The pager works from the keyboard
     await templatesPage.pagerButton('Trang trước').focus();
     await page.keyboard.press('Enter');
     await templatesPage.expectRows(1, 10, total);
 
-    // 3. Searching filters on the server and returns to the first page; "Tìm mới" clears it
     await templatesPage.pagerButton(/^2$/).click();
     await templatesPage.expectRows(11, secondPageEnd, total);
     await page.getByLabel('Tìm theo mã hoặc tên mẫu').fill(`-${runTag}`);
@@ -71,7 +66,6 @@ test.describe('Template list pagination', () => {
     await page.getByRole('button', { name: 'Tìm mới' }).click();
     await templatesPage.expectRows(1, 10, total);
 
-    // 4. Sorting is applied before paging
     await page.getByRole('button', { name: 'ID', exact: true }).click();
     await templatesPage.expectRows(1, 10, total);
     const ascendingFirstPage = await templatesPage.rowIds();

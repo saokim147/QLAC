@@ -7,9 +7,6 @@ using OpenTelemetry.Trace;
 
 namespace QLAC.Server;
 
-// Adds common Aspire services: service discovery, resilience, health checks, and OpenTelemetry.
-// This project should be referenced by each service project in your solution.
-// To learn more about using this project, see https://aka.ms/aspire/service-defaults
 public static class Extensions
 {
     private const string HealthEndpointPath = "/health";
@@ -107,8 +104,6 @@ public static class Extensions
 
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
-        // Mapped in every environment for container health checks. In production only Traefik is public,
-        // and it answers 404 for both paths (QLAC.AppHost/deploy/traefik/routes/qlac.yaml).
         app.MapHealthChecks(HealthEndpointPath);
         app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
         {

@@ -7,10 +7,8 @@ using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>Quantity counts serials for serialized templates and management units otherwise.</summary>
 public sealed record AllocationRequestLineInput(long TemplateId, int Quantity);
 
-/// <summary>A subordinate asks its direct superior for stock (AC01.01-02).</summary>
 public sealed record SubmitAllocationRequest(
     string Code,
     long RequestingCustodianId,

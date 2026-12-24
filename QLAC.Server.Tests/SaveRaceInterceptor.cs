@@ -2,10 +2,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace QLAC.Server.Tests;
 
-/// <summary>
-/// Runs a competing operation once, after the next command has read its data but before it saves,
-/// so a race between two requests happens the same way on every run.
-/// </summary>
 internal sealed class SaveRaceInterceptor : SaveChangesInterceptor
 {
     private Func<Task>? _competitor;

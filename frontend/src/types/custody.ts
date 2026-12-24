@@ -20,7 +20,7 @@ export interface StockReceipt {
   id: number;
   code: string;
   receivingCustodianId: number;
-  receivedOn: string; // YYYY-MM-DD
+  receivedOn: string;
   recordedBy: string;
   attachmentRef: string | null;
   lines: StockReceiptLine[];
@@ -63,25 +63,22 @@ export interface Allocation {
   code: string;
   fromCustodianId: number;
   toCustodianId: number;
-  /** The request this allocation answers; null when made without one. */
   allocationRequestId: number | null;
   receivingAgentCode: string | null;
-  allocatedOn: string; // YYYY-MM-DD
+  allocatedOn: string;
   status: AllocationStatus;
   recordedBy: string;
   confirmedBy: string | null;
-  confirmedAt: string | null; // ISO-8601 DateTimeOffset
+  confirmedAt: string | null;
   lines: AllocationLine[];
-  /** Every correction made before confirmation, oldest first. */
   adjustments: AllocationAdjustment[];
 }
 
-/** A correction of an allocation; `previous*` is what the allocation said before it. */
 export interface AllocationAdjustment {
   id: number;
   reason: string;
   adjustedBy: string;
-  adjustedAt: string; // ISO-8601 DateTimeOffset
+  adjustedAt: string;
   previousToCustodianId: number;
   previousReceivingAgentCode: string | null;
   previousLines: Array<
@@ -108,7 +105,6 @@ export interface CreateAllocationRequest {
   allocationRequestId?: number | null;
 }
 
-/** Replaces the allocation's recipient, agent and lines completely. */
 export interface AdjustAllocationRequest {
   actingCustodianId: number;
   toCustodianId: number;
@@ -120,11 +116,9 @@ export interface AdjustAllocationRequest {
 export interface ConfirmAllocationReceiptRequest {
   confirmedByCustodianId: number;
   confirmedBy: string;
-  /** How many adjustments the user has seen; the server refuses if there are more. */
   expectedAdjustments?: number;
 }
 
-/** Server-side filter of the allocations list; a field left out (or null) is not applied. */
 export interface AllocationQueryFilter {
   fromCustodianId?: number | null;
   toCustodianId?: number | null;
@@ -133,14 +127,13 @@ export interface AllocationQueryFilter {
 
 export type AllocationRequestStatus = 'REQUESTED' | 'ALLOCATED' | 'REJECTED' | 'WITHDRAWN';
 
-/** A subordinate asking its direct superior for stock. */
 export interface AllocationRequest {
   id: number;
   code: string;
   requestingCustodianId: number;
   superiorCustodianId: number;
   receivingAgentCode: string | null;
-  requestedOn: string; // YYYY-MM-DD
+  requestedOn: string;
   note: string | null;
   status: AllocationRequestStatus;
   requestedBy: string;
@@ -149,14 +142,12 @@ export interface AllocationRequest {
   closedAt: string | null;
   closeReason: string | null;
   lines: AllocationRequestLine[];
-  /** What the superior gave, once it did. */
   allocation: Allocation | null;
 }
 
 export interface AllocationRequestLine {
   id: number;
   templateId: number;
-  /** Serials for SERIALIZED templates, management units for QUANTITY ones. */
   quantity: number;
 }
 
@@ -187,7 +178,6 @@ export type RecallStatus = 'REQUESTED' | 'RETURNED' | 'CONFIRMED' | 'CANCELLED' 
 export interface RecallLine {
   id: number;
   templateId: number;
-  /** Serials for SERIALIZED templates, management units for QUANTITY ones. */
   quantity: number;
 }
 
@@ -227,7 +217,6 @@ export interface Recall {
   closedAt: string | null;
   closeReason: string | null;
   lines: RecallLine[];
-  /** Every return attempt, oldest first. */
   returns: RecallReturn[];
 }
 
@@ -258,7 +247,6 @@ export type RecallDecision = 'confirm' | 'send-back' | 'cancel' | 'reject';
 
 export interface RecallDecisionRequest {
   actingCustodianId: number;
-  /** Required for every decision except confirm. */
   reason?: string;
 }
 

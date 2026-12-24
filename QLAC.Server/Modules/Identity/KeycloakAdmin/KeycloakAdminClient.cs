@@ -7,11 +7,6 @@ using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity.KeycloakAdmin;
 
-/// <summary>
-/// Thin client over the Keycloak Admin REST API for the configured realm, authenticated as the
-/// <c>qlac-admin-api</c> service account (see <see cref="KeycloakAdminBearerHandler"/>).
-/// Non-success responses surface as <see cref="RestClientException"/>.
-/// </summary>
 public sealed class KeycloakAdminClient(HttpClient httpClient, IOptionsMonitor<AuthOptions> authOptions)
 {
     private readonly RestClient _rest = new(httpClient);
@@ -65,7 +60,6 @@ public sealed class KeycloakAdminClient(HttpClient httpClient, IOptionsMonitor<A
         await _rest.GetAsync<List<KeycloakRole>>(
             $"{AdminBase}/users/{Uri.EscapeDataString(userId)}/role-mappings/realm", ct: ct) ?? [];
 
-    /// <summary>Direct members of a realm role; an unknown role yields an empty list.</summary>
     public async Task<IReadOnlyList<KeycloakUser>> GetRoleMembersAsync(
         string roleName, int first, int max, CancellationToken ct)
     {
@@ -113,7 +107,6 @@ public sealed class KeycloakAdminClient(HttpClient httpClient, IOptionsMonitor<A
         }
         catch (RestClientException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
         {
-            // Created concurrently by another instance.
         }
 
         return await GetRealmRoleAsync(roleName, ct)
@@ -137,11 +130,6 @@ public sealed class KeycloakAdminClient(HttpClient httpClient, IOptionsMonitor<A
         _rest.DeleteAsync(
             $"{AdminBase}/users/{Uri.EscapeDataString(userId)}/role-mappings/realm", roles, ct);
 
-    /// <summary>
-    /// Makes attributes outside the declarative user profile (<c>custodian_id</c>,
-    /// <c>allowed_custodian_ids</c>) visible to the Admin API. Keycloak 26 hides them by default.
-    /// A realm that already sets a policy is left as it is. Returns whether the profile changed.
-    /// </summary>
     public async Task<bool> EnsureUnmanagedAttributesVisibleToAdminsAsync(CancellationToken ct)
     {
         var url = $"{AdminBase}/users/profile";
@@ -162,7 +150,6 @@ public sealed class KeycloakAdminClient(HttpClient httpClient, IOptionsMonitor<A
         var query = new Dictionary<string, string?>();
         if (!string.IsNullOrWhiteSpace(search))
         {
-            // Keycloak's search is prefix-based by default; wildcards make it a "contains" match.
             query["search"] = $"*{search.Trim().Trim('*')}*";
         }
 

@@ -13,13 +13,11 @@ export interface CreatePrintBatchInput {
 }
 
 export class PrintBatchesPage extends BasePage {
-  // --- Locators ---
   readonly createButton = this.page.getByRole('button', { name: 'Thêm lô in' });
   readonly sheetHeading = this.page.getByRole('heading', { name: 'Thêm lô in ấn chỉ' });
   readonly deleteButton = this.page.getByRole('button', { name: 'Xóa', exact: true });
   readonly deleteConfirmButton = this.page.getByRole('button', { name: 'Xác nhận xóa' });
 
-  // --- Parameterized locators ---
   deleteConfirmHeading(id: number): Locator {
     return this.page.getByRole('heading', { name: `Xóa lô in #${id}?` });
   }
@@ -31,7 +29,6 @@ export class PrintBatchesPage extends BasePage {
       .first();
   }
 
-  // --- Actions ---
   async openCreate(): Promise<void> {
     await this.createButton.click();
     await expect(this.sheetHeading).toBeVisible();
@@ -48,7 +45,6 @@ export class PrintBatchesPage extends BasePage {
     return batchId;
   }
 
-  /** Fills the open sheet from `input` (everything except the template select is optional). */
   async fillForm(input: CreatePrintBatchInput): Promise<void> {
     await this.selectOption(this.input('Mẫu ấn chỉ'), new RegExp(input.templateCode));
     if (input.printerLabel) {
@@ -70,12 +66,10 @@ export class PrintBatchesPage extends BasePage {
     }
   }
 
-  /** Submits the open sheet and returns the POST response. */
   create(): Promise<Response> {
     return this.clickForResponse('Ghi nhận lô in', 'POST', `${API_BASE}/catalog/print-batches`);
   }
 
-  /** Opens the Edit sheet on `id` (double-click) and returns the PUT response of saving it. */
   async edit(id: number, patch: Record<string, string>): Promise<Response> {
     await this.rowById(id).dblclick();
     for (const [label, value] of Object.entries(patch)) {
@@ -84,7 +78,6 @@ export class PrintBatchesPage extends BasePage {
     return this.clickForResponse('Lưu lô in', 'PUT', `${API_BASE}/catalog/print-batches/`);
   }
 
-  /** Selects the row, confirms the AlertDialog and returns the DELETE response. */
   async delete(id: number): Promise<Response> {
     await this.rowById(id).click();
     await this.deleteButton.click();

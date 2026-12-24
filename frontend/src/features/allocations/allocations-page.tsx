@@ -84,12 +84,10 @@ export function AllocationsPage() {
   const { data: pendingCount } = usePendingAllocationCount(activeCustodianId);
   const pendingConfirmCount = pendingCount ?? 0;
 
-  // Stock only goes to direct subordinates, so a unit without any has nothing to allocate.
   const canCreate = canOperateCustody && getSubordinates(activeCustodianId).length > 0;
 
   const [modeTab, setModeTab] = useState<'all' | 'pending'>('all');
 
-  // Filters (All tab)
   const [fromFilter, setFromFilter] = useState('ALL');
   const [toFilter, setToFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | AllocationStatus>('ALL');
@@ -97,17 +95,14 @@ export function AllocationsPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
-  // 3-level expand state
   const [expandedAllocs, setExpandedAllocs] = useState<Set<number>>(new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
-  // Sheets / dialogs
   const [createOpen, setCreateOpen] = useState(false);
   const [activePrefill, setActivePrefill] = useState<AllocateDraftPrefill | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<Allocation | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<Allocation | null>(null);
 
-  // Mirrors custodyKeys.pendingConfirmations so the badge and the pending tab share one cache entry.
   const allocationFilter = useMemo<AllocationQueryFilter>(
     () =>
       modeTab === 'pending'

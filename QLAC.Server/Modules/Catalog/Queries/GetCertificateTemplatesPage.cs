@@ -8,10 +8,6 @@ namespace QLAC.Server.Modules.Catalog.Queries;
 
 public enum CertificateTemplateSort { Id, Code, Name, Status }
 
-/// <summary>
-/// Query of the certificate template list. Text filters are case-insensitive "contains" matches and
-/// <see cref="Sort"/> (id, code, name or status) orders the page, ties broken by id.
-/// </summary>
 public sealed record CertificateTemplateQuery(
     int? Page = null,
     int? PageSize = null,
@@ -100,7 +96,6 @@ public static class GetCertificateTemplatesPageHandler
         return sorted.ThenBy(x => x.Id).ToPagedListAsync(PagedQuery.Resolve(query.Page, query.PageSize), ct);
     }
 
-    // '%' and '_' are escaped with PostgreSQL's default escape character.
     private static string Contains(string value) =>
         $"%{value.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
 }

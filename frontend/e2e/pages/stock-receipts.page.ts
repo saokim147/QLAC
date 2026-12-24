@@ -19,7 +19,6 @@ export interface CreateReceiptInput {
 }
 
 export class StockReceiptsPage extends BasePage {
-  // --- Locators ---
   readonly createButton = this.page.getByRole('button', { name: 'Nhập kho mới' });
   readonly sheetHeading = this.page.getByRole('heading', {
     name: 'Ghi nhận phiếu nhập kho ấn chỉ',
@@ -29,12 +28,10 @@ export class StockReceiptsPage extends BasePage {
   readonly level3Rows = this.page.getByTestId('receipt-level3-row');
   readonly addLineButton = this.dialog.getByRole('button', { name: 'Thêm dòng' });
 
-  // --- Parameterized locators ---
   receiptRow(code: string): Locator {
     return this.receiptRows.filter({ hasText: code }).first();
   }
 
-  // --- Actions ---
   async openCreate(): Promise<void> {
     await this.createButton.click();
     await expect(this.sheetHeading).toBeVisible();
@@ -81,7 +78,6 @@ export class StockReceiptsPage extends BasePage {
     }
   }
 
-  /** Submits the open sheet and returns the POST response. */
   submit(): Promise<Response> {
     return this.clickForResponse('Ghi nhận nhập kho', 'POST', `${API_BASE}/custody/stock-receipts`);
   }

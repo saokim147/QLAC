@@ -6,7 +6,6 @@ using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>The recipient, agent and lines replace the allocation's current ones completely.</summary>
 public sealed record AdjustAllocationRequest(
     long ActingCustodianId,
     long ToCustodianId,
@@ -14,7 +13,6 @@ public sealed record AdjustAllocationRequest(
     IReadOnlyList<AllocationLineInput> Lines,
     string? ReceivingAgentCode = null);
 
-/// <summary>The sender corrects an allocation whose handover differed from it, before the recipient confirms (AC01.11).</summary>
 public sealed record AdjustAllocation(long AllocationId, AdjustAllocationRequest Request);
 
 public sealed class AdjustAllocationValidator : AbstractValidator<AdjustAllocation>
@@ -101,7 +99,6 @@ public static class AdjustAllocationHandler
             allocation.Lines = [.. request.Lines.Select(l => l.ToLine())];
             var templates = await AllocationRules.CheckAsync(allocation, db, bus, alreadyAllocated, ct);
 
-            // Serials kept by the adjustment are only available again once the old lines are released.
             var stock = new CustodyStock(db);
             var voucher = StockVoucher.Of(allocation);
             await stock.ReleaseAsync(voucher, allocation.FromCustodianId, reservedLines, ct);

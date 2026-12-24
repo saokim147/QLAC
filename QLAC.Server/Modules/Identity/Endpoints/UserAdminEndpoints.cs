@@ -8,10 +8,6 @@ using Wolverine;
 
 namespace QLAC.Server.Modules.Identity.Endpoints;
 
-/// <summary>
-/// User administration backed by the Keycloak Admin REST API: list and view users, and set their
-/// business roles (never <c>admin</c>).
-/// </summary>
 public sealed class UserAdminEndpoints : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)

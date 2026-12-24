@@ -164,7 +164,6 @@ jobs:
         with:
           tofu_version: 1.13.13
 
-      # Needs no AWS access: pull requests to a public repository must never get any.
       - name: Check the OpenTofu code
         if: steps.changes.outputs.infra == 'true'
         run: |

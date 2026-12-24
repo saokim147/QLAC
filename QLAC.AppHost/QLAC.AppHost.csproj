@@ -14,7 +14,6 @@
     <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
     <PackageReference Include="Aspire.Hosting.Keycloak" Version="17.0.1-preview.1.26602.2" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="17.0.1" />
-    <!-- Overrides the transitive 18.1.0 (GHSA-r5w3-c3gf-w53h); drop once Aspire depends on 18.1.2 or later. -->
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 

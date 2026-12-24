@@ -61,7 +61,6 @@ export function RequestsPage() {
 
   const activeQuery = tab === 'pending' ? pendingQuery : listQuery;
   const requests = activeQuery.data ?? [];
-  // Headquarters has nobody above it to ask.
   const superiorId = CUSTODIANS.find((c) => c.id === activeCustodianId)?.parentId ?? null;
 
   const unitName = (id: number) => {

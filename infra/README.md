@@ -66,3 +66,4 @@ aws s3 ls "s3://$bucket/backups/"
 - The passwords in Parameter Store are read when the databases are first created. Changing one there later breaks the login to the existing database.
 - Losing `/qlac/infra/state_passphrase` makes the OpenTofu state unreadable.
 - The Keycloak admin console is blocked from the internet. Manage users in QLAC itself.
+- The database lives on the server's disk, so `ignore_changes` in `server.tf` stops a newer Ubuntu image or an edited `setup.sh` from replacing the server. Edits to `setup.sh` therefore only reach a newly created server.

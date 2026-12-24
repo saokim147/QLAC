@@ -37,7 +37,6 @@ import type {
   SubmitAllocationRequest,
 } from '@/types/custody';
 
-/** Cache keys of the Custody module; invalidating a prefix refreshes every variant below it. */
 export const custodyKeys = {
   stock: ['custody', 'stock'] as const,
   custodianStock: (custodianId: number) => ['custody', 'stock', custodianId] as const,
@@ -61,7 +60,6 @@ export function useStockReceipts() {
   });
 }
 
-/** The allocations list; the query key carries the whole filter, so changing it refetches. */
 export function useAllocations(filter?: AllocationQueryFilter) {
   return useQuery<Allocation[]>({
     queryKey: custodyKeys.allocationList(filter),
@@ -69,7 +67,6 @@ export function useAllocations(filter?: AllocationQueryFilter) {
   });
 }
 
-/** Count of allocations awaiting the given custodian's confirmation (drives the nav badge). */
 export function usePendingAllocationCount(custodianId: number) {
   return useQuery<Allocation[], Error, number>({
     queryKey: custodyKeys.pendingConfirmations(custodianId),
@@ -86,7 +83,6 @@ export function useAllocationRequests(filter: AllocationRequestQueryFilter) {
   });
 }
 
-/** Open requests this custodian must answer (drives the nav badge). */
 export function usePendingRequests(custodianId: number) {
   return useAllocationRequests({ superiorCustodianId: custodianId, status: 'REQUESTED' });
 }
@@ -99,7 +95,6 @@ export function useRecalls(filter: RecallQueryFilter, enabled = true) {
   });
 }
 
-/** Recalls waiting for this custodian: ones it must return and returns it must confirm. */
 export function usePendingRecalls(custodianId: number) {
   const toReturn = useRecalls({ subordinateCustodianId: custodianId, status: 'REQUESTED' });
   const toConfirm = useRecalls({ superiorCustodianId: custodianId, status: 'RETURNED' });
@@ -118,8 +113,6 @@ export function useCustodianStock(custodianId: number | null | undefined, enable
   });
 }
 
-// Mutations — every write refreshes the lists (and stock views) that show its results.
-
 export function useRecordStockReceipt() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -131,7 +124,6 @@ export function useRecordStockReceipt() {
   });
 }
 
-/** Refreshes even after a failure: the other side may have changed the allocation or request in the meantime. */
 function useAllocationMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -171,7 +163,6 @@ export function useCloseAllocationRequest() {
   );
 }
 
-/** Refreshes recalls and stock even after a failure: a 409 means the screen was out of date. */
 function useRecallMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
   const queryClient = useQueryClient();
   return useMutation({

@@ -22,7 +22,6 @@ import type {
   WritePrintBatchRequest,
 } from '@/types/catalog';
 
-/** Cache keys of the Catalog module; invalidating a prefix refreshes every variant below it. */
 export const catalogKeys = {
   templates: ['catalog', 'templates'] as const,
   templatePage: (query: CertificateTemplateQuery) => ['catalog', 'templates', 'page', query] as const,
@@ -30,7 +29,6 @@ export const catalogKeys = {
   printBatches: ['catalog', 'print-batches'] as const,
 };
 
-/** One page of the template management list; the query key carries every filter. */
 export function useCertificateTemplatesPage(query: CertificateTemplateQuery) {
   return useQuery<PagedList<PublicationTemplate>>({
     queryKey: catalogKeys.templatePage(query),
@@ -38,7 +36,6 @@ export function useCertificateTemplatesPage(query: CertificateTemplateQuery) {
   });
 }
 
-/** Every template, retired ones included: one shared cache entry for all dropdown consumers. */
 export function useAllCertificateTemplates() {
   return useQuery<PublicationTemplate[]>({
     queryKey: catalogKeys.allTemplates,
@@ -52,8 +49,6 @@ export function usePrintBatches() {
     queryFn: listPrintBatches,
   });
 }
-
-// Mutations — every write refreshes the lists that show its results.
 
 export function useCreateCertificateTemplate() {
   const queryClient = useQueryClient();

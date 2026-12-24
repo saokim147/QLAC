@@ -3,13 +3,8 @@ using QLAC.Server.Modules.Custody.Data;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>Checks and lookups shared by the commands that act on an allocation request.</summary>
 internal static class AllocationRequestRules
 {
-    /// <summary>
-    /// Loads a request and locks it until the transaction ends, so it cannot be allocated against twice,
-    /// or allocated against while it is being rejected or withdrawn.
-    /// </summary>
     public static async Task<AllocationRequest?> LoadLockedAsync(CustodyDbContext db, long id, CancellationToken ct)
     {
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM allocation_request WHERE id = {id} FOR UPDATE", ct);
@@ -29,7 +24,6 @@ internal static class AllocationRequestRules
         request.CloseReason = reason;
     }
 
-    /// <summary>Checks that a new allocation answers the request: same two units, and nothing beyond what was asked.</summary>
     public static void EnsureAnsweredBy(AllocationRequest request, Allocation allocation)
     {
         if (request.SuperiorCustodianId != allocation.FromCustodianId ||

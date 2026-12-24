@@ -318,7 +318,6 @@ public sealed class CustodyEndpoints : IEndpoint
         }
         catch (Exception ex) when (ex.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected })
         {
-            // EF Core wraps a deadlock in an InvalidOperationException, so look at the root cause.
             return ApiResponses.Error(StatusCodes.Status409Conflict, StockChangedMessage);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException

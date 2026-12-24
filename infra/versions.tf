@@ -8,7 +8,6 @@ terraform {
     }
   }
 
-  # The bucket and region are passed by scripts/tofu.sh, which also turns on state encryption.
   backend "s3" {
     key          = "qlac.tfstate"
     use_lockfile = true
@@ -18,7 +17,6 @@ terraform {
 provider "aws" {
   region = var.region
 
-  # scripts/destroy.sh looks for this tag to check that nothing was left behind.
   default_tags {
     tags = { project = "qlac" }
   }

@@ -9,7 +9,6 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
-/// <summary>AC03 recall over HTTP: status codes, permissions, stamped usernames and races.</summary>
 public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsyncLifetime
 {
     private static readonly DateOnly Day = new(2026, 12, 10);
@@ -21,7 +20,6 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
     private long _templateId;
     private long _unitId;
 
-    /// <summary>Leaves 100 units of a quantity template: 40 at #1 and 60 at #2.</summary>
     public async Task InitializeAsync()
     {
         _testDb = await PostgresTestDatabase.CreateSeededAsync();
@@ -67,7 +65,6 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
             new ListRecalls(SubordinateCustodianId: 2, Status: "REQUESTED"))).Data).Code);
         Assert.Empty((await _hq.ListRecallsAsync(new ListRecalls(SuperiorCustodianId: 2))).Data);
 
-        // Extra name fields in the body are ignored.
         Assert.Equal(HttpStatusCode.NoContent, (await _branch.RecallStepAsync(created.Data, "return", new
         {
             actingCustodianId = 2,
@@ -181,7 +178,6 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
         Task<ApiResult<long>> second = null!;
         host.CustodySaveRace.RunBeforeNextSave(async () =>
         {
-            // The first request holds the subordinate's row lock here, so the second cannot finish yet.
             second = CreateAsync("TH-B", 40);
             Assert.NotSame(second, await Task.WhenAny(second, Task.Delay(TimeSpan.FromMilliseconds(500))));
         });

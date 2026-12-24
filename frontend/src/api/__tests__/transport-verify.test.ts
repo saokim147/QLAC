@@ -4,9 +4,6 @@ import { uploadCertificateTemplateImage } from '../catalog';
 import { confirmAllocation } from '../custody';
 import { httpClient } from '../client';
 
-// Real-transport verification (no adapter mock): the fetch adapter must send
-// FormData as multipart/form-data WITH a boundary, and JSON posts as application/json,
-// despite axios >= 1.21 force-defaulting unset content types to urlencoded.
 describe('real fetch-adapter transport', () => {
   const seen: Array<{ contentType: string; body: string }> = [];
   const server = createServer((req, res) => {

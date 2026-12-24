@@ -20,18 +20,10 @@ interface AppFixtures {
   requestsPage: RequestsPage;
   recallsPage: RecallsPage;
   adminUsersPage: AdminUsersPage;
-  /** Short unique suffix so codes never collide across runs on a shared database. */
   runTag: string;
-  /**
-   * Registers a created template ID for automatic retirement on teardown so exclusive
-   * serial_schema_id constraints never leak across test runs, even after mid-test failures.
-   */
   trackTemplate: (id: number) => void;
-  /** Helpers for arranging data directly through the live backend using the active session cookie + CSRF. */
   api: {
-    /** POSTs a JSON body with CSRF header, asserts `status` and returns the response. */
     post: (path: string, data: unknown, status: number) => Promise<APIResponse>;
-    /** Creates a certificate template through the API and returns its ID. */
     createTemplate: (fields: Record<string, unknown>) => Promise<number>;
   };
 }
@@ -43,7 +35,6 @@ async function fetchCsrfToken(page: Page): Promise<string | null> {
   return envelope.data?.csrfToken ?? null;
 }
 
-/** Fails a passing test when the browser reported uncaught exceptions. */
 async function pageErrors(
   { page }: { page: Page },
   use: () => Promise<void>,
@@ -97,8 +88,6 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
     await use((id: number) => {
       if (!ids.includes(id)) ids.push(id);
     });
-    // Retiring templates needs a catalog editor; the test may have ended
-    // signed out or as a custody-only user, which would leave exclusive serial schemas taken.
     await shell.actAsSystem();
     const csrf = await fetchCsrfToken(page);
     for (const id of ids) {
@@ -113,7 +102,6 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
     }
   },
   api: async ({ page, shell }, use) => {
-    // Specs may arrange data before touching any screen; bootstrap a session first.
     await shell.ensureSession();
     const post = async (path: string, data: unknown, status: number) => {
       const csrf = await fetchCsrfToken(page);

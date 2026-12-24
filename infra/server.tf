@@ -11,14 +11,12 @@ resource "aws_instance" "server" {
   associate_public_ip_address = true
   user_data                   = file("${path.module}/server/setup.sh")
 
-  # "unlimited" is the T4g default and bills extra CPU. "standard" slows down under long load instead.
   credit_specification {
     cpu_credits = "standard"
   }
 
   metadata_options {
-    http_tokens = "required"
-    # Containers are one network hop further away, and the server container needs the role for S3.
+    http_tokens                 = "required"
     http_put_response_hop_limit = 2
   }
 
@@ -33,7 +31,6 @@ resource "aws_instance" "server" {
   volume_tags = { Name = "qlac", project = "qlac" }
 
   lifecycle {
-    # The database lives on this disk, so a newer Ubuntu image or setup script must not replace the server.
     ignore_changes = [ami, user_data]
   }
 }
@@ -43,8 +40,6 @@ resource "aws_eip_association" "server" {
   instance_id   = aws_instance.server.id
 }
 
-# The server's .env file is built from every parameter under /qlac/app. These are the plain settings;
-# scripts/bootstrap.sh creates the secrets next to them, so no secret ever enters the OpenTofu state.
 resource "aws_ssm_parameter" "app" {
   for_each = {
     APP_HOST       = local.app_host
@@ -96,7 +91,6 @@ data "aws_iam_policy_document" "server" {
     resources = ["${aws_s3_bucket.this["images"].arn}/*"]
   }
 
-  # DoesS3BucketExistV2 in S3ObjectStorage reads the bucket ACL.
   statement {
     sid       = "CheckImageBucket"
     actions   = ["s3:GetBucketAcl"]

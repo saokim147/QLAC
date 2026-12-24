@@ -8,7 +8,6 @@ using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>Quantity is required for quantity-tracked templates and counted from the range for serialized ones.</summary>
 public sealed record RecallReturnLineInput(
     long TemplateId,
     int? Quantity = null,
@@ -100,7 +99,6 @@ public static class ReturnRecallHandler
         }
     }
 
-    /// <summary>Checks all return lines of one template and writes them to their place in <paramref name="returned"/>.</summary>
     private static async Task<CatalogTemplateSnapshot> CheckTemplateLinesAsync(
         IMessageBus bus,
         Recall recall,

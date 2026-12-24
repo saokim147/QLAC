@@ -57,7 +57,6 @@ const statusItems = [
   { value: 'false', label: 'Đã khóa' },
 ];
 
-/** Admin-only list of every Keycloak user, with search, role and status filters. */
 export function UsersPage() {
   const { data: currentUser } = useCurrentUser();
   const isAdmin = currentUser?.isAdmin ?? false;

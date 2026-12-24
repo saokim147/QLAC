@@ -5,7 +5,6 @@ using QLAC.Server.Modules.Catalog.Data;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>Checks on voucher lines that need the catalog's rules but not the stock itself.</summary>
 internal static class VoucherLineRules
 {
     public static bool IsSerialized(PublicationTemplate template) =>

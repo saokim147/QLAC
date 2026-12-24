@@ -4,10 +4,6 @@ using QLAC.BuildingBlocks.Endpoint;
 
 namespace QLAC.BuildingBlocks.Auth;
 
-/// <summary>
-/// Converts 401/403 authorization failures on API routes into JSON <see cref="ApiResponse{T}"/> envelopes
-/// rather than browser HTML redirects.
-/// </summary>
 public sealed class ApiAuthorizationMiddlewareResultHandler : IAuthorizationMiddlewareResultHandler
 {
     private readonly AuthorizationMiddlewareResultHandler _fallback = new();

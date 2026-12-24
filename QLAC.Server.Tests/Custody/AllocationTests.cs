@@ -81,7 +81,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 ]));
         }
 
-        // Phase 1: allocate and confirm left wing (0001..0020) and non-adjacent right wing (0041..0060)
         await using (var scope = _database.CreateScope())
         {
             leftAllocId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
@@ -128,7 +127,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 recipientBeforeBridge.SerialHoldings.Select(h => (h.SerialFrom, h.SerialTo)).ToArray());
         }
 
-        // Phase 2: allocate middle bridge (0021..0040) - verify IN_TRANSIT before confirmation
         await using (var scope = _database.CreateScope())
         {
             bridgeAllocId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
@@ -160,7 +158,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
             Assert.Equal(2, (await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(2))).SerialHoldings.Length);
         }
 
-        // Phase 3: confirm bridge -> must merge left (0001..0020) + bridge (0021..0040) + right (0041..0060) into one row
         await using (var scope = _database.CreateScope())
         {
             Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(bridgeAllocId, 2, "sales.dept.01")));
@@ -235,7 +232,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 (mergedReceiptHolding.SerialFrom, mergedReceiptHolding.SerialTo, mergedReceiptHolding.Status));
         }
 
-        // Reject internal overlap between two lines in the same allocation voucher
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new CreateAllocationRequest(
@@ -268,7 +264,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
             Assert.Equal(("ML-0001", "ML-0100"), (intact.SerialFrom, intact.SerialTo));
         }
 
-        // Carve two separate slices from the same [0001..0100] holding in a single voucher
         await using (var scope = _database.CreateScope())
         {
             allocationId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
@@ -360,7 +355,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 TemplateId: templateId));
         }
 
-        // Reject receiving BRANCH_LOCKED template into a different custodian (3 != 2)
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
@@ -379,7 +373,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 ])));
         }
 
-        // Reject receiving QUANTITY-tracked item using non-management PackagingUnitId
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<ValidationException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
@@ -404,7 +397,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
             Assert.Empty((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(2))).QuantityBalances);
         }
 
-        // Receive full batch of 100 into owner custodian 2
         await using (var scope = _database.CreateScope())
         {
             await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
@@ -423,7 +415,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 ]));
         }
 
-        // Reject receiving 1 extra unit beyond PrintBatch.Quantity (100)
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
@@ -442,7 +433,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 ])));
         }
 
-        // Reject allocating 101 units when only 100 are available
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new CreateAllocationRequest(
@@ -460,7 +450,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 ])));
         }
 
-        // Allocate 35 units and confirm
         await using (var scope = _database.CreateScope())
         {
             allocationId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
@@ -531,7 +520,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 SerialTo: "S-0030"));
         }
 
-        // Reject receipt falling outside PrintBatch serial span (S-0001..S-0035 vs S-0001..S-0030)
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
@@ -552,7 +540,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 ])));
         }
 
-        // Reject receipt where serial count (30) is not divisible by book quantity (7)
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<ValidationException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
@@ -573,7 +560,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 ])));
         }
 
-        // Valid receipt (3 books = 30 serials) and valid first allocation (1 book = S-0011..S-0020)
         await using (var scope = _database.CreateScope())
         {
             await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
@@ -610,7 +596,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 ]));
         }
 
-        // Failed allocation overlapping IN_TRANSIT serials must clean ChangeTracker so a subsequent valid call on the same DbContext succeeds cleanly
         await using (var scope = _database.CreateScope())
         await using (var custodyDb = _database.CreateCustodyContext())
         {
@@ -652,28 +637,24 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 ]), custodyDb, scope.Bus, systemActor, default);
         }
 
-        // Wrong custodian confirmation rejected in its own scope
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() =>
                 scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(lockedAllocationId, 3, "intruder")));
         }
 
-        // Correct custodian confirms in its own scope
         await using (var scope = _database.CreateScope())
         {
             Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(lockedAllocationId, 2, "custodian-2")));
             Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(recoveredAllocationId, 3, "custodian-3")));
         }
 
-        // Second confirmation rejected in its own scope
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() =>
                 scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(lockedAllocationId, 2, "custodian-2")));
         }
 
-        // Retiring template blocks allocating remaining stock S-0021..S-0030
         await using (var scope = _database.CreateScope())
         {
             Assert.True(await scope.InvokeAsync<bool>(new RetireCertificateTemplate(templateId)));
@@ -737,7 +718,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         Assert.Equal("ReceivingCustodianId", Assert.Single(unknownReceiver.Errors).PropertyName);
         Assert.Equal([1, 2], (await InvokeAsync<StockReceipt[]>(new ListStockReceipts())).Select(r => r.ReceivingCustodianId).Order());
 
-        // Grandchild, sibling, own superior, another branch's department.
         foreach (var (from, to) in new (long, long)[] { (1, 101), (2, 3), (2, 1), (2, 102) })
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => AllocateAsync(from, to));
@@ -749,7 +729,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
             Assert.Equal(field, Assert.Single(error.Errors).PropertyName);
         }
 
-        // #1 already holds stock when the template is locked to #2.
         await using (var db = _database.CreateCatalogContext())
         {
             var template = await db.PublicationTemplates.SingleAsync(t => t.Id == templateId);

@@ -4,10 +4,8 @@ using QLAC.Server.Modules.Custody.Data;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>Body of the recall steps that need a reason: cancel, reject and send back.</summary>
 public sealed record RecallReasonRequest(long ActingCustodianId, string Reason);
 
-/// <summary>The superior withdraws a recall that has not been returned yet.</summary>
 public sealed record CancelRecall(long RecallId, long ActingCustodianId, string Reason);
 
 public sealed class CancelRecallValidator : AbstractValidator<CancelRecall>

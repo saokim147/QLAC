@@ -1,6 +1,4 @@
 #!/bin/bash
-# Replaces both databases with a backup. Run on the server: restore.sh <backup name>
-# List the names with: aws s3 ls s3://<ops bucket>/backups/
 set -euo pipefail
 export PATH="$PATH:/snap/bin"
 cd "$(dirname "$(readlink -f "$0")")"
@@ -10,12 +8,10 @@ bucket=$(sed -n 's/^OPS_BUCKET=//p' .env)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# Download everything first, so a wrong name fails before anything is changed.
 for db in Catalog keycloak; do
   aws s3 cp --only-show-errors "s3://$bucket/backups/$name/$db.dump" "$work/$db.dump"
 done
 
-# Runs a PostgreSQL client inside the container, where the password variable exists.
 in_postgres() {
   # shellcheck disable=SC2016
   docker compose exec -T postgres sh -c 'PGPASSWORD=$POSTGRES_PASSWORD exec "$@"' sh "$@"

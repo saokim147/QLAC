@@ -2,7 +2,6 @@ import type { CertificateTemplateQuery, TemplateSortKey } from '@/types/catalog'
 
 export const ALL = 'ALL';
 
-/** The server caps a page at 100 rows. */
 export const MAX_TEMPLATE_PAGE_SIZE = 100;
 export const DEFAULT_TEMPLATE_PAGE_SIZE = 20;
 export const TEMPLATE_PAGE_SIZES = [10, 20, 50, MAX_TEMPLATE_PAGE_SIZE] as const;
@@ -23,7 +22,6 @@ export const NO_TEMPLATE_FILTERS: TemplateListFilters = {
   status: ALL,
 };
 
-/** "ALL" and blank filters are left out so the server applies no filter for them. */
 export function toTemplateQuery(
   filters: TemplateListFilters,
   sort: TemplateSortKey,

@@ -4,10 +4,8 @@
 
 namespace QLAC.Server.Modules.Custody.Data.Migrations
 {
-    /// <inheritdoc />
     public partial class AddStockRowVersions : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<uint>(
@@ -27,7 +25,6 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                 defaultValue: 0u);
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropColumn(

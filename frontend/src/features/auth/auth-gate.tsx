@@ -41,7 +41,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
     });
   }, [queryClient, user?.isAuthenticated]);
 
-  // Proactively refresh /auth/me before accessTokenExpiresAt and handle refreshTokenExpiresAt expiry.
   useEffect(() => {
     if (!user?.isAuthenticated) return;
 

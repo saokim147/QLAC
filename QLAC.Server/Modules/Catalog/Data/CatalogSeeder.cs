@@ -3,25 +3,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace QLAC.Server.Modules.Catalog.Data;
 
-/// <summary>
-/// Seeds an empty catalog: the shared reference rows (packaging units, printers, serial schemas — the same
-/// statements ops can run by hand from <c>scripts/seed-catalog-refs.sql</c>) and deterministic demo data
-/// (Bogus, fixed seed). Idempotent: existing reference rows are kept; demo data is only added when no template exists.
-/// </summary>
 public static class CatalogSeeder
 {
     private const int RandomSeed = 20261215;
     private const string ReferenceScriptResource = "QLAC.Server.Modules.Catalog.Data.seed-catalog-refs.sql";
 
-    // Reference ids fixed by the script; the frontend resolves them statically (frontend/src/lib/reference-data.ts).
-    private const long BookUnitId = 1; // Quyển
-    private const long SheetUnitId = 3; // Tờ
-    private const long BoxUnitId = 4; // Thùng
+    private const long BookUnitId = 1;
+    private const long SheetUnitId = 3;
+    private const long BoxUnitId = 4;
 
-    /// <summary>
-    /// Demo products, each with the serial schema it prints under or null for quantity tracking.
-    /// Schemas #1, #6 and #7 stay unused so new serialized templates can be created.
-    /// </summary>
     private static readonly (string Line, string InsuredObject, int? SerialSchemaId)[] Products =
     [
         ("Bảo hiểm xe cơ giới", "Xe ô tô", 2),
@@ -92,7 +82,6 @@ public static class CatalogSeeder
         }
         await db.SaveChangesAsync(ct);
 
-        // Print batches: contiguous, non-overlapping serial ranges per serialized template.
         foreach (var (template, schema) in templates)
         {
             long nextSequence = 1;

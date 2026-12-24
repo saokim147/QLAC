@@ -15,10 +15,8 @@ public sealed class AuthOptions
     public int ClockSkewSeconds { get; set; } = 30;
     public string CookieName { get; set; } = ".QLAC.Session";
 
-    /// <summary>Service-account client the server uses to call the Keycloak Admin REST API.</summary>
     public KeycloakAdminApiOptions AdminApi { get; set; } = new();
 
-    /// <summary>Account the startup bootstrapper ensures exists with the <c>admin</c> realm role.</summary>
     public DefaultAdminOptions DefaultAdmin { get; set; } = new();
 
     public string RealmAuthority =>

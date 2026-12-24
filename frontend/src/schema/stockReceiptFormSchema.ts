@@ -4,8 +4,6 @@ import type { PublicationTemplate } from '@/types/catalog';
 import { checkSerialDivisibility, parseSerialRange } from '@/utils/serial-range';
 import { idValue, isoDateText, nonNegativeNumberText, positiveIntText, requiredText } from './form-field';
 
-/** Stock receipt sheet: header plus a line array (useFieldArray). */
-
 export const receiptHeaderSchema = z.object({
   code: requiredText('Vui lòng nhập mã phiếu nhập.'),
   receivingCustodianId: idValue('Vui lòng chọn đơn vị nhận kho.'),
@@ -31,11 +29,6 @@ export const stockReceiptFormBaseSchema = receiptHeaderSchema.extend({
 export type StockReceiptFormValues = z.infer<typeof stockReceiptFormBaseSchema>;
 export type StockReceiptLineValues = z.infer<typeof receiptLineSchema>;
 
-/**
- * Builds the receipt schema against the visible templates. Per line:
- * SERIALIZED templates need a schema-valid ordered range whose serial count divides
- * the quantity (mirrors CustodyStockLedger); QUANTITY templates must not carry a range.
- */
 export function buildStockReceiptFormSchema(templateById: Map<string, PublicationTemplate>) {
   return stockReceiptFormBaseSchema.superRefine((data, ctx) => {
     data.lines.forEach((line, index) => {

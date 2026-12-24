@@ -73,14 +73,12 @@ export function StockReceiptsPage() {
   const loading = receiptsQuery.isPending || templatesQuery.isPending || batchesQuery.isPending;
   const loadError = receiptsQuery.error ?? templatesQuery.error ?? batchesQuery.error;
 
-  // Filters
   const [codeFilter, setCodeFilter] = useState('');
   const [custodianFilter, setCustodianFilter] = useState('ALL');
   const [templateFilter, setTemplateFilter] = useState('ALL');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
-  // Expand state for 3-level grid
   const [expandedReceipts, setExpandedReceipts] = useState<Set<number>>(new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 

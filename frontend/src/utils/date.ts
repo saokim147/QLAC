@@ -9,7 +9,6 @@ export function todayIsoDate(): string {
   return toIsoDate(new Date());
 }
 
-/** Parses `YYYY-MM-DD` into a local-midnight Date (UTC parsing shifts the day in some time zones). */
 export function parseIsoDate(value: string): Date | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return undefined;

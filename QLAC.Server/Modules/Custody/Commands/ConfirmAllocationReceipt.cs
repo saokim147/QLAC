@@ -5,12 +5,6 @@ using QLAC.Server.Modules.Custody.Stock;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <param name="ConfirmedByCustodianId">The recipient.</param>
-/// <param name="ConfirmedBy">Ignored; the signed-in user is recorded.</param>
-/// <param name="ExpectedAdjustments">
-/// How many adjustments the recipient has seen. The confirmation is refused if there are more, so nobody
-/// confirms figures that changed after the page was opened. Not checked when left out.
-/// </param>
 public sealed record ConfirmAllocationReceiptRequest(
     long ConfirmedByCustodianId,
     string? ConfirmedBy = null,

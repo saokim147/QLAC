@@ -7,12 +7,6 @@ using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity;
 
-/// <summary>
-/// Reconciles pre-existing development Keycloak data volumes (<c>--import-realm</c> skips
-/// existing realms) so the <c>qlac</c> realm always activates the compiled Keycloakify
-/// <c>qlac</c> login theme, keeps <c>qlac-bff</c> locked to Authorization Code + PKCE, and has the
-/// <c>admin</c> realm role plus the <c>qlac-admin-api</c> service-account client used for user management.
-/// </summary>
 public sealed class KeycloakDevelopmentReconciler(
     IHttpClientFactory httpClientFactory,
     IOptionsMonitor<AuthOptions> authOptions,
@@ -20,10 +14,6 @@ public sealed class KeycloakDevelopmentReconciler(
 {
     private const string LoginThemeName = "qlac";
 
-    /// <summary>
-    /// Built-in client scope (Keycloak 26.6+) that adds the audience the Admin REST API now
-    /// requires; without it every service-account call is rejected with 401.
-    /// </summary>
     internal const string AdminApiAudienceScope = "kc-admin-api";
 
     private static readonly string[] AdminApiManagementRoles =
@@ -203,10 +193,6 @@ public sealed class KeycloakDevelopmentReconciler(
         await EnsureAdminApiAudienceScopeAsync(http, adminBase, token, clientUuid, ct);
     }
 
-    /// <summary>
-    /// Makes <see cref="AdminApiAudienceScope"/> a default scope of the admin-API client. Realms on
-    /// Keycloak versions without that scope are left alone.
-    /// </summary>
     private static async Task EnsureAdminApiAudienceScopeAsync(
         HttpClient http, string adminBase, string token, string clientUuid, CancellationToken ct)
     {

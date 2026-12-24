@@ -23,11 +23,9 @@ describe('useWorkspaceStore', () => {
     expect(useWorkspaceStore.getState().selectedCustodianId).toBe(2);
     expect(useWorkspaceStore.getState().allocatePrefill).toEqual(sampleDraft);
 
-    // Selecting the same custodian is a no-op and preserves the pending draft
     selectCustodian(2);
     expect(useWorkspaceStore.getState().allocatePrefill).toEqual(sampleDraft);
 
-    // Switching to another custodian clears any custodian-scoped draft
     selectCustodian(3);
     expect(useWorkspaceStore.getState().selectedCustodianId).toBe(3);
     expect(useWorkspaceStore.getState().allocatePrefill).toBeNull();

@@ -156,7 +156,6 @@ export function TemplateFormSheet({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
 
-  // Image management state
   const [existingImages, setExistingImages] = useState<PublicationTemplateImage[]>(
     () => editingTemplate?.images ?? [],
   );
@@ -212,7 +211,6 @@ export function TemplateFormSheet({
   const serialConfigLocked = disabledAll || trackingInUse;
   const imagesLocked = disabledAll || (editingTemplate != null && hasPrintBatches);
 
-  // Active schema claims by OTHER templates
   const claimedSchemas = new Map<number, string>();
   for (const tpl of allTemplates) {
     if (

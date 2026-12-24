@@ -17,10 +17,6 @@ export interface DivisibilityCheck {
   reason: string | null;
 }
 
-/**
- * Mirrors QLAC.Server/Modules/Catalog/SerialNumberCodec.cs:
- * Exact prefix + exact sequenceLength ASCII digits (1..18) + exact suffix.
- */
 export function tryParseSerialSequence(
   serial: string | null | undefined,
   schema: SerialSchemaLike,
@@ -158,7 +154,6 @@ export function isSerialWithinRange(
     }
   }
 
-  // Fallback for same-length fixed-width serials (ordinal === numeric order)
   if (trimmed.length === serialFrom.length && trimmed.length === serialTo.length) {
     return trimmed >= serialFrom && trimmed <= serialTo;
   }
@@ -176,14 +171,6 @@ export function describeSerialPattern(schema: SerialSchemaLike): string {
   return `${prefix}${'0'.repeat(schema.sequenceLength)}${suffix} (VD: ${min})`;
 }
 
-/**
- * Splits a comma/semicolon/newline-separated multi-range expression into validated ranges.
- * Supports:
- * - "250000001-250000010, 250000021-250000030"
- * - "OTO-000001/25..OTO-000010/25, OTO-000021/25..OTO-000030/25"
- * - "OTO-000001/25-OTO-000010/25" (handles hyphens inside prefix/suffix by splitting at exact schema length)
- * - Single serial "250000005" (treated as from === to)
- */
 export function splitMultiSerialRanges(
   input: string,
   schema: SerialSchemaLike,
@@ -214,7 +201,6 @@ export function splitMultiSerialRanges(
       fromRaw = token;
       toRaw = token;
     } else if (token.length > expectedLength) {
-      // Schema-aware split: left operand has exact expectedLength, followed by optional whitespace + "-" + optional whitespace + right operand
       const left = token.slice(0, expectedLength);
       const rest = token.slice(expectedLength).trim();
       if (!rest.startsWith('-')) {

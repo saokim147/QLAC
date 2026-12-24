@@ -49,7 +49,6 @@ const COPY: Record<RecallDecision, { title: string; description: string; submit:
 interface RecallDecisionDialogProps {
   recall: Recall;
   decision: RecallDecision;
-  /** The unit taking the step: the superior, or the subordinate when rejecting. */
   custodianId: number;
   templates: PublicationTemplate[];
   onClose: () => void;
@@ -84,7 +83,7 @@ export function RecallDecisionDialog({
       toast.success(`${copy.done} ${recall.code}.`);
       onClose();
     } catch {
-      // Shown through mutation.error below.
+      return;
     }
   };
 

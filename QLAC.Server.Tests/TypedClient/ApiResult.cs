@@ -4,11 +4,6 @@ using QLAC.BuildingBlocks.Endpoint;
 
 namespace QLAC.Server.Tests.TypedClient;
 
-/// <summary>
-/// Outcome of a typed API call: the raw HTTP response plus the deserialized <see cref="ApiResponse{T}"/>
-/// envelope when the body is JSON. Status, errors, message and location serve the error-path assertions;
-/// <see cref="Data"/> the success path.
-/// </summary>
 internal sealed record ApiResult<T>(HttpResponseMessage Response, ApiResponse<T>? Body)
 {
     public HttpStatusCode Status => Response.StatusCode;
@@ -27,7 +22,6 @@ internal sealed record ApiResult<T>(HttpResponseMessage Response, ApiResponse<T>
             $"The {(int)Status} {Status} response carries no data (message: {Message ?? "none"}).");
 }
 
-/// <summary>A downloaded file body with the headers the tests assert on.</summary>
 internal sealed record FileResult(
     HttpStatusCode Status,
     string? ContentType,

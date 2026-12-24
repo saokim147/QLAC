@@ -69,9 +69,7 @@ interface CreateAllocationSheetProps {
   onOpenChange: (open: boolean) => void;
   templates: PublicationTemplate[];
   prefill: AllocateDraftPrefill | null;
-  /** The allocation being corrected; null to create a new one. */
   adjusting: Allocation | null;
-  /** The request this new allocation answers; fixes both units and limits the lines to what was asked. */
   answering?: AllocationRequest | null;
 }
 
@@ -106,7 +104,6 @@ function createEmptyLineValues(
   };
 }
 
-/** One line per requested template that can still be allocated; serials are for the superior to choose. */
 function toRequestedLineValues(
   request: AllocationRequest,
   activeTemplates: PublicationTemplate[],
@@ -145,7 +142,6 @@ export function CreateAllocationSheet({
   const activeUser = useActiveUsername();
   const createMutation = useCreateAllocation();
   const adjustMutation = useAdjustAllocation();
-  // A template retired since then stays selectable on an allocation that already holds it.
   const activeTemplates = useMemo(
     () =>
       templates.filter(
@@ -306,11 +302,9 @@ export function CreateAllocationSheet({
       i === index ? expanded : [item],
     );
     replace(nextLines);
-    // Expanded lines shift the indices of everything below: drop stale per-line errors.
     setMultiRangeErrors({});
   };
 
-  /** Fills a line from an available range, cut to what the request still lacks when answering one. */
   const handlePickHolding = (index: number, holding: SerialHolding) => {
     const { templateId } = form.getValues(`lines.${index}`);
     const template = templateById.get(templateId);
@@ -599,7 +593,6 @@ export function CreateAllocationSheet({
                     (h.status === 'AVAILABLE' ||
                       (adjusting !== null && h.lockedByAllocationId === adjusting.id)),
                 ) ?? [];
-              // What this allocation holds now can be used again by its correction.
               const heldQuantity = (adjusting?.lines ?? [])
                 .filter((l) => String(l.templateId) === line?.templateId)
                 .reduce((sum, l) => sum + l.quantity, 0);
@@ -674,7 +667,6 @@ export function CreateAllocationSheet({
                       ) : null}
                     </Field>
 
-                    {/* Sender live available stock helper */}
                     {tpl ? (
                       <div className="flex flex-col gap-1.5 rounded-md border border-dashed bg-muted/30 p-2.5 text-xs">
                         <span className="font-medium text-muted-foreground">

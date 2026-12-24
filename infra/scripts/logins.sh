@@ -1,5 +1,4 @@
 #!/bin/bash
-# Prints the demo's address and logins. The output contains passwords.
 source "$(dirname "$0")/common.sh"
 need aws
 load_account

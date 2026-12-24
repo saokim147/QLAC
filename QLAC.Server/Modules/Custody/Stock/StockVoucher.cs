@@ -2,7 +2,6 @@ using QLAC.Server.Modules.Custody.Data;
 
 namespace QLAC.Server.Modules.Custody.Stock;
 
-/// <summary>The one voucher that stock in transit belongs to, and the custodian giving that stock away.</summary>
 internal sealed record StockVoucher
 {
     private StockVoucher(Allocation? allocation, Recall? recall, long giverId) =>

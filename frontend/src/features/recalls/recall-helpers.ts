@@ -19,7 +19,6 @@ export const RECALL_STATUS_LABELS: Record<RecallStatus, string> = {
 
 export type RecallAction = 'return' | RecallDecision;
 
-/** The steps a custodian may take on a recall now; the server enforces the same rules. */
 export function getRecallActions(recall: Recall, custodianId: number): RecallAction[] {
   if (recall.status === 'REQUESTED') {
     if (recall.subordinateCustodianId === custodianId) return ['return', 'reject'];
@@ -35,19 +34,16 @@ export function isRecallOverdue(recall: Recall, today: string): boolean {
   return recall.status === 'REQUESTED' && recall.dueOn != null && recall.dueOn < today;
 }
 
-/** The latest return attempt, sent back or not. */
 export function getLastReturn(recall: Recall): RecallReturn | undefined {
   return recall.returns[recall.returns.length - 1];
 }
 
-/** Quantity in the return that counts: the last one, unless it was sent back. */
 export function getReturnedQuantity(recall: Recall, templateId: number): number | null {
   const last = getLastReturn(recall);
   if (!last || last.sentBackAt != null) return null;
   return last.lines.filter((l) => l.templateId === templateId).reduce((sum, l) => sum + l.quantity, 0);
 }
 
-/** Available stock per template id: serials for serialized templates, units otherwise. */
 export function sumAvailableStock(stock: CustodianStock | undefined): Map<number, number> {
   const totals = new Map<number, number>();
   const add = (id: number, count: number) => {
@@ -60,7 +56,6 @@ export function sumAvailableStock(stock: CustodianStock | undefined): Map<number
   return totals;
 }
 
-/** The start of an available holding, cut to what is still owed. */
 export function suggestReturnRange(
   holding: Pick<SerialHolding, 'seqFrom' | 'seqTo'>,
   remaining: number,

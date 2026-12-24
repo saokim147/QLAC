@@ -7,7 +7,6 @@ using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>Quantity counts serials for serialized templates and management units otherwise.</summary>
 public sealed record RecallLineInput(long TemplateId, int Quantity);
 
 public sealed record CreateRecallRequest(
@@ -59,7 +58,6 @@ public static class CreateRecallHandler
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {
-            // The row lock makes recalls of one subordinate queue up, so two cannot claim the same stock.
             var subordinate = (await db.Custodians
                     .FromSql($"SELECT * FROM custodian WHERE id = {command.SubordinateCustodianId} FOR UPDATE")
                     .AsNoTracking()

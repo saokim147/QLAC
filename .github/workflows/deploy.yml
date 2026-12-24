@@ -1,7 +1,5 @@
 name: Deploy
 
-# Tests, builds and ships main to the AWS server. Does nothing until infra/scripts/bootstrap.sh has set
-# AWS_DEPLOY_ENABLED; infra/scripts/destroy.sh switches it off again.
 on:
   push:
     branches: [main]
@@ -14,7 +12,6 @@ on:
       - '.github/workflows/infra.yml'
   workflow_dispatch:
 
-# Never cancel a deploy halfway; a newer one waits for it.
 concurrency:
   group: deploy
   cancel-in-progress: false
@@ -55,10 +52,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm test:logic
 
-  # Runs next to the tests to save time. Pushed images are not used until the deploy job runs.
   build:
     if: vars.AWS_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04-arm # the server is ARM
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     permissions:
       contents: read
@@ -95,7 +91,7 @@ jobs:
           ACCOUNT: ${{ secrets.AWS_ACCOUNT_ID }}
         run: |
           bucket="qlac-ops-$ACCOUNT-$AWS_REGION"
-          rm bundle/.env # the server writes its own, with the real values
+          rm bundle/.env
           cp -R QLAC.AppHost/deploy/traefik bundle/traefik
           cp infra/server/{deploy,backup,restore}.sh bundle/
           cat > bundle/images.env << ENV
@@ -134,7 +130,6 @@ jobs:
             exit 1
           fi
 
-          # setup.sh leaves the "ready" file when a new server has finished installing Docker.
           parameters=$(jq -n --arg sha "$GITHUB_SHA" --arg bucket "qlac-ops-$ACCOUNT-$REGION" '{
             executionTimeout: ["1200"],
             commands: [
@@ -165,7 +160,6 @@ jobs:
       - name: Check the public address
         run: |
           host=$(aws ssm get-parameter --name /qlac/app/APP_HOST --query Parameter.Value --output text)
-          # The first deploy also has to fetch the HTTPS certificates.
           curl --fail --silent --show-error --output /dev/null --retry 20 --retry-delay 6 --retry-all-errors "https://$host/"
           curl --fail --silent --show-error --output /dev/null "https://$host/api/v1/auth/me"
           echo "Deployed to https://$host" >> "$GITHUB_STEP_SUMMARY"

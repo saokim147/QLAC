@@ -107,7 +107,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         var branch2Custody = new CustodyApiClient(branch2Client);
         var sub101Custody = new CustodyApiClient(sub101Client);
 
-        // 1. Roles decide what, never where: Branch #2 may create HQ_SHARED templates and templates locked to any branch
         var createdHqTpl = await hqCatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "HQ-AUTH-01",
             Version: 1,
@@ -168,7 +167,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             OwnerUnitId: 3));
         Assert.Equal(HttpStatusCode.Created, branch2Other.Status);
 
-        // 2. Anti-spoofing: HQ receives into #1 with spoofed RecordedBy -> server stamps "kt.tsc"
         var receipt = await hqCustody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
             Code: "PN-AUTH-01",
             ReceivingCustodianId: 1,
@@ -188,7 +186,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         var loadedReceipt = await hqCustody.GetStockReceiptAsync(receipt.Data);
         Assert.Equal("kt.tsc", loadedReceipt.Data.RecordedBy);
 
-        // Branch #2 may receive into #1 too; the server stamps its own username
         var branch2IntoHq = await branch2Custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
             Code: "PN-AUTH-BR2",
             ReceivingCustodianId: 1,
@@ -207,7 +204,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         Assert.Equal(HttpStatusCode.Created, branch2IntoHq.Status);
         Assert.Equal("qldl.angiang", (await hqCustody.GetStockReceiptAsync(branch2IntoHq.Data)).Data.RecordedBy);
 
-        // 3. HQ allocates #1 -> #2; any custodian's operator may view it, but a confirmation must name the recipient
         var alloc1To2 = await hqCustody.CreateAllocationAsync(new CreateAllocationRequest(
             Code: "CP-AUTH-1-2",
             FromCustodianId: 1,
@@ -231,7 +227,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         var branch3Stock = await branch3Client.GetAsync("/api/v1/custody/custodians/2/stock");
         Assert.Equal(HttpStatusCode.OK, branch3Stock.StatusCode);
 
-        // Branch #2 confirms #1 -> #2 with spoofed ConfirmedBy -> server stamps "qldl.angiang"
         var branch2Confirm = await branch2Custody.ConfirmAllocationAsync(
             alloc1To2.Data,
             new ConfirmAllocationReceiptRequest(2, "spoofed.confirm"));
@@ -241,9 +236,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         Assert.Equal("CONFIRMED", confirmed1To2.Data.Status);
         Assert.Equal("qldl.angiang", confirmed1To2.Data.ConfirmedBy);
 
-        // 4. Cross-module blast radius: Branch #2 allocates to SubDept #101;
-        //    pkt01.angiang (custody_operator ONLY, zero catalog_editor) cannot mutate Catalog,
-        //    yet confirming the serialized allocation succeeds through internal GetTemplateSnapshot!
         var subCatalogAttempt = await sub101Client.DeleteAsync($"/api/v1/catalog/certificate-templates/{hqTemplateId}");
         Assert.Equal(HttpStatusCode.Forbidden, subCatalogAttempt.StatusCode);
 
@@ -282,7 +274,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/admin/users/some-id")).StatusCode);
         }
 
-        // The admin passes authorization; the test host has no reachable Keycloak admin API.
         using var admin = host.CreateActorClient(_testDb, TestActors.Admin);
         var adminList = await admin.GetAsync("/api/v1/admin/users");
         Assert.Equal(HttpStatusCode.BadGateway, adminList.StatusCode);
@@ -310,7 +301,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         Assert.Contains("\"isOnboarded\":true", meBody);
         Assert.Contains("\"primaryCustodianId\":1", meBody);
 
-        // Admin may create a template locked to branch #3 although it is not in its allowed custodians.
         var adminCatalog = new CatalogApiClient(adminClient);
         var template = await adminCatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "ADM-BR3-01",
@@ -327,7 +317,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             OwnerUnitId: 3));
         Assert.Equal(HttpStatusCode.Created, template.Status);
 
-        // ...and an HQ-shared template, without being assigned to Headquarters.
         var sharedTemplate = await adminCatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "ADM-HQ-01",
             Version: 1,

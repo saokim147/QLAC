@@ -1,4 +1,3 @@
-# To put another service behind Traefik, add a router and a service here or in a new file next to this one.
 http:
   routers:
     app:
@@ -7,7 +6,6 @@ http:
       middlewares: [compress]
       service: server
 
-    # Health endpoints are for the container checks, not the internet.
     app-health:
       rule: Host(`{{ env "APP_HOST" }}`) && (PathPrefix(`/health`) || PathPrefix(`/alive`))
       entryPoints: [websecure]
@@ -20,7 +18,6 @@ http:
       middlewares: [compress]
       service: keycloak
 
-    # The admin API is only for QLAC.Server, which reaches Traefik from the private Docker network.
     keycloak-admin:
       rule: Host(`{{ env "AUTH_HOST" }}`) && (PathPrefix(`/admin`) || PathPrefix(`/realms/master`))
       entryPoints: [websecure]

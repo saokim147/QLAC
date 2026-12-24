@@ -1,4 +1,3 @@
-# Runs without an AWS account: every AWS call is mocked. Run with `tofu -chdir=infra test`.
 mock_provider "aws" {
   mock_resource "aws_eip" {
     defaults = { public_ip = "203.0.113.7" }

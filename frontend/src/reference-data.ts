@@ -1,8 +1,3 @@
-/**
- * Frontend mirror of `scripts/seed-catalog-refs.sql`: the reference rows the backend seeds
- * by fixed id, resolved statically so forms and tables need no extra round-trips.
- */
-
 export interface PackagingUnitRef {
   id: number;
   name: string;
@@ -30,7 +25,6 @@ export interface PrinterRef {
 
 export interface CustodianRef {
   id: number;
-  /** Direct superior; mirrors the `custodian` rows seeded in CustodyDbContext. */
   parentId: number | null;
   label: string;
   shortLabel: string;
@@ -238,7 +232,6 @@ export function getCustodianShortLabel(id: number | null | undefined): string {
   return CUSTODIANS.find((c) => c.id === id)?.shortLabel ?? `Đơn vị #${id}`;
 }
 
-/** The only units this custodian may allocate stock to or recall it from. */
 export function getSubordinates(id: number): CustodianRef[] {
   return CUSTODIANS.filter((c) => c.parentId === id);
 }

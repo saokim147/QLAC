@@ -9,7 +9,6 @@ public static class RecallStatus
     public const string Rejected = "REJECTED";
 }
 
-/// <summary>A superior taking unissued stock back from its direct subordinate (AC03).</summary>
 public sealed class Recall
 {
     public long Id { get; set; }
@@ -23,14 +22,12 @@ public sealed class Recall
     public required string RequestedBy { get; set; }
     public DateTimeOffset RequestedAt { get; set; }
 
-    /// <summary>Who confirmed, cancelled or rejected the recall; <see cref="Status"/> tells which.</summary>
     public string? ClosedBy { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }
     public string? CloseReason { get; set; }
 
     public List<RecallLine> Lines { get; set; } = [];
 
-    /// <summary>Every return attempt, oldest first; earlier ones were sent back.</summary>
     public List<RecallReturn> Returns { get; set; } = [];
 }
 
@@ -40,7 +37,6 @@ public sealed class RecallLine
     public long RecallId { get; set; }
     public long TemplateId { get; set; }
 
-    /// <summary>Serials for serialized templates, management units otherwise.</summary>
     public int Quantity { get; set; }
 }
 

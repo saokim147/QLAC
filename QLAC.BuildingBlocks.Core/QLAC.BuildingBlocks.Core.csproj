@@ -5,11 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
-    <!-- IDE0005 (unnecessary using) is only detectable with doc generation on -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
 
-    <!-- Doc generation exists only to enable IDE0005; we don't require XML docs -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
