@@ -93,7 +93,6 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
     return totals;
   }, [openRecallsQuery.data]);
 
-  // Retired templates stay listed: taking their stock back is allowed.
   const templateItems = templates
     .filter((t) => available.has(t.id))
     .map((t) => ({

@@ -9,10 +9,6 @@ using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity;
 
-/// <summary>
-/// Enforces BFF cookie access-token and refresh-token expiry using <see cref="TimeProvider"/>
-/// and performs idempotent token renewal against Keycloak (<c>revokeRefreshToken: false</c>).
-/// </summary>
 public sealed class CookieTokenRefreshService(
     IHttpClientFactory httpClientFactory,
     IOptionsMonitor<AuthOptions> authOptions,

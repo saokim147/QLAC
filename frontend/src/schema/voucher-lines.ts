@@ -2,7 +2,6 @@ import { getSerialSchema } from '@/reference-data';
 import type { PublicationTemplate } from '@/types/catalog';
 import { parseSerialRange } from '@/utils/serial-range';
 
-/** The part of a voucher form line that says how much stock it covers. */
 export interface CountableLine {
   templateId: string;
   quantity: string;
@@ -10,7 +9,6 @@ export interface CountableLine {
   serialTo: string;
 }
 
-/** Serials in the line's range, or its quantity; 0 while the line is incomplete or invalid. */
 export function countLine(line: CountableLine, template: PublicationTemplate | undefined): number {
   const detail = template?.certificateDetail;
   if (detail?.trackingMode === 'SERIALIZED') {
@@ -22,7 +20,6 @@ export function countLine(line: CountableLine, template: PublicationTemplate | u
   return Number.isInteger(quantity) && quantity > 0 ? quantity : 0;
 }
 
-/** Total counted per template id. */
 export function sumLines(
   lines: readonly CountableLine[],
   templateById: Map<string, PublicationTemplate>,

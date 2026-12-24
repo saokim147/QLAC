@@ -55,6 +55,7 @@ tofu fmt -check -recursive infra && tofu -chdir=infra init -backend=false && tof
 - **Stock changes** (`SerialHolding`, `QuantityBalance`) go only through `CustodyStock` (`Modules/Custody/Stock/`): `ReceiveAsync`, `ReserveAsync`, `ReleaseAsync`, `CountAvailableAsync`. It stages changes; the handler saves them together with the voucher.
 - **New modules** must register a scoped `DbContext` and repository; concrete-context handlers need `options.CodeGeneration.AlwaysUseServiceLocationFor<TDbContext>()`. Cross-assembly handlers need `options.Discovery.IncludeAssembly(...)`.
 - **Database naming**: all columns snake_case (`JsonNamingPolicy.SnakeCaseLower`); IDs are plain `long`.
+- **Seed ids**: keep the ids in `scripts/seed-catalog-refs.sql` in sync with `frontend/src/reference-data.ts`, which resolves them statically.
 - Tests use snake_case method names stating behavior (`Reusing_last_committed_serial_is_rejected`).
 - Typos exist (`CatalogEnpoints.cs`); don't propagate them to new files.
 
@@ -73,6 +74,7 @@ tofu fmt -check -recursive infra && tofu -chdir=infra init -backend=false && tof
 - Frontend: **pnpm** (corepack), not npm/yarn; `frontend.esproj` has build/install disabled (IDE integration only).
 - Docker/Podman needed only for tests (Testcontainers) and `aspire publish`.
 - Preserve frontend `package.json` security `overrides` pins on dependency bumps.
+- `QLAC.AppHost.csproj` pins `YamlDotNet` to override the vulnerable transitive 18.1.0 (GHSA-r5w3-c3gf-w53h). Drop the pin once Aspire depends on 18.1.2 or later.
 - `.agents/` is gitignored by convention.
 
 ## Testing & QA

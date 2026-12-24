@@ -12,10 +12,6 @@ using Xunit;
 
 namespace QLAC.Server.Tests;
 
-/// <summary>
-/// Per-class headless Wolverine host so handler discovery and runtime codegen happen once per test class
-/// while each test still executes against its own isolated PostgreSQL database.
-/// </summary>
 public sealed class ModuleTestHost : IAsyncLifetime
 {
     private IHost _host = null!;
@@ -61,9 +57,6 @@ public sealed class ModuleTestHost : IAsyncLifetime
     }
 }
 
-/// <summary>
-/// A migrated, isolated database paired with the class-level headless Wolverine host for CQRS command and query tests.
-/// </summary>
 internal sealed class ModuleTestDatabase : IAsyncDisposable
 {
     private readonly PostgresTestDatabase _database;
@@ -79,7 +72,6 @@ internal sealed class ModuleTestDatabase : IAsyncDisposable
         _custodyOptions = new DbContextOptionsBuilder<CustodyDbContext>().UseNpgsql(database.ConnectionString).Options;
     }
 
-    /// <summary>Seeds reference rows (units, printers, serial schemas) that commands do not create.</summary>
     public async Task SeedCatalogAsync(params object[] entities)
     {
         await using var db = CreateCatalogContext();
@@ -91,7 +83,6 @@ internal sealed class ModuleTestDatabase : IAsyncDisposable
 
     public CustodyDbContext CreateCustodyContext() => new(_custodyOptions);
 
-    /// <summary>Creates a fresh DI scope so nothing tracked carries over between phases.</summary>
     public ModuleTestScope CreateScope(ActorContext? actor = null)
     {
         var scope = _host.Services.CreateAsyncScope();

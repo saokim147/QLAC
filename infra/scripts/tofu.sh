@@ -1,6 +1,4 @@
 #!/bin/bash
-# Runs OpenTofu with the state bucket, state encryption and settings filled in.
-# Example: infra/scripts/tofu.sh plan
 source "$(dirname "$0")/common.sh"
 need aws tofu jq
 load_account
@@ -17,7 +15,6 @@ for name in alert_email domain route53_zone_id anomaly_monitor_arn; do
   if [ -n "$value" ]; then export "TF_VAR_$name=$value"; fi
 done
 
-# State and plan files are encrypted before they leave this machine.
 TF_ENCRYPTION=$(cat << HCL
 key_provider "pbkdf2" "main" {
   passphrase = "$passphrase"

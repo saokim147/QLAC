@@ -4,10 +4,6 @@ using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity.KeycloakAdmin;
 
-/// <summary>
-/// Obtains and caches a <c>client_credentials</c> access token for the <c>qlac-admin-api</c>
-/// service account, renewing it shortly before expiry.
-/// </summary>
 public sealed class KeycloakAdminTokenProvider(
     IHttpClientFactory httpClientFactory,
     IOptionsMonitor<AuthOptions> authOptions,
@@ -76,14 +72,12 @@ public sealed class KeycloakAdminTokenProvider(
         }
     }
 
-    /// <summary>Drops the cached token, e.g. after Keycloak rejected it.</summary>
     public void Invalidate() => _accessToken = null;
 
     private string? TryGetCached() =>
         _accessToken is { } token && timeProvider.GetUtcNow() < _expiresAt - RenewalLeadTime ? token : null;
 }
 
-/// <summary>Attaches the service-account bearer token to Keycloak Admin API requests.</summary>
 public sealed class KeycloakAdminBearerHandler(KeycloakAdminTokenProvider tokenProvider) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)

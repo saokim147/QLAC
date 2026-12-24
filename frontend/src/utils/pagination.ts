@@ -1,9 +1,9 @@
+export const MAX_PAGE_SIZE = 100;
+export const DEFAULT_PAGE_SIZE = 20;
+export const PAGE_SIZES = [10, 20, 50, MAX_PAGE_SIZE] as const;
+
 export type PageNumber = number | 'ellipsis';
 
-/**
- * Page numbers for a pager: the pages around `current`, with the first and last page always shown and
- * an 'ellipsis' wherever pages are skipped.
- */
 export function buildPageNumbers(current: number, totalPages: number, span = 5): PageNumber[] {
   if (totalPages <= span) return range(1, totalPages);
 

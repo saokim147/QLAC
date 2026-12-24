@@ -13,7 +13,6 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
-/// <summary>AC03 recall rules on the hierarchy 1 → 2 → 101 → 201 and 1 → 3 → 102.</summary>
 public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, IAsyncLifetime
 {
     private static readonly DateOnly Day = new(2026, 12, 10);
@@ -176,11 +175,11 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     }
 
     [Theory]
-    [InlineData(1, 101)] // grandparent
-    [InlineData(2, 3)] // sibling
-    [InlineData(2, 1)] // subordinate recalling from its superior
-    [InlineData(3, 101)] // another branch
-    [InlineData(2, 2)] // itself
+    [InlineData(1, 101)]
+    [InlineData(2, 3)]
+    [InlineData(2, 1)]
+    [InlineData(3, 101)]
+    [InlineData(2, 2)]
     public async Task Only_the_direct_superior_can_recall(long superior, long subordinate)
     {
         var templateId = await QuantityTemplateAsync();
@@ -194,7 +193,7 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     {
         var templateId = await QuantityTemplateAsync();
         await StockAsync(templateId, 200, to: 2, count: 150);
-        await InvokeAsync<long>(Allocate(2, 101, new AllocationLineInput(templateId, 20, _unitId))); // in transit
+        await InvokeAsync<long>(Allocate(2, 101, new AllocationLineInput(templateId, 20, _unitId)));
 
         await AssertConflictAsync(() => RecallAsync(1, 2, templateId, 131));
         var open = await RecallAsync(1, 2, templateId, 100);
@@ -238,9 +237,9 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         await InvalidAsync("Lines[1].SerialFrom", new(templateId, 5));
         await InvalidAsync("Lines[1].Quantity", new(templateId, 3, Serial(6), Serial(7)));
         await InvalidAsync("Lines[1].TemplateId", new(otherId, 5));
-        await ConflictAsync("Line 2", good, Range(templateId, 60, 61)); // held by #1
-        await ConflictAsync("Line 2", good, Range(templateId, 41, 42)); // in transit
-        await ConflictAsync("Line 2", good, Range(templateId, 40, 41)); // partly in transit
+        await ConflictAsync("Line 2", good, Range(templateId, 60, 61));
+        await ConflictAsync("Line 2", good, Range(templateId, 41, 42));
+        await ConflictAsync("Line 2", good, Range(templateId, 40, 41));
         await ConflictAsync("overlapping", good, Range(templateId, 5, 6));
         await ConflictAsync("only 20", Range(templateId, 1, 21));
 
@@ -294,7 +293,6 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         var templateId = await SerialTemplateAsync();
         await StockAsync(templateId, 20, to: 2, from: 1, count: 20);
 
-        // AC08: recall from #2, then allocate to #3.
         var loan = await RecallAsync(1, 2, templateId, 10);
         await ReturnAsync(loan, 2, Range(templateId, 1, 10));
         Assert.True(await InvokeAsync<bool>(new ConfirmRecall(loan, 1)));
@@ -371,7 +369,6 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         var template = TemplateRequest("SERIALIZED", firstSchema.Id, null);
         var templateId = await InvokeAsync<long>(template);
 
-        // Free to change until the first stock arrives.
         Assert.True(await InvokeAsync<bool>(new UpdateCertificateTemplate(
             templateId, template with { SerialSchemaId = otherSchema.Id })));
         Assert.True(await InvokeAsync<bool>(new UpdateCertificateTemplate(templateId, template)));
@@ -403,7 +400,6 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         var recallId = await RecallAsync(1, 2, templateId, 10);
         await ReturnAsync(recallId, 2, Range(templateId, 1, 10));
 
-        // The change is refused today, but older data may contain it.
         await using (var db = _database.CreateCatalogContext())
         {
             var template = await db.PublicationTemplates.Include(t => t.CertificateDetail).SingleAsync(t => t.Id == templateId);
@@ -456,7 +452,6 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     private CreateAllocationRequest Allocate(long from, long to, params AllocationLineInput[] lines) =>
         new(NextCode(), from, to, Day, null, lines);
 
-    /// <summary>Receives serials 1..received (or that quantity) into #1 and hands <paramref name="count"/> of them on.</summary>
     private async Task StockAsync(long templateId, int received, long? to, int? from = null, int count = 0)
     {
         var serialized = from is not null;

@@ -4,13 +4,10 @@ using QLAC.Server.Modules.Custody.Data;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>Body of the steps that close a request without an allocation: reject and withdraw.</summary>
 public sealed record CloseAllocationRequestBody(long ActingCustodianId, string Reason);
 
-/// <summary>The superior refuses an open request (AC01.04).</summary>
 public sealed record RejectAllocationRequest(long RequestId, long ActingCustodianId, string Reason);
 
-/// <summary>The subordinate takes back a request that is still open.</summary>
 public sealed record WithdrawAllocationRequest(long RequestId, long ActingCustodianId, string Reason);
 
 public sealed class RejectAllocationRequestValidator : AbstractValidator<RejectAllocationRequest>

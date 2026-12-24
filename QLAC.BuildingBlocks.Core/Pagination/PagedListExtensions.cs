@@ -4,10 +4,6 @@ namespace QLAC.BuildingBlocks.Pagination;
 
 public static class PagedListExtensions
 {
-    /// <summary>
-    /// Counts <paramref name="source"/>, then returns page <see cref="PagedQuery.Page"/> of it: two queries.
-    /// The source must be ordered, otherwise the page content is undefined.
-    /// </summary>
     public static async Task<PagedList<T>> ToPagedListAsync<T>(this IQueryable<T> source,
         PagedQuery query,
         CancellationToken ct = default)

@@ -19,17 +19,12 @@ using Xunit;
 
 namespace QLAC.Server.Tests;
 
-/// <summary>
-/// Per-class ASP.NET Core host under test in Development mode. Reuses a single <see cref="WebApplicationFactory{TEntryPoint}"/>
-/// (and compiled Wolverine handlers) per test class while switching each test onto its own isolated database and bucket.
-/// </summary>
 public sealed class ApiTestHost : IAsyncLifetime
 {
     private readonly SwitchableConfigurationProvider _configProvider = new();
     private IObjectStorage? _currentStorage;
     private WebApplicationFactory<Program>? _factory;
 
-    /// <summary>Lets a test run a competing request in the middle of a custody command.</summary>
     internal SaveRaceInterceptor CustodySaveRace { get; } = new();
 
     public IServiceProvider Services => EnsureFactory().Services;
@@ -86,8 +81,6 @@ public sealed class ApiTestHost : IAsyncLifetime
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Development");
-            // The generated content-root path points at the build machine's source tree, which does not
-            // exist inside the test container; the test output directory holds the copied appsettings.
             builder.UseContentRoot(AppContext.BaseDirectory);
             builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
             builder.ConfigureAppConfiguration((_, config) =>

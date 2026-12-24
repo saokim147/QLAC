@@ -1,7 +1,4 @@
 #!/bin/bash
-# One-time setup, run with an AWS admin login and the GitHub CLI signed in. Safe to run again: it keeps
-# existing passwords. It creates the state bucket and GitHub roles, saves settings and generated
-# passwords in Parameter Store, and sets up the GitHub repository. It does not create the server.
 source "$(dirname "$0")/common.sh"
 need aws gh jq openssl
 load_account
@@ -18,7 +15,6 @@ fi
 read -rp "Set this up? [y/N] " answer
 [ "$answer" = y ] || die "Nothing was changed."
 
-# An account can hold only one GitHub OIDC provider. Create it unless someone else's is there already.
 provider="arn:aws:iam::$ACCOUNT:oidc-provider/token.actions.githubusercontent.com"
 create_provider=true
 if aws iam get-open-id-connect-provider --open-id-connect-provider-arn "$provider" > /dev/null 2>&1; then
@@ -32,14 +28,14 @@ aws cloudformation deploy --stack-name "$STACK" --template-file "$INFRA_DIR/boot
   --capabilities CAPABILITY_NAMED_IAM --no-fail-on-empty-changeset --tags project=qlac \
   --parameter-overrides "Repository=$REPO" "CreateOidcProvider=$create_provider"
 
-save_setting() { # name value; an empty value removes the setting
+save_setting() {
   if [ -n "$2" ]; then
     aws ssm put-parameter --name "/qlac/infra/$1" --type SecureString --overwrite --value "$2" > /dev/null
   else
     aws ssm delete-parameters --names "/qlac/infra/$1" > /dev/null
   fi
 }
-make_secret() { # full parameter name; never replaces an existing value
+make_secret() {
   if [ -z "$(read_param "$1")" ]; then
     aws ssm put-parameter --name "$1" --type SecureString --value "$(openssl rand -hex 16)" > /dev/null
   fi
@@ -60,7 +56,6 @@ for name in POSTGRES_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_CLIENT_SECRET KEY
 done
 
 echo "Setting up GitHub..."
-# Infrastructure changes wait for your approval, and only main may ask for it.
 gh api --method PUT "repos/$REPO/environments/aws-infra" --input - > /dev/null << JSON
 {
   "reviewers": [{ "type": "User", "id": $(gh api user --jq .id) }],

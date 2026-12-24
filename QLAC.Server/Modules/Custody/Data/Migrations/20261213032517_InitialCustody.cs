@@ -5,10 +5,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace QLAC.Server.Modules.Custody.Data.Migrations
 {
-    /// <inheritdoc />
     public partial class InitialCustody : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -193,7 +191,6 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                 columns: new[] { "template_id", "seq_from", "seq_to" });
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(

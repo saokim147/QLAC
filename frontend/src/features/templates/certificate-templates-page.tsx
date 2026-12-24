@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { ListPager } from '@/components/shared/list-pager';
 import { StatusFooter } from '@/components/shared/status-footer';
 import {
   AlertDialog,
@@ -28,15 +29,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from '@/components/ui/pagination';
 import {
   Select,
   SelectContent,
@@ -57,8 +49,8 @@ import {
 import { useCanEditCatalog } from '@/hooks/auth';
 import {
   useAllCertificateTemplates,
+  useAllPrintBatches,
   useCertificateTemplatesPage,
-  usePrintBatches,
   useRetireCertificateTemplate,
 } from '@/hooks/catalog';
 import { useStockReceipts } from '@/hooks/custody';
@@ -72,15 +64,12 @@ import {
 import type { PublicationTemplate, TemplateSortKey } from '@/types/catalog';
 import { cn } from '@/utils/cn';
 import { downloadCsv } from '@/utils/csv';
-import { buildPageNumbers } from '@/utils/pagination';
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, PAGE_SIZES } from '@/utils/pagination';
 import { TemplateFormSheet } from './template-form-sheet';
 import { getTemplateImageLabel } from './template-image-helpers';
 import { TemplateImageViewerDialog } from './template-image-viewer-dialog';
 import {
-  DEFAULT_TEMPLATE_PAGE_SIZE,
-  MAX_TEMPLATE_PAGE_SIZE,
   NO_TEMPLATE_FILTERS,
-  TEMPLATE_PAGE_SIZES,
   sameTemplateFilters,
   toTemplateQuery,
   type TemplateListFilters,
@@ -88,19 +77,17 @@ import {
 
 type SortKey = TemplateSortKey;
 
-/** Text filters are sent to the server this long after the last keystroke. */
 const FILTER_DEBOUNCE_MS = 300;
 
 export function CertificateTemplatesPage() {
   const canEditCatalog = useCanEditCatalog();
 
-  // The server filters, sorts and pages the list; the page only keeps the request and its result.
   const [filters, setFilters] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
   const [applied, setApplied] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
   const [sortKey, setSortKey] = useState<SortKey>('id');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_TEMPLATE_PAGE_SIZE);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   const [actionError, setActionError] = useState<unknown>(null);
 
@@ -108,7 +95,7 @@ export function CertificateTemplatesPage() {
     toTemplateQuery(applied, sortKey, sortDir === 'desc', page, pageSize),
   );
   const allTemplatesQuery = useAllCertificateTemplates();
-  const batchesQuery = usePrintBatches();
+  const batchesQuery = useAllPrintBatches();
   const receiptsQuery = useStockReceipts();
 
   const result = pageQuery.data ?? null;
@@ -119,10 +106,8 @@ export function CertificateTemplatesPage() {
   const loadError =
     pageQuery.error ?? allTemplatesQuery.error ?? batchesQuery.error ?? receiptsQuery.error ?? actionError;
 
-  // Selection
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
-  // Sheet & retire dialog
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<PublicationTemplate | null>(null);
   const [retireTarget, setRetireTarget] = useState<PublicationTemplate | null>(null);
@@ -137,12 +122,11 @@ export function CertificateTemplatesPage() {
     return () => clearTimeout(timer);
   }, [filters]);
 
-  /** Every row matching the current filters and sort, read page by page. */
   const loadFilteredTemplates = async () => {
     const rows: PublicationTemplate[] = [];
     for (let next = 1; ; next++) {
       const chunk = await listCertificateTemplates(
-        toTemplateQuery(applied, sortKey, sortDir === 'desc', next, MAX_TEMPLATE_PAGE_SIZE),
+        toTemplateQuery(applied, sortKey, sortDir === 'desc', next, MAX_PAGE_SIZE),
       );
       rows.push(...chunk.items);
       if (!chunk.hasNextPage) return rows;
@@ -166,11 +150,6 @@ export function CertificateTemplatesPage() {
     [result, selectedId],
   );
 
-  const pageNumbers = useMemo(
-    () => (result ? buildPageNumbers(result.page, result.totalPages) : []),
-    [result],
-  );
-
   const firstRow = result && result.totalCount > 0 ? (result.page - 1) * result.pageSize + 1 : 0;
   const lastRow = firstRow > 0 && result ? firstRow + result.items.length - 1 : 0;
 
@@ -192,7 +171,7 @@ export function CertificateTemplatesPage() {
   const sortState = (key: SortKey) =>
     key === sortKey ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined;
 
-  const pageSizeItems = TEMPLATE_PAGE_SIZES.map((size) => ({
+  const pageSizeItems = PAGE_SIZES.map((size) => ({
     value: String(size),
     label: `${size} dòng / trang`,
   }));
@@ -631,43 +610,7 @@ export function CertificateTemplatesPage() {
                     </span>
                   </div>
 
-                  {result.totalPages > 1 ? (
-                    <Pagination aria-label="Chọn trang">
-                      <PaginationContent>
-                        <PaginationItem>
-                          <PaginationPrevious
-                            text="Trước"
-                            aria-label="Trang trước"
-                            className={cn(!result.hasPreviousPage && 'pointer-events-none opacity-50')}
-                            aria-disabled={!result.hasPreviousPage}
-                            onClick={() => goToPage(result.page - 1)}
-                          />
-                        </PaginationItem>
-                        {pageNumbers.map((number, index) =>
-                          number === 'ellipsis' ? (
-                            <PaginationItem key={`ellipsis-${index}`}>
-                              <PaginationEllipsis />
-                            </PaginationItem>
-                          ) : (
-                            <PaginationItem key={number}>
-                              <PaginationLink isActive={number === result.page} onClick={() => goToPage(number)}>
-                                {number}
-                              </PaginationLink>
-                            </PaginationItem>
-                          ),
-                        )}
-                        <PaginationItem>
-                          <PaginationNext
-                            text="Sau"
-                            aria-label="Trang sau"
-                            className={cn(!result.hasNextPage && 'pointer-events-none opacity-50')}
-                            aria-disabled={!result.hasNextPage}
-                            onClick={() => goToPage(result.page + 1)}
-                          />
-                        </PaginationItem>
-                      </PaginationContent>
-                    </Pagination>
-                  ) : null}
+                  <ListPager result={result} onPageChange={goToPage} />
                 </div>
               </>
             ) : null}

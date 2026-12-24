@@ -51,7 +51,7 @@ Paths are relative to `/api/v1`. ✅ allowed, — refused with 403. Anonymous re
 | Retire a template | `DELETE /catalog/certificate-templates/{id}` | — | ✅ | — | ✅ |
 | Upload a template image | `POST /catalog/certificate-templates/{id}/images` | — | ✅ | — | ✅ |
 | Delete a template image | `DELETE /catalog/certificate-templates/{id}/images/{imageId}` | — | ✅ | — | ✅ |
-| View print batches | `GET /catalog/print-batches`, `/{id}` | — | ✅ | ✅ | ✅ |
+| View print batches | `GET /catalog/print-batches`, `/all`, `/{id}` | — | ✅ | ✅ | ✅ |
 | Record a print batch | `POST /catalog/print-batches` | — | ✅ | — | ✅ |
 | Update a print batch | `PUT /catalog/print-batches/{id}` | — | ✅ | — | ✅ |
 | Delete a print batch | `DELETE /catalog/print-batches/{id}` | — | ✅ | — | ✅ |

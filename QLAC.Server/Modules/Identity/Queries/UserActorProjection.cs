@@ -4,10 +4,6 @@ using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity.Queries;
 
-/// <summary>
-/// Builds the <see cref="ActorContext"/> a Keycloak user would get at sign-in, so the admin views report
-/// onboarding and custodian scope with exactly the rules the API enforces.
-/// </summary>
 internal static class UserActorProjection
 {
     public static ActorContext ToActor(KeycloakUser user, IEnumerable<string> realmRoles)

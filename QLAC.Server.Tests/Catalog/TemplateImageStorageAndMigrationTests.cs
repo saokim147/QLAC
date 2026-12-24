@@ -100,7 +100,6 @@ public class TemplateImageStorageAndMigrationTests(ModuleTestHost host) : IClass
         Assert.False(await _minio.Storage.ExistsAsync(key));
         Assert.Null(await _minio.Storage.GetAsync(key));
 
-        // Repeated delete must be idempotent.
         await _minio.Storage.DeleteAsync(key);
     }
 

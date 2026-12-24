@@ -93,7 +93,6 @@ public class CertificateTemplateImageApiTests(ApiTestHost host) : IClassFixture<
         var afterDelete = await _catalog.GetTemplateImageContentAsync(templateId, front.Id);
         Assert.Equal(HttpStatusCode.NotFound, afterDelete.Status);
 
-        // Replacing FRONT after deleting the previous one succeeds.
         var replacementFront = await UploadImageAsync(templateId, "FRONT", "mat-truoc-v2.png", ValidPng);
         Assert.NotEqual(front.Id, replacementFront.Id);
     }
@@ -136,7 +135,6 @@ public class CertificateTemplateImageApiTests(ApiTestHost host) : IClassFixture<
 
         Assert.Equal(HttpStatusCode.Conflict, await _catalog.DeleteTemplateImageAsync(templateId, front.Id));
 
-        // Existing image remains readable after lock.
         var readResponse = await _catalog.GetTemplateImageContentAsync(templateId, front.Id);
         Assert.Equal(HttpStatusCode.OK, readResponse.Status);
     }

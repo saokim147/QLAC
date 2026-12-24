@@ -48,8 +48,12 @@ Accept: application/json
 DELETE {{ApiBase}}/catalog/certificate-templates/{{TemplateId}}
 Accept: application/json
 
-### Catalog: List print batches
-GET {{ApiBase}}/catalog/print-batches
+### Catalog: Get a page of print batches
+GET {{ApiBase}}/catalog/print-batches?page=1&pageSize=20
+Accept: application/json
+
+### Catalog: List all print batches
+GET {{ApiBase}}/catalog/print-batches/all
 Accept: application/json
 
 ### Catalog: Get print batch by id

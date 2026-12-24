@@ -7,12 +7,6 @@ import {
   requiredText,
 } from './form-field';
 
-/**
- * Certificate template sheet, split by form section and merged (BMI schema convention).
- * Mirrors QLAC.Server/Modules/Catalog/Commands/CreateCertificateTemplate.cs rules that
- * are decidable without a database round-trip.
- */
-
 export const templateIdentitySchema = z.object({
   code: requiredText('Vui lòng nhập mã mẫu ấn chỉ.'),
   version: positiveIntText('Phiên bản phải là số nguyên lớn hơn 0.'),

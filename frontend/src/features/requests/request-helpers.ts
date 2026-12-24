@@ -9,7 +9,6 @@ export const REQUEST_STATUS_LABELS: Record<AllocationRequestStatus, string> = {
 
 export type RequestAction = 'allocate' | 'reject' | 'withdraw';
 
-/** The steps a custodian may take on a request now; the server enforces the same rules. */
 export function getRequestActions(request: AllocationRequest, custodianId: number): RequestAction[] {
   if (request.status !== 'REQUESTED') return [];
   if (request.superiorCustodianId === custodianId) return ['allocate', 'reject'];
@@ -17,7 +16,6 @@ export function getRequestActions(request: AllocationRequest, custodianId: numbe
   return [];
 }
 
-/** Serials or units given for a template; null until the superior has allocated. */
 export function getAllocatedQuantity(request: AllocationRequest, templateId: number): number | null {
   if (!request.allocation) return null;
   return request.allocation.lines

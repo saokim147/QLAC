@@ -37,7 +37,6 @@ describe('serial-range (SerialNumberCodec.cs parity)', () => {
     expect(tryParseSerialSequence('BM-00050', schemaBm)).toBe(50);
     expect(formatSerialSequence(50, schemaBm)).toBe('BM-00050');
 
-    // Catches schemas added later: every example is the first serial of its schema
     for (const schema of SERIAL_SCHEMAS) {
       expect(tryParseSerialSequence(schema.example, schema)).toBe(1);
       expect(formatSerialSequence(1, schema)).toBe(schema.example);
@@ -45,12 +44,12 @@ describe('serial-range (SerialNumberCodec.cs parity)', () => {
   });
 
   it('rejects wrong width, prefix/suffix mismatches, non-digits, and reversed bounds', () => {
-    expect(matchesSerialSchema('25000001', schemaPlain25)).toBe(false); // 6 digits instead of 7
-    expect(matchesSerialSchema('2500000001', schemaPlain25)).toBe(false); // 8 digits instead of 7
-    expect(matchesSerialSchema('260000001', schemaPlain25)).toBe(false); // wrong prefix
-    expect(matchesSerialSchema('OTO-000001/26', schemaOto)).toBe(false); // wrong suffix
-    expect(matchesSerialSchema('25000000A', schemaPlain25)).toBe(false); // non-digit
-    expect(matchesSerialSchema('000001/IE15', schemaIe15)).toBe(false); // missing space in suffix
+    expect(matchesSerialSchema('25000001', schemaPlain25)).toBe(false);
+    expect(matchesSerialSchema('2500000001', schemaPlain25)).toBe(false);
+    expect(matchesSerialSchema('260000001', schemaPlain25)).toBe(false);
+    expect(matchesSerialSchema('OTO-000001/26', schemaOto)).toBe(false);
+    expect(matchesSerialSchema('25000000A', schemaPlain25)).toBe(false);
+    expect(matchesSerialSchema('000001/IE15', schemaIe15)).toBe(false);
 
     const reversed = parseSerialRange('250000020', '250000010', schemaPlain25);
     expect(reversed.ok).toBe(false);
@@ -115,7 +114,7 @@ describe('serial-range (SerialNumberCodec.cs parity)', () => {
       'OTO-000001/25-OTO-000010/25, AC-00001',
       schemaOto,
     );
-    expect(otoHyphen.ok).toBe(false); // second token mismatches OTO schema
+    expect(otoHyphen.ok).toBe(false);
 
     const acHyphen = splitMultiSerialRanges('AC-00001-AC-00010, AC-00025', schemaAc);
     expect(acHyphen.ok).toBe(true);

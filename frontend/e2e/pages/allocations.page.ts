@@ -17,11 +17,9 @@ export interface CreateAllocationInput {
 }
 
 export class AllocationsPage extends BasePage {
-  // --- Locators ---
   readonly allTab = this.page.getByRole('tab', { name: 'Tất cả phiếu cấp phát' });
   readonly pendingTab = this.page.getByRole('tab', { name: /Chờ đơn vị tôi xác nhận/ });
   readonly createButton = this.page.getByRole('button', { name: 'Lập phiếu cấp phát' });
-  /** Status filter on the All tab; backs the synthetic `confirmed` tab. */
   readonly statusFilterSelect = this.page.getByLabel('Lọc trạng thái cấp phát');
   readonly sheetHeading = this.page.getByRole('heading', { name: 'Lập phiếu cấp phát ấn chỉ' });
   readonly allocationRows = this.page.getByTestId('allocation-level1-row');
@@ -32,7 +30,6 @@ export class AllocationsPage extends BasePage {
   readonly confirmAckButton = this.page.getByRole('button', { name: 'Xác nhận đã nhận' });
   readonly confirmedByInput = this.page.getByLabel('Người xác nhận nhận *');
 
-  // --- Parameterized locators ---
   allocationRow(code: string): Locator {
     return this.allocationRows.filter({ hasText: code }).first();
   }
@@ -41,13 +38,6 @@ export class AllocationsPage extends BasePage {
     return this.page.getByRole('heading', { name: new RegExp(`Xác nhận nhận ấn chỉ — ${code}`) });
   }
 
-  // --- Actions ---
-  /**
-   * `confirmed` is the All tab scoped by its "Đã xác nhận (CONFIRMED)" status filter;
-   * the product keeps filters on the All tab rather than a dedicated tab.
-   * Leaves the status filter set — switch back via `selectTab('pending')` (filters do
-   * not apply there) or reset the filter explicitly.
-   */
   async selectTab(tab: 'all' | 'pending' | 'confirmed'): Promise<void> {
     if (tab === 'confirmed') {
       await this.allTab.click();
@@ -100,12 +90,10 @@ export class AllocationsPage extends BasePage {
     }
   }
 
-  /** Submits the open Create sheet and returns the POST response. */
   submit(): Promise<Response> {
     return this.clickForResponse('Lập phiếu cấp phát', 'POST', `${API_BASE}/custody/allocations`);
   }
 
-  /** Opens the sheet that corrects a pending allocation. */
   async openAdjust(code: string): Promise<void> {
     await this.allocationRow(code).getByRole('button', { name: 'Điều chỉnh' }).click();
     await expect(

@@ -6,13 +6,8 @@ using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>Checks and lookups shared by the allocation commands.</summary>
 internal static class AllocationRules
 {
-    /// <summary>
-    /// Loads an allocation and locks it until the transaction ends, so a confirmation and an adjustment
-    /// queue up instead of each working on what the other is about to change.
-    /// </summary>
     public static async Task<Allocation?> LoadLockedAsync(CustodyDbContext db, long id, CancellationToken ct)
     {
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM allocation WHERE id = {id} FOR UPDATE", ct);
@@ -23,15 +18,6 @@ internal static class AllocationRules
             .SingleOrDefaultAsync(a => a.Id == id, ct);
     }
 
-    /// <summary>
-    /// Checks who the stock goes to and every line, and fills in the lines' sequences.
-    /// Returns the catalog's view of each template, by id.
-    /// </summary>
-    /// <param name="allocation">The allocation as it should become.</param>
-    /// <param name="db">Read for the custodian hierarchy.</param>
-    /// <param name="bus">Used to read the catalog.</param>
-    /// <param name="alreadyAllocated">Templates this allocation holds already; these may be retired by now.</param>
-    /// <param name="ct">Cancels the checks.</param>
     public static async Task<Dictionary<long, CatalogTemplateSnapshot>> CheckAsync(
         Allocation allocation,
         CustodyDbContext db,

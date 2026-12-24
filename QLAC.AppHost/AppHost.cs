@@ -1,6 +1,5 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-// `aspire publish` describes the AWS deployment; everything below is the local `aspire run` stack.
 if (builder.ExecutionContext.IsPublishMode)
 {
     builder.AddDeploymentStack();
@@ -61,9 +60,6 @@ var keycloakAdminApiSecret = builder.AddParameter("keycloak-admin-api-secret", "
 var defaultAdminUsername = builder.AddParameter("qlac-default-admin-username", "admin");
 var defaultAdminPassword = builder.AddParameter("qlac-default-admin-password", "Admin@123", secret: true);
 
-// Plain-HTTP endpoint on a pinned free host port: the integration's default host port 8080
-// is commonly taken by other local containers (e.g. SearXNG), and its HTTPS endpoint uses a
-// self-signed cert that browsers and curl reject, which would break OIDC in browser e2e.
 var keycloak = builder.AddKeycloak("keycloak", 8080, keycloakAdminUser, keycloakAdminPassword)
     .WithDataVolume("qlac-keycloak-data")
     .WithRealmImport("./keycloak/realms")
@@ -102,7 +98,6 @@ var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.cspr
 
 builder.AddViteApp("webfrontend", "../frontend")
     .WithPnpm()
-    // Pinned so Playwright's default baseURL (frontend/playwright.config.ts) works without overrides.
     .WithEndpoint("http", endpoint => endpoint.Port = 5173)
     .WithReference(server)
     .WaitFor(server);

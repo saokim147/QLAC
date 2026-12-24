@@ -22,8 +22,6 @@ import type {
   SubmitAllocationRequest,
 } from '@/types/custody';
 
-// Stock Receipts
-
 function sanitizeStockReceiptPayload(input: RecordStockReceiptRequest): RecordStockReceiptRequest {
   return {
     ...input,
@@ -54,8 +52,6 @@ export function recordStockReceipt(payload: RecordStockReceiptRequest) {
     data: sanitizeStockReceiptPayload(payload),
   });
 }
-
-// Allocations
 
 function sanitizeAllocationLines(lines: AllocationLineInput[]): AllocationLineInput[] {
   return lines.map((line) => ({
@@ -123,8 +119,6 @@ export function confirmAllocation(id: number, payload: ConfirmAllocationReceiptR
   });
 }
 
-// Allocation Requests
-
 export function listAllocationRequests(filter?: AllocationRequestQueryFilter) {
   return request<AllocationRequest[]>({
     url: '/custody/allocation-requests',
@@ -151,8 +145,6 @@ export function submitAllocationRequest(payload: SubmitAllocationRequest) {
 export function closeAllocationRequest(id: number, step: CloseRequestStep, payload: CloseAllocationRequestBody) {
   return request<void>({ url: `/custody/allocation-requests/${id}/${step}`, method: 'POST', data: payload });
 }
-
-// Recalls
 
 export function listRecalls(filter?: RecallQueryFilter) {
   return request<Recall[]>({
@@ -189,8 +181,6 @@ export function returnRecall(id: number, payload: ReturnRecallRequest) {
 export function decideRecall(id: number, decision: RecallDecision, payload: RecallDecisionRequest) {
   return request<void>({ url: `/custody/recalls/${id}/${decision}`, method: 'POST', data: payload });
 }
-
-// Custodian Stock
 
 export function getCustodianStock(custodianId: number) {
   return request<CustodianStock>({ url: `/custody/custodians/${custodianId}/stock` });

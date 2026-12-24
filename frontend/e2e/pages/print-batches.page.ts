@@ -13,13 +13,17 @@ export interface CreatePrintBatchInput {
 }
 
 export class PrintBatchesPage extends BasePage {
-  // --- Locators ---
   readonly createButton = this.page.getByRole('button', { name: 'Thêm lô in' });
   readonly sheetHeading = this.page.getByRole('heading', { name: 'Thêm lô in ấn chỉ' });
   readonly deleteButton = this.page.getByRole('button', { name: 'Xóa', exact: true });
   readonly deleteConfirmButton = this.page.getByRole('button', { name: 'Xác nhận xóa' });
+  readonly rows = this.page.locator('tbody tr');
+  readonly footer = this.page.getByText(/^Hiển thị /);
+  readonly totalCost = this.page.getByText(/^Tổng chi phí lọc: /);
+  readonly pageSizeSelect = this.page.getByLabel('Số dòng mỗi trang');
+  readonly templateFilter = this.page.getByLabel('Lọc theo mẫu ấn chỉ');
+  readonly pager = this.page.getByRole('navigation', { name: 'Chọn trang' });
 
-  // --- Parameterized locators ---
   deleteConfirmHeading(id: number): Locator {
     return this.page.getByRole('heading', { name: `Xóa lô in #${id}?` });
   }
@@ -31,7 +35,10 @@ export class PrintBatchesPage extends BasePage {
       .first();
   }
 
-  // --- Actions ---
+  pagerButton(name: string | RegExp): Locator {
+    return this.pager.getByRole('button', { name });
+  }
+
   async openCreate(): Promise<void> {
     await this.createButton.click();
     await expect(this.sheetHeading).toBeVisible();
@@ -48,7 +55,6 @@ export class PrintBatchesPage extends BasePage {
     return batchId;
   }
 
-  /** Fills the open sheet from `input` (everything except the template select is optional). */
   async fillForm(input: CreatePrintBatchInput): Promise<void> {
     await this.selectOption(this.input('Mẫu ấn chỉ'), new RegExp(input.templateCode));
     if (input.printerLabel) {
@@ -70,12 +76,10 @@ export class PrintBatchesPage extends BasePage {
     }
   }
 
-  /** Submits the open sheet and returns the POST response. */
   create(): Promise<Response> {
     return this.clickForResponse('Ghi nhận lô in', 'POST', `${API_BASE}/catalog/print-batches`);
   }
 
-  /** Opens the Edit sheet on `id` (double-click) and returns the PUT response of saving it. */
   async edit(id: number, patch: Record<string, string>): Promise<Response> {
     await this.rowById(id).dblclick();
     for (const [label, value] of Object.entries(patch)) {
@@ -84,7 +88,6 @@ export class PrintBatchesPage extends BasePage {
     return this.clickForResponse('Lưu lô in', 'PUT', `${API_BASE}/catalog/print-batches/`);
   }
 
-  /** Selects the row, confirms the AlertDialog and returns the DELETE response. */
   async delete(id: number): Promise<Response> {
     await this.rowById(id).click();
     await this.deleteButton.click();
@@ -92,5 +95,14 @@ export class PrintBatchesPage extends BasePage {
     return this.waitForApi('DELETE', `${API_BASE}/catalog/print-batches/${id}`, () =>
       this.deleteConfirmButton.click(),
     );
+  }
+
+  async expectRows(from: number, to: number, total: number): Promise<void> {
+    await expect(this.footer).toHaveText(`Hiển thị ${from}–${to} / ${total} lô in`);
+    await expect(this.rows).toHaveCount(to - from + 1);
+  }
+
+  async setPageSize(size: number): Promise<void> {
+    await this.selectOption(this.pageSizeSelect, `${size} dòng / trang`);
   }
 }

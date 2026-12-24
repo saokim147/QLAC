@@ -3,10 +3,6 @@ using Wolverine;
 
 namespace QLAC.BuildingBlocks.Auth;
 
-/// <summary>
-/// Propagates <see cref="ActorContext"/> across Wolverine <see cref="IMessageBus"/> invocations
-/// and queued integration events without coupling handlers to <see cref="HttpContext"/>.
-/// </summary>
 public sealed class ActorPropagationWolverineMiddleware
 {
     private const string HeaderUserId = "x-qlac-actor-sub";

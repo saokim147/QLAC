@@ -1,6 +1,3 @@
-# AWS has no hard spending cap, and billing data is hours old. These limit the damage; they cannot
-# guarantee a maximum bill. Budgets cover the whole AWS account, not only QLAC.
-
 resource "aws_budgets_budget" "monthly" {
   name         = "qlac-monthly"
   budget_type  = "COST"
@@ -8,7 +5,6 @@ resource "aws_budgets_budget" "monthly" {
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
 
-  # Count usage that AWS credits pay for, so credits cannot hide what the demo really costs.
   cost_types {
     include_credit = false
     include_refund = false
@@ -98,7 +94,6 @@ resource "aws_iam_role" "budget_stop" {
   assume_role_policy = data.aws_iam_policy_document.assume_budgets.json
 }
 
-# AWS's own policy for this action: it can start and stop instances, and only through SSM.
 resource "aws_iam_role_policy_attachment" "budget_stop" {
   role       = aws_iam_role.budget_stop.name
   policy_arn = "arn:aws:iam::aws:policy/AWSBudgetsActions_RolePolicyForResourceAdministrationWithSSM"
@@ -122,7 +117,6 @@ resource "aws_ce_anomaly_subscription" "email" {
     address = var.alert_email
   }
 
-  # Ignore anything smaller than 2 USD above the expected spend.
   threshold_expression {
     dimension {
       key           = "ANOMALY_TOTAL_IMPACT_ABSOLUTE"

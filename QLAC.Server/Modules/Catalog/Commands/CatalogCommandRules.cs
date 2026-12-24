@@ -114,7 +114,6 @@ internal static class CatalogCommandRules
                 "Provide an ordered serial range matching the template's serial schema.")]);
         }
 
-        // With a fixed prefix, suffix, and sequence width, ordinal order is numeric order.
         var existingId = existing?.Id;
         if (await db.PrintBatches.AnyAsync(x =>
             x.TemplateId == templateId &&

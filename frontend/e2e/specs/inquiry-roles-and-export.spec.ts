@@ -20,7 +20,6 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     const receiptCode = `PNI-${runTag}`;
     const allocCode = `CP-${runTag}`;
 
-    // 1. Login as BM Bình Dương (#3, catalog_editor + custody_operator)
     await shell.loginWithKeycloak('qldl.binhduong');
     const baseAvailable = parse(await stockPage.kpi('available-serials').innerText());
     const baseInTransit = parse(await stockPage.kpi('intransit-serials').innerText());
@@ -36,7 +35,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
       distributionUnitId: 1,
       managementUnitId: 3,
       trackingMode: 'SERIALIZED',
-      serialSchemaId: 7, // BM-00001
+      serialSchemaId: 7,
       plyCount: 2,
       contentMode: 'WITH_CONTENT',
       lineOfBusiness: 'BH XeCG',
@@ -67,7 +66,6 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
       ],
     }, 201);
 
-    // 2. 3-level expansion & rollup arithmetic on StockReceiptsPage
     await shell.gotoRoute('receipts');
     await expect(receiptsPage.receiptRow(receiptCode)).toContainText('15.000 VND');
     await receiptsPage.expandReceipt(receiptCode);
@@ -84,7 +82,6 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     await expect(line2).toContainText('10.000 VND');
     await expect(receiptsPage.level3Rows).toHaveCount(2);
 
-    // 3. KPI totals, serial containment search, and UTF-8 BOM CSV export
     await shell.navigateViaSidebar('stock');
     await expect(stockPage.kpi('available-serials')).toHaveText(fmt(baseAvailable + 100));
     await expect(stockPage.kpi('intransit-serials')).toHaveText(fmt(baseInTransit));
@@ -104,7 +101,6 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     expect(csv.text).toContain(tplCode);
     expect(csv.text).toContain('BM-00001');
 
-    // 4. Pending allocation: sender (#3) cannot confirm; recipient (#102) logs in and confirms
     await api.post(`${API_BASE}/custody/allocations`, {
       code: allocCode,
       fromCustodianId: 3,
@@ -121,10 +117,8 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     });
     await expect(confirmButton).toHaveCount(0);
 
-    // Retire template as #3 before switching users
     await shell.logout();
 
-    // 5. Subordinate custody-only operator (pkt01.angiang, #101) sees Catalog in read-only mode
     await shell.loginWithKeycloak('pkt01.angiang');
     await shell.navigateViaSidebar('templates');
     await expect(page.getByRole('button', { name: 'Thêm mới' })).toHaveCount(0);
@@ -140,7 +134,6 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     await expect(page.getByRole('button', { name: 'Xóa' })).toHaveCount(0);
     await shell.logout();
 
-    // 6. Recipient (#102) logs in and confirms the allocation
     await shell.loginWithKeycloak('pkt02.binhduong');
     await shell.navigateViaSidebar('allocations');
     await allocationsPage.selectTab('pending');

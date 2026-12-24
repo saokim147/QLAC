@@ -7,21 +7,11 @@ using QLAC.Server.Modules.Custody.Data;
 
 namespace QLAC.Server.Modules.Custody.Stock;
 
-/// <summary>
-/// The only place that changes stock, for serialized and quantity-tracked templates alike.
-/// <para>
-/// Changes are staged on the context and take effect when the caller saves, together with its voucher.
-/// If another request changed the same stock meanwhile, that save fails. After any exception the caller
-/// must clear the change tracker, because some lines may already be staged. Where <c>templates</c> is
-/// asked for, it must hold the catalog's view of every template in the lines.
-/// </para>
-/// </summary>
 internal sealed class CustodyStock(CustodyDbContext db)
 {
     private const string Available = "AVAILABLE";
     private const string InTransit = "IN_TRANSIT";
 
-    /// <summary>Adds new stock to a custodian.</summary>
     public async Task ReceiveAsync(
         long custodianId,
         IEnumerable<StockLine> lines,
@@ -43,10 +33,6 @@ internal sealed class CustodyStock(CustodyDbContext db)
         }
     }
 
-    /// <summary>
-    /// Puts the giver's available stock in transit under a voucher, which must already be added to the context.
-    /// Throws <see cref="CustodyConflictException"/> naming the first line the giver cannot cover.
-    /// </summary>
     public async Task ReserveAsync(
         StockVoucher voucher,
         IEnumerable<StockLine> lines,
@@ -83,10 +69,6 @@ internal sealed class CustodyStock(CustodyDbContext db)
         }
     }
 
-    /// <summary>
-    /// Ends the transit of everything a voucher reserved and makes it available to a custodian: the
-    /// receiver, or the giver again. <paramref name="lines"/> must be the lines that were reserved.
-    /// </summary>
     public async Task ReleaseAsync(
         StockVoucher voucher,
         long toCustodianId,
@@ -126,7 +108,6 @@ internal sealed class CustodyStock(CustodyDbContext db)
         }
     }
 
-    /// <summary>What a custodian can still use: serials for serialized templates, management units otherwise.</summary>
     public async Task<long> CountAvailableAsync(long custodianId, long templateId, CancellationToken ct) =>
         await db.SerialHoldings
             .Where(h => h.TemplateId == templateId && h.CustodianId == custodianId && h.Status == Available)
@@ -135,7 +116,6 @@ internal sealed class CustodyStock(CustodyDbContext db)
             .Where(b => b.TemplateId == templateId && b.CustodianId == custodianId)
             .SumAsync(b => (long)b.AvailableQuantity, ct);
 
-    /// <summary>Adds an available range, joining it with the ranges that touch it on either side.</summary>
     private async Task AddAvailableAsync(long custodianId, SerialLine line, CancellationToken ct)
     {
         var (before, after) = (line.SeqFrom - 1, line.SeqTo + 1);
@@ -165,7 +145,6 @@ internal sealed class CustodyStock(CustodyDbContext db)
         }
     }
 
-    /// <summary>Takes a range out of the available holding that covers it; what is left on either side stays available.</summary>
     private async Task TakeAvailableAsync(long custodianId, SerialLine line, SerialSchema schema, CancellationToken ct)
     {
         var source = (await LoadHoldingsAsync(
@@ -192,7 +171,6 @@ internal sealed class CustodyStock(CustodyDbContext db)
         }
     }
 
-    /// <summary>Matching holdings as they stand now, counting changes staged by earlier lines but not yet saved.</summary>
     private async Task<List<SerialHolding>> LoadHoldingsAsync(
         Expression<Func<SerialHolding, bool>> match, CancellationToken ct)
     {
@@ -232,7 +210,6 @@ internal sealed class CustodyStock(CustodyDbContext db)
         return balance;
     }
 
-    /// <summary>A new voucher has a temporary id here; EF Core swaps it for the real one, also in the lock, on save.</summary>
     private long GetVoucherId(StockVoucher voucher)
     {
         object entity = (object?)voucher.Allocation ?? voucher.Recall!;

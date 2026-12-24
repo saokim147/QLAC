@@ -4,7 +4,7 @@ import {
   getTemplateImageContentUrl,
   listAllCertificateTemplates,
   listCertificateTemplates,
-  listPrintBatches,
+  listAllPrintBatches,
   updateCertificateTemplate,
   uploadCertificateTemplateImage,
 } from '../catalog';
@@ -28,10 +28,6 @@ import {
 
 const originalAdapter = httpClient.defaults.adapter;
 
-/**
- * Replaces the httpClient transport with a mock so tests can assert on the exact
- * url/method/params/data axios would send, without any network.
- */
 function stubTransport(
   respond: (config: InternalAxiosRequestConfig) => { status: number; data?: unknown } | AxiosError,
 ) {
@@ -175,7 +171,7 @@ describe('api client contract gotchas', () => {
       new AxiosError('Network Error', AxiosError.ERR_NETWORK, config),
     );
 
-    await expect(listPrintBatches()).rejects.toSatisfy((err: unknown) => {
+    await expect(listAllPrintBatches()).rejects.toSatisfy((err: unknown) => {
       return err instanceof ApiClientError && err.statusCode === 0;
     });
   });
@@ -211,7 +207,6 @@ describe('api client contract gotchas', () => {
     });
 
     expect(id).toBe(10);
-    // axios's transformRequest JSON-stringifies object payloads before the adapter.
     const body = JSON.parse(transport.mock.calls[0][0].data as string) as Record<string, unknown>;
     expect(body.attachmentRef).toBeNull();
     expect((body.lines as Array<Record<string, unknown>>)[0].serialFrom).toBeNull();
@@ -400,7 +395,7 @@ describe('api client contract gotchas', () => {
         }),
       );
 
-      await expect(listPrintBatches()).rejects.toSatisfy(
+      await expect(listAllPrintBatches()).rejects.toSatisfy(
         (err: unknown) => err instanceof ApiClientError && err.statusCode === 401,
       );
       expect(onUnauth).toHaveBeenCalledTimes(1);
@@ -446,7 +441,6 @@ describe('api client contract gotchas', () => {
       const me = await getCurrentUser();
       expect(me.username).toBe('kt.tsc');
 
-      // Subsequent mutating request automatically carries X-CSRF-TOKEN from /auth/me
       await confirmAllocation(5, { confirmedByCustodianId: 1, confirmedBy: 'kt.tsc' }).catch(
         () => undefined,
       );
@@ -455,7 +449,6 @@ describe('api client contract gotchas', () => {
       const logout = await logoutSession('/');
       expect(logout.logoutUrl).toContain('/protocol/openid-connect/logout');
 
-      // The logout request itself still carries the token; the next mutation must not
       expect(transport.mock.calls[2][0].headers.get('X-CSRF-TOKEN')).toBe('csrf-from-oidc-session');
       await confirmAllocation(5, { confirmedByCustodianId: 1, confirmedBy: 'kt.tsc' });
       expect(transport.mock.calls[3][0].url).toBe('/custody/allocations/5/confirm');

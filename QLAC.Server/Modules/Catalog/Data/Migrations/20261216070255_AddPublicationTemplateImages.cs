@@ -5,10 +5,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace QLAC.Server.Modules.Catalog.Data.Migrations
 {
-    /// <inheritdoc />
     public partial class AddPublicationTemplateImages : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -55,7 +53,6 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                 columns: new[] { "template_id", "sort_order", "id" });
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(

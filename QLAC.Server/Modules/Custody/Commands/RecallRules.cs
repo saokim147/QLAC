@@ -6,7 +6,6 @@ using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>Checks and lookups shared by the recall commands.</summary>
 internal static class RecallRules
 {
     public static string RequireOperator(ActorContext actor) =>

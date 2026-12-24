@@ -1,8 +1,6 @@
 import { expect, test } from '../fixtures';
 import type { CustodianStockPage } from '../pages/custodian-stock.page';
 
-// Custodians #3 -> #102. KPI totals are custodian-wide and the DB is shared across runs, so they are
-// asserted as deltas against a baseline read before the test creates anything.
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
 const parse = (text: string) => Number(text.replaceAll('.', ''));
 const SENDER = /BM Bình Dương \(#3\)/;
@@ -29,7 +27,7 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     runTag,
     trackTemplate,
   }) => {
-    test.setTimeout(120_000); // several Keycloak sign-ins
+    test.setTimeout(120_000);
     const tplCode = `BHTN-${runTag}`;
     const receiptCode = `PNQ-${runTag}`;
     const allocCode = `CPQ-${runTag}`;
@@ -39,7 +37,6 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await stockPage.selectTab('quantity');
     const baseAvailable = parse(await stockPage.kpi('available-quantity').innerText());
 
-    // Create the shared template as the system account, then act as the branch user.
     await shell.navigateViaSidebar('templates');
     const templateId = await templatesPage.createTemplate({
       code: tplCode,
@@ -57,7 +54,6 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     trackTemplate(templateId);
     await shell.setActiveUser('qldl.binhduong');
 
-    // Stock Receipt: verify serial inputs hidden & unit selector locked
     await shell.navigateViaSidebar('receipts');
     await receiptsPage.openCreate();
     await receiptsPage.fillReceiptForm({
@@ -80,7 +76,6 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await expectBalance(stockPage, tplCode, ['500', '0', '500']);
     await expect(stockPage.kpi('available-quantity')).toHaveText(fmt(baseAvailable + 500));
 
-    // Allocation: verify serial inputs hidden & unit selector locked
     await shell.navigateViaSidebar('allocations');
     await allocationsPage.openCreate();
     await allocationsPage.fillAllocationForm({
@@ -94,7 +89,6 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     const allocRes = await allocationsPage.submit();
     expect(allocRes.status()).toBe(201);
 
-    // Allocated quantity sits in transit on the sender; the recipient has nothing yet
     await shell.navigateViaSidebar('stock');
     await stockPage.selectTab('quantity');
     await stockPage.filterByTemplate(tplCode);
@@ -107,7 +101,6 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     expect(csv.text).toContain('Đang giao nhận');
     expect(csv.text).toContain(tplCode);
 
-    // Confirm as Custodian 102
     await shell.setActiveUser('pkt02.binhduong');
     await shell.switchCustodian(RECIPIENT);
     const recipientBase = parse(await stockPage.kpi('available-quantity').innerText());
@@ -121,17 +114,14 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await expect(allocationsPage.allocationRow(allocCode)).toHaveCount(0);
     await shell.expectPendingBadgeMatchesRows();
 
-    // Verify QuantityBalances for both custodians after the handover
     await shell.navigateViaSidebar('stock');
     await stockPage.selectTab('quantity');
     await stockPage.filterByTemplate(tplCode);
     await expectBalance(stockPage, tplCode, ['150', '0', '150']);
     await expect(stockPage.kpi('available-quantity')).toHaveText(fmt(recipientBase + 150));
 
-    // Back on the sender's books: sign in as the sender's own operator again.
     await shell.setActiveUser('qldl.binhduong');
     await shell.switchCustodian(SENDER);
-    // Signing in again reloads the page, which resets the tab to serial stock.
     await stockPage.selectTab('quantity');
     await expectBalance(stockPage, tplCode, ['350', '0', '350']);
   });

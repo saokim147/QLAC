@@ -1,5 +1,3 @@
-# scripts/tofu.sh fills these from the settings that scripts/bootstrap.sh saved in Parameter Store.
-
 variable "region" {
   type        = string
   description = "AWS region for everything except the global billing resources."

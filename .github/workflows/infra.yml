@@ -1,7 +1,5 @@
 name: Infrastructure
 
-# Shows the OpenTofu plan, then waits for approval (the aws-infra environment) before applying it.
-# Does nothing until infra/scripts/bootstrap.sh has set AWS_DEPLOY_ENABLED.
 on:
   push:
     branches: [main]

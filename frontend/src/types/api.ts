@@ -12,7 +12,6 @@ export interface ApiResponse<T> {
   success: boolean;
 }
 
-/** One page of a server-paged list. Mirrors IPagedList<T> on the server. */
 export interface PagedList<T> {
   items: T[];
   page: number;

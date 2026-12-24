@@ -9,7 +9,6 @@ import { parseIsoDate, toIsoDate } from '@/utils/date';
 import { cn } from '@/utils/cn';
 
 type DatePickerProps = Omit<ComponentProps<typeof Button>, 'value' | 'onChange'> & {
-  /** ISO date (`YYYY-MM-DD`), or an empty string when unset. */
   value: string;
   onValueChange: (value: string) => void;
   placeholder?: string;
@@ -43,7 +42,6 @@ export function DatePicker({
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
-          // Vietnamese weekday labels ("Th 2") overflow the default 7-unit cells.
           className="[--cell-size:--spacing(8)]"
           mode="single"
           locale={vi}

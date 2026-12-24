@@ -45,7 +45,6 @@ interface CustodianStockPageProps {
   onNavigateToAllocations: () => void;
 }
 
-/** The voucher holding this range in transit: an allocation or a recall. */
 function describeLock(holding: SerialHolding): string {
   if (holding.lockedByAllocationId != null) return `Cấp phát #${holding.lockedByAllocationId}`;
   if (holding.lockedByRecallId != null) return `Thu hồi #${holding.lockedByRecallId}`;
@@ -59,7 +58,6 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
 
   const [selectedCustodianId, setSelectedCustodianId] = useState<number>(activeCustodianId);
 
-  // Filters
   const [templateFilter, setTemplateFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [serialQuery, setSerialQuery] = useState('');
@@ -102,7 +100,6 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     });
   }, [stock, templateFilter]);
 
-  // KPIs
   const kpi = useMemo(() => {
     const holdings = stock?.serialHoldings ?? [];
     const balances = stock?.quantityBalances ?? [];

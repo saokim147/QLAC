@@ -10,7 +10,6 @@ const LazySpaApp = lazy(async () => {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
-        // Keep today's "fresh data on every mount" behavior; skip surprise refetches on tab focus.
         refetchOnWindowFocus: false,
       },
     },

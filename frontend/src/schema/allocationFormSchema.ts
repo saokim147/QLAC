@@ -6,8 +6,6 @@ import { checkSerialDivisibility, parseSerialRange } from '@/utils/serial-range'
 import { idValue, isoDateText, positiveIntText, requiredText } from './form-field';
 import { sumLines } from './voucher-lines';
 
-/** Allocation sheet: header plus a line array (useFieldArray). */
-
 export const allocationHeaderSchema = z.object({
   code: requiredText('Vui lòng nhập mã phiếu cấp phát.'),
   fromCustodianId: idValue('Vui lòng chọn đơn vị cấp.'),
@@ -15,7 +13,6 @@ export const allocationHeaderSchema = z.object({
   allocatedOn: isoDateText('Vui lòng chọn ngày cấp phát.'),
   recordedBy: requiredText('Vui lòng nhập người lập phiếu.'),
   receivingAgentCode: z.string(),
-  /** Why an existing allocation is corrected; unused when creating one. */
   reason: z.string(),
 });
 
@@ -35,11 +32,6 @@ export const allocationFormBaseSchema = allocationHeaderSchema.extend({
 export type AllocationFormValues = z.infer<typeof allocationFormBaseSchema>;
 export type AllocationLineValues = z.infer<typeof allocationLineSchema>;
 
-/**
- * Builds the allocation schema against the visible templates. The recipient must
- * be a direct subordinate of the sender, and serial rules mirror the stock receipt ledger.
- * `requested` caps the total per template when the allocation answers a request.
- */
 export function buildAllocationFormSchema(
   templateById: Map<string, PublicationTemplate>,
   { needsReason = false, requested }: { needsReason?: boolean; requested?: readonly AllocationRequestLine[] } = {},

@@ -5,7 +5,6 @@ using QLAC.Server.Modules.Custody.Stock;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>The superior found the return does not match its schedule; the subordinate must enter it again.</summary>
 public sealed record SendBackRecall(long RecallId, long ActingCustodianId, string Reason);
 
 public sealed class SendBackRecallValidator : AbstractValidator<SendBackRecall>

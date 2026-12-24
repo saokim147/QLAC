@@ -5,12 +5,6 @@ using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity;
 
-/// <summary>
-/// Idempotently ensures the <c>admin</c> realm role and the configured default admin account exist
-/// in Keycloak, and that custodian attributes are visible to the Admin API. A newly created admin
-/// gets a temporary password that must be changed at first login; an existing admin's password is
-/// never touched. Failures are logged so a Keycloak outage cannot block startup.
-/// </summary>
 public sealed class DefaultAdminBootstrapper(
     KeycloakAdminClient keycloak,
     IOptionsMonitor<AuthOptions> authOptions,

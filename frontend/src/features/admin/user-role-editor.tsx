@@ -16,11 +16,6 @@ function sameRoles(a: readonly AssignableRole[], b: readonly AssignableRole[]): 
   return a.length === b.length && a.every((role) => b.includes(role));
 }
 
-/**
- * Lets an admin grant or revoke business roles. `admin` is never offered: the server refuses
- * it and leaves an existing admin role untouched. Mount with `key={user.id}` so the
- * selection resets when another user is opened.
- */
 export function UserRoleEditor({ user }: { user: UserDetail }) {
   const saved = ASSIGNABLE_ROLES.filter((role) => user.roles.includes(role));
   const [selected, setSelected] = useState<AssignableRole[]>(saved);

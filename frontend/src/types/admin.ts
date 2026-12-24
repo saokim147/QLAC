@@ -1,7 +1,5 @@
-/** QLAC realm roles (mirrors QlacRoles on the server). */
 export type QlacRole = 'admin' | 'catalog_editor' | 'custody_operator';
 
-/** Roles an admin can grant from user administration (`admin` is never assignable). */
 export type AssignableRole = Exclude<QlacRole, 'admin'>;
 
 export interface UserSummary {

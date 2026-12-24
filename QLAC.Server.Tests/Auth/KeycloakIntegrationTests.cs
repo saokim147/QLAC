@@ -111,7 +111,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         using var appClient = CreateAppClient(appHandler);
         using var kcClient = CreateKeycloakClient();
 
-        // 1. Login via OIDC Authorization Code + PKCE
         await LoginViaKeycloakAsync(appClient, kcClient, "kt.tsc", "Qlac@123");
 
         var me = await GetMeAsync(appClient);
@@ -126,7 +125,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.NotNull(me.RefreshTokenExpiresAt);
         Assert.True(me.RefreshTokenExpiresAt > me.AccessTokenExpiresAt);
 
-        // 2. CSRF enforcement on cookie-authenticated mutations
         using var noCsrfReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/catalog/certificate-templates")
         {
             Content = JsonContent.Create(new CreateCertificateTemplateRequest(
@@ -145,7 +143,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         var noCsrfRes = await appClient.SendAsync(noCsrfReq);
         Assert.Equal(HttpStatusCode.Forbidden, noCsrfRes.StatusCode);
 
-        // 3. Advance FakeTimeProvider into the 60s proactive refresh window -> parallel requests refresh idempotently
         var initialAccessExp = me.AccessTokenExpiresAt!.Value;
         _timeProvider.Advance(TimeSpan.FromMinutes(4).Add(TimeSpan.FromSeconds(15)));
 
@@ -163,7 +160,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.True(refreshedMe.IsAuthenticated);
         Assert.True(refreshedMe.AccessTokenExpiresAt > initialAccessExp);
 
-        // 4. Advance FakeTimeProvider past refreshTokenExpiresAt -> session rejected with 401
         _timeProvider.SetUtcNow(refreshedMe.RefreshTokenExpiresAt!.Value.AddSeconds(10));
         var expiredRes = await appClient.GetAsync("/api/v1/custody/custodians/1/stock");
         Assert.Equal(HttpStatusCode.Unauthorized, expiredRes.StatusCode);
@@ -211,7 +207,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
 
         var uniqueUser = $"reg.{Guid.NewGuid():N}"[..16];
 
-        // 1. Self-register via /api/v1/auth/register
         var regChallenge = await appClient.GetAsync("/api/v1/auth/register?returnUrl=/");
         Assert.True(
             regChallenge.StatusCode == HttpStatusCode.Redirect,
@@ -243,14 +238,11 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.Empty(me.Roles);
         Assert.Empty(me.AllowedCustodianIds);
 
-        // Un-onboarded user gets 403 on business endpoints
         var blockedStock = await appClient.GetAsync("/api/v1/custody/custodians/2/stock");
         Assert.Equal(HttpStatusCode.Forbidden, blockedStock.StatusCode);
 
-        // 2. Admin assigns custody_operator only: no custodian attributes are needed
         await GrantRealmRoleAsync(uniqueUser, QlacRoles.CustodyOperator);
 
-        // Advance into refresh window so BFF cookie fetches updated claims from Keycloak
         _timeProvider.Advance(TimeSpan.FromMinutes(4).Add(TimeSpan.FromSeconds(15)));
         var onboardedMe = await GetMeAsync(appClient);
         Assert.True(onboardedMe.IsOnboarded);
@@ -259,11 +251,9 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.Empty(onboardedMe.AllowedCustodianIds);
         Assert.Equal(1, onboardedMe.PrimaryCustodianId);
 
-        // The role works on every custodian
         Assert.Equal(HttpStatusCode.OK, (await appClient.GetAsync("/api/v1/custody/custodians/2/stock")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await appClient.GetAsync("/api/v1/custody/custodians/1/stock")).StatusCode);
 
-        // Seed reference unit and test CSRF + custody write with server-stamped RecordedBy
         long unitId, tplId;
         await using (var db = _testDb.CreateCatalogContext())
         {
@@ -309,7 +299,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         var receiptRes = await appClient.SendAsync(receiptReq);
         Assert.Equal(HttpStatusCode.Created, receiptRes.StatusCode);
 
-        // 3. Logout clears local cookie and returns Keycloak logoutUrl
         using var logoutReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/logout?returnUrl=/");
         logoutReq.Headers.Add("X-CSRF-TOKEN", onboardedMe.CsrfToken!);
         var logoutRes = await appClient.SendAsync(logoutReq);
@@ -318,7 +307,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         var logoutPayload = await logoutRes.Content.ReadFromJsonAsync<ApiResponse<LogoutResponse>>();
         Assert.NotNull(logoutPayload?.Data?.LogoutUrl);
 
-        // Follow RP-initiated logout at Keycloak
         var kcLogout = await kcClient.GetAsync(logoutPayload!.Data!.LogoutUrl);
         Assert.Equal(HttpStatusCode.Redirect, kcLogout.StatusCode);
 
@@ -348,7 +336,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         var templatesRes = await apiClient.GetAsync("/api/v1/catalog/certificate-templates");
         Assert.Equal(HttpStatusCode.OK, templatesRes.StatusCode);
 
-        // Tampered signature -> 401
         apiClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken + "tamper");
         var tamperedRes = await apiClient.GetAsync("/api/v1/catalog/certificate-templates");
         Assert.Equal(HttpStatusCode.Unauthorized, tamperedRes.StatusCode);
@@ -357,7 +344,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     [Fact]
     public async Task Default_admin_is_bootstrapped_idempotently_with_temporary_password()
     {
-        // Startup has already run the bootstrapper once; run it again to prove idempotency.
         using (_factory.CreateClient())
         {
         }
@@ -389,7 +375,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     {
         using var appClient = _factory.CreateClient();
 
-        // kt.tsc holds business roles but not admin.
         appClient.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("kt.tsc"));
         Assert.Equal(HttpStatusCode.Forbidden, (await appClient.GetAsync("/api/v1/admin/users")).StatusCode);
@@ -398,7 +383,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         appClient.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("qldl.vungtau"));
 
-        // Role filter + search: only custody operators whose username/email/name contain "angiang".
         var byRole = await GetEnvelopeAsync<PagedList<UserSummary>>(
             appClient, "/api/v1/admin/users?role=custody_operator&search=angiang");
         Assert.Equal(2, byRole.TotalCount);
@@ -408,7 +392,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.Equal(2, branchOperator.PrimaryCustodianId);
         Assert.True(branchOperator.IsOnboarded);
 
-        // Keycloak-side paging: three users contain "qldl", two per page.
         var firstPage = await GetEnvelopeAsync<PagedList<UserSummary>>(appClient, "/api/v1/admin/users?search=qldl&pageSize=2");
         Assert.Equal((3L, 2), (firstPage.TotalCount, firstPage.Items.Count));
         var secondPage = await GetEnvelopeAsync<PagedList<UserSummary>>(appClient, "/api/v1/admin/users?search=qldl&pageSize=2&page=2");
@@ -417,7 +400,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
             firstPage.Items.Concat(secondPage.Items), u => u.Username == "qldl.vungtau");
         Assert.Contains(QlacRoles.Admin, vungTau.Roles);
 
-        // Detail carries the custodian attributes.
         var subDept = byRole.Items.Single(u => u.Username == "pkt01.angiang");
         var detail = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{subDept.Id}");
         Assert.Equal([QlacRoles.CustodyOperator], detail.Roles);
@@ -458,14 +440,12 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         var afterGrant = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}");
         Assert.Equal([QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], afterGrant.Roles);
 
-        // The role set is replaced, not merged.
         var narrowed = await appClient.PutAsJsonAsync($"/api/v1/admin/users/{userId}/roles",
             new { roles = new[] { QlacRoles.CustodyOperator } });
         Assert.Equal(HttpStatusCode.NoContent, narrowed.StatusCode);
         var afterNarrow = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}");
         Assert.Equal([QlacRoles.CustodyOperator], afterNarrow.Roles);
 
-        // Admin cannot be granted, and unknown roles are rejected; nothing changes.
         var adminAttempt = await appClient.PutAsJsonAsync($"/api/v1/admin/users/{userId}/roles",
             new { roles = new[] { QlacRoles.CustodyOperator, QlacRoles.Admin } });
         Assert.Equal(HttpStatusCode.BadRequest, adminAttempt.StatusCode);
@@ -476,7 +456,6 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         var unchanged = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}");
         Assert.Equal([QlacRoles.CustodyOperator], unchanged.Roles);
 
-        // Clearing business roles leaves an existing admin role alone.
         await GrantRealmRoleAsync(username, QlacRoles.Admin);
         var cleared = await appClient.PutAsJsonAsync($"/api/v1/admin/users/{userId}/roles", new { roles = Array.Empty<string>() });
         Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);

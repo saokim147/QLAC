@@ -1,4 +1,3 @@
-# .NET build & test output
 bin/
 obj/
 artifacts/
@@ -7,7 +6,6 @@ TestResults/
 *.user
 *.suo
 
-# Node / Vite
 node_modules/
 dist/
 dist-ssr/
@@ -22,18 +20,14 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Secrets / env
 .env
 .env.*
 
-# Playwright E2E reports & traces
 playwright-report/
 test-results/
 
-# Agent workspace
 .agents/
 
-# Editor / OS
 .vs/
 .vscode/*
 !.vscode/extensions.json
@@ -42,7 +36,6 @@ test-results/
 *.sw?
 .pnpm-store
 
-# OpenTofu
 .terraform/
 *.tfstate
 *.tfstate.*
@@ -51,6 +44,5 @@ tfplan
 *.tfvars
 *.tfvars.json
 
-# Private keys
 *.pem
 *.key

@@ -21,7 +21,6 @@ const RED = 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300';
 const GREY = 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
 const SOLID_ORANGE = 'bg-orange-700 text-white';
 
-/** Statuses that can appear together never share a colour; the same outcome keeps its colour across pages. */
 const STATUS_TONES = new Map<string, string>(Object.entries({
   AVAILABLE: GREEN,
   IN_TRANSIT: BLUE,
@@ -49,7 +48,6 @@ const STATUS_TONES = new Map<string, string>(Object.entries({
   EMAIL_UNVERIFIED: GREY,
 } satisfies Record<Status, string>));
 
-/** Unknown statuses fall back to grey, because the server sends some of them as free text. */
 export function getStatusTone(status: string): string {
   return STATUS_TONES.get(status) ?? GREY;
 }

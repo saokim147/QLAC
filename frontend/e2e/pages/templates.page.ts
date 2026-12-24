@@ -19,7 +19,6 @@ export interface CreateTemplateInput {
 }
 
 export class TemplatesPage extends BasePage {
-  // --- Locators ---
   readonly createButton = this.page.getByRole('button', { name: 'Thêm mới' });
   readonly createSheetHeading = this.page.getByRole('heading', { name: 'Thêm mới mẫu ấn chỉ' });
   readonly retireButton = this.page.getByRole('button', { name: 'Ngưng sử dụng' });
@@ -27,13 +26,11 @@ export class TemplatesPage extends BasePage {
     name: 'Ngưng sử dụng mẫu ấn chỉ?',
   });
   readonly retireConfirmButton = this.page.getByRole('button', { name: 'Xác nhận ngưng sử dụng' });
-  // Server-side paging
   readonly rows = this.page.locator('tbody tr');
   readonly footer = this.page.getByText(/^Hiển thị /);
   readonly pageSizeSelect = this.page.getByLabel('Số dòng mỗi trang');
   readonly pager = this.page.getByRole('navigation', { name: 'Chọn trang' });
 
-  // --- Parameterized locators ---
   rowByCode(code: string): Locator {
     return this.rows.filter({ hasText: code }).first();
   }
@@ -42,7 +39,6 @@ export class TemplatesPage extends BasePage {
     return this.pager.getByRole('button', { name });
   }
 
-  // --- Actions ---
   async openCreate(): Promise<void> {
     await this.createButton.click();
     await expect(this.createSheetHeading).toBeVisible();
@@ -86,9 +82,6 @@ export class TemplatesPage extends BasePage {
     }
   }
 
-  /**
-   * Creates a template via the UI sheet and returns its newly assigned backend ID.
-   */
   async createTemplate(input: CreateTemplateInput): Promise<number> {
     await this.openCreate();
     await this.fillForm(input);
@@ -100,12 +93,10 @@ export class TemplatesPage extends BasePage {
     return templateId;
   }
 
-  /** Submits the open Create sheet and returns the POST response. */
   create(): Promise<Response> {
     return this.clickForResponse('Tạo mẫu ấn chỉ', 'POST', `${API_BASE}/catalog/certificate-templates`);
   }
 
-  /** Opens the Edit sheet on `code` (double-click) and returns the PUT response of saving it. */
   async edit(code: string, patch: Record<string, string>): Promise<Response> {
     await this.doubleClickRow(code);
     for (const [label, value] of Object.entries(patch)) {
@@ -130,7 +121,6 @@ export class TemplatesPage extends BasePage {
     expect(response.status()).toBe(204);
   }
 
-  /** Asserts the footer "Hiển thị <from>–<to> / <total> mẫu ấn chỉ". */
   async expectRows(from: number, to: number, total: number): Promise<void> {
     await expect(this.footer).toHaveText(`Hiển thị ${from}–${to} / ${total} mẫu ấn chỉ`);
   }
@@ -149,7 +139,6 @@ export class TemplatesPage extends BasePage {
     await this.selectOption(this.pageSizeSelect, `${size} dòng / trang`);
   }
 
-  /** Ids of the rows on the current page, in display order. */
   async rowIds(): Promise<number[]> {
     return (await this.rows.allInnerTexts()).map((text) => {
       const match = /^#(\d+)/.exec(text);

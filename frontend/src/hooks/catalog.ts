@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createCertificateTemplate,
   createPrintBatch,
   deleteCertificateTemplateImage,
   deletePrintBatch,
   listAllCertificateTemplates,
+  listAllPrintBatches,
   listCertificateTemplates,
   listPrintBatches,
   retireCertificateTemplate,
@@ -17,20 +18,22 @@ import type {
   CertificateTemplateQuery,
   CreateCertificateTemplateRequest,
   PrintBatch,
+  PrintBatchPage,
+  PrintBatchQuery,
   PublicationTemplate,
   TemplateImageKind,
   WritePrintBatchRequest,
 } from '@/types/catalog';
 
-/** Cache keys of the Catalog module; invalidating a prefix refreshes every variant below it. */
 export const catalogKeys = {
   templates: ['catalog', 'templates'] as const,
   templatePage: (query: CertificateTemplateQuery) => ['catalog', 'templates', 'page', query] as const,
   allTemplates: ['catalog', 'templates', 'all'] as const,
   printBatches: ['catalog', 'print-batches'] as const,
+  printBatchPage: (query: PrintBatchQuery) => ['catalog', 'print-batches', 'page', query] as const,
+  allPrintBatches: ['catalog', 'print-batches', 'all'] as const,
 };
 
-/** One page of the template management list; the query key carries every filter. */
 export function useCertificateTemplatesPage(query: CertificateTemplateQuery) {
   return useQuery<PagedList<PublicationTemplate>>({
     queryKey: catalogKeys.templatePage(query),
@@ -38,7 +41,6 @@ export function useCertificateTemplatesPage(query: CertificateTemplateQuery) {
   });
 }
 
-/** Every template, retired ones included: one shared cache entry for all dropdown consumers. */
 export function useAllCertificateTemplates() {
   return useQuery<PublicationTemplate[]>({
     queryKey: catalogKeys.allTemplates,
@@ -46,14 +48,20 @@ export function useAllCertificateTemplates() {
   });
 }
 
-export function usePrintBatches() {
-  return useQuery<PrintBatch[]>({
-    queryKey: catalogKeys.printBatches,
-    queryFn: listPrintBatches,
+export function usePrintBatchesPage(query: PrintBatchQuery) {
+  return useQuery<PrintBatchPage>({
+    queryKey: catalogKeys.printBatchPage(query),
+    queryFn: () => listPrintBatches(query),
+    placeholderData: keepPreviousData,
   });
 }
 
-// Mutations — every write refreshes the lists that show its results.
+export function useAllPrintBatches() {
+  return useQuery<PrintBatch[]>({
+    queryKey: catalogKeys.allPrintBatches,
+    queryFn: listAllPrintBatches,
+  });
+}
 
 export function useCreateCertificateTemplate() {
   const queryClient = useQueryClient();

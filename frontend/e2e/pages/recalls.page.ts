@@ -2,7 +2,6 @@ import { expect, type Locator, type Response } from '@playwright/test';
 import { API_BASE, BasePage, type CsvDownloadResult } from './base.page';
 
 export class RecallsPage extends BasePage {
-  // --- Locators ---
   readonly allTab = this.page.getByRole('tab', { name: 'Tất cả phiếu thu hồi' });
   readonly pendingTab = this.page.getByRole('tab', { name: /Chờ đơn vị tôi xử lý/ });
   readonly createButton = this.page.getByRole('button', { name: 'Lập phiếu thu hồi' });
@@ -10,12 +9,10 @@ export class RecallsPage extends BasePage {
   readonly returnAttempts = this.page.getByTestId('recall-return-attempt');
   readonly exportCsvButton = this.page.getByRole('button', { name: 'Xuất CSV' });
 
-  // --- Parameterized locators ---
   row(code: string): Locator {
     return this.rows.filter({ hasText: code }).first();
   }
 
-  // --- Actions ---
   async create(input: {
     code: string;
     fromLabel: RegExp;

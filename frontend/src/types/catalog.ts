@@ -1,3 +1,5 @@
+import type { PagedList } from '@/types/api';
+
 export type OwnershipScope = 'HQ_SHARED' | 'BRANCH_LOCKED';
 export type TrackingMode = 'SERIALIZED' | 'QUANTITY';
 export type ContentMode = 'WITH_CONTENT' | 'BLANK';
@@ -36,7 +38,7 @@ export interface PublicationTemplate {
   insuredObject: string | null;
   insuranceProductRef: number | null;
   promulgationDecision: string | null;
-  approvedAt: string | null; // YYYY-MM-DD
+  approvedAt: string | null;
   approvedBy: string | null;
   status: TemplateStatus;
   ownershipScope: OwnershipScope;
@@ -50,7 +52,6 @@ export interface PublicationTemplate {
 
 export type TemplateSortKey = 'id' | 'code' | 'name' | 'status';
 
-/** Query of the template management list; a filter left out is not applied. */
 export interface CertificateTemplateQuery {
   page: number;
   pageSize: number;
@@ -68,7 +69,7 @@ export interface CreateCertificateTemplateRequest {
   version: number;
   name: string;
   promulgationDecision: string;
-  approvedAt: string; // YYYY-MM-DD
+  approvedAt: string;
   ownershipScope: OwnershipScope;
   distributionUnitId: number;
   managementUnitId: number;
@@ -88,19 +89,32 @@ export interface PrintBatch {
   id: number;
   templateId: number | null;
   printerId: number;
-  printedOn: string; // YYYY-MM-DD
+  printedOn: string;
   quantity: number;
   quantityUnitId: number;
   unitCost: number;
-  currency: string; // 3-char ISO, e.g. "VND"
+  currency: string;
   serialFrom: string | null;
   serialTo: string | null;
-  status: string; // "COMPLETED"
+  status: string;
+}
+
+export interface PrintBatchQuery {
+  page: number;
+  pageSize: number;
+  templateId?: number;
+  printerId?: number;
+  printedFrom?: string;
+  printedTo?: string;
+}
+
+export interface PrintBatchPage extends PagedList<PrintBatch> {
+  totalCost: number;
 }
 
 export interface WritePrintBatchRequest {
   printerId: number;
-  printedOn: string; // YYYY-MM-DD
+  printedOn: string;
   quantity: number;
   quantityUnitId: number;
   unitCost: number;

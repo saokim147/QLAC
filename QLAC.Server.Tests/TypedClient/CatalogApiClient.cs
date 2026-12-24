@@ -8,7 +8,6 @@ using QLAC.Server.Modules.Catalog.Queries;
 
 namespace QLAC.Server.Tests.TypedClient;
 
-/// <summary>Typed client over the Catalog module HTTP API (<c>/api/v1/catalog</c>).</summary>
 internal sealed class CatalogApiClient : TypedApiClient
 {
     internal const string TemplatesUrl = "/api/v1/catalog/certificate-templates";
@@ -103,8 +102,19 @@ internal sealed class CatalogApiClient : TypedApiClient
     public Task<ApiResult<long>> RecordPrintBatchAsync(WritePrintBatchRequest request) =>
         PostAsync<long>(BatchesUrl, request);
 
-    public Task<ApiResult<PrintBatch[]>> ListPrintBatchesAsync() =>
-        GetAsync<PrintBatch[]>(BatchesUrl);
+    public Task<ApiResult<PrintBatchPage>> GetPrintBatchesPageAsync(PrintBatchQuery query) =>
+        GetAsync<PrintBatchPage>(QueryHelpers.AddQueryString(BatchesUrl, new Dictionary<string, string?>
+        {
+            ["page"] = query.Page?.ToString(),
+            ["pageSize"] = query.PageSize?.ToString(),
+            ["templateId"] = query.TemplateId?.ToString(),
+            ["printerId"] = query.PrinterId?.ToString(),
+            ["printedFrom"] = query.PrintedFrom?.ToString("O"),
+            ["printedTo"] = query.PrintedTo?.ToString("O"),
+        }));
+
+    public Task<ApiResult<PrintBatch[]>> ListAllPrintBatchesAsync() =>
+        GetAsync<PrintBatch[]>(BatchesUrl + "/all");
 
     public Task<ApiResult<PrintBatch>> GetPrintBatchAsync(long id) =>
         GetAsync<PrintBatch>($"{BatchesUrl}/{id}");
