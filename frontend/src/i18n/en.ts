@@ -25,8 +25,8 @@ export const en = {
 
   'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.': 'Your session has expired. Please sign in again.',
   'Đang kiểm tra phiên đăng nhập...': 'Checking your session...',
-  'Đăng nhập bằng tài khoản Bảo Minh SSO (Keycloak) để truy cập danh mục mẫu ấn chỉ và tồn kho đơn vị.':
-    'Sign in with your Bao Minh SSO (Keycloak) account to access certificate templates and unit stock.',
+  'Đăng nhập bằng tài khoản Bảo Minh để truy cập danh mục mẫu ấn chỉ và tồn kho đơn vị.':
+    'Sign in with your Bao Minh SSO account to access certificate templates and unit stock.',
   'Đăng nhập (SSO)': 'Sign in (SSO)',
   'Đăng ký tài khoản mới': 'Register a new account',
   'Tài khoản chưa được gán vai trò': 'No role assigned to this account',
