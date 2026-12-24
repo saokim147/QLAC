@@ -38,7 +38,6 @@ import { formatNumber } from '@/utils/format';
 interface SubmitRequestSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The unit asking for stock. */
   custodianId: number;
   superiorId: number;
   templates: PublicationTemplate[];

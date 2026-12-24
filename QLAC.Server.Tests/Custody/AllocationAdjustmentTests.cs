@@ -9,7 +9,6 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
-/// <summary>AC01.11: the sender corrects an allocation that is still waiting for confirmation.</summary>
 public class AllocationAdjustmentTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, IAsyncLifetime
 {
     private static readonly DateOnly Day = new(2026, 12, 10);
@@ -48,7 +47,6 @@ public class AllocationAdjustmentTests(ModuleTestHost host) : IClassFixture<Modu
     {
         var id = await AllocateAsync(Serials(11, 20), Units(90));
 
-        // Keeps 16-20, gives 11-15 back and takes 21-25; the total of 95 fits only once the first 90 are back.
         await AdjustAsync(id, 3, "Giao thực tế khác", Serials(16, 25), Units(95));
         Assert.Equal("1-15 AVAILABLE,16-25 IN_TRANSIT,26-30 AVAILABLE", await SerialsAsync(1));
         Assert.Equal((5, 95), await BalanceAsync(1));
@@ -84,9 +82,9 @@ public class AllocationAdjustmentTests(ModuleTestHost host) : IClassFixture<Modu
         async Task<string> InvalidAsync(AdjustAllocationRequest request) => Assert.Single((await Assert.ThrowsAsync<ValidationException>(
             () => InvokeAsync<bool>(new AdjustAllocation(id, request)))).Errors).PropertyName;
 
-        await ConflictAsync(new(2, 3, "x", [Units(1)])); // the recipient
-        await ConflictAsync(new(1, 101, "x", [Units(1)])); // not a direct subordinate
-        await ConflictAsync(new(1, 2, "x", [Serials(1, 10), Serials(10, 12)])); // overlapping lines
+        await ConflictAsync(new(2, 3, "x", [Units(1)]));
+        await ConflictAsync(new(1, 101, "x", [Units(1)]));
+        await ConflictAsync(new(1, 2, "x", [Serials(1, 10), Serials(10, 12)]));
         Assert.Equal("Line 2: 101 needed, but only 100 available.", await ConflictAsync(new(1, 2, "x", [Serials(11, 20), Units(101)])));
         Assert.StartsWith("Line 1: serials AJ-0005", await ConflictAsync(new(1, 2, "x", [Serials(5, 14)])));
         Assert.Equal("Reason", await InvalidAsync(new(1, 2, " ", [Units(1)])));

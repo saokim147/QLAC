@@ -1,5 +1,3 @@
-# Keycloak with the QLAC login theme and the production realm baked in.
-# Build context: QLAC.AppHost/
 FROM docker.io/library/alpine:3.23 AS realm
 RUN apk add --no-cache jq
 COPY keycloak/realms/qlac-realm.json /dev-realm.json

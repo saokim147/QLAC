@@ -34,7 +34,6 @@ const COPY: Record<CloseRequestStep, { title: string; description: string; submi
 interface CloseRequestDialogProps {
   request: AllocationRequest;
   step: CloseRequestStep;
-  /** The unit taking the step: the superior when rejecting, the requester when withdrawing. */
   custodianId: number;
   onClose: () => void;
 }
@@ -60,7 +59,7 @@ export function CloseRequestDialog({ request, step, custodianId, onClose }: Clos
       toast.success(`${copy.done} ${request.code}.`);
       onClose();
     } catch {
-      // Shown through mutation.error below.
+      return;
     }
   };
 

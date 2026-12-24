@@ -4,7 +4,6 @@ using QLAC.Server.Modules.Custody.Data;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
-/// <summary>The subordinate refuses a recall it has not returned yet.</summary>
 public sealed record RejectRecall(long RecallId, long ActingCustodianId, string Reason);
 
 public sealed class RejectRecallValidator : AbstractValidator<RejectRecall>

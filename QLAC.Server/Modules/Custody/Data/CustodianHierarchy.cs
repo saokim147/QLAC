@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace QLAC.Server.Modules.Custody.Data;
 
-/// <summary>Who is above whom, as read from the database when it was loaded.</summary>
 internal sealed class CustodianHierarchy
 {
     private readonly Dictionary<long, long?> _parents;
@@ -17,7 +16,6 @@ internal sealed class CustodianHierarchy
     public bool IsDirectSuperior(long superiorId, long subordinateId) =>
         _parents.TryGetValue(subordinateId, out var parentId) && parentId == superiorId;
 
-    /// <summary>Whether a custodian is the owner unit or anywhere below it.</summary>
     public bool IsWithin(long custodianId, long? ownerId)
     {
         for (long? current = custodianId; current is { } id; current = _parents.GetValueOrDefault(id))

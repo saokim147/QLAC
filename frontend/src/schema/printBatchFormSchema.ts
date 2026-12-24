@@ -9,8 +9,6 @@ import {
   positiveIntText,
 } from './form-field';
 
-/** Print batch sheet rules; serial-range checks are baked in per selected template. */
-
 export const printBatchFormBaseSchema = z.object({
   templateId: idValue('Vui lòng chọn mẫu ấn chỉ.'),
   printerId: idValue('Vui lòng chọn nhà in.'),
@@ -25,12 +23,6 @@ export const printBatchFormBaseSchema = z.object({
 
 export type PrintBatchFormValues = z.infer<typeof printBatchFormBaseSchema>;
 
-/**
- * Builds the batch schema against the selectable templates. The selected template is
- * resolved from the form's own `templateId` at validation time; SERIALIZED templates
- * require an ordered range matching their serial schema (mirrors
- * CatalogCommandRules.ValidateBatchTemplateAsync); QUANTITY templates ignore serials.
- */
 export function buildPrintBatchFormSchema(templates: readonly PublicationTemplate[]) {
   const templateById = new Map(templates.map((t) => [String(t.id), t]));
   return printBatchFormBaseSchema.superRefine((data, ctx) => {

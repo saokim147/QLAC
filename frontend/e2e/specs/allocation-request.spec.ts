@@ -19,7 +19,6 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
   const refusedCode = `DN-B-${runTag}`;
   const allocationCode = `CPDN-${runTag}`;
 
-  // #1 holds 1–100
   const templateId = await api.createTemplate({
     code: tplCode,
     version: 1,
@@ -48,7 +47,6 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
     201,
   );
 
-  // 1. Headquarters has nobody to ask; #2 asks for 40 serials and can only withdraw
   await shell.gotoRoute('allocation-requests');
   await shell.switchCustodian(HQ);
   await expect(requestsPage.submitButton).toHaveCount(0);
@@ -66,7 +64,6 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
   await expect(requestsPage.row(code).getByRole('button', { name: 'Rút đề nghị' })).toBeVisible();
   await expect(requestsPage.row(code).getByRole('button', { name: 'Cấp phát' })).toHaveCount(0);
 
-  // 2. #1 sees both waiting and rejects one; a reason is required
   await shell.switchCustodian(HQ);
   await requestsPage.pendingTab.click();
   await expect(requestsPage.row(code)).toBeVisible();
@@ -77,7 +74,6 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
   expect((await requestsPage.close('Từ chối', 'Chưa quyết toán kỳ trước')).status()).toBe(204);
   await expect(requestsPage.row(refusedCode)).toHaveCount(0);
 
-  // 3. #1 allocates against the other: units are fixed, a picked range is cut to 40, more is refused
   await requestsPage.openStep(code, 'Cấp phát');
   await expect(allocationsPage.input('Đơn vị cấp')).toBeDisabled();
   await expect(allocationsPage.input('Cấp cho đơn vị')).toBeDisabled();
@@ -96,7 +92,6 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
   expect((await allocationsPage.submit()).status()).toBe(201);
   await expect(requestsPage.row(code)).toHaveCount(0);
 
-  // 4. #2 sees both answers, then confirms the allocation
   await shell.switchCustodian(BRANCH);
   await requestsPage.allTab.click();
   await expect(requestsPage.row(refusedCode)).toContainText('Từ chối');

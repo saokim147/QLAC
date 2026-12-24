@@ -1,10 +1,8 @@
-# force_destroy / force_delete let `scripts/destroy.sh` remove these even when they still hold data.
-
 locals {
   account_id = data.aws_caller_identity.current.account_id
   buckets = {
-    images = "qlac-images-${local.account_id}-${var.region}" # certificate template images
-    ops    = "qlac-ops-${local.account_id}-${var.region}"    # deploy bundles and database backups
+    images = "qlac-images-${local.account_id}-${var.region}"
+    ops    = "qlac-ops-${local.account_id}-${var.region}"
   }
 }
 

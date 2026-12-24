@@ -35,7 +35,6 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             config.RegionEndpoint = RegionEndpoint.GetBySystemName(_options.Region);
         }
 
-        // Without an access key the SDK finds its own credentials; on EC2 that is the instance's IAM role.
         _client = string.IsNullOrWhiteSpace(_options.AccessKey)
             ? new AmazonS3Client(config)
             : new AmazonS3Client(new BasicAWSCredentials(_options.AccessKey, _options.SecretKey), config);
@@ -67,7 +66,6 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
                 }
                 catch (AmazonS3Exception ex) when (ex.ErrorCode is "BucketAlreadyOwnedByYou" or "BucketAlreadyExists")
                 {
-                    // Another instance created the bucket concurrently.
                 }
             }
 
@@ -167,7 +165,6 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             ex.StatusCode == HttpStatusCode.NotFound ||
             ex.ErrorCode is "NoSuchKey" or "NoSuchBucket")
         {
-            // Object or bucket already absent.
         }
     }
 

@@ -9,7 +9,6 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
-/// <summary>AC01.01-05: a subordinate asks for stock and its superior allocates against the request or rejects it.</summary>
 public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, IAsyncLifetime
 {
     private static readonly DateOnly Day = new(2026, 12, 10);
@@ -53,9 +52,8 @@ public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleT
         var open = await GetAsync(id);
         Assert.Equal((1L, "REQUESTED", "system", "DL-01", null),
             (open.SuperiorCustodianId, open.Status, open.RequestedBy, open.ReceivingAgentCode, open.ClosedBy));
-        Assert.Equal((100, 0), await BalanceAsync(1)); // a request reserves nothing
+        Assert.Equal((100, 0), await BalanceAsync(1));
 
-        // 40 serials in two ranges, one of them counted as 2 books of 10; 20 of the 30 units.
         var allocationId = await AllocateAsync("CP-1", 2, id,
             Serials(1, 20), new(_serialId, 2, _unitId, Serial(41), Serial(60)), Units(_quantityId, 20));
 
@@ -84,7 +82,6 @@ public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleT
         Assert.Equal("AllocationRequestId", Assert.Single((await Assert.ThrowsAsync<ValidationException>(
             () => AllocateAsync("CP-1", 2, 9999, Units(_quantityId, 1)))).Errors).PropertyName);
 
-        // Allowed by the request, but the stock runs out: neither side may be saved.
         await AllocateAsync("CP-DIRECT", 3, null, Units(_quantityId, 90));
         await ConflictAsync(() => AllocateAsync("CP-1", 2, id, Units(_quantityId, 20)));
 
@@ -113,8 +110,8 @@ public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleT
         var rejected = await SubmitAsync("DN-1", 101, (_quantityId, 5));
         var withdrawn = await SubmitAsync("DN-2", 101, (_quantityId, 5));
 
-        await ConflictAsync(() => InvokeAsync<bool>(new RejectAllocationRequest(rejected, 1, "x"))); // not the direct superior
-        await ConflictAsync(() => InvokeAsync<bool>(new WithdrawAllocationRequest(rejected, 2, "x"))); // not the requester
+        await ConflictAsync(() => InvokeAsync<bool>(new RejectAllocationRequest(rejected, 1, "x")));
+        await ConflictAsync(() => InvokeAsync<bool>(new WithdrawAllocationRequest(rejected, 2, "x")));
         await Assert.ThrowsAsync<ValidationException>(() => InvokeAsync<bool>(new RejectAllocationRequest(rejected, 2, " ")));
         await Assert.ThrowsAsync<ValidationException>(() => InvokeAsync<bool>(new WithdrawAllocationRequest(withdrawn, 101, "")));
         Assert.False(await InvokeAsync<bool>(new RejectAllocationRequest(9999, 2, "x")));
@@ -148,11 +145,11 @@ public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleT
         Assert.Equal("Lines[0].Quantity", await InvalidAsync("DN-2", 2, (_quantityId, 0)));
         Assert.Equal("Lines[1].TemplateId", await InvalidAsync("DN-2", 2, (_quantityId, 1), (9999, 1)));
 
-        await ConflictAsync(() => SubmitAsync("DN-1", 2, (_quantityId, 1))); // code in use
-        await ConflictAsync(() => SubmitAsync("DN-2", 1, (_quantityId, 1))); // headquarters has no superior
-        await ConflictAsync(() => SubmitAsync("DN-2", 2, (_otherId, 1))); // retired
-        await ConflictAsync(() => SubmitAsync("DN-2", 3, (lockedId, 1))); // locked to #2
-        await SubmitAsync("DN-2", 101, (lockedId, 1)); // below #2
+        await ConflictAsync(() => SubmitAsync("DN-1", 2, (_quantityId, 1)));
+        await ConflictAsync(() => SubmitAsync("DN-2", 1, (_quantityId, 1)));
+        await ConflictAsync(() => SubmitAsync("DN-2", 2, (_otherId, 1)));
+        await ConflictAsync(() => SubmitAsync("DN-2", 3, (lockedId, 1)));
+        await SubmitAsync("DN-2", 101, (lockedId, 1));
     }
 
     private static string Serial(int sequence) => $"RQ-{sequence:0000}";

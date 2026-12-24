@@ -8,7 +8,6 @@ using QLAC.Server.Modules.Catalog.Queries;
 
 namespace QLAC.Server.Tests.TypedClient;
 
-/// <summary>Typed client over the Catalog module HTTP API (<c>/api/v1/catalog</c>).</summary>
 internal sealed class CatalogApiClient : TypedApiClient
 {
     internal const string TemplatesUrl = "/api/v1/catalog/certificate-templates";

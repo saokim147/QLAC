@@ -8,7 +8,6 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
 {
     public const string QuantityBalanceKey = "PK_quantity_balance";
 
-    /// <summary>Lets each serial of a template be received only once. Created in SQL: EF Core cannot model it.</summary>
     public const string ReceiptSerialsKey = "ex_stock_receipt_line_serials";
 
     public DbSet<StockReceipt> StockReceipts => Set<StockReceipt>();
@@ -80,7 +79,6 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
             .WithMany()
             .HasForeignKey(c => c.ParentId)
             .OnDelete(DeleteBehavior.Restrict);
-        // Same units as CUSTODIANS in frontend/src/reference-data.ts.
         custodian.HasData(
             new Custodian { Id = 1 },
             new Custodian { Id = 2, ParentId = 1 },
@@ -98,7 +96,6 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
         request.HasOne<Custodian>().WithMany().HasForeignKey(r => r.RequestingCustodianId).OnDelete(DeleteBehavior.Restrict);
         request.HasOne<Custodian>().WithMany().HasForeignKey(r => r.SuperiorCustodianId).OnDelete(DeleteBehavior.Restrict);
         request.HasMany(r => r.Lines).WithOne().HasForeignKey(l => l.AllocationRequestId).OnDelete(DeleteBehavior.Cascade);
-        // One-to-one: the unique index also keeps a second allocation from answering the same request.
         request.HasOne(r => r.Allocation).WithOne().HasForeignKey<Allocation>(a => a.AllocationRequestId).OnDelete(DeleteBehavior.Restrict);
 
         var requestLine = model.Entity<AllocationRequestLine>();
@@ -159,7 +156,6 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
         });
         balance.HasKey(b => new { b.TemplateId, b.CustodianId }).HasName(QuantityBalanceKey);
 
-        // Concurrent changes must not overwrite each other: a stale row fails the save.
         holding.Property<uint>("RowVersion").IsRowVersion();
         recall.Property<uint>("RowVersion").IsRowVersion();
         balance.Property<uint>("RowVersion").IsRowVersion();
@@ -170,7 +166,6 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
             {
                 if (property.Name == "RowVersion")
                 {
-                    // PostgreSQL's built-in row version; no column is added to the table.
                     property.SetColumnName("xmin");
                     continue;
                 }

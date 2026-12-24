@@ -91,11 +91,6 @@ public static class RecordStockReceiptHandler
             throw new ForbiddenAccessException("Custody operator permission is required.");
         }
 
-        // if (!actor.CanAccessCustodian(command.ReceivingCustodianId))
-        // {
-        //     throw new ForbiddenAccessException("You can only record stock receipts for your assigned custodian.");
-        // }
-
         var receipt = command.ToReceipt();
         receipt.RecordedBy = actor.RequireUsername();
 
@@ -210,7 +205,6 @@ public static class RecordStockReceiptHandler
             {
                 if (line.SeqFrom is { } seqFrom && line.SeqTo is { } seqTo)
                 {
-                    // Refuses early; the database constraint (ReceiptSerialsKey) also stops concurrent receipts.
                     var overlaps = await db.StockReceiptLines.AnyAsync(x =>
                         x.TemplateId == line.TemplateId &&
                         x.SeqFrom != null &&

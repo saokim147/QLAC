@@ -6,7 +6,6 @@ using QLAC.Server.Modules.Custody.Queries;
 
 namespace QLAC.Server.Tests.TypedClient;
 
-/// <summary>Typed client over the Custody module HTTP API (<c>/api/v1/custody</c>).</summary>
 internal sealed class CustodyApiClient : TypedApiClient
 {
     private const string ReceiptsUrl = "/api/v1/custody/stock-receipts";
@@ -54,7 +53,6 @@ internal sealed class CustodyApiClient : TypedApiClient
     public Task<ApiResult<long>> SubmitAllocationRequestAsync(SubmitAllocationRequest request) =>
         PostAsync<long>(RequestsUrl, request);
 
-    /// <summary>Closes a request without an allocation: reject or withdraw.</summary>
     public Task<ApiResult<object>> CloseAllocationRequestAsync(long id, string step, CloseAllocationRequestBody request) =>
         PostAsync<object>($"{RequestsUrl}/{id}/{step}", request);
 
@@ -75,7 +73,6 @@ internal sealed class CustodyApiClient : TypedApiClient
     public Task<ApiResult<long>> CreateRecallAsync(CreateRecallRequest request) =>
         PostAsync<long>(RecallsUrl, request);
 
-    /// <summary>Runs a recall step: return, confirm, send-back, cancel or reject.</summary>
     public Task<ApiResult<object>> RecallStepAsync(long id, string step, object request) =>
         PostAsync<object>($"{RecallsUrl}/{id}/{step}", request);
 

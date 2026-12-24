@@ -16,7 +16,6 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   const tplCode = `DC-MAU-${runTag}`;
   const code = `CPDC-${runTag}`;
 
-  // #1 holds 1–100 and has allocated 1–40 to #2
   const templateId = await api.createTemplate({
     code: tplCode,
     version: 1,
@@ -57,7 +56,6 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   );
   const allocationId = idFromEnvelope(await allocation.json());
 
-  // 1. #1 corrects the serials and the agent; a reason is required
   await shell.gotoRoute('allocations');
   await shell.switchCustodian(HQ);
   await allocationsPage.openAdjust(code);
@@ -73,7 +71,6 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   await allocationsPage.input('Lý do điều chỉnh *').fill('Đại lý chỉ nhận 20 tờ');
   expect((await allocationsPage.submitAdjust()).status()).toBe(204);
 
-  // The row shows the new content and keeps the old one
   const row = allocationsPage.allocationRow(code);
   await expect(row).toContainText('DL-MOI');
   await expect(row).toContainText('Đã điều chỉnh 1 lần');
@@ -90,7 +87,6 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   await expect(stockPage.holdingRow('250000011', '250000030', tplCode)).toContainText('IN_TRANSIT');
   await expect(stockPage.holdingRow('250000031', '250000100', tplCode)).toContainText('AVAILABLE');
 
-  // 2. #2 has the confirm dialog open while #1 adjusts again
   await shell.navigateViaSidebar('allocations');
   await shell.switchCustodian(BRANCH);
   await allocationsPage.selectTab('pending');
@@ -114,7 +110,6 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   await expect(allocationsPage.apiErrorBanner).toBeVisible();
   await allocationsPage.cancel();
 
-  // 3. The list has refreshed, so confirming again shows and accepts the new figures
   await expect(row).toContainText('Đã điều chỉnh 2 lần');
   await allocationsPage.confirmAllocation(code);
   await expect(row).toHaveCount(0);
@@ -123,7 +118,6 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   await expect(stockPage.holdingRows).toHaveCount(1);
   await expect(stockPage.holdingRow('250000011', '250000025', tplCode)).toContainText('AVAILABLE');
 
-  // 4. A confirmed allocation can no longer be adjusted
   await shell.navigateViaSidebar('allocations');
   await shell.switchCustodian(HQ);
   await allocationsPage.selectTab('all');

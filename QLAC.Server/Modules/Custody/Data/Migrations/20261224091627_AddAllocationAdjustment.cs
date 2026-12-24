@@ -5,10 +5,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace QLAC.Server.Modules.Custody.Data.Migrations
 {
-    /// <inheritdoc />
     public partial class AddAllocationAdjustment : Migration
     {
-        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -70,7 +68,6 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                 column: "allocation_adjustment_id");
         }
 
-        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(

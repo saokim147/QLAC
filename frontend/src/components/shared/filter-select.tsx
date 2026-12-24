@@ -11,7 +11,6 @@ interface FilterSelectProps {
   label: string;
   items: Array<{ value: string; label: string }>;
   value: string;
-  /** Receives 'ALL' when the selection is cleared. */
   onChange: (value: string) => void;
 }
 

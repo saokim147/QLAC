@@ -138,7 +138,6 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
             new ListAllocations(ToCustodianId: 2, Status: "CONFIRMED"))).Data;
         Assert.Empty(confirmedBefore);
 
-        // A correction to the same figures keeps the stock where it is, and is listed in the allocation.
         var adjustment = new AdjustAllocationRequest(
             1, 2, "Đổi đại lý", [new AllocationLineInput(templateId, 20, unitId, "API-0011", "API-0030")], "DL-02");
         Assert.Equal(HttpStatusCode.NoContent, (await _custody.AdjustAllocationAsync(allocationId, adjustment)).Status);
@@ -181,7 +180,6 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
             SerialSchemaId: schemaId));
         var templateId = template.Data;
 
-        // 1. FluentValidation 400 on StockReceipt (empty code + empty lines)
         var badReceipt = await _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
             Code: "",
             ReceivingCustodianId: 0,
@@ -218,19 +216,16 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
         Assert.Equal(HttpStatusCode.NotFound, (await _custody.AdjustAllocationAsync(9999, new AdjustAllocationRequest(
             1, 2, "x", [new AllocationLineInput(templateId, 1, unitId)]))).Status);
 
-        // 3. FluentValidation 400 on ConfirmAllocation (invalid ConfirmedByCustodianId)
         Assert.Equal(HttpStatusCode.BadRequest, await _custody.ConfirmAllocationAsync(
             1,
             new ConfirmAllocationReceiptRequest(ConfirmedByCustodianId: 0)));
 
-        // 4. 404 Not Found for unknown receipts and allocations
         Assert.Equal(HttpStatusCode.NotFound, (await _custody.GetStockReceiptAsync(9999)).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await _custody.GetAllocationAsync(9999)).Status);
         Assert.Equal(HttpStatusCode.NotFound, await _custody.ConfirmAllocationAsync(
             9999,
             new ConfirmAllocationReceiptRequest(ConfirmedByCustodianId: 2, ConfirmedBy: "user.2")));
 
-        // 5. 409 Conflict on duplicate receipt code and unowned serial allocation
         var validReceipt = new RecordStockReceiptRequest(
             Code: "PN-UNIQ-01",
             ReceivingCustodianId: 1,

@@ -20,8 +20,6 @@ public class CatalogSeederTests(ModuleTestHost host) : IClassFixture<ModuleTestH
         await SeedAsync();
 
         await using var reader = _database.CreateCatalogContext();
-        // The frontend resolves units, printers and serial schemas statically by id (reference-data.ts),
-        // so the seeded rows must be the ones in scripts/seed-catalog-refs.sql.
         Assert.Equal(
             new[] { "Quyển", "Tập", "Tờ", "Thùng", "Thẻ" },
             await reader.PackagingUnits.OrderBy(u => u.Id).Select(u => u.Name).ToListAsync());
@@ -37,7 +35,6 @@ public class CatalogSeederTests(ModuleTestHost host) : IClassFixture<ModuleTestH
     {
         await SeedAsync();
 
-        // Each case is a serialized template a user creates from the UI right after a fresh start.
         foreach (var (schemaId, serialFrom, serialTo, quantity) in new[]
         {
             (1L, "250000001", "250002000", 2000),

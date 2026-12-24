@@ -1,12 +1,7 @@
 using Aspire.Hosting.Docker.Resources.ComposeNodes;
 
-#pragma warning disable ASPIRECOMPUTE003, ASPIREPIPELINES003 // Container registry APIs are experimental.
+#pragma warning disable ASPIRECOMPUTE003, ASPIREPIPELINES003
 
-/// <summary>
-/// The stack that <c>aspire publish</c> writes as a Docker Compose file for the AWS server: Traefik, the
-/// server, Keycloak and PostgreSQL. Local-only resources (MinIO, Prometheus, Grafana) are left out; images
-/// go to S3 instead. Parameters become variables in the server's <c>.env</c> file (see <c>infra/README.md</c>).
-/// </summary>
 internal static class DeploymentStack
 {
     private const string ServerHomeVolume = "qlac-server-home";
@@ -22,14 +17,11 @@ internal static class DeploymentStack
             })
             .ConfigureEnvFile(env => env.Remove("TRAEFIK_BINDMOUNT_0"));
 
-        // Plain configuration, not Aspire parameters: Aspire saves parameter values between runs and would
-        // push to the previous registry.
         var registry = builder.AddContainerRegistry(
             "registry",
             builder.Configuration["REGISTRY_ENDPOINT"] ?? "localhost:5000",
             builder.Configuration["REGISTRY_REPOSITORY"] ?? "qlac");
 
-        // CI sets the commit hash, so every release has its own image tag.
         var imageTag = builder.Configuration["IMAGE_TAG"] is { Length: > 0 } tag ? tag : "local";
 
         var appHost = builder.AddParameter("app-host");
@@ -43,7 +35,6 @@ internal static class DeploymentStack
         var demoUserPassword = builder.AddParameter("demo-user-password", secret: true);
         var defaultAdminPassword = builder.AddParameter("default-admin-password", secret: true);
 
-        // The image creates the Keycloak database; the server's migrations create the Catalog database.
         var postgres = builder.AddPostgres("postgres", password: postgresPassword)
             .WithDataVolume("qlac-postgres-data")
             .WithEnvironment("POSTGRES_DB", "keycloak")
@@ -76,7 +67,6 @@ internal static class DeploymentStack
             {
                 Harden(service, memoryLimit: "1400m");
                 service.DependsOn["postgres"].Condition = "service_healthy";
-                // The Keycloak image has no curl; bash can read the management port directly.
                 service.Healthcheck = Check(
                     "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3; grep -q UP <&3",
                     shell: "bash");
@@ -88,7 +78,6 @@ internal static class DeploymentStack
             .WithReference(catalogDb)
             .WaitFor(postgres)
             .WaitFor(keycloak)
-            // Only Traefik can reach the server, so its X-Forwarded-* headers can be trusted.
             .WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true")
             .WithEnvironment("Auth__Authority", ReferenceExpression.Create($"https://{authHost}"))
             .WithEnvironment("Auth__Realm", "qlac")
@@ -98,7 +87,6 @@ internal static class DeploymentStack
             .WithEnvironment("Auth__AdminApi__ClientSecret", adminApiSecret)
             .WithEnvironment("Auth__DefaultAdmin__Username", "admin")
             .WithEnvironment("Auth__DefaultAdmin__Password", defaultAdminPassword)
-            // Empty values switch off the local MinIO defaults: AWS S3, signed in as the server's IAM role.
             .WithEnvironment("Storage__ServiceUrl", "")
             .WithEnvironment("Storage__AccessKey", "")
             .WithEnvironment("Storage__SecretKey", "")
@@ -117,7 +105,6 @@ internal static class DeploymentStack
             .PublishAsDockerComposeService((_, service) =>
             {
                 Harden(service, memoryLimit: "128m");
-                // The deploy ships this folder next to the Compose file.
                 service.Volumes.Single(volume => volume.Type == "bind").Source = "./traefik";
                 service.Healthcheck = Check("traefik healthcheck");
             });
@@ -125,12 +112,9 @@ internal static class DeploymentStack
         server.PublishAsDockerComposeService((resource, service) =>
         {
             Harden(service, memoryLimit: "768m");
-            // Holds the cookie encryption keys, so a deploy does not sign everyone out. Mounted on the app
-            // user's home because Docker gives a new volume the owner of the folder it covers.
             service.Volumes.Add(new() { Name = ServerHomeVolume, Type = "volume", Source = ServerHomeVolume, Target = "/home/app" });
             service.DependsOn["postgres"].Condition = "service_healthy";
             service.DependsOn["keycloak"].Condition = "service_healthy";
-            // Resolve Keycloak's public address to Traefik, so these calls never leave the Docker network.
             service.Links.Add($"traefik:{authHost.AsEnvironmentPlaceholder(resource)}");
             service.Healthcheck = Check(
                 "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3; grep -q Healthy <&3",
@@ -144,7 +128,6 @@ internal static class DeploymentStack
     private static void Harden(Service service, string memoryLimit)
     {
         service.Restart = "unless-stopped";
-        // Without a cap, container logs would slowly fill the disk.
         service.Logging = new() { Driver = "json-file", Options = new() { ["max-size"] = "10m", ["max-file"] = "3" } };
         service.Deploy = new() { Resources = new() { Limits = new() { Memory = memoryLimit } } };
     }

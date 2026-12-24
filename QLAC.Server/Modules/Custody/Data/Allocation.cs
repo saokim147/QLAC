@@ -6,7 +6,6 @@ public sealed class Allocation
     public required string Code { get; set; }
     public long FromCustodianId { get; set; }
     public long ToCustodianId { get; set; }
-    /// <summary>The request this allocation answers; empty when the superior allocated without one.</summary>
     public long? AllocationRequestId { get; set; }
     public string? ReceivingAgentCode { get; set; }
     public DateOnly AllocatedOn { get; set; }
@@ -16,7 +15,6 @@ public sealed class Allocation
     public DateTimeOffset? ConfirmedAt { get; set; }
     public List<AllocationLine> Lines { get; set; } = [];
 
-    /// <summary>Every correction made before confirmation, oldest first.</summary>
     public List<AllocationAdjustment> Adjustments { get; set; } = [];
 }
 
@@ -34,7 +32,6 @@ public sealed class AllocationLine
     public string? SerialTo { get; set; }
 }
 
-/// <summary>A correction of an allocation, keeping what the allocation said before it.</summary>
 public sealed class AllocationAdjustment
 {
     public long Id { get; set; }

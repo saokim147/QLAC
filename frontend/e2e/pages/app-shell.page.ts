@@ -15,13 +15,7 @@ const ROUTE_LABELS: Record<ShellRoute, string> = {
 };
 
 export class AppShellPage extends BasePage {
-  /**
-   * Seeded system account (all custodians allowed) that business specs implicitly act
-   * as when they jump straight to a route without logging in first; single-custodian
-   * users cannot drive custodian switching. Auth specs log in explicitly.
-   */
   readonly systemUser = 'qlac.system';
-  // --- Locators ---
   readonly mainNav = this.page.getByRole('navigation', { name: 'Điều hướng chính' });
   readonly activeCustodianBadge = this.page.getByTestId('active-custodian-badge');
   readonly activeCustodianSelect = this.page.getByTestId('active-custodian-select');
@@ -49,10 +43,8 @@ export class AppShellPage extends BasePage {
   readonly registerSubmitButton = this.page.getByTestId('register-submit-button');
   readonly pendingOnboardingCard = this.page.getByTestId('auth-pending-onboarding-card');
   readonly pendingOnboardingRoles = this.page.getByTestId('pending-onboarding-roles');
-  /** Rows of the pending tab of the allocations screen; drives the sidebar badge parity check. */
   readonly pendingAllocationRows = this.page.getByTestId('allocation-level1-row');
 
-  // --- Actions ---
   async gotoRoute(route: ShellRoute): Promise<void> {
     await this.page.goto(`/#/${route}`);
     if (await this.isAnonymous()) {
@@ -62,21 +54,12 @@ export class AppShellPage extends BasePage {
     await expect(this.mainNav).toBeVisible();
   }
 
-  /**
-   * Ensures the browser holds an authenticated session, logging in as the seeded
-   * system account when anonymous. No-op when already signed in (auth specs).
-   */
   async ensureSession(): Promise<void> {
     if (await this.isAnonymous()) {
       await this.loginWithKeycloak(this.systemUser);
     }
   }
 
-  /**
-   * Signs the browser in as the system account whatever the current session state —
-   * used by teardowns: retiring templates needs a catalog editor, and a
-   * test may end signed in as a custody-only user (or signed out).
-   */
   async actAsSystem(): Promise<void> {
     if (await this.isAnonymous()) {
       await this.loginWithKeycloak(this.systemUser);
@@ -101,7 +84,6 @@ export class AppShellPage extends BasePage {
   }
 
   async loginWithKeycloak(username: string, password = 'Qlac@123'): Promise<void> {
-    // A fixture may already have signed in (see `api`); drop app and Keycloak sessions first.
     await this.page.context().clearCookies();
     await this.page.goto('/');
     await expect(this.ssoLoginLink).toBeVisible();
@@ -114,10 +96,6 @@ export class AppShellPage extends BasePage {
     await expect(this.authenticatedUser).toContainText(username);
   }
 
-  /**
-   * Self-registers `username` through the SSO register link and the Keycloakify register page;
-   * the new account lands on the pending-onboarding card.
-   */
   async registerWithKeycloak(username: string, password = 'Qlac@1234'): Promise<void> {
     await this.page.goto('/');
     await expect(this.ssoRegisterLink).toBeVisible();
@@ -139,11 +117,6 @@ export class AppShellPage extends BasePage {
     await expect(this.ssoLoginLink).toBeVisible();
   }
 
-  /**
-   * Switches the active Keycloak session to `username`: signs out, signs back in with the
-   * default test password, and returns to the current hash route so the caller's page
-   * context (stock, allocations, ...) stays valid after the switch.
-   */
   async setActiveUser(username: string): Promise<void> {
     const returnUrl = this.page.url();
     await this.logout();
@@ -156,10 +129,6 @@ export class AppShellPage extends BasePage {
     await this.mainNav.getByRole('link', { name: ROUTE_LABELS[route] }).click();
   }
 
-  /**
-   * Multi-custodian users pick from the select; single-custodian users see a fixed
-   * badge instead — there the scope must already match `label` or the step fails.
-   */
   async switchCustodian(label: string | RegExp): Promise<void> {
     const badgeFirst = await this.activeCustodianBadge
       .waitFor({ state: 'visible', timeout: 5000 })
@@ -173,10 +142,6 @@ export class AppShellPage extends BasePage {
     await this.selectOption(this.activeCustodianSelect, label);
   }
 
-  /**
-   * The sidebar badge must equal the number of rows in the "Chờ đơn vị tôi xác nhận" tab
-   * (hidden when empty). Call while that tab is showing and its own allocation has rendered.
-   */
   async expectPendingBadgeMatchesRows(): Promise<void> {
     const rows = await this.pendingAllocationRows.count();
     if (rows === 0) await expect(this.pendingBadge).toBeHidden();

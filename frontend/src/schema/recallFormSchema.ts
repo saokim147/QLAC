@@ -6,8 +6,6 @@ import { parseSerialRange } from '@/utils/serial-range';
 import { idValue, isoDateText, positiveIntText, requiredText } from './form-field';
 import { countLine, sumLines } from './voucher-lines';
 
-/** Recall sheets: the superior's request and the subordinate's return. */
-
 export const recallRequestFormSchema = z
   .object({
     code: requiredText('Vui lòng nhập mã phiếu thu hồi.'),
@@ -63,7 +61,6 @@ const recallReturnBaseSchema = z.object({
 
 export type RecallReturnFormValues = z.infer<typeof recallReturnBaseSchema>;
 
-/** Whether serials are really in stock is decided by the server; this checks format, totals and the reason. */
 export function buildRecallReturnFormSchema(
   requested: readonly RecallLine[],
   templateById: Map<string, PublicationTemplate>,

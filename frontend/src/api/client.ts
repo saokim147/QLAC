@@ -17,15 +17,6 @@ export function onUnauthorized(listener: () => void): () => void {
   };
 }
 
-/**
- * Single configured Axios instance every API call goes through (service-layer entry point).
- *
- * Uses the fetch adapter: since axios >= 1.21 dispatchRequest force-sets
- * `Content-Type: application/x-www-form-urlencoded` on body-carrying requests without an
- * explicit content type, FormData uploads need the fetch adapter's boundary-less
- * multipart header stripping (see axios PR #11351) combined with an explicit
- * `multipart/form-data` header on the upload call below.
- */
 export const httpClient = axios.create({
   baseURL: API_BASE,
   headers: { Accept: 'application/json' },
@@ -59,11 +50,6 @@ export class ApiClientError extends Error {
   }
 }
 
-/**
- * Strips PUT command wrapper prefixes ("Template.", "Batch.") and converts PascalCase
- * FluentValidation property names ("Lines[0].SerialFrom", "Code") to camelCase keys
- * ("lines[0].serialFrom", "code") so forms can highlight exact fields.
- */
 export function normalizeErrorField(rawField: string): string {
   const stripped = rawField.replace(/^(Template|Batch)\./, '');
   return stripped
@@ -87,10 +73,6 @@ export function buildFieldErrorMap(errors: readonly ApiError[]): Record<string, 
   return map;
 }
 
-/**
- * Normalizes blank strings to null so backend validators never see "" where null is required
- * (e.g., QUANTITY templates must send serialFrom/serialTo as null).
- */
 export function normalizeOptionalString(value: string | null | undefined): string | null {
   if (value == null) return null;
   const trimmed = value.trim();
@@ -118,7 +100,6 @@ function toApiClientError(error: unknown): unknown {
   return new ApiClientError(response.status, message, errors);
 }
 
-/** Sends the request, unwraps the ApiResponse envelope, and maps failures to ApiClientError. */
 async function request<T>(config: AxiosRequestConfig): Promise<T> {
   try {
     const response = await httpClient.request<ApiResponse<T>>(config);

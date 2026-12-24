@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { idValue, isoDateText, positiveIntText, requiredText } from './form-field';
 
-/** The subordinate's request for stock; serials are left for the superior to fill in. */
 export const allocationRequestFormSchema = z
   .object({
     code: requiredText('Vui lòng nhập mã đề nghị.'),

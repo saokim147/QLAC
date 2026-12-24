@@ -1,6 +1,5 @@
 #!/bin/bash
-# shellcheck disable=SC2034 # the variables are used by the scripts that source this file
-# Shared by the scripts in this folder; not run directly.
+# shellcheck disable=SC2034
 set -euo pipefail
 
 STACK=qlac-bootstrap
@@ -19,14 +18,12 @@ need() {
   done
 }
 
-# Sets ACCOUNT, or stops if there is no AWS login.
 load_account() {
   ACCOUNT=$(aws sts get-caller-identity --query Account --output text 2> /dev/null) ||
     die "Not signed in to AWS. Run 'aws login' or 'aws configure' first."
   STATE_BUCKET="qlac-tofu-state-$ACCOUNT-$AWS_REGION"
 }
 
-# Prints one Parameter Store value, or nothing if it does not exist.
 read_param() {
   aws ssm get-parameters --names "$1" --with-decryption --query 'Parameters[0].Value' --output text |
     sed '/^None$/d'

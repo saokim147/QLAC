@@ -7,7 +7,6 @@ namespace QLAC.Server.Modules.Custody.Commands;
 
 public sealed record ConfirmRecallRequest(long ActingCustodianId);
 
-/// <summary>The superior confirms the returned stock arrived and takes custody of it.</summary>
 public sealed record ConfirmRecall(long RecallId, long ActingCustodianId);
 
 public sealed class ConfirmRecallValidator : AbstractValidator<ConfirmRecall>

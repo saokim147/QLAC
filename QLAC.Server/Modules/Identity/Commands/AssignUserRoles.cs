@@ -5,11 +5,6 @@ using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity.Commands;
 
-/// <summary>
-/// Replaces the business realm roles of one Keycloak user with <see cref="Roles"/>. Only roles in
-/// <see cref="AssignUserRolesHandler.AssignableRoles"/> can be granted or revoked here; the
-/// <c>admin</c> role is never touched, so a user's admin status survives the update.
-/// </summary>
 public sealed record AssignUserRoles(string UserId, IReadOnlyList<string> Roles);
 
 public sealed class AssignUserRolesValidator : AbstractValidator<AssignUserRoles>
@@ -31,10 +26,8 @@ public sealed class AssignUserRolesValidator : AbstractValidator<AssignUserRoles
 
 public static class AssignUserRolesHandler
 {
-    /// <summary>The realm roles an admin may grant or revoke; <c>admin</c> is deliberately excluded.</summary>
     public static IReadOnlyList<string> AssignableRoles { get; } = [QlacRoles.CatalogEditor, QlacRoles.CustodyOperator];
 
-    /// <returns><c>false</c> when the user does not exist.</returns>
     public static async Task<bool> Handle(AssignUserRoles command, KeycloakAdminClient keycloak, CancellationToken ct)
     {
         var user = await keycloak.GetUserAsync(command.UserId, ct);

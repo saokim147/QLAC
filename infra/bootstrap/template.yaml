@@ -1,6 +1,3 @@
-# The few things that must exist before OpenTofu can run: the bucket for its state, and the roles that
-# GitHub Actions signs in to. This is CloudFormation because AWS keeps track of it: there is no state
-# file to lose, and scripts/destroy.sh can delete it last.
 AWSTemplateFormatVersion: "2010-09-09"
 Description: QLAC demo - OpenTofu state bucket and GitHub Actions roles
 
@@ -40,7 +37,6 @@ Resources:
       Url: https://token.actions.githubusercontent.com
       ClientIdList: [sts.amazonaws.com]
 
-  # Shows what an infrastructure change would do. Read-only, and only from main.
   PlanRole:
     Type: AWS::IAM::Role
     DependsOn: StateBucket
@@ -67,8 +63,6 @@ Resources:
                 Action: [budgets:Describe*, budgets:List*, budgets:ViewBudget, ce:Get*, ce:List*]
                 Resource: "*"
 
-  # Applies infrastructure changes. Only jobs in the "aws-infra" environment can use it, and that
-  # environment waits for a person to approve and accepts only main (scripts/bootstrap.sh sets it up).
   InfraRole:
     Type: AWS::IAM::Role
     DependsOn: StateBucket
@@ -105,7 +99,6 @@ Resources:
                   - !Sub arn:aws:iam::${AWS::AccountId}:role/qlac-budget-stop
                   - !Sub arn:aws:iam::${AWS::AccountId}:instance-profile/qlac-server
 
-  # Ships a new version: pushes images, uploads the bundle and runs the deploy script on the server.
   DeployRole:
     Type: AWS::IAM::Role
     Properties:

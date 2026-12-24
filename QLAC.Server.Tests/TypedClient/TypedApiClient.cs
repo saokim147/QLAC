@@ -5,15 +5,8 @@ using QLAC.BuildingBlocks.Endpoint;
 
 namespace QLAC.Server.Tests.TypedClient;
 
-/// <summary>
-/// Shared plumbing for the module typed clients: JSON envelope calls and status-only calls.
-/// </summary>
 internal abstract class TypedApiClient
 {
-    /// <summary>
-    /// The wire shape of <see cref="ApiResponse{T}"/> with <c>data</c> left raw, so error envelopes
-    /// (<c>data: null</c>) still deserialize when <c>T</c> is a value type.
-    /// </summary>
     private sealed record Envelope(int StatusCode, string Message, JsonElement? Data, IReadOnlyList<ApiError>? Errors);
 
     protected TypedApiClient(HttpClient http) => Http = http;

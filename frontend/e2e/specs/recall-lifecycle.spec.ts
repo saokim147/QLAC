@@ -16,7 +16,6 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
   const tplCode = `TH-MAU-${runTag}`;
   const code = `TH-${runTag}`;
 
-  // #1 holds 41–100 and #2 holds 1–40
   const templateId = await api.createTemplate({
     code: tplCode,
     version: 1,
@@ -60,7 +59,6 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
     204,
   );
 
-  // 1. #1 requests 30; the stock does not move and #1 can only cancel
   await shell.gotoRoute('recalls');
   await shell.switchCustodian(HQ);
   const created = await recallsPage.create({
@@ -75,7 +73,6 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
   await expect(recallsPage.row(code).getByRole('button', { name: 'Hủy phiếu' })).toBeVisible();
   await expect(recallsPage.row(code).getByRole('button', { name: 'Trả ấn chỉ' })).toHaveCount(0);
 
-  // 2. #2 sees the work, picks a suggested range, then returns only 20 with a reason
   await shell.switchCustodian(BRANCH);
   await recallsPage.pendingTab.click();
   await expect(recallsPage.row(code)).toBeVisible();
@@ -91,14 +88,12 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
   expect((await recallsPage.submitReturn()).status()).toBe(204);
   await expect(recallsPage.row(code)).toHaveCount(0);
 
-  // The stock page names the recall that holds the range
   await shell.navigateViaSidebar('stock');
   await stockPage.filterByTemplate(tplCode);
   const locked = stockPage.holdingRow('250000001', '250000020', tplCode);
   await expect(locked).toContainText('IN_TRANSIT');
   await expect(locked).toContainText('Thu hồi #');
 
-  // 3. #1 sends it back; #2 sees why and returns all 30
   await shell.navigateViaSidebar('recalls');
   await shell.switchCustodian(HQ);
   await recallsPage.openStep(code, 'Trả lại phiếu');
@@ -113,7 +108,6 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
   await expect(recallsPage.input('Lý do trả thiếu *')).toHaveCount(0);
   expect((await recallsPage.submitReturn()).status()).toBe(204);
 
-  // 4. #1 confirms; both attempts stay visible and the CSV holds the final figures
   await shell.switchCustodian(HQ);
   await recallsPage.openStep(code, 'Xác nhận nhận');
   expect((await recallsPage.clickForResponse('Xác nhận đã nhận', 'POST', '/confirm')).status()).toBe(204);

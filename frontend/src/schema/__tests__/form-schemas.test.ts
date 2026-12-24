@@ -53,7 +53,7 @@ const serializedTemplate = template({
   certificateDetail: {
     templateId: 6,
     trackingMode: 'SERIALIZED',
-    serialSchemaId: 6, // PREFIXED AC-##### (AC-00001)
+    serialSchemaId: 6,
     plyCount: 2,
     contentMode: 'WITH_CONTENT',
   },
@@ -292,7 +292,6 @@ describe('buildAllocationFormSchema', () => {
         .error?.issues.map((i) => i.path.join('.'));
 
     expect(errorPaths('2', '101')).toBeUndefined();
-    // Itself, a sibling, its superior, two levels down, another branch's department.
     for (const [from, to] of [['1', '1'], ['2', '3'], ['2', '1'], ['1', '101'], ['3', '101']]) {
       expect(errorPaths(from, to), `#${from} to #${to}`).toEqual(['toCustodianId']);
     }

@@ -18,7 +18,6 @@ export const NO_TEMPLATE_FILTERS: TemplateListFilters = {
   status: ALL,
 };
 
-/** "ALL" and blank filters are left out so the server applies no filter for them. */
 export function toTemplateQuery(
   filters: TemplateListFilters,
   sort: TemplateSortKey,

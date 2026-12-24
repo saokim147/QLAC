@@ -6,10 +6,6 @@ using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity.Queries;
 
-/// <summary>
-/// One page of Keycloak realm users. <see cref="Search"/> matches username, email, first or last name;
-/// <see cref="Role"/> keeps direct members of one QLAC realm role; <see cref="Enabled"/> filters by status.
-/// </summary>
 public sealed record ListUsers(
     string? Search = null,
     string? Role = null,
@@ -29,7 +25,6 @@ public sealed class ListUsersValidator : AbstractValidator<ListUsers>
 
 public static class ListUsersHandler
 {
-    /// <summary>Upper bound on role members fetched per role (QLAC is an internal system with few users).</summary>
     internal const int MaxRoleMembers = 1000;
 
     public static async Task<PagedList<UserSummary>> Handle(

@@ -9,7 +9,6 @@ using Xunit;
 
 namespace QLAC.Server.Tests.Custody;
 
-/// <summary>Stock movements called directly, without handlers or the catalog database.</summary>
 public class CustodyStockTests : IAsyncLifetime
 {
     private const long Serialized = 1;
@@ -42,7 +41,6 @@ public class CustodyStockTests : IAsyncLifetime
     public async Task Random_movements_never_create_lose_or_overlap_stock(int seed)
     {
         var random = new Random(seed);
-        // The expected stock: who has each serial and which voucher holds it, and the balance of each custodian.
         var serials = new SortedDictionary<long, (long Custodian, int? Voucher)>();
         var available = new Dictionary<long, int> { [1] = 0, [2] = 0, [3] = 0 };
         var inTransit = new Dictionary<long, int> { [1] = 0, [2] = 0, [3] = 0 };
@@ -58,7 +56,6 @@ public class CustodyStockTests : IAsyncLifetime
             var action = random.Next(10);
             if (action < 2 || serials.Count == 0)
             {
-                // Often touches the previous range, so that holdings must merge.
                 var from = nextSerial + (random.Next(3) == 0 ? 1 : 0);
                 var to = from + random.Next(1, 12);
                 var (custodian, units) = ((long)random.Next(1, 4), random.Next(1, 30));
@@ -75,7 +72,6 @@ public class CustodyStockTests : IAsyncLifetime
             }
             else if (action < 7 || open.Count == 0)
             {
-                // A recall goes from #2 to #1, an allocation between any two.
                 var isRecall = random.Next(3) == 0;
                 var giver = isRecall ? 2 : (long)random.Next(1, 4);
                 var receiver = isRecall ? 1 : giver % 3 + 1;
@@ -84,7 +80,6 @@ public class CustodyStockTests : IAsyncLifetime
                     ? owned[random.Next(owned.Length)]
                     : random.NextInt64(1, nextSerial);
                 var to = from + random.Next(5);
-                // Two lines from one template: the second must see what the first already took.
                 StockLine[] lines =
                 [
                     Serials(1, from, to),
@@ -154,7 +149,6 @@ public class CustodyStockTests : IAsyncLifetime
             await AssertStockAsync($"seed {seed}, step {step}");
         }
 
-        // Every kind of movement must have happened, or the run proves little.
         Assert.Equal(
             ["adjusted", "adjustment refused", "allocated", "delivered", "recalled", "received", "refused", "sent back"],
             outcomes.Keys.Order(StringComparer.Ordinal));
@@ -163,14 +157,13 @@ public class CustodyStockTests : IAsyncLifetime
             ? StockVoucher.Of(await db.Recalls.SingleAsync(r => r.Id == id))
             : StockVoucher.Of(await db.Allocations.SingleAsync(a => a.Id == id));
 
-        // Releases a voucher's stock and reserves slightly different lines, all in one save.
         async Task AdjustAsync(
             CustodyDbContext db,
             CustodyStock stock,
             (int Key, long Id, bool IsRecall, long Giver, long Receiver, StockLine[] Lines) old)
         {
             var (first, last) = (random.Next(-4, 5), random.Next(0, 3));
-            var tooMuch = random.Next(3) == 0 ? 5000 : 0; // Serials and units that nobody has.
+            var tooMuch = random.Next(3) == 0 ? 5000 : 0;
             first += tooMuch;
             StockLine[] lines = [.. old.Lines.Select((line, i) => (StockLine)(line is SerialLine s
                 ? Serials(i + 1, Math.Max(1, s.SeqFrom + first), Math.Max(1, s.SeqTo + first) + (i == old.Lines.Length - 1 ? last : 0))
@@ -225,7 +218,6 @@ public class CustodyStockTests : IAsyncLifetime
                 Assert.Equal(h.Status == "IN_TRANSIT", h.LockedByAllocationId is not null || h.LockedByRecallId is not null);
             });
 
-            // Available ranges that touch are always one holding, or a later range across them would be refused.
             Assert.DoesNotContain(holdings.Zip(holdings.Skip(1)), pair =>
                 pair.First.SeqTo + 1 == pair.Second.SeqFrom &&
                 pair.First.CustodianId == pair.Second.CustodianId &&

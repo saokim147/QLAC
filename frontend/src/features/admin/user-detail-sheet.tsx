@@ -29,7 +29,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** One Keycloak user as the API sees it, with the business-role editor. */
 export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) {
   const { data: user, error, isPending } = useUser(userId);
 

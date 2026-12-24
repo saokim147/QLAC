@@ -1,10 +1,4 @@
 #!/bin/bash
-# Deletes everything QLAC created in AWS: the server and its database, images, backups, passwords, cost
-# alerts, the OpenTofu state and the GitHub roles. There is no undo.
-#
-#   destroy.sh               delete everything
-#   destroy.sh --keep-setup  delete the server and all data, but keep the state bucket, passwords and
-#                            GitHub roles (almost free), so infra.yml and deploy.yml can create it again
 source "$(dirname "$0")/common.sh"
 
 keep_setup=false
@@ -18,7 +12,6 @@ load_account
 
 list_tagged() {
   local region
-  # Billing resources and roles are global and are listed from us-east-1.
   for region in $(printf '%s\n' "$AWS_REGION" us-east-1 | sort -u); do
     aws resourcegroupstaggingapi get-resources --region "$region" --tag-filters Key=project,Values=qlac \
       --query 'ResourceTagMappingList[].ResourceARN' --output text | tr '\t' '\n'
@@ -32,7 +25,6 @@ echo "This permanently deletes the server, its database, all uploaded images and
 read -rp "Type 'destroy qlac' to continue: " answer
 [ "$answer" = "destroy qlac" ] || die "Nothing was deleted."
 
-# First, so that a merge to main cannot recreate things while they are being deleted.
 if ! gh variable set AWS_DEPLOY_ENABLED --repo "$REPO" --body "$keep_setup"; then
   echo "Warning: could not switch off the GitHub workflows. Set AWS_DEPLOY_ENABLED to false yourself." >&2
 fi
@@ -56,7 +48,6 @@ done
 
 echo "Deleting the state bucket and GitHub roles..."
 if aws s3api head-bucket --bucket "$STATE_BUCKET" > /dev/null 2>&1; then
-  # The bucket keeps old versions, and AWS only deletes a bucket that is completely empty.
   while :; do
     batch=$(aws s3api list-object-versions --bucket "$STATE_BUCKET" --max-items 500 --output json |
       jq -c '{Objects: [(.Versions // [])[], (.DeleteMarkers // [])[] | {Key, VersionId}], Quiet: true}')
@@ -69,9 +60,7 @@ aws cloudformation wait stack-delete-complete --stack-name "$STACK"
 gh secret delete AWS_ACCOUNT_ID --repo "$REPO" || true
 
 echo "Checking for leftovers..."
-# AWS can keep listing a resource for a while after it is gone, so give it a few tries.
 for _ in 1 2 3 4 5 6; do
-  # Terminated servers stay listed for about an hour, so ask EC2 which ones really still exist.
   left=$(list_tagged | grep -v ':instance/' || true
     aws ec2 describe-instances --filters Name=tag:project,Values=qlac \
       Name=instance-state-name,Values=pending,running,stopping,stopped \

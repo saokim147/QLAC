@@ -77,13 +77,11 @@ import {
 
 type SortKey = TemplateSortKey;
 
-/** Text filters are sent to the server this long after the last keystroke. */
 const FILTER_DEBOUNCE_MS = 300;
 
 export function CertificateTemplatesPage() {
   const canEditCatalog = useCanEditCatalog();
 
-  // The server filters, sorts and pages the list; the page only keeps the request and its result.
   const [filters, setFilters] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
   const [applied, setApplied] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
   const [sortKey, setSortKey] = useState<SortKey>('id');
@@ -108,10 +106,8 @@ export function CertificateTemplatesPage() {
   const loadError =
     pageQuery.error ?? allTemplatesQuery.error ?? batchesQuery.error ?? receiptsQuery.error ?? actionError;
 
-  // Selection
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
-  // Sheet & retire dialog
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<PublicationTemplate | null>(null);
   const [retireTarget, setRetireTarget] = useState<PublicationTemplate | null>(null);
@@ -126,7 +122,6 @@ export function CertificateTemplatesPage() {
     return () => clearTimeout(timer);
   }, [filters]);
 
-  /** Every row matching the current filters and sort, read page by page. */
   const loadFilteredTemplates = async () => {
     const rows: PublicationTemplate[] = [];
     for (let next = 1; ; next++) {

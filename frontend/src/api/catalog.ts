@@ -40,9 +40,6 @@ function sanitizePrintBatchPayload(input: WritePrintBatchRequest): WritePrintBat
   };
 }
 
-// Certificate Templates
-
-/** One page of the template management list, filtered and sorted by the server. */
 export function listCertificateTemplates(query: CertificateTemplateQuery) {
   return request<PagedList<PublicationTemplate>>({
     url: '/catalog/certificate-templates',
@@ -60,7 +57,6 @@ export function listCertificateTemplates(query: CertificateTemplateQuery) {
   });
 }
 
-/** Every template, retired ones included: for dropdowns and for naming rows of other lists. */
 export function listAllCertificateTemplates() {
   return request<PublicationTemplate[]>({ url: '/catalog/certificate-templates/all' });
 }
@@ -126,8 +122,6 @@ export function deleteCertificateTemplateImage(templateId: number, imageId: numb
     method: 'DELETE',
   });
 }
-
-// Print Batches
 
 export function listPrintBatches(query: PrintBatchQuery) {
   return request<PrintBatchPage>({ url: '/catalog/print-batches', params: query });

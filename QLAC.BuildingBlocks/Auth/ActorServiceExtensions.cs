@@ -6,10 +6,6 @@ namespace QLAC.BuildingBlocks.Auth;
 
 public static class ActorServiceExtensions
 {
-    /// <summary>
-    /// Registers cross-cutting actor services: the current-actor accessor, antiforgery,
-    /// the API authorization result handler, and module authorization policies.
-    /// </summary>
     public static IServiceCollection AddQlacActorServices(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
@@ -53,10 +49,6 @@ public static class ActorServiceExtensions
         return services;
     }
 
-    /// <summary>
-    /// Hydrates <see cref="ICurrentActorAccessor"/> from the authenticated principal (plus BFF cookie
-    /// token expiry timestamps for browser sessions) for the duration of the request.
-    /// </summary>
     public static IApplicationBuilder UseQlacActorHydration(this IApplicationBuilder app)
     {
         return app.Use(async (context, next) =>

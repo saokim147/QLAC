@@ -1,15 +1,10 @@
 import { expect, request, type APIRequestContext } from '@playwright/test';
 
-/**
- * Arranges Keycloak state the UI cannot (seeding an admin account, cleaning up registered
- * users) through the master-realm Admin REST API of the dev Keycloak started by Aspire.
- */
 const KEYCLOAK_URL = process.env.E2E_KEYCLOAK_URL ?? 'http://localhost:8180';
 const KEYCLOAK_ADMIN_USER = process.env.E2E_KEYCLOAK_ADMIN_USER ?? 'admin';
 const KEYCLOAK_ADMIN_PASSWORD = process.env.E2E_KEYCLOAK_ADMIN_PASSWORD ?? 'admin123';
 const REALM_ADMIN = `${KEYCLOAK_URL}/admin/realms/qlac`;
 
-/** Admin account the user-administration specs sign in as (password is the seeded default). */
 export const E2E_ADMIN_USERNAME = 'e2e.admin';
 export const E2E_DEFAULT_PASSWORD = 'Qlac@123';
 
@@ -36,10 +31,6 @@ async function findUserId(kc: APIRequestContext, username: string): Promise<stri
   return users[0]?.id ?? null;
 }
 
-/**
- * Ensures `e2e.admin` exists with a permanent password and the `admin` realm role
- * (the bootstrapped default admin has a temporary password, unusable in unattended runs).
- */
 export async function ensureE2eAdmin(): Promise<void> {
   const kc = await adminContext();
   try {
@@ -75,7 +66,6 @@ export async function ensureE2eAdmin(): Promise<void> {
   }
 }
 
-/** Deletes a realm user if present; used to clean up self-registered accounts. */
 export async function deleteKeycloakUser(username: string): Promise<void> {
   const kc = await adminContext();
   try {

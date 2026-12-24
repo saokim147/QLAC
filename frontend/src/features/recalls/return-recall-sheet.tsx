@@ -34,7 +34,6 @@ import { describeSerialPattern } from '@/utils/serial-range';
 import { getLastReturn, suggestReturnRange } from './recall-helpers';
 
 interface ReturnRecallSheetProps {
-  /** Mounted per recall, so the form always starts from this recall's lines. */
   recall: Recall;
   onClose: () => void;
   templates: PublicationTemplate[];
@@ -70,7 +69,6 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
   const isShort = recall.lines.some((l) => (totals.get(String(l.templateId)) ?? 0) < l.quantity);
   const lastAttempt = getLastReturn(recall);
 
-  // A reason typed while short must not be sent once the return is complete.
   useEffect(() => {
     if (!isShort) form.setValue('shortfallReason', '');
   }, [isShort, form]);
@@ -166,7 +164,6 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
               .map((field, index) => ({ field, index }))
               .filter(({ index }) => values[index]?.templateId === templateId);
 
-            /** Fills the first empty line of this template, or adds one. */
             const fillRange = (holding: (typeof holdings)[number]) => {
               if (!serialSchema) return;
               const range = suggestReturnRange(holding, requested.quantity - total, serialSchema);

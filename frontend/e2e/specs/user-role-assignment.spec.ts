@@ -16,12 +16,10 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
     test.info().annotations.push({ type: 'registered-user', description: username });
 
     try {
-      // 1. Self-register through the Keycloakify register page: no role is assigned yet.
       await shell.registerWithKeycloak(username);
       await expect(shell.pendingOnboardingRoles).toHaveText('Chưa gán vai trò');
       await shell.logout();
 
-      // 2. The admin finds the new user in user administration, still without roles.
       await shell.loginWithKeycloak(E2E_ADMIN_USERNAME);
       await shell.navigateViaSidebar('admin-users');
       await adminUsersPage.search(username);
@@ -29,7 +27,6 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
       await expect(adminUsersPage.userRowRoles(username)).toHaveText('Chưa gán vai trò');
       await expect(adminUsersPage.userRow(username)).toContainText('Chưa phân quyền');
 
-      // 3. Only business roles are offered; admin cannot be granted from the UI.
       await adminUsersPage.openUser(username);
       await expect(adminUsersPage.roleEditor).toBeVisible();
       await expect(adminUsersPage.roleCheckbox('catalog_editor')).not.toBeChecked();
@@ -44,11 +41,9 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
       await expect(adminUsersPage.userDetail).toContainText(ROLE_LABELS.catalog_editor);
       await expect(adminUsersPage.userDetail).toContainText(ROLE_LABELS.custody_operator);
       await expect(adminUsersPage.userDetail).not.toContainText(ROLE_LABELS.admin);
-      // A role alone onboards the user, on every custodian.
       await expect(adminUsersPage.userDetail).toContainText('Đã phân quyền');
       await expect(adminUsersPage.userDetail).toContainText('Tất cả đơn vị');
 
-      // 4. The list reflects the new roles.
       await adminUsersPage.closeSheet();
       const roles = adminUsersPage.userRowRoles(username);
       await expect(roles).toContainText(ROLE_LABELS.catalog_editor);
@@ -56,7 +51,6 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
       await expect(roles).not.toContainText(ROLE_LABELS.admin);
       await expect(adminUsersPage.userRow(username)).toContainText('Đã phân quyền');
 
-      // 5. The server refuses admin even when the UI is bypassed.
       const me = (await (await page.request.get('/api/v1/auth/me')).json()) as { data: { csrfToken: string } };
       const userId = await adminUsersPage.userIdOf(username);
       const forced = await page.request.put(`/api/v1/admin/users/${userId}/roles`, {
@@ -65,7 +59,6 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
       });
       expect(forced.status()).toBe(400);
 
-      // 6. The new user now gets past the pending screen and may pick any custodian, starting at HQ.
       await shell.logout();
       await shell.loginWithKeycloak(username, 'Qlac@1234');
       await expect(shell.pendingOnboardingCard).toBeHidden();

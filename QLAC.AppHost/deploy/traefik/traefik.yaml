@@ -1,4 +1,3 @@
-# Startup settings of Traefik, the public entry point. Routes are in routes/.
 global:
   checkNewVersion: false
   sendAnonymousUsage: false
@@ -17,7 +16,6 @@ entryPoints:
       tls:
         certResolver: letsencrypt
 
-# Traefik gets and renews the HTTPS certificates by itself.
 certificatesResolvers:
   letsencrypt:
     acme:
@@ -25,12 +23,9 @@ certificatesResolvers:
       httpChallenge:
         entryPoint: web
 
-# Routes come from files. The Docker provider would need the Docker socket, and whoever controls that
-# socket controls the whole server: too much for the one container that faces the internet.
 providers:
   file:
     directory: /etc/traefik/routes
     watch: false
 
-# For the container health check; port 8080 is not published.
 ping: {}

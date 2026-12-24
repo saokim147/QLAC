@@ -38,7 +38,6 @@ function parseRoute(pathname: string): AppRoute {
   return cleaned in VALID_ROUTES ? (cleaned as AppRoute) : 'stock';
 }
 
-/** Sidebar keeps highlighting "stock" when no route matches (unknown-hash fallback). */
 function ShellLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
