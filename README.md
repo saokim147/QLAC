@@ -32,4 +32,8 @@ The Aspire dashboard opens automatically with both resources, their logs, and te
 aspire publish
 ```
 
-Produces a single container: the API server serves the built frontend from `wwwroot` (`PublishWithContainerFiles` wiring in `QLAC.AppHost/AppHost.cs`).
+Writes a Docker Compose file for the AWS demo: Traefik, the API server (which serves the built frontend from `wwwroot`), Keycloak and PostgreSQL (`QLAC.AppHost/DeploymentStack.cs`).
+
+## Deploy
+
+The demo runs on one AWS server, created with OpenTofu and deployed by GitHub Actions. [infra/README.md](infra/README.md) covers setup, cost limits, backups and deleting everything.

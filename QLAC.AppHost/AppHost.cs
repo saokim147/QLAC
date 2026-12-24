@@ -1,5 +1,13 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
+// `aspire publish` describes the AWS deployment; everything below is the local `aspire run` stack.
+if (builder.ExecutionContext.IsPublishMode)
+{
+    builder.AddDeploymentStack();
+    builder.Build().Run();
+    return;
+}
+
 var postgres = builder.AddPostgres("postgres");
 var catalogDb = postgres.AddDatabase("Catalog");
 
@@ -92,13 +100,11 @@ var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.cspr
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints();
 
-var webfrontend = builder.AddViteApp("webfrontend", "../frontend")
+builder.AddViteApp("webfrontend", "../frontend")
     .WithPnpm()
     // Pinned so Playwright's default baseURL (frontend/playwright.config.ts) works without overrides.
     .WithEndpoint("http", endpoint => endpoint.Port = 5173)
     .WithReference(server)
     .WaitFor(server);
-
-server.PublishWithContainerFiles(webfrontend, "wwwroot");
 
 builder.Build().Run();

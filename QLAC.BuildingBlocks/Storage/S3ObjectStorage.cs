@@ -35,8 +35,10 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             config.RegionEndpoint = RegionEndpoint.GetBySystemName(_options.Region);
         }
 
-        var credentials = new BasicAWSCredentials(_options.AccessKey, _options.SecretKey);
-        _client = new AmazonS3Client(credentials, config);
+        // Without an access key the SDK finds its own credentials; on EC2 that is the instance's IAM role.
+        _client = string.IsNullOrWhiteSpace(_options.AccessKey)
+            ? new AmazonS3Client(config)
+            : new AmazonS3Client(new BasicAWSCredentials(_options.AccessKey, _options.SecretKey), config);
     }
 
     public async Task EnsureBucketAsync(CancellationToken ct = default)

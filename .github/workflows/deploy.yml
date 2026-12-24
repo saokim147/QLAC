@@ -1,0 +1,171 @@
+name: Deploy
+
+# Tests, builds and ships main to the AWS server. Does nothing until infra/scripts/bootstrap.sh has set
+# AWS_DEPLOY_ENABLED; infra/scripts/destroy.sh switches it off again.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'infra/*.tf'
+      - 'infra/scripts/**'
+      - 'infra/bootstrap/**'
+      - '.github/workflows/infra.yml'
+  workflow_dispatch:
+
+# Never cancel a deploy halfway; a newer one waits for it.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    if: vars.AWS_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test QLAC.Server.Tests/QLAC.Server.Tests.csproj --configuration Release -warnaserror -- RunConfiguration.TreatNoTestsAsError=true
+
+  frontend-tests:
+    if: vars.AWS_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test:logic
+
+  # Runs next to the tests to save time. Pushed images are not used until the deploy job runs.
+  build:
+    if: vars.AWS_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm # the server is ARM
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install the Aspire CLI
+        run: dotnet tool install --global Aspire.Cli --version 17.0.2
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/qlac-github-deploy
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the images, and write the Compose file
+        env:
+          REGISTRY_ENDPOINT: ${{ steps.ecr.outputs.registry }}
+          REGISTRY_REPOSITORY: qlac
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          aspire 'do' push --non-interactive --nologo
+          aspire publish --non-interactive --nologo --output-path bundle
+
+      - name: Upload the deploy bundle
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          ACCOUNT: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: |
+          bucket="qlac-ops-$ACCOUNT-$AWS_REGION"
+          rm bundle/.env # the server writes its own, with the real values
+          cp -R QLAC.AppHost/deploy/traefik bundle/traefik
+          cp infra/server/{deploy,backup,restore}.sh bundle/
+          cat > bundle/images.env << ENV
+          SERVER_IMAGE=$REGISTRY/qlac/server:$GITHUB_SHA
+          KEYCLOAK_IMAGE=$REGISTRY/qlac/keycloak:$GITHUB_SHA
+          SERVER_PORT=8080
+          AWS_REGION=$AWS_REGION
+          OPS_BUCKET=$bucket
+          ENV
+          tar -czf bundle.tar.gz -C bundle .
+          aws s3 cp --only-show-errors bundle.tar.gz "s3://$bucket/deploy/$GITHUB_SHA.tar.gz"
+
+  deploy:
+    needs: [backend-tests, frontend-tests, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/qlac-github-deploy
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Run the deploy script on the server
+        env:
+          ACCOUNT: ${{ secrets.AWS_ACCOUNT_ID }}
+          REGION: ${{ vars.AWS_REGION }}
+        run: |
+          instance=$(aws ec2 describe-instances --query 'Reservations[].Instances[].InstanceId' --output text \
+            --filters Name=tag:project,Values=qlac Name=instance-state-name,Values=running)
+          if [ -z "$instance" ]; then
+            echo "::error::No running QLAC server. Run the Infrastructure workflow first. If the cost limit stopped the server, start it again in EC2."
+            exit 1
+          fi
+
+          # setup.sh leaves the "ready" file when a new server has finished installing Docker.
+          parameters=$(jq -n --arg sha "$GITHUB_SHA" --arg bucket "qlac-ops-$ACCOUNT-$REGION" '{
+            executionTimeout: ["1200"],
+            commands: [
+              "set -eu",
+              "export PATH=$PATH:/snap/bin",
+              "timeout 600 sh -c \"until [ -e /opt/qlac/ready ]; do sleep 5; done\"",
+              "dir=/opt/qlac/releases/\($sha)",
+              "mkdir -p $dir",
+              "aws s3 cp --only-show-errors s3://\($bucket)/deploy/\($sha).tar.gz /tmp/qlac-bundle.tar.gz",
+              "tar -xzf /tmp/qlac-bundle.tar.gz -C $dir",
+              "rm /tmp/qlac-bundle.tar.gz",
+              "$dir/deploy.sh"
+            ]
+          }')
+          command=$(aws ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript \
+            --comment "Deploy $GITHUB_SHA" --parameters "$parameters" --query Command.CommandId --output text)
+
+          status=Pending
+          while [[ $status =~ ^(Pending|InProgress|Delayed)$ ]]; do
+            sleep 5
+            status=$(aws ssm get-command-invocation --command-id "$command" --instance-id "$instance" \
+              --query Status --output text 2> /dev/null || echo Pending)
+          done
+          aws ssm get-command-invocation --command-id "$command" --instance-id "$instance" \
+            --query '[StandardOutputContent, StandardErrorContent]' --output text
+          [ "$status" = Success ]
+
+      - name: Check the public address
+        run: |
+          host=$(aws ssm get-parameter --name /qlac/app/APP_HOST --query Parameter.Value --output text)
+          # The first deploy also has to fetch the HTTPS certificates.
+          curl --fail --silent --show-error --output /dev/null --retry 20 --retry-delay 6 --retry-all-errors "https://$host/"
+          curl --fail --silent --show-error --output /dev/null "https://$host/api/v1/auth/me"
+          echo "Deployed to https://$host" >> "$GITHUB_STEP_SUMMARY"

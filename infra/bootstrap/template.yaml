@@ -1,0 +1,155 @@
+# The few things that must exist before OpenTofu can run: the bucket for its state, and the roles that
+# GitHub Actions signs in to. This is CloudFormation because AWS keeps track of it: there is no state
+# file to lose, and scripts/destroy.sh can delete it last.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: QLAC demo - OpenTofu state bucket and GitHub Actions roles
+
+Parameters:
+  Repository:
+    Type: String
+    Description: GitHub repository as owner/name
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Description: An AWS account can hold only one GitHub OIDC provider, so reuse it if it exists
+
+Conditions:
+  NewProvider: !Equals [!Ref CreateOidcProvider, "true"]
+
+Resources:
+  StateBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub qlac-tofu-state-${AWS::AccountId}-${AWS::Region}
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-state-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+
+  GitHubOidc:
+    Type: AWS::IAM::OIDCProvider
+    Condition: NewProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  # Shows what an infrastructure change would do. Read-only, and only from main.
+  PlanRole:
+    Type: AWS::IAM::Role
+    DependsOn: StateBucket
+    Properties:
+      RoleName: qlac-github-plan
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${Repository}:ref:refs/heads/main
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/ReadOnlyAccess]
+      Policies:
+        - PolicyName: read-billing-settings
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [budgets:Describe*, budgets:List*, budgets:ViewBudget, ce:Get*, ce:List*]
+                Resource: "*"
+
+  # Applies infrastructure changes. Only jobs in the "aws-infra" environment can use it, and that
+  # environment waits for a person to approve and accepts only main (scripts/bootstrap.sh sets it up).
+  InfraRole:
+    Type: AWS::IAM::Role
+    DependsOn: StateBucket
+    Properties:
+      RoleName: qlac-github-infra
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${Repository}:environment:aws-infra
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/PowerUserAccess]
+      Policies:
+        - PolicyName: manage-qlac-roles
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - iam:*Role
+                  - iam:*RolePolicy
+                  - iam:*RolePolicies
+                  - iam:ListInstanceProfilesForRole
+                  - iam:*InstanceProfile
+                  - iam:*InstanceProfileTags
+                  - iam:*RoleTags
+                Resource:
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/qlac-server
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/qlac-budget-stop
+                  - !Sub arn:aws:iam::${AWS::AccountId}:instance-profile/qlac-server
+
+  # Ships a new version: pushes images, uploads the bundle and runs the deploy script on the server.
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: qlac-github-deploy
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${Repository}:ref:refs/heads/main
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [ecr:GetAuthorizationToken, ec2:DescribeInstances, ssm:GetCommandInvocation]
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:CompleteLayerUpload
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:InitiateLayerUpload
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                Resource: !Sub arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/qlac/*
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::qlac-ops-${AWS::AccountId}-${AWS::Region}/deploy/*
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/qlac/app/APP_HOST
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:aws:ssm:${AWS::Region}::document/AWS-RunShellScript
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                Condition:
+                  StringEquals: { "aws:ResourceTag/project": qlac }

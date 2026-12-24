@@ -6,6 +6,7 @@ What every automated test in QLAC does, step by step.
 |---|---|---|---|---|---|
 | [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 95 methods (121 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 71 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 12 | The full stack running | No, run it locally |
 
 ```bash
