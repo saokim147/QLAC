@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiClientError } from '@/api/client';
+import { useTranslate } from '@/i18n/translate';
 import { useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
 import { useRecordStockReceipt } from '@/hooks/custody';
 import {
@@ -58,6 +59,7 @@ import {
   describeSerialPattern,
   parseSerialRange,
 } from '@/utils/serial-range';
+import { Trans } from '@/i18n/trans';
 
 interface CreateReceiptSheetProps {
   open: boolean;
@@ -88,6 +90,7 @@ export function CreateReceiptSheet({
   templates,
   batches,
 }: CreateReceiptSheetProps) {
+  const tr = useTranslate();
   const activeCustodianId = useActiveCustodianId();
   const activeUser = useActiveUsername();
   const recordStockReceipt = useRecordStockReceipt();
@@ -142,16 +145,16 @@ export function CreateReceiptSheet({
   }, [open, activeCustodianId, activeUser]);
 
   const custodianItems = CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel }));
-  const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: u.name }));
+  const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
   const templateItems = [
-    { value: '', label: '— Chọn mẫu ấn chỉ —' },
+    { value: '', label: tr('— Chọn mẫu ấn chỉ —') },
     ...activeTemplates.map((t) => ({
       value: String(t.id),
       label: `${t.code} v${t.version} — ${t.name} (${t.certificateDetail?.trackingMode ?? ''})`,
     })),
   ];
   const batchItems = [
-    { value: '', label: '— Không liên kết lô in —' },
+    { value: '', label: tr('— Không liên kết lô in —') },
     ...batches
       .filter((b) => {
         const tpl = b.templateId != null ? templateById.get(String(b.templateId)) : undefined;
@@ -162,7 +165,12 @@ export function CreateReceiptSheet({
         const range = b.serialFrom && b.serialTo ? ` [${b.serialFrom}..${b.serialTo}]` : '';
         return {
           value: String(b.id),
-          label: `Lô #${b.id} · ${tpl?.code ?? 'N/A'} (${formatNumber(b.quantity)})${range}`,
+          label: tr('Lô #{id} · {code} ({quantity}){range}', {
+            id: b.id,
+            code: tpl?.code ?? 'N/A',
+            quantity: formatNumber(b.quantity),
+            range,
+          }),
         };
       }),
   ];
@@ -230,7 +238,7 @@ export function CreateReceiptSheet({
 
     try {
       const id = await recordStockReceipt.mutateAsync(payload);
-      toast.success(`Đã ghi nhận phiếu nhập kho ${payload.code} (#${id}).`);
+      toast.success(tr('Đã ghi nhận phiếu nhập kho {code} (#{id}).', { code: payload.code, id }));
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);
@@ -246,10 +254,9 @@ export function CreateReceiptSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-3xl">
         <SheetHeader>
-          <SheetTitle>Ghi nhận phiếu nhập kho ấn chỉ</SheetTitle>
+          <SheetTitle>{tr('Ghi nhận phiếu nhập kho ấn chỉ')}</SheetTitle>
           <SheetDescription>
-            Phiếu nhập kho sau khi ghi nhận là bất biến và cộng thẳng vào tồn kho khả dụng của đơn
-            vị nhận.
+            {tr('Phiếu nhập kho sau khi ghi nhận là bất biến và cộng thẳng vào tồn kho khả dụng của đơn vị nhận.')}
           </SheetDescription>
         </SheetHeader>
 
@@ -259,18 +266,18 @@ export function CreateReceiptSheet({
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(errors.code) || undefined}>
-                <FieldLabel htmlFor="receipt-code">Mã phiếu nhập *</FieldLabel>
+                <FieldLabel htmlFor="receipt-code">{tr('Mã phiếu nhập')} *</FieldLabel>
                 <Input
                   id="receipt-code"
                   {...form.register('code')}
                   aria-invalid={Boolean(errors.code) || undefined}
-                  placeholder="VD: PN250001"
+                  placeholder={tr('VD: PN250001')}
                 />
                 {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
               </Field>
 
               <Field data-invalid={Boolean(errors.receivingCustodianId) || undefined}>
-                <FieldLabel>Đơn vị nhận kho *</FieldLabel>
+                <FieldLabel>{tr('Đơn vị nhận kho')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="receivingCustodianId"
@@ -280,7 +287,7 @@ export function CreateReceiptSheet({
                       value={field.value}
                       onValueChange={(v) => v && field.onChange(v)}
                     >
-                      <SelectTrigger aria-label="Đơn vị nhận kho" className="w-full">
+                      <SelectTrigger aria-label={tr('Đơn vị nhận kho')} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
@@ -303,7 +310,7 @@ export function CreateReceiptSheet({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field data-invalid={Boolean(errors.receivedOn) || undefined}>
-                <FieldLabel htmlFor="receipt-date">Ngày nhận *</FieldLabel>
+                <FieldLabel htmlFor="receipt-date">{tr('Ngày nhận')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="receivedOn"
@@ -320,7 +327,7 @@ export function CreateReceiptSheet({
               </Field>
 
               <Field data-invalid={Boolean(errors.recordedBy) || undefined}>
-                <FieldLabel htmlFor="receipt-recorded-by">Người ghi nhận *</FieldLabel>
+                <FieldLabel htmlFor="receipt-recorded-by">{tr('Người ghi nhận')} *</FieldLabel>
                 <Input
                   id="receipt-recorded-by"
                   {...form.register('recordedBy')}
@@ -330,11 +337,11 @@ export function CreateReceiptSheet({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="receipt-attachment">Số chứng từ đính kèm</FieldLabel>
+                <FieldLabel htmlFor="receipt-attachment">{tr('Số chứng từ đính kèm')}</FieldLabel>
                 <Input
                   id="receipt-attachment"
                   {...form.register('attachmentRef')}
-                  placeholder="VD: BBGN-01/2025"
+                  placeholder={tr('VD: BBGN-01/2025')}
                 />
               </Field>
             </div>
@@ -343,7 +350,7 @@ export function CreateReceiptSheet({
           <Separator />
 
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Chi tiết dòng nhập ({fields.length})</h2>
+            <h2 className="text-sm font-semibold">{tr('Chi tiết dòng nhập')} ({fields.length})</h2>
             <Button
               type="button"
               variant="outline"
@@ -351,7 +358,7 @@ export function CreateReceiptSheet({
               onClick={() => append(createEmptyLineValues(activeTemplates))}
             >
               <Plus data-icon="inline-start" />
-              Thêm dòng
+              {tr('Thêm dòng')}
             </Button>
           </div>
 
@@ -386,7 +393,7 @@ export function CreateReceiptSheet({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold">Dòng #{index + 1}</span>
+                      <span className="text-xs font-semibold">{tr('Dòng')} #{index + 1}</span>
                       {tpl?.certificateDetail ? (
                         <Badge variant="outline" className="text-xs">
                           {tpl.certificateDetail.trackingMode}
@@ -396,7 +403,7 @@ export function CreateReceiptSheet({
                     {fields.length > 1 ? (
                       <Button type="button" variant="ghost" size="xs" onClick={() => remove(index)}>
                         <Trash2 data-icon="inline-start" />
-                        Xóa dòng
+                        {tr('Xóa dòng')}
                       </Button>
                     ) : null}
                   </div>
@@ -404,11 +411,15 @@ export function CreateReceiptSheet({
                   {branchMismatch && tpl ? (
                     <Alert variant="destructive" data-testid={`branch-lock-warning-${index}`}>
                       <AlertTriangle />
-                      <AlertTitle>Cảnh báo khóa đơn vị (BRANCH_LOCKED)</AlertTitle>
+                      <AlertTitle>{tr('Cảnh báo khóa đơn vị (BRANCH_LOCKED)')}</AlertTitle>
                       <AlertDescription>
-                        Mẫu {tpl.code} chỉ được nhập kho bởi{' '}
-                        <strong>{getCustodianShortLabel(tpl.ownerUnitId)}</strong>. Máy chủ sẽ từ
-                        chối nếu nhập cho đơn vị khác.
+                        <Trans
+                          message="Mẫu {code} chỉ được nhập kho bởi {custodian}. Máy chủ sẽ từ chối nếu nhập cho đơn vị khác."
+                          values={{
+                            code: tpl.code,
+                            custodian: <strong>{getCustodianShortLabel(tpl.ownerUnitId)}</strong>,
+                          }}
+                        />
                       </AlertDescription>
                     </Alert>
                   ) : null}
@@ -416,7 +427,7 @@ export function CreateReceiptSheet({
                   <FieldGroup>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field>
-                        <FieldLabel>Chọn từ Lô in (tự động điền)</FieldLabel>
+                        <FieldLabel>{tr('Chọn từ Lô in (tự động điền)')}</FieldLabel>
                         <Controller
                           control={form.control}
                           name={`lines.${index}.printBatchId`}
@@ -427,7 +438,7 @@ export function CreateReceiptSheet({
                               onValueChange={(v) => handleSelectBatch(index, v ?? '')}
                             >
                               <SelectTrigger
-                                aria-label={`Lô in dòng ${index + 1}`}
+                                aria-label={tr('Lô in dòng {line}', { line: index + 1 })}
                                 className="w-full"
                               >
                                 <SelectValue />
@@ -447,7 +458,7 @@ export function CreateReceiptSheet({
                       </Field>
 
                       <Field data-invalid={Boolean(lineErrors?.templateId) || undefined}>
-                        <FieldLabel>Mẫu ấn chỉ *</FieldLabel>
+                        <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
                         <Controller
                           control={form.control}
                           name={`lines.${index}.templateId`}
@@ -458,7 +469,7 @@ export function CreateReceiptSheet({
                               onValueChange={(v) => handleSelectTemplate(index, v ?? '')}
                             >
                               <SelectTrigger
-                                aria-label={`Mẫu ấn chỉ dòng ${index + 1}`}
+                                aria-label={tr('Mẫu ấn chỉ dòng {line}', { line: index + 1 })}
                                 className="w-full"
                               >
                                 <SelectValue />
@@ -483,10 +494,10 @@ export function CreateReceiptSheet({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <Field data-invalid={Boolean(lineErrors?.quantity) || undefined}>
-                        <FieldLabel htmlFor={`receipt-qty-${field.id}`}>Số lượng *</FieldLabel>
+                        <FieldLabel htmlFor={`receipt-qty-${field.id}`}>{tr('Số lượng')} *</FieldLabel>
                         <Input
                           id={`receipt-qty-${field.id}`}
-                          aria-label={`Số lượng dòng ${index + 1}`}
+                          aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
                           type="number"
                           min={1}
                           {...form.register(`lines.${index}.quantity`)}
@@ -501,7 +512,7 @@ export function CreateReceiptSheet({
                         data-disabled={isQty || undefined}
                         data-invalid={Boolean(lineErrors?.packagingUnitId) || undefined}
                       >
-                        <FieldLabel>Đơn vị đóng gói *</FieldLabel>
+                        <FieldLabel>{tr('Đơn vị đóng gói')} *</FieldLabel>
                         <Controller
                           control={form.control}
                           name={`lines.${index}.packagingUnitId`}
@@ -513,7 +524,7 @@ export function CreateReceiptSheet({
                               disabled={isQty}
                             >
                               <SelectTrigger
-                                aria-label={`Đơn vị đóng gói dòng ${index + 1}`}
+                                aria-label={tr('Đơn vị đóng gói dòng {line}', { line: index + 1 })}
                                 data-testid={`receipt-unit-${index}`}
                                 className="w-full"
                               >
@@ -532,7 +543,7 @@ export function CreateReceiptSheet({
                           )}
                         />
                         {isQty ? (
-                          <FieldDescription>Khóa theo đơn vị quản lý của mẫu QUANTITY.</FieldDescription>
+                          <FieldDescription>{tr('Khóa theo đơn vị quản lý của mẫu QUANTITY.')}</FieldDescription>
                         ) : null}
                         {lineErrors?.packagingUnitId ? (
                           <FieldError>{lineErrors.packagingUnitId.message}</FieldError>
@@ -540,10 +551,10 @@ export function CreateReceiptSheet({
                       </Field>
 
                       <Field data-invalid={Boolean(lineErrors?.unitPrice) || undefined}>
-                        <FieldLabel htmlFor={`receipt-price-${field.id}`}>Đơn giá *</FieldLabel>
+                        <FieldLabel htmlFor={`receipt-price-${field.id}`}>{tr('Đơn giá')} *</FieldLabel>
                         <Input
                           id={`receipt-price-${field.id}`}
-                          aria-label={`Đơn giá dòng ${index + 1}`}
+                          aria-label={tr('Đơn giá dòng {line}', { line: index + 1 })}
                           type="number"
                           min={0}
                           step="any"
@@ -560,7 +571,7 @@ export function CreateReceiptSheet({
                       <div className="flex flex-col gap-2 rounded-md bg-muted/40 p-2.5">
                         {schema ? (
                           <p className="text-xs text-muted-foreground">
-                            Quy cách seri:{' '}
+                            {tr('Quy cách seri')}:{' '}
                             <span className="font-mono font-medium">
                               {describeSerialPattern(schema)}
                             </span>
@@ -568,10 +579,10 @@ export function CreateReceiptSheet({
                         ) : null}
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <Field data-invalid={Boolean(lineErrors?.serialFrom) || undefined}>
-                            <FieldLabel htmlFor={`receipt-sfrom-${field.id}`}>Từ seri *</FieldLabel>
+                            <FieldLabel htmlFor={`receipt-sfrom-${field.id}`}>{tr('Từ seri')} *</FieldLabel>
                             <Input
                               id={`receipt-sfrom-${field.id}`}
-                              aria-label={`Từ seri dòng ${index + 1}`}
+                              aria-label={tr('Từ seri dòng {line}', { line: index + 1 })}
                               {...form.register(`lines.${index}.serialFrom`)}
                               aria-invalid={Boolean(lineErrors?.serialFrom) || undefined}
                               placeholder={schema?.example ?? '250000001'}
@@ -582,10 +593,10 @@ export function CreateReceiptSheet({
                           </Field>
 
                           <Field data-invalid={Boolean(lineErrors?.serialTo) || undefined}>
-                            <FieldLabel htmlFor={`receipt-sto-${field.id}`}>Đến seri *</FieldLabel>
+                            <FieldLabel htmlFor={`receipt-sto-${field.id}`}>{tr('Đến seri')} *</FieldLabel>
                             <Input
                               id={`receipt-sto-${field.id}`}
-                              aria-label={`Đến seri dòng ${index + 1}`}
+                              aria-label={tr('Đến seri dòng {line}', { line: index + 1 })}
                               {...form.register(`lines.${index}.serialTo`)}
                               aria-invalid={Boolean(lineErrors?.serialTo) || undefined}
                               placeholder={schema?.example ?? '250002000'}
@@ -608,7 +619,10 @@ export function CreateReceiptSheet({
                             }
                           >
                             {divCheck.valid
-                              ? `Số seri: ${formatNumber(divCheck.serialCount)} tờ (${formatNumber(divCheck.sheetsPerUnit)} tờ / đơn vị).`
+                              ? tr('Số seri: {count} tờ ({sheetsPerUnit} tờ / đơn vị).', {
+                                count: formatNumber(divCheck.serialCount),
+                                sheetsPerUnit: formatNumber(divCheck.sheetsPerUnit),
+                              })
                               : divCheck.reason}
                           </p>
                         ) : null}
@@ -622,11 +636,11 @@ export function CreateReceiptSheet({
 
           <SheetFooter className="mt-auto px-0 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Hủy
+              {tr('Hủy')}
             </Button>
             <Button type="submit" disabled={submitting}>
               {submitting ? <Spinner data-icon="inline-start" /> : null}
-              Ghi nhận nhập kho
+              {tr('Ghi nhận nhập kho')}
             </Button>
           </SheetFooter>
         </form>

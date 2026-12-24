@@ -1,11 +1,12 @@
 import type { TemplateImageKind } from '@/types/catalog';
+import { translate, type PlainMessageKey } from '@/i18n/translate';
 
 export const ACCEPTED_TEMPLATE_IMAGE_MIME = 'image/png,image/jpeg,image/webp';
 export const MAX_TEMPLATE_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export const TEMPLATE_IMAGE_KIND_ITEMS: ReadonlyArray<{
   value: TemplateImageKind;
-  label: string;
+  label: PlainMessageKey;
 }> = [
   { value: 'FRONT', label: 'Mặt trước (FRONT)' },
   { value: 'BACK', label: 'Mặt sau (BACK)' },
@@ -16,13 +17,13 @@ export const TEMPLATE_IMAGE_KIND_ITEMS: ReadonlyArray<{
 export function getTemplateImageLabel(kind: TemplateImageKind, plyNumber?: number | null): string {
   switch (kind) {
     case 'FRONT':
-      return 'Mặt trước';
+      return translate('Mặt trước');
     case 'BACK':
-      return 'Mặt sau';
+      return translate('Mặt sau');
     case 'PLY':
-      return plyNumber != null ? `Liên ${plyNumber}` : 'Theo liên';
+      return plyNumber != null ? translate('Liên {plyNumber}', { plyNumber }) : translate('Theo liên');
     case 'SPECIMEN':
-      return 'Mẫu đối chiếu';
+      return translate('Mẫu đối chiếu');
   }
 }
 

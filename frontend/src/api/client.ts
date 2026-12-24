@@ -1,4 +1,5 @@
 import axios, { AxiosError, type AxiosRequestConfig } from 'axios';
+import { translate } from '@/i18n/translate';
 import type { ApiError, ApiResponse } from '@/types/api';
 
 const API_BASE = '/api/v1';
@@ -84,7 +85,7 @@ function toApiClientError(error: unknown): unknown {
 
   const response = error.response;
   if (!response) {
-    return new ApiClientError(0, 'Không thể kết nối tới máy chủ.');
+    return new ApiClientError(0, translate('Không thể kết nối tới máy chủ.'));
   }
 
   const record: Record<string, unknown> | null =
@@ -95,7 +96,7 @@ function toApiClientError(error: unknown): unknown {
     (typeof record?.message === 'string' && record.message) ||
     (typeof record?.detail === 'string' && record.detail) ||
     (typeof record?.title === 'string' && record.title) ||
-    `Yêu cầu thất bại (HTTP ${response.status}).`;
+    translate('Yêu cầu thất bại (HTTP {status}).', { status: response.status });
   const errors = Array.isArray(record?.errors) ? (record.errors as ApiError[]) : [];
   return new ApiClientError(response.status, message, errors);
 }

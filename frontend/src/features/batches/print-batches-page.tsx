@@ -39,6 +39,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useTranslate } from '@/i18n/translate';
 import { useCanEditCatalog } from '@/hooks/auth';
 import {
   useAllCertificateTemplates,
@@ -58,16 +59,14 @@ const ALL = 'ALL';
 
 const route = getRouteApi('/print-batches');
 
-const pageSizeItems = PAGE_SIZES.map((size) => ({
-  value: String(size),
-  label: `${size} dòng / trang`,
-}));
 
 function toIdFilter(value: string | null): number | undefined {
   return value === null || value === ALL ? undefined : Number(value);
 }
 
 export function PrintBatchesPage() {
+  const tr = useTranslate();
+  const pageSizeItems = PAGE_SIZES.map((size) => ({ value: String(size), label: tr('{size} dòng / trang', { size }) }));
   const canEditCatalog = useCanEditCatalog();
 
   const search = route.useSearch();
@@ -140,19 +139,19 @@ export function PrintBatchesPage() {
     downloadCsv(
       'danh-muc-lo-in.csv',
       [
-        'Mã lô',
-        'Mã mẫu',
-        'Tên mẫu',
-        'Nhà in',
-        'Ngày in',
-        'Số lượng',
-        'Đơn vị',
-        'Từ seri',
-        'Đến seri',
-        'Đơn giá',
-        'Tiền tệ',
-        'Tổng chi phí',
-        'Trạng thái',
+        tr('Mã lô'),
+        tr('Mã mẫu'),
+        tr('Tên mẫu'),
+        tr('Nhà in'),
+        tr('Ngày in'),
+        tr('Số lượng'),
+        tr('Đơn vị'),
+        tr('Từ seri'),
+        tr('Đến seri'),
+        tr('Đơn giá'),
+        tr('Tiền tệ'),
+        tr('Tổng chi phí'),
+        tr('Trạng thái'),
       ],
       rows.map((b) => {
         const tpl = b.templateId != null ? templateById.get(b.templateId) : undefined;
@@ -180,7 +179,7 @@ export function PrintBatchesPage() {
     setDeleting(true);
     try {
       await deleteMutation.mutateAsync(deleteTarget.id);
-      toast.success(`Đã xóa lô in #${deleteTarget.id}.`);
+      toast.success(tr('Đã xóa lô in #{id}.', { id: deleteTarget.id }));
       setDeleteTarget(null);
       setSelectedId(null);
     } catch {
@@ -191,11 +190,11 @@ export function PrintBatchesPage() {
   };
 
   const templateFilterItems = [
-    { value: ALL, label: 'Tất cả mẫu ấn chỉ' },
+    { value: ALL, label: tr('Tất cả mẫu ấn chỉ') },
     ...templates.map((t) => ({ value: String(t.id), label: `${t.code} v${t.version} — ${t.name}` })),
   ];
   const printerFilterItems = [
-    { value: ALL, label: 'Tất cả nhà in' },
+    { value: ALL, label: tr('Tất cả nhà in') },
     ...PRINTERS.map((p) => ({ value: String(p.id), label: p.name })),
   ];
 
@@ -203,9 +202,9 @@ export function PrintBatchesPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Danh mục Lô in ấn chỉ</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{tr('Danh mục Lô in ấn chỉ')}</h1>
           <p className="text-sm text-muted-foreground">
-            Theo dõi các lô in hoàn thành từ nhà in và dải seri nguồn để liên kết khi nhập kho.
+            {tr('Theo dõi các lô in hoàn thành từ nhà in và dải seri nguồn để liên kết khi nhập kho.')}
           </p>
         </div>
 
@@ -219,7 +218,7 @@ export function PrintBatchesPage() {
                 }}
               >
                 <Plus data-icon="inline-start" />
-                Thêm lô in
+                {tr('Thêm lô in')}
               </Button>
               <Button
                 variant="outline"
@@ -231,7 +230,7 @@ export function PrintBatchesPage() {
                 }}
               >
                 <Pencil data-icon="inline-start" />
-                Sửa
+                {tr('Sửa')}
               </Button>
               <Button
                 variant="destructive"
@@ -241,13 +240,13 @@ export function PrintBatchesPage() {
                 }}
               >
                 <Trash2 data-icon="inline-start" />
-                Xóa
+                {tr('Xóa')}
               </Button>
             </>
           ) : null}
           <Button variant="outline" onClick={handleExportCsv}>
             <Download data-icon="inline-start" />
-            Xuất CSV
+            {tr('Xuất CSV')}
           </Button>
         </div>
       </div>
@@ -256,8 +255,8 @@ export function PrintBatchesPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Bộ lọc tìm kiếm</CardTitle>
-          <CardDescription>Lọc theo mẫu ấn chỉ, nhà in và khoảng ngày in.</CardDescription>
+          <CardTitle>{tr('Bộ lọc tìm kiếm')}</CardTitle>
+          <CardDescription>{tr('Lọc theo mẫu ấn chỉ, nhà in và khoảng ngày in.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
@@ -266,7 +265,7 @@ export function PrintBatchesPage() {
               value={String(search.templateId ?? ALL)}
               onValueChange={(v) => changeSearch({ templateId: toIdFilter(v) })}
             >
-              <SelectTrigger aria-label="Lọc theo mẫu ấn chỉ" className="w-full">
+              <SelectTrigger aria-label={tr('Lọc theo mẫu ấn chỉ')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -285,7 +284,7 @@ export function PrintBatchesPage() {
               value={String(search.printerId ?? ALL)}
               onValueChange={(v) => changeSearch({ printerId: toIdFilter(v) })}
             >
-              <SelectTrigger aria-label="Lọc theo nhà in" className="w-full">
+              <SelectTrigger aria-label={tr('Lọc theo nhà in')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -300,21 +299,21 @@ export function PrintBatchesPage() {
             </Select>
 
             <DatePicker
-              aria-label="In từ ngày"
-              placeholder="In từ ngày"
+              aria-label={tr('In từ ngày')}
+              placeholder={tr('In từ ngày')}
               value={search.printedFrom ?? ''}
               onValueChange={(printedFrom) => changeSearch({ printedFrom })}
             />
             <DatePicker
-              aria-label="In đến ngày"
-              placeholder="In đến ngày"
+              aria-label={tr('In đến ngày')}
+              placeholder={tr('In đến ngày')}
               value={search.printedTo ?? ''}
               onValueChange={(printedTo) => changeSearch({ printedTo })}
             />
 
             <Button variant="outline" onClick={handleReset}>
               <RotateCcw data-icon="inline-start" />
-              Tìm mới
+              {tr('Tìm mới')}
             </Button>
           </div>
         </CardContent>
@@ -334,9 +333,9 @@ export function PrintBatchesPage() {
                 <EmptyMedia variant="icon">
                   <Printer />
                 </EmptyMedia>
-                <EmptyTitle>Chưa có lô in nào</EmptyTitle>
+                <EmptyTitle>{tr('Chưa có lô in nào')}</EmptyTitle>
                 <EmptyDescription>
-                  Nhấn &quot;Thêm lô in&quot; để ghi nhận lô ấn chỉ đã hoàn thành từ nhà in.
+                  {tr('Nhấn "Thêm lô in" để ghi nhận lô ấn chỉ đã hoàn thành từ nhà in.')}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -344,15 +343,15 @@ export function PrintBatchesPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Mã lô</TableHead>
-                  <TableHead>Mẫu ấn chỉ</TableHead>
-                  <TableHead>Nhà in</TableHead>
-                  <TableHead>Ngày in</TableHead>
-                  <TableHead className="text-right">Số lượng</TableHead>
-                  <TableHead>Dải seri</TableHead>
-                  <TableHead className="text-right">Đơn giá</TableHead>
-                  <TableHead className="text-right">Tổng chi phí</TableHead>
-                  <TableHead>Trạng thái</TableHead>
+                  <TableHead>{tr('Mã lô')}</TableHead>
+                  <TableHead>{tr('Mẫu ấn chỉ')}</TableHead>
+                  <TableHead>{tr('Nhà in')}</TableHead>
+                  <TableHead>{tr('Ngày in')}</TableHead>
+                  <TableHead className="text-right">{tr('Số lượng')}</TableHead>
+                  <TableHead>{tr('Dải seri')}</TableHead>
+                  <TableHead className="text-right">{tr('Đơn giá')}</TableHead>
+                  <TableHead className="text-right">{tr('Tổng chi phí')}</TableHead>
+                  <TableHead>{tr('Trạng thái')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -418,19 +417,23 @@ export function PrintBatchesPage() {
           {result ? (
             <>
               <StatusFooter
-                left={`Hiển thị ${firstRow}–${lastRow} / ${result.totalCount} lô in`}
-                right={<span>Tổng chi phí lọc: {formatCurrency(result.totalCost)}</span>}
+                left={tr('Hiển thị {firstRow}–{lastRow} / {count} lô in', {
+                  firstRow,
+                  lastRow,
+                  count: result.totalCount,
+                })}
+                right={<span>{tr('Tổng chi phí lọc')}: {formatCurrency(result.totalCost)}</span>}
               />
               <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
                 <div className="flex items-center gap-3">
                   <FilterSelect
-                    label="Số dòng mỗi trang"
+                    label={tr('Số dòng mỗi trang')}
                     items={pageSizeItems}
                     value={String(query.pageSize)}
                     onChange={(size) => changeSearch({ pageSize: Number(size) })}
                   />
                   <span className="text-sm whitespace-nowrap text-muted-foreground">
-                    Trang {result.page} / {lastPage}
+                    {tr('Trang')} {result.page} / {lastPage}
                   </span>
                 </div>
                 <ListPager result={result} onPageChange={(page) => changeSearch({ page })} />
@@ -451,20 +454,19 @@ export function PrintBatchesPage() {
       <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa lô in #{deleteTarget?.id}?</AlertDialogTitle>
+            <AlertDialogTitle>{tr('Xóa lô in')} #{deleteTarget?.id}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Thao tác này xóa vĩnh viễn lô in khỏi hệ thống. Nếu lô in đã được tham chiếu trong
-              phiếu nhập kho, máy chủ sẽ từ chối xóa.
+              {tr('Thao tác này xóa vĩnh viễn lô in khỏi hệ thống. Nếu lô in đã được tham chiếu trong phiếu nhập kho, máy chủ sẽ từ chối xóa.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogCancel>{tr('Hủy')}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={deleting}
               onClick={handleConfirmDelete}
             >
-              Xác nhận xóa
+              {tr('Xác nhận xóa')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

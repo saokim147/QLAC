@@ -6,6 +6,7 @@ import { cn } from "cn"
 
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
+import { translateIfKnown } from "@/i18n/translate"
 
 function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
   return (
@@ -183,7 +184,7 @@ function FieldError({
 }) {
   const content = useMemo(() => {
     if (children) {
-      return children
+      return typeof children === "string" ? translateIfKnown(children) : children
     }
 
     if (!errors?.length) {
@@ -195,14 +196,14 @@ function FieldError({
     ]
 
     if (uniqueErrors?.length == 1) {
-      return uniqueErrors[0]?.message
+      return uniqueErrors[0]?.message && translateIfKnown(uniqueErrors[0].message)
     }
 
     return (
       <ul className="ml-4 flex list-disc flex-col gap-1">
         {uniqueErrors.map(
           (error, index) =>
-            error?.message && <li key={index}>{error.message}</li>
+            error?.message && <li key={index}>{translateIfKnown(error.message)}</li>
         )}
       </ul>
     )

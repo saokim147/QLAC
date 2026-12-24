@@ -33,6 +33,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
+import { useTranslate } from '@/i18n/translate';
 import { useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
 import { suggestReturnRange, sumAvailableStock } from '@/features/recalls/recall-helpers';
 import { useAdjustAllocation, useCreateAllocation, useCustodianStock } from '@/hooks/custody';
@@ -138,6 +139,7 @@ export function CreateAllocationSheet({
   adjusting,
   answering = null,
 }: CreateAllocationSheetProps) {
+  const tr = useTranslate();
   const activeCustodianId = useActiveCustodianId();
   const activeUser = useActiveUsername();
   const createMutation = useCreateAllocation();
@@ -250,9 +252,9 @@ export function CreateAllocationSheet({
     value: String(c.id),
     label: c.shortLabel,
   }));
-  const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: u.name }));
+  const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
   const templateItems = [
-    { value: '', label: '— Chọn mẫu ấn chỉ —' },
+    { value: '', label: tr('— Chọn mẫu ấn chỉ —') },
     ...activeTemplates.map((t) => ({
       value: String(t.id),
       label: `${t.code} v${t.version} — ${t.name} (${t.certificateDetail?.trackingMode ?? ''})`,
@@ -362,10 +364,13 @@ export function CreateAllocationSheet({
             receivingAgentCode: payload.receivingAgentCode,
           },
         });
-        toast.success(`Đã điều chỉnh phiếu cấp phát ${payload.code} — chờ đơn vị nhận xác nhận.`);
+        toast.success(tr('Đã điều chỉnh phiếu cấp phát {code} — chờ đơn vị nhận xác nhận.', { code: payload.code }));
       } else {
         const id = await createMutation.mutateAsync(payload);
-        toast.success(`Đã lập phiếu cấp phát ${payload.code} (#${id}) — chờ đơn vị nhận xác nhận.`);
+        toast.success(tr('Đã lập phiếu cấp phát {code} (#{id}) — chờ đơn vị nhận xác nhận.', {
+          code: payload.code,
+          id,
+        }));
       }
       onOpenChange(false);
     } catch (err) {
@@ -384,15 +389,15 @@ export function CreateAllocationSheet({
         <SheetHeader>
           <SheetTitle>
             {adjusting
-              ? `Điều chỉnh phiếu cấp phát ${adjusting.code}`
+              ? tr('Điều chỉnh phiếu cấp phát {code}', { code: adjusting.code })
               : answering
-                ? `Cấp phát theo đề nghị ${answering.code}`
-                : 'Lập phiếu cấp phát ấn chỉ'}
+                ? tr('Cấp phát theo đề nghị {code}', { code: answering.code })
+                : tr('Lập phiếu cấp phát ấn chỉ')}
           </SheetTitle>
           <SheetDescription>
             {adjusting
-              ? 'Sửa đơn vị nhận, mã đại lý hoặc ấn chỉ cho đúng thực tế bàn giao. Nội dung cũ được lưu lại trong phiếu.'
-              : 'Khóa tồn kho khả dụng của đơn vị cấp sang trạng thái đang giao nhận (IN_TRANSIT) cho đến khi đơn vị nhận xác nhận.'}
+              ? tr('Sửa đơn vị nhận, mã đại lý hoặc ấn chỉ cho đúng thực tế bàn giao. Nội dung cũ được lưu lại trong phiếu.')
+              : tr('Khóa tồn kho khả dụng của đơn vị cấp sang trạng thái đang giao nhận (IN_TRANSIT) cho đến khi đơn vị nhận xác nhận.')}
           </SheetDescription>
         </SheetHeader>
 
@@ -402,7 +407,10 @@ export function CreateAllocationSheet({
           {answering ? (
             <div data-testid="answered-request" className="flex flex-col gap-1 rounded-lg border bg-muted/40 p-3 text-xs">
               <p>
-                {getCustodianShortLabel(answering.requestingCustodianId)} đề nghị ngày {answering.requestedOn}
+                {tr('{requestingCustodian} đề nghị ngày {requestedOn}', {
+                  requestingCustodian: getCustodianShortLabel(answering.requestingCustodianId),
+                  requestedOn: answering.requestedOn,
+                })}
                 {answering.note ? `: ${answering.note}` : ''}
               </p>
               <ul className="flex flex-col gap-1">
@@ -410,10 +418,12 @@ export function CreateAllocationSheet({
                   const template = templateById.get(String(line.templateId));
                   return (
                     <li key={line.id}>
-                      <strong>{template?.code ?? `#${line.templateId}`}</strong>: đề nghị {formatNumber(line.quantity)},
-                      phiếu này cấp {formatNumber(allocated.get(String(line.templateId)) ?? 0)}, đơn vị đề nghị còn tồn{' '}
+                      <strong>{template?.code ?? `#${line.templateId}`}</strong>: {tr('đề nghị {quantity}, phiếu này cấp {allocated}, đơn vị đề nghị còn tồn', {
+                        quantity: formatNumber(line.quantity),
+                        allocated: formatNumber(allocated.get(String(line.templateId)) ?? 0),
+                      })}{' '}
                       {requesterStockQuery.data ? formatNumber(requesterStock.get(line.templateId) ?? 0) : '…'}
-                      {template?.status === 'ACTIVE' ? '' : ' — mẫu đã ngừng sử dụng, không cấp được'}
+                      {template?.status === 'ACTIVE' ? '' : tr(' — mẫu đã ngừng sử dụng, không cấp được')}
                     </li>
                   );
                 })}
@@ -424,19 +434,19 @@ export function CreateAllocationSheet({
           <FieldGroup>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field data-invalid={Boolean(errors.code) || undefined}>
-                <FieldLabel htmlFor="alloc-code">Mã phiếu cấp phát *</FieldLabel>
+                <FieldLabel htmlFor="alloc-code">{tr('Mã phiếu cấp phát')} *</FieldLabel>
                 <Input
                   id="alloc-code"
                   {...form.register('code')}
                   readOnly={adjusting !== null}
                   aria-invalid={Boolean(errors.code) || undefined}
-                  placeholder="VD: CP250001"
+                  placeholder={tr('VD: CP250001')}
                 />
                 {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
               </Field>
 
               <Field data-invalid={Boolean(errors.fromCustodianId) || undefined}>
-                <FieldLabel>Đơn vị cấp *</FieldLabel>
+                <FieldLabel>{tr('Đơn vị cấp')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="fromCustodianId"
@@ -452,7 +462,7 @@ export function CreateAllocationSheet({
                         form.clearErrors('toCustodianId');
                       }}
                     >
-                      <SelectTrigger aria-label="Đơn vị cấp" className="w-full">
+                      <SelectTrigger aria-label={tr('Đơn vị cấp')} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
@@ -473,7 +483,7 @@ export function CreateAllocationSheet({
               </Field>
 
               <Field data-invalid={Boolean(errors.toCustodianId) || undefined}>
-                <FieldLabel>Cấp cho đơn vị *</FieldLabel>
+                <FieldLabel>{tr('Cấp cho đơn vị')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="toCustodianId"
@@ -484,7 +494,7 @@ export function CreateAllocationSheet({
                       disabled={answering !== null || adjusting?.allocationRequestId != null}
                       onValueChange={(v) => v && field.onChange(v)}
                     >
-                      <SelectTrigger aria-label="Cấp cho đơn vị" className="w-full">
+                      <SelectTrigger aria-label={tr('Cấp cho đơn vị')} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
@@ -507,7 +517,7 @@ export function CreateAllocationSheet({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field data-invalid={Boolean(errors.allocatedOn) || undefined}>
-                <FieldLabel htmlFor="alloc-date">Ngày cấp phát *</FieldLabel>
+                <FieldLabel htmlFor="alloc-date">{tr('Ngày cấp phát')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="allocatedOn"
@@ -527,7 +537,7 @@ export function CreateAllocationSheet({
               </Field>
 
               <Field data-invalid={Boolean(errors.recordedBy) || undefined}>
-                <FieldLabel htmlFor="alloc-recorded-by">Người lập phiếu *</FieldLabel>
+                <FieldLabel htmlFor="alloc-recorded-by">{tr('Người lập phiếu')} *</FieldLabel>
                 <Input
                   id="alloc-recorded-by"
                   {...form.register('recordedBy')}
@@ -538,23 +548,23 @@ export function CreateAllocationSheet({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="alloc-agent-code">Mã đại lý nhận</FieldLabel>
+                <FieldLabel htmlFor="alloc-agent-code">{tr('Mã đại lý nhận')}</FieldLabel>
                 <Input
                   id="alloc-agent-code"
                   {...form.register('receivingAgentCode')}
-                  placeholder="Tùy chọn (VD: DL-AG-01)"
+                  placeholder={tr('Tùy chọn (VD: DL-AG-01)')}
                 />
               </Field>
             </div>
 
             {adjusting ? (
               <Field data-invalid={Boolean(errors.reason) || undefined}>
-                <FieldLabel htmlFor="alloc-reason">Lý do điều chỉnh *</FieldLabel>
+                <FieldLabel htmlFor="alloc-reason">{tr('Lý do điều chỉnh')} *</FieldLabel>
                 <Input
                   id="alloc-reason"
                   {...form.register('reason')}
                   aria-invalid={Boolean(errors.reason) || undefined}
-                  placeholder="VD: Đại lý chỉ nhận 5 quyển"
+                  placeholder={tr('VD: Đại lý chỉ nhận 5 quyển')}
                 />
                 {errors.reason ? <FieldError>{errors.reason.message}</FieldError> : null}
               </Field>
@@ -564,7 +574,7 @@ export function CreateAllocationSheet({
           <Separator />
 
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Chi tiết dòng cấp phát ({fields.length})</h2>
+            <h2 className="text-sm font-semibold">{tr('Chi tiết dòng cấp phát')} ({fields.length})</h2>
             <Button
               type="button"
               variant="outline"
@@ -572,7 +582,7 @@ export function CreateAllocationSheet({
               onClick={() => append(createEmptyLineValues(activeTemplates))}
             >
               <Plus data-icon="inline-start" />
-              Thêm dòng
+              {tr('Thêm dòng')}
             </Button>
           </div>
 
@@ -617,7 +627,7 @@ export function CreateAllocationSheet({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold">Dòng #{index + 1}</span>
+                      <span className="text-xs font-semibold">{tr('Dòng')} #{index + 1}</span>
                       {tpl?.certificateDetail ? (
                         <Badge variant="outline" className="text-xs">
                           {tpl.certificateDetail.trackingMode}
@@ -627,14 +637,14 @@ export function CreateAllocationSheet({
                     {fields.length > 1 ? (
                       <Button type="button" variant="ghost" size="xs" onClick={() => remove(index)}>
                         <Trash2 data-icon="inline-start" />
-                        Xóa dòng
+                        {tr('Xóa dòng')}
                       </Button>
                     ) : null}
                   </div>
 
                   <FieldGroup>
                     <Field data-invalid={Boolean(lineErrors?.templateId) || undefined}>
-                      <FieldLabel>Mẫu ấn chỉ *</FieldLabel>
+                      <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
                       <Controller
                         control={form.control}
                         name={`lines.${index}.templateId`}
@@ -645,7 +655,7 @@ export function CreateAllocationSheet({
                             onValueChange={(v) => handleSelectTemplate(index, v ?? '')}
                           >
                             <SelectTrigger
-                              aria-label={`Mẫu ấn chỉ dòng ${index + 1}`}
+                              aria-label={tr('Mẫu ấn chỉ dòng {line}', { line: index + 1 })}
                               className="w-full"
                             >
                               <SelectValue />
@@ -671,15 +681,15 @@ export function CreateAllocationSheet({
                       <div className="flex flex-col gap-1.5 rounded-md border border-dashed bg-muted/30 p-2.5 text-xs">
                         <span className="font-medium text-muted-foreground">
                           {adjusting
-                            ? 'Tồn kho khả dụng tại đơn vị cấp, gồm cả phần phiếu này đang giữ:'
-                            : 'Tồn kho khả dụng tại đơn vị cấp:'}
+                            ? tr('Tồn kho khả dụng tại đơn vị cấp, gồm cả phần phiếu này đang giữ:')
+                            : tr('Tồn kho khả dụng tại đơn vị cấp:')}
                         </span>
                         {loadingStock ? (
-                          <span className="text-muted-foreground">Đang tải tồn kho...</span>
+                          <span className="text-muted-foreground">{tr('Đang tải tồn kho...')}</span>
                         ) : isSerialized ? (
                           availableHoldings.length === 0 ? (
                             <span className="text-muted-foreground">
-                              Không có dải seri AVAILABLE nào cho mẫu này.
+                              {tr('Không có dải seri AVAILABLE nào cho mẫu này.')}
                             </span>
                           ) : (
                             <div className="flex flex-wrap gap-1.5">
@@ -691,14 +701,18 @@ export function CreateAllocationSheet({
                                   variant="secondary"
                                   onClick={() => handlePickHolding(index, h)}
                                 >
-                                  {h.serialFrom} → {h.serialTo} ({formatNumber(h.seqTo - h.seqFrom + 1)} tờ)
+                                  {tr('{serialFrom} → {serialTo} ({count} tờ)', {
+                                    serialFrom: h.serialFrom,
+                                    serialTo: h.serialTo,
+                                    count: formatNumber(h.seqTo - h.seqFrom + 1),
+                                  })}
                                 </Button>
                               ))}
                             </div>
                           )
                         ) : (
                           <span>
-                            Khả dụng:{' '}
+                            {tr('Khả dụng')}:{' '}
                             <strong>
                               {formatNumber(availableQuantity)}{' '}
                               {getPackagingUnitName(tpl.managementUnitId)}
@@ -710,10 +724,10 @@ export function CreateAllocationSheet({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field data-invalid={Boolean(lineErrors?.quantity) || undefined}>
-                        <FieldLabel htmlFor={`alloc-qty-${field.id}`}>Số lượng *</FieldLabel>
+                        <FieldLabel htmlFor={`alloc-qty-${field.id}`}>{tr('Số lượng')} *</FieldLabel>
                         <Input
                           id={`alloc-qty-${field.id}`}
-                          aria-label={`Số lượng dòng ${index + 1}`}
+                          aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
                           type="number"
                           min={1}
                           {...form.register(`lines.${index}.quantity`)}
@@ -728,7 +742,7 @@ export function CreateAllocationSheet({
                         data-disabled={isQty || undefined}
                         data-invalid={Boolean(lineErrors?.packagingUnitId) || undefined}
                       >
-                        <FieldLabel>Đơn vị đóng gói *</FieldLabel>
+                        <FieldLabel>{tr('Đơn vị đóng gói')} *</FieldLabel>
                         <Controller
                           control={form.control}
                           name={`lines.${index}.packagingUnitId`}
@@ -740,7 +754,7 @@ export function CreateAllocationSheet({
                               disabled={isQty}
                             >
                               <SelectTrigger
-                                aria-label={`Đơn vị đóng gói dòng ${index + 1}`}
+                                aria-label={tr('Đơn vị đóng gói dòng {line}', { line: index + 1 })}
                                 data-testid={`alloc-unit-${index}`}
                                 className="w-full"
                               >
@@ -759,7 +773,7 @@ export function CreateAllocationSheet({
                           )}
                         />
                         {isQty ? (
-                          <FieldDescription>Khóa theo đơn vị quản lý của mẫu QUANTITY.</FieldDescription>
+                          <FieldDescription>{tr('Khóa theo đơn vị quản lý của mẫu QUANTITY.')}</FieldDescription>
                         ) : null}
                         {lineErrors?.packagingUnitId ? (
                           <FieldError>{lineErrors.packagingUnitId.message}</FieldError>
@@ -771,7 +785,7 @@ export function CreateAllocationSheet({
                       <div className="flex flex-col gap-2.5 rounded-md bg-muted/40 p-2.5">
                         {schema ? (
                           <p className="text-xs text-muted-foreground">
-                            Quy cách seri:{' '}
+                            {tr('Quy cách seri')}:{' '}
                             <span className="font-mono font-medium">
                               {describeSerialPattern(schema)}
                             </span>
@@ -780,10 +794,10 @@ export function CreateAllocationSheet({
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <Field data-invalid={Boolean(lineErrors?.serialFrom) || undefined}>
-                            <FieldLabel htmlFor={`alloc-sfrom-${field.id}`}>Từ seri *</FieldLabel>
+                            <FieldLabel htmlFor={`alloc-sfrom-${field.id}`}>{tr('Từ seri')} *</FieldLabel>
                             <Input
                               id={`alloc-sfrom-${field.id}`}
-                              aria-label={`Từ seri dòng ${index + 1}`}
+                              aria-label={tr('Từ seri dòng {line}', { line: index + 1 })}
                               {...form.register(`lines.${index}.serialFrom`)}
                               aria-invalid={Boolean(lineErrors?.serialFrom) || undefined}
                             />
@@ -793,10 +807,10 @@ export function CreateAllocationSheet({
                           </Field>
 
                           <Field data-invalid={Boolean(lineErrors?.serialTo) || undefined}>
-                            <FieldLabel htmlFor={`alloc-sto-${field.id}`}>Đến seri *</FieldLabel>
+                            <FieldLabel htmlFor={`alloc-sto-${field.id}`}>{tr('Đến seri')} *</FieldLabel>
                             <Input
                               id={`alloc-sto-${field.id}`}
-                              aria-label={`Đến seri dòng ${index + 1}`}
+                              aria-label={tr('Đến seri dòng {line}', { line: index + 1 })}
                               {...form.register(`lines.${index}.serialTo`)}
                               aria-invalid={Boolean(lineErrors?.serialTo) || undefined}
                             />
@@ -818,19 +832,22 @@ export function CreateAllocationSheet({
                             }
                           >
                             {divCheck.valid
-                              ? `Số seri: ${formatNumber(divCheck.serialCount)} tờ (${formatNumber(divCheck.sheetsPerUnit)} tờ / đơn vị).`
+                              ? tr('Số seri: {count} tờ ({sheetsPerUnit} tờ / đơn vị).', {
+                                count: formatNumber(divCheck.serialCount),
+                                sheetsPerUnit: formatNumber(divCheck.sheetsPerUnit),
+                              })
                               : divCheck.reason}
                           </p>
                         ) : null}
 
                         <div className="flex flex-col gap-1.5 border-t pt-2">
                           <span className="text-xs text-muted-foreground">
-                            Tách nhanh nhiều dải (VD: 250000001-250000010, 250000021-250000030)
+                            {tr('Tách nhanh nhiều dải (VD: 250000001-250000010, 250000021-250000030)')}
                           </span>
                           <div className="flex gap-2">
                             <Input
-                              aria-label={`Dán nhiều dải seri dòng ${index + 1}`}
-                              placeholder="A-B, C-D hoặc A..B, C..D"
+                              aria-label={tr('Dán nhiều dải seri dòng {line}', { line: index + 1 })}
+                              placeholder={tr('A-B, C-D hoặc A..B, C..D')}
                               {...form.register(`lines.${index}.multiRangeText`)}
                             />
                             <Button
@@ -840,7 +857,7 @@ export function CreateAllocationSheet({
                               onClick={() => handleSplitMultiRange(index)}
                             >
                               <Split data-icon="inline-start" />
-                              Tách dải
+                              {tr('Tách dải')}
                             </Button>
                           </div>
                           {multiRangeError ? (
@@ -857,11 +874,11 @@ export function CreateAllocationSheet({
 
           <SheetFooter className="mt-auto px-0 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Hủy
+              {tr('Hủy')}
             </Button>
             <Button type="submit" disabled={submitting}>
               {submitting ? <Spinner data-icon="inline-start" /> : null}
-              {adjusting ? 'Lưu điều chỉnh' : 'Lập phiếu cấp phát'}
+              {adjusting ? tr('Lưu điều chỉnh') : tr('Lập phiếu cấp phát')}
             </Button>
           </SheetFooter>
         </form>

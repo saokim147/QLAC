@@ -25,6 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { translate, useTranslate } from '@/i18n/translate';
 import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useCustodianStock } from '@/hooks/custody';
@@ -46,12 +47,17 @@ interface CustodianStockPageProps {
 }
 
 function describeLock(holding: SerialHolding): string {
-  if (holding.lockedByAllocationId != null) return `Cấp phát #${holding.lockedByAllocationId}`;
-  if (holding.lockedByRecallId != null) return `Thu hồi #${holding.lockedByRecallId}`;
+  if (holding.lockedByAllocationId != null) return translate('Cấp phát #{lockedByAllocationId}', {
+    lockedByAllocationId: holding.lockedByAllocationId,
+  });
+  if (holding.lockedByRecallId != null) return translate('Thu hồi #{lockedByRecallId}', {
+    lockedByRecallId: holding.lockedByRecallId,
+  });
   return '';
 }
 
 export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPageProps) {
+  const tr = useTranslate();
   const activeCustodianId = useActiveCustodianId();
   const canOperateCustody = useCanOperateCustody();
   const setAllocatePrefill = useWorkspaceStore((s) => s.setAllocatePrefill);
@@ -152,15 +158,15 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
       downloadCsv(
         `ton-kho-seri-don-vi-${selectedCustodianId}.csv`,
         [
-          'Đơn vị',
-          'Mã mẫu',
-          'Tên mẫu',
-          'Nghiệp vụ',
-          'Từ seri',
-          'Đến seri',
-          'Số lượng tờ',
-          'Trạng thái',
-          'Khóa bởi phiếu',
+          tr('Đơn vị'),
+          tr('Mã mẫu'),
+          tr('Tên mẫu'),
+          tr('Nghiệp vụ'),
+          tr('Từ seri'),
+          tr('Đến seri'),
+          tr('Số lượng tờ'),
+          tr('Trạng thái'),
+          tr('Khóa bởi phiếu'),
         ],
         filteredHoldings.map((h) => {
           const tpl = templateById.get(h.templateId);
@@ -180,7 +186,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     } else {
       downloadCsv(
         `ton-kho-so-luong-don-vi-${selectedCustodianId}.csv`,
-        ['Đơn vị', 'Mã mẫu', 'Tên mẫu', 'Đơn vị quản lý', 'Khả dụng', 'Đang giao nhận', 'Tổng cộng'],
+        [tr('Đơn vị'), tr('Mã mẫu'), tr('Tên mẫu'), tr('Đơn vị quản lý'), tr('Khả dụng'), tr('Đang giao nhận'), tr('Tổng cộng')],
         filteredBalances.map((b) => {
           const tpl = templateById.get(b.templateId);
           return [
@@ -199,13 +205,13 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
 
   const custodianItems = CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel }));
   const templateItems = [
-    { value: 'ALL', label: 'Tất cả mẫu ấn chỉ' },
+    { value: 'ALL', label: tr('Tất cả mẫu ấn chỉ') },
     ...templates.map((t) => ({ value: String(t.id), label: `${t.code} v${t.version} — ${t.name}` })),
   ];
   const statusItems = [
-    { value: 'ALL', label: 'Tất cả trạng thái' },
-    { value: 'AVAILABLE', label: 'Khả dụng (AVAILABLE)' },
-    { value: 'IN_TRANSIT', label: 'Đang giao nhận (IN_TRANSIT)' },
+    { value: 'ALL', label: tr('Tất cả trạng thái') },
+    { value: 'AVAILABLE', label: tr('Khả dụng (AVAILABLE)') },
+    { value: 'IN_TRANSIT', label: tr('Đang giao nhận (IN_TRANSIT)') },
   ];
 
   const filteredSerialTotal = filteredHoldings.reduce((s, h) => s + (h.seqTo - h.seqFrom + 1), 0);
@@ -214,16 +220,15 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Tồn kho đơn vị</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{tr('Tồn kho đơn vị')}</h1>
           <p className="text-sm text-muted-foreground">
-            Tra cứu số dư ấn chỉ theo dải seri và theo số lượng của từng đơn vị, tìm nhanh vị trí
-            một số seri cụ thể.
+            {tr('Tra cứu số dư ấn chỉ theo dải seri và theo số lượng của từng đơn vị, tìm nhanh vị trí một số seri cụ thể.')}
           </p>
         </div>
 
         <Button variant="outline" onClick={handleExportCsv}>
           <Download data-icon="inline-start" />
-          Xuất CSV
+          {tr('Xuất CSV')}
         </Button>
       </div>
 
@@ -232,7 +237,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card size="sm">
           <CardHeader>
-            <CardDescription>Tổng tờ có seri khả dụng</CardDescription>
+            <CardDescription>{tr('Tổng tờ có seri khả dụng')}</CardDescription>
             <CardTitle
               data-testid="kpi-available-serials"
               className="font-mono text-2xl tabular-nums"
@@ -243,7 +248,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
         </Card>
         <Card size="sm">
           <CardHeader>
-            <CardDescription>Tổng tờ đang vận chuyển</CardDescription>
+            <CardDescription>{tr('Tổng tờ đang vận chuyển')}</CardDescription>
             <CardTitle
               data-testid="kpi-intransit-serials"
               className="font-mono text-2xl tabular-nums"
@@ -254,7 +259,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
         </Card>
         <Card size="sm">
           <CardHeader>
-            <CardDescription>Ấn chỉ không số khả dụng</CardDescription>
+            <CardDescription>{tr('Ấn chỉ không số khả dụng')}</CardDescription>
             <CardTitle
               data-testid="kpi-available-quantity"
               className="font-mono text-2xl tabular-nums"
@@ -265,7 +270,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
         </Card>
         <Card size="sm">
           <CardHeader>
-            <CardDescription>Số mẫu đang nắm giữ</CardDescription>
+            <CardDescription>{tr('Số mẫu đang nắm giữ')}</CardDescription>
             <CardTitle
               data-testid="kpi-held-templates"
               className="font-mono text-2xl tabular-nums"
@@ -278,9 +283,9 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
 
       <Card>
         <CardHeader>
-          <CardTitle>Bộ lọc tra cứu tồn kho</CardTitle>
+          <CardTitle>{tr('Bộ lọc tra cứu tồn kho')}</CardTitle>
           <CardDescription>
-            Nhập một số seri bất kỳ để tìm dải seri đang chứa số đó.
+            {tr('Nhập một số seri bất kỳ để tìm dải seri đang chứa số đó.')}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -290,7 +295,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
               value={String(selectedCustodianId)}
               onValueChange={(v) => v && setSelectedCustodianId(Number(v))}
             >
-              <SelectTrigger aria-label="Chọn đơn vị xem tồn kho" className="w-full">
+              <SelectTrigger aria-label={tr('Chọn đơn vị xem tồn kho')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -309,7 +314,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
               value={templateFilter}
               onValueChange={(v) => setTemplateFilter(v ?? 'ALL')}
             >
-              <SelectTrigger aria-label="Lọc mẫu ấn chỉ tồn kho" className="w-full">
+              <SelectTrigger aria-label={tr('Lọc mẫu ấn chỉ tồn kho')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -328,7 +333,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
               value={statusFilter}
               onValueChange={(v) => setStatusFilter(v ?? 'ALL')}
             >
-              <SelectTrigger aria-label="Lọc trạng thái nắm giữ" className="w-full">
+              <SelectTrigger aria-label={tr('Lọc trạng thái nắm giữ')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -343,15 +348,15 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
             </Select>
 
             <Input
-              aria-label="Tìm theo số seri"
-              placeholder="Tra cứu số seri (VD: 250000150)"
+              aria-label={tr('Tìm theo số seri')}
+              placeholder={tr('Tra cứu số seri (VD: 250000150)')}
               value={serialQuery}
               onChange={(e) => setSerialQuery(e.target.value)}
             />
 
             <Button variant="outline" onClick={handleReset}>
               <RotateCcw data-icon="inline-start" />
-              Tìm mới
+              {tr('Tìm mới')}
             </Button>
           </div>
         </CardContent>
@@ -367,10 +372,10 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
           >
             <TabsList>
               <TabsTrigger value="serial">
-                Ấn chỉ quản lý theo Seri ({filteredHoldings.length})
+                {tr('Ấn chỉ quản lý theo Seri')} ({filteredHoldings.length})
               </TabsTrigger>
               <TabsTrigger value="quantity">
-                Ấn chỉ quản lý theo Số lượng ({filteredBalances.length})
+                {tr('Ấn chỉ quản lý theo Số lượng')} ({filteredBalances.length})
               </TabsTrigger>
             </TabsList>
 
@@ -386,9 +391,9 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                     <EmptyMedia variant="icon">
                       <Warehouse />
                     </EmptyMedia>
-                    <EmptyTitle>Không có dải seri nào</EmptyTitle>
+                    <EmptyTitle>{tr('Không có dải seri nào')}</EmptyTitle>
                     <EmptyDescription>
-                      Đơn vị chưa có dải seri phù hợp với điều kiện lọc hiện tại.
+                      {tr('Đơn vị chưa có dải seri phù hợp với điều kiện lọc hiện tại.')}
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -396,14 +401,14 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Mẫu ấn chỉ</TableHead>
-                      <TableHead>Nghiệp vụ</TableHead>
-                      <TableHead>Từ seri</TableHead>
-                      <TableHead>Đến seri</TableHead>
-                      <TableHead className="text-right">Số lượng tờ</TableHead>
-                      <TableHead>Trạng thái</TableHead>
-                      <TableHead>Khóa bởi phiếu</TableHead>
-                      <TableHead className="text-right">Thao tác</TableHead>
+                      <TableHead>{tr('Mẫu ấn chỉ')}</TableHead>
+                      <TableHead>{tr('Nghiệp vụ')}</TableHead>
+                      <TableHead>{tr('Từ seri')}</TableHead>
+                      <TableHead>{tr('Đến seri')}</TableHead>
+                      <TableHead className="text-right">{tr('Số lượng tờ')}</TableHead>
+                      <TableHead>{tr('Trạng thái')}</TableHead>
+                      <TableHead>{tr('Khóa bởi phiếu')}</TableHead>
+                      <TableHead className="text-right">{tr('Thao tác')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -450,7 +455,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                                 onClick={() => handleAllocateRange(h)}
                               >
                                 <ArrowUpRight data-icon="inline-start" />
-                                Cấp phát dải này
+                                {tr('Cấp phát dải này')}
                               </Button>
                             ) : (
                               <span className="text-xs text-muted-foreground">—</span>
@@ -476,10 +481,9 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                     <EmptyMedia variant="icon">
                       <Warehouse />
                     </EmptyMedia>
-                    <EmptyTitle>Không có số dư ấn chỉ không số</EmptyTitle>
+                    <EmptyTitle>{tr('Không có số dư ấn chỉ không số')}</EmptyTitle>
                     <EmptyDescription>
-                      Chưa có mẫu ấn chỉ quản lý theo số lượng nào được nhập hoặc cấp phát cho đơn
-                      vị này.
+                      {tr('Chưa có mẫu ấn chỉ quản lý theo số lượng nào được nhập hoặc cấp phát cho đơn vị này.')}
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -487,11 +491,11 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Mẫu ấn chỉ</TableHead>
-                      <TableHead>Đơn vị quản lý</TableHead>
-                      <TableHead className="text-right">Khả dụng</TableHead>
-                      <TableHead className="text-right">Đang giao nhận</TableHead>
-                      <TableHead className="text-right">Tổng cộng</TableHead>
+                      <TableHead>{tr('Mẫu ấn chỉ')}</TableHead>
+                      <TableHead>{tr('Đơn vị quản lý')}</TableHead>
+                      <TableHead className="text-right">{tr('Khả dụng')}</TableHead>
+                      <TableHead className="text-right">{tr('Đang giao nhận')}</TableHead>
+                      <TableHead className="text-right">{tr('Tổng cộng')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -536,8 +540,12 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
           </Tabs>
 
           <StatusFooter
-            left={`Đơn vị: ${getCustodianShortLabel(selectedCustodianId)} · ${filteredHoldings.length} dải seri · ${filteredBalances.length} số dư không số`}
-            right={<span>Tổng số tờ seri khớp bộ lọc: {formatNumber(filteredSerialTotal)}</span>}
+            left={tr('Đơn vị: {custodian} · {ranges} dải seri · {balances} số dư không số', {
+              custodian: getCustodianShortLabel(selectedCustodianId),
+              ranges: filteredHoldings.length,
+              balances: filteredBalances.length,
+            })}
+            right={<span>{tr('Tổng số tờ seri khớp bộ lọc')}: {formatNumber(filteredSerialTotal)}</span>}
           />
         </CardContent>
       </Card>

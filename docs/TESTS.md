@@ -5,7 +5,7 @@ What every automated test in QLAC does, step by step.
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
 | [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 102 methods (130 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 74 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 83 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 13 | The full stack running | No, run it locally |
 
@@ -884,6 +884,35 @@ These keep the frontend consistent with the server's `SerialNumberCodec.cs`.
 
 **`shows an unknown server status in grey`**
 1. Look up a status that is not in the map; expect the same grey as `CANCELLED`.
+
+### 2.12 Language store (`src/stores/__tests__/language-store.test.ts`)
+
+Setup: the store is reset to Vietnamese before each test.
+
+**`starts in Vietnamese, switches to English and resets`**
+1. Read the language; expect `vi`. Switch to English; expect `en`.
+2. Reset; expect `vi`.
+
+**`persists only the language`**
+1. Switch to English.
+2. Expect only the language in the data to be persisted.
+
+**`ignores a stored language the app does not support`**
+1. Restore a stored `en`; expect English.
+2. Restore `fr`, then nothing; expect Vietnamese both times.
+
+### 2.13 Translation (`src/i18n/__tests__/translate.test.ts`)
+
+Setup: the language is reset to Vietnamese before each test.
+
+| Test | Steps and expected result |
+|---|---|
+| `shows the Vietnamese text without its context suffix by default` | Translate a key ending in `\|status` and one with a parameter; expect the plain Vietnamese text with the value filled in. |
+| `shows the English text and tells apart meanings that share a Vietnamese word` | Switch to English; expect `Từ chối` to give the action "Reject" and the status "Rejected". |
+| `picks the English singular or plural from the count` | Translate a line count of 1, 0 and 12; expect "1 line", "0 lines" and "12 lines". |
+| `keeps the same placeholders in every English message` | Compare the placeholders of every key and its English text; expect them to match. |
+| `translates form schema messages and leaves server messages unchanged` | Validate a recall without a code in English; expect the English error. Pass a server message; expect it unchanged. |
+| `switches number formats and helper messages with the language` | Format 1234567; expect `1.234.567`, then `1,234,567` in English. Parse a reversed serial range; expect the English error. |
 
 ---
 

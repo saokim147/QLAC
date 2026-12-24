@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { translate, messageKey } from '@/i18n/translate';
 import { getSerialSchema, getSubordinates } from '@/reference-data';
 import type { PublicationTemplate } from '@/types/catalog';
 import type { AllocationRequestLine } from '@/types/custody';
@@ -26,7 +27,7 @@ export const allocationLineSchema = z.object({
 });
 
 export const allocationFormBaseSchema = allocationHeaderSchema.extend({
-  lines: z.array(allocationLineSchema).min(1, { message: 'Phiếu cấp phát cần ít nhất một dòng.' }),
+  lines: z.array(allocationLineSchema).min(1, { message: messageKey('Phiếu cấp phát cần ít nhất một dòng.') }),
 });
 
 export type AllocationFormValues = z.infer<typeof allocationFormBaseSchema>;
@@ -41,7 +42,7 @@ export function buildAllocationFormSchema(
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['reason'],
-        message: 'Vui lòng nhập lý do điều chỉnh.',
+        message: translate('Vui lòng nhập lý do điều chỉnh.'),
       });
     }
 
@@ -53,7 +54,7 @@ export function buildAllocationFormSchema(
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['toCustodianId'],
-        message: 'Chỉ được cấp cho đơn vị cấp dưới trực tiếp.',
+        message: translate('Chỉ được cấp cho đơn vị cấp dưới trực tiếp.'),
       });
     }
 
@@ -64,7 +65,7 @@ export function buildAllocationFormSchema(
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['lines', data.lines.map((l) => l.templateId).lastIndexOf(String(templateId)), 'quantity'],
-          message: `Tổng cấp ${total} vượt quá ${quantity} được đề nghị.`,
+          message: translate('Tổng cấp {total} vượt quá {quantity} được đề nghị.', { total, quantity }),
         });
       }
     }
@@ -78,7 +79,7 @@ export function buildAllocationFormSchema(
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['lines', index, 'serialFrom'],
-            message: 'Mẫu quản lý theo seri phải nhập đầy đủ dải seri.',
+            message: translate('Mẫu quản lý theo seri phải nhập đầy đủ dải seri.'),
           });
           return;
         }
@@ -108,7 +109,7 @@ export function buildAllocationFormSchema(
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['lines', index, 'serialFrom'],
-            message: 'Mẫu quản lý theo số lượng không sử dụng dải seri.',
+            message: translate('Mẫu quản lý theo số lượng không sử dụng dải seri.'),
           });
         }
       }

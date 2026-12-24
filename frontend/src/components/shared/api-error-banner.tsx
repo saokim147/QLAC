@@ -1,6 +1,7 @@
 import { AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ApiClientError } from '@/api/client';
+import { useTranslate } from '@/i18n/translate';
 
 interface ApiErrorBannerProps {
   error: unknown;
@@ -8,19 +9,20 @@ interface ApiErrorBannerProps {
 }
 
 export function ApiErrorBanner({ error, title }: ApiErrorBannerProps) {
+  const tr = useTranslate();
   if (!error) return null;
 
   const isClientError = error instanceof ApiClientError;
   const heading =
     title ??
     (isClientError && error.statusCode === 409
-      ? 'Xung đột dữ liệu nghiệp vụ (409)'
+      ? tr('Xung đột dữ liệu nghiệp vụ (409)')
       : isClientError && error.statusCode === 400
-        ? 'Dữ liệu chưa hợp lệ (400)'
-        : 'Không thể xử lý yêu cầu');
+        ? tr('Dữ liệu chưa hợp lệ (400)')
+        : tr('Không thể xử lý yêu cầu'));
 
   const message =
-    error instanceof Error ? error.message : 'Đã xảy ra lỗi không xác định.';
+    error instanceof Error ? error.message : tr('Đã xảy ra lỗi không xác định.');
   const detailErrors = isClientError ? error.errors : [];
 
   return (

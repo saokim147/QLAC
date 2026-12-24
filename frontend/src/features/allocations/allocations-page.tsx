@@ -35,6 +35,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useTranslate } from '@/i18n/translate';
 import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useAllocations, usePendingAllocationCount } from '@/hooks/custody';
@@ -47,7 +48,7 @@ import type {
   AllocationQueryFilter,
 } from '@/types/custody';
 import { downloadCsv } from '@/utils/csv';
-import { formatNumber } from '@/utils/format';
+import { formatDateTime, formatNumber } from '@/utils/format';
 import { ConfirmAllocationDialog } from './confirm-allocation-dialog';
 import { CreateAllocationSheet } from './create-allocation-sheet';
 
@@ -76,6 +77,7 @@ function groupAllocationLines(lines: AllocationLine[]): AllocationTemplateRollup
 }
 
 export function AllocationsPage() {
+  const tr = useTranslate();
   const activeCustodianId = useActiveCustodianId();
   const canOperateCustody = useCanOperateCustody();
   const allocatePrefill = useWorkspaceStore((s) => s.allocatePrefill);
@@ -204,35 +206,35 @@ export function AllocationsPage() {
     downloadCsv(
       'phieu-cap-phat-an-chi.csv',
       [
-        'Mã phiếu',
-        'Ngày cấp',
-        'Đơn vị cấp',
-        'Cấp cho',
-        'Mã đại lý',
-        'Trạng thái',
-        'Người lập',
-        'Người xác nhận',
-        'Thời điểm xác nhận',
-        'Mã mẫu',
-        'Tên mẫu',
-        'Số lượng',
-        'Đơn vị',
-        'Từ seri',
-        'Đến seri',
-        'Số tờ',
+        tr('Mã phiếu'),
+        tr('Ngày cấp'),
+        tr('Đơn vị cấp'),
+        tr('Cấp cho'),
+        tr('Mã đại lý'),
+        tr('Trạng thái'),
+        tr('Người lập'),
+        tr('Người xác nhận'),
+        tr('Thời điểm xác nhận'),
+        tr('Mã mẫu'),
+        tr('Tên mẫu'),
+        tr('Số lượng'),
+        tr('Đơn vị'),
+        tr('Từ seri'),
+        tr('Đến seri'),
+        tr('Số tờ'),
       ],
       rows,
     );
   };
 
   const custodianItems = [
-    { value: 'ALL', label: 'Tất cả đơn vị' },
+    { value: 'ALL', label: tr('Tất cả đơn vị') },
     ...CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const statusItems = [
-    { value: 'ALL', label: 'Tất cả trạng thái' },
-    { value: 'PENDING_CONFIRMATION', label: 'Chờ xác nhận (PENDING_CONFIRMATION)' },
-    { value: 'CONFIRMED', label: 'Đã xác nhận (CONFIRMED)' },
+    { value: 'ALL', label: tr('Tất cả trạng thái') },
+    { value: 'PENDING_CONFIRMATION', label: tr('Chờ xác nhận (PENDING_CONFIRMATION)') },
+    { value: 'CONFIRMED', label: tr('Đã xác nhận (CONFIRMED)') },
   ];
 
   const renderAdjustments = (alloc: Allocation) => (
@@ -243,13 +245,15 @@ export function AllocationsPage() {
           {alloc.adjustments.map((adjustment, index) => (
             <div key={adjustment.id} data-testid="allocation-adjustment" className="border-l-2 pl-3">
               <p>
-                Điều chỉnh lần {index + 1} — {new Date(adjustment.adjustedAt).toLocaleString('vi-VN')},{' '}
+                {tr('Điều chỉnh lần')} {index + 1} — {formatDateTime(adjustment.adjustedAt)},{' '}
                 {adjustment.adjustedBy}: {adjustment.reason}
               </p>
               <p className="text-muted-foreground">
-                Trước đó: cấp cho {getCustodianShortLabel(adjustment.previousToCustodianId)}
+                {tr('Trước đó: cấp cho')} {getCustodianShortLabel(adjustment.previousToCustodianId)}
                 {adjustment.previousReceivingAgentCode
-                  ? `, đại lý ${adjustment.previousReceivingAgentCode}`
+                  ? tr(', đại lý {previousReceivingAgentCode}', {
+                    previousReceivingAgentCode: adjustment.previousReceivingAgentCode,
+                  })
                   : ''}
               </p>
               <ul className="font-mono text-muted-foreground">
@@ -287,15 +291,17 @@ export function AllocationsPage() {
             </EmptyMedia>
             <EmptyTitle>
               {modeTab === 'pending'
-                ? 'Không có phiếu chờ đơn vị bạn xác nhận'
-                : 'Chưa có phiếu cấp phát nào'}
+                ? tr('Không có phiếu chờ đơn vị bạn xác nhận')
+                : tr('Chưa có phiếu cấp phát nào')}
             </EmptyTitle>
             <EmptyDescription>
               {modeTab === 'pending'
-                ? `Đơn vị ${getCustodianShortLabel(activeCustodianId)} hiện không có phiếu giao nhận nào đang chờ xác nhận.`
+                ? tr('Đơn vị {custodian} hiện không có phiếu giao nhận nào đang chờ xác nhận.', {
+                  custodian: getCustodianShortLabel(activeCustodianId),
+                })
                 : canCreate
-                  ? 'Nhấn "Lập phiếu cấp phát" để luân chuyển ấn chỉ sang đơn vị cấp dưới.'
-                  : 'Các phiếu cấp phát sẽ hiện ở đây.'}
+                  ? tr('Nhấn "Lập phiếu cấp phát" để luân chuyển ấn chỉ sang đơn vị cấp dưới.')
+                  : tr('Các phiếu cấp phát sẽ hiện ở đây.')}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -307,13 +313,13 @@ export function AllocationsPage() {
         <TableHeader>
           <TableRow>
             <TableHead className="w-10" />
-            <TableHead>Mã phiếu</TableHead>
-            <TableHead>Ngày cấp</TableHead>
-            <TableHead>Đơn vị cấp → Cấp cho</TableHead>
-            <TableHead>Mã đại lý</TableHead>
-            <TableHead>Trạng thái</TableHead>
-            <TableHead>Người lập / Xác nhận</TableHead>
-            <TableHead className="text-right">Thao tác</TableHead>
+            <TableHead>{tr('Mã phiếu')}</TableHead>
+            <TableHead>{tr('Ngày cấp')}</TableHead>
+            <TableHead>{tr('Đơn vị cấp → Cấp cho')}</TableHead>
+            <TableHead>{tr('Mã đại lý')}</TableHead>
+            <TableHead>{tr('Trạng thái')}</TableHead>
+            <TableHead>{tr('Người lập / Xác nhận')}</TableHead>
+            <TableHead className="text-right">{tr('Thao tác')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -337,7 +343,7 @@ export function AllocationsPage() {
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      aria-label={`Mở rộng phiếu cấp ${alloc.code}`}
+                      aria-label={tr('Mở rộng phiếu cấp {code}', { code: alloc.code })}
                       aria-expanded={isOpen}
                       onClick={() => toggleAlloc(alloc.id)}
                     >
@@ -363,16 +369,16 @@ export function AllocationsPage() {
                   </TableCell>
                   <TableCell className="text-xs">
                     <div className="flex flex-col">
-                      <span>Lập: {alloc.recordedBy}</span>
+                      <span>{tr('Lập')}: {alloc.recordedBy}</span>
                       {alloc.confirmedBy ? (
                         <span className="text-muted-foreground">
-                          Xác nhận: {alloc.confirmedBy}
+                          {tr('Xác nhận')}: {alloc.confirmedBy}
                         </span>
                       ) : null}
-                      {alloc.allocationRequestId !== null ? <span>Theo đề nghị của cấp dưới</span> : null}
+                      {alloc.allocationRequestId !== null ? <span>{tr('Theo đề nghị của cấp dưới')}</span> : null}
                       {alloc.adjustments.length > 0 ? (
                         <span className="text-muted-foreground">
-                          Đã điều chỉnh {alloc.adjustments.length} lần
+                          {tr('Đã điều chỉnh {count} lần', { count: alloc.adjustments.length })}
                         </span>
                       ) : null}
                     </div>
@@ -381,12 +387,12 @@ export function AllocationsPage() {
                     {canConfirm ? (
                       <Button size="xs" onClick={() => setConfirmTarget(alloc)}>
                         <CheckCircle2 data-icon="inline-start" />
-                        Xác nhận nhận
+                        {tr('Xác nhận nhận')}
                       </Button>
                     ) : canAdjust ? (
                       <Button size="xs" variant="outline" onClick={() => setAdjustTarget(alloc)}>
                         <Pencil data-icon="inline-start" />
-                        Điều chỉnh
+                        {tr('Điều chỉnh')}
                       </Button>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
@@ -409,7 +415,7 @@ export function AllocationsPage() {
                                 type="button"
                                 variant="ghost"
                                 size="icon-xs"
-                                aria-label={`Mở rộng nhóm ${tplCode} của ${alloc.code}`}
+                                aria-label={tr('Mở rộng nhóm {tplCode} của {code}', { tplCode, code: alloc.code })}
                                 aria-expanded={groupOpen}
                                 onClick={() => toggleGroup(groupKey)}
                               >
@@ -421,10 +427,10 @@ export function AllocationsPage() {
                               {tpl ? ` — ${tpl.name}` : ''}
                             </TableCell>
                             <TableCell className="text-xs">
-                              Tổng SL: <strong>{formatNumber(group.totalQuantity)}</strong>
+                              {tr('Tổng SL')}: <strong>{formatNumber(group.totalQuantity)}</strong>
                             </TableCell>
                             <TableCell className="text-xs">
-                              Tổng seri:{' '}
+                              {tr('Tổng seri')}:{' '}
                               <strong>
                                 {group.totalSerialCount != null
                                   ? formatNumber(group.totalSerialCount)
@@ -432,7 +438,7 @@ export function AllocationsPage() {
                               </strong>
                             </TableCell>
                             <TableCell colSpan={2} className="text-right text-xs">
-                              {group.lines.length} dòng
+                              {tr('{count} dòng', { count: group.lines.length })}
                             </TableCell>
                           </TableRow>
 
@@ -451,11 +457,11 @@ export function AllocationsPage() {
                                   <TableCell colSpan={3} className="font-mono">
                                     {line.serialFrom && line.serialTo
                                       ? `${line.serialFrom} → ${line.serialTo}`
-                                      : 'Không quản lý seri'}
+                                      : tr('Không quản lý seri')}
                                   </TableCell>
                                   <TableCell colSpan={2} className="text-right">
                                     {line.serialCount != null
-                                      ? `${formatNumber(line.serialCount)} tờ`
+                                      ? tr('{count} tờ', { count: formatNumber(line.serialCount) })
                                       : '—'}
                                   </TableCell>
                                 </TableRow>
@@ -478,10 +484,9 @@ export function AllocationsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Cấp phát &amp; Xác nhận giao nhận</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{tr('Cấp phát & Xác nhận giao nhận')}</h1>
           <p className="text-sm text-muted-foreground">
-            Quy trình cấp phát 2 bước: lập phiếu khóa tồn kho đang giao nhận, sau đó đơn vị nhận xác
-            nhận để cộng vào tồn kho khả dụng.
+            {tr('Quy trình cấp phát 2 bước: lập phiếu khóa tồn kho đang giao nhận, sau đó đơn vị nhận xác nhận để cộng vào tồn kho khả dụng.')}
           </p>
         </div>
 
@@ -494,12 +499,12 @@ export function AllocationsPage() {
               }}
             >
               <Plus data-icon="inline-start" />
-              Lập phiếu cấp phát
+              {tr('Lập phiếu cấp phát')}
             </Button>
           ) : null}
           <Button variant="outline" onClick={handleExportCsv}>
             <Download data-icon="inline-start" />
-            Xuất CSV
+            {tr('Xuất CSV')}
           </Button>
         </div>
       </div>
@@ -513,18 +518,18 @@ export function AllocationsPage() {
         }}
       >
         <TabsList>
-          <TabsTrigger value="all">Tất cả phiếu cấp phát</TabsTrigger>
+          <TabsTrigger value="all">{tr('Tất cả phiếu cấp phát')}</TabsTrigger>
           <TabsTrigger value="pending">
-            Chờ đơn vị tôi xác nhận ({pendingConfirmCount})
+            {tr('Chờ đơn vị tôi xác nhận')} ({pendingConfirmCount})
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="flex flex-col gap-4 pt-3">
           <Card>
             <CardHeader>
-              <CardTitle>Bộ lọc phiếu cấp phát</CardTitle>
+              <CardTitle>{tr('Bộ lọc phiếu cấp phát')}</CardTitle>
               <CardDescription>
-                Lọc theo đơn vị cấp, đơn vị nhận, trạng thái, mã đại lý và ngày cấp.
+                {tr('Lọc theo đơn vị cấp, đơn vị nhận, trạng thái, mã đại lý và ngày cấp.')}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -534,7 +539,7 @@ export function AllocationsPage() {
                   value={fromFilter}
                   onValueChange={(v) => setFromFilter(v ?? 'ALL')}
                 >
-                  <SelectTrigger aria-label="Lọc đơn vị cấp" className="w-full">
+                  <SelectTrigger aria-label={tr('Lọc đơn vị cấp')} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent alignItemWithTrigger={false}>
@@ -553,7 +558,7 @@ export function AllocationsPage() {
                   value={toFilter}
                   onValueChange={(v) => setToFilter(v ?? 'ALL')}
                 >
-                  <SelectTrigger aria-label="Lọc đơn vị nhận cấp phát" className="w-full">
+                  <SelectTrigger aria-label={tr('Lọc đơn vị nhận cấp phát')} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent alignItemWithTrigger={false}>
@@ -572,7 +577,7 @@ export function AllocationsPage() {
                   value={statusFilter}
                   onValueChange={(v) => setStatusFilter((v as 'ALL' | AllocationStatus) ?? 'ALL')}
                 >
-                  <SelectTrigger aria-label="Lọc trạng thái cấp phát" className="w-full">
+                  <SelectTrigger aria-label={tr('Lọc trạng thái cấp phát')} className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent alignItemWithTrigger={false}>
@@ -587,26 +592,26 @@ export function AllocationsPage() {
                 </Select>
 
                 <Input
-                  aria-label="Lọc mã đại lý"
-                  placeholder="Mã đại lý..."
+                  aria-label={tr('Lọc mã đại lý')}
+                  placeholder={tr('Mã đại lý...')}
                   value={agentFilter}
                   onChange={(e) => setAgentFilter(e.target.value)}
                 />
                 <DatePicker
-                  aria-label="Cấp từ ngày"
-                  placeholder="Cấp từ ngày"
+                  aria-label={tr('Cấp từ ngày')}
+                  placeholder={tr('Cấp từ ngày')}
                   value={dateFrom}
                   onValueChange={setDateFrom}
                 />
                 <DatePicker
-                  aria-label="Cấp đến ngày"
-                  placeholder="Cấp đến ngày"
+                  aria-label={tr('Cấp đến ngày')}
+                  placeholder={tr('Cấp đến ngày')}
                   value={dateTo}
                   onValueChange={setDateTo}
                 />
                 <Button variant="outline" onClick={handleResetFilters}>
                   <RotateCcw data-icon="inline-start" />
-                  Tìm mới
+                  {tr('Tìm mới')}
                 </Button>
               </div>
             </CardContent>
@@ -615,7 +620,7 @@ export function AllocationsPage() {
           <Card>
             <CardContent className="pt-4">
               {renderGrid()}
-              <StatusFooter left={`Hiển thị ${visibleAllocations.length} phiếu cấp phát`} />
+              <StatusFooter left={tr('Hiển thị {count} phiếu cấp phát', { count: visibleAllocations.length })} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -623,14 +628,16 @@ export function AllocationsPage() {
         <TabsContent value="pending" className="pt-3">
           <Card>
             <CardHeader>
-              <CardTitle>Phiếu chờ {getCustodianShortLabel(activeCustodianId)} xác nhận</CardTitle>
+              <CardTitle>{tr('Phiếu chờ {custodian} xác nhận', {
+                custodian: getCustodianShortLabel(activeCustodianId),
+              })}</CardTitle>
               <CardDescription>
-                Kiểm tra dải seri bàn giao và nhấn &quot;Xác nhận nhận&quot; để hoàn tất tiếp nhận.
+                {tr('Kiểm tra dải seri bàn giao và nhấn "Xác nhận nhận" để hoàn tất tiếp nhận.')}
               </CardDescription>
             </CardHeader>
             <CardContent>
               {renderGrid()}
-              <StatusFooter left={`${visibleAllocations.length} phiếu đang chờ xác nhận`} />
+              <StatusFooter left={tr('{count} phiếu đang chờ xác nhận', { count: visibleAllocations.length })} />
             </CardContent>
           </Card>
         </TabsContent>

@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useTranslate } from '@/i18n/translate';
 import { useCanOperateCustody } from '@/hooks/auth';
 import { useAllCertificateTemplates, useAllPrintBatches } from '@/hooks/catalog';
 import { useStockReceipts } from '@/hooks/custody';
@@ -62,6 +63,7 @@ function groupReceiptLinesByTemplate(lines: StockReceiptLine[]): TemplateRollup[
 }
 
 export function StockReceiptsPage() {
+  const tr = useTranslate();
   const canOperateCustody = useCanOperateCustody();
 
   const receiptsQuery = useStockReceipts();
@@ -167,32 +169,32 @@ export function StockReceiptsPage() {
     downloadCsv(
       'phieu-nhap-kho-an-chi.csv',
       [
-        'Mã phiếu',
-        'Ngày nhận',
-        'Đơn vị nhận',
-        'Người ghi nhận',
-        'Chứng từ',
-        'Mã mẫu',
-        'Tên mẫu',
-        'Lô in',
-        'Số lượng',
-        'Đơn vị',
-        'Từ seri',
-        'Đến seri',
-        'Số tờ',
-        'Đơn giá',
-        'Thành tiền',
+        tr('Mã phiếu'),
+        tr('Ngày nhận'),
+        tr('Đơn vị nhận'),
+        tr('Người ghi nhận'),
+        tr('Chứng từ'),
+        tr('Mã mẫu'),
+        tr('Tên mẫu'),
+        tr('Lô in'),
+        tr('Số lượng'),
+        tr('Đơn vị'),
+        tr('Từ seri'),
+        tr('Đến seri'),
+        tr('Số tờ'),
+        tr('Đơn giá'),
+        tr('Thành tiền'),
       ],
       rows,
     );
   };
 
   const custodianItems = [
-    { value: 'ALL', label: 'Tất cả đơn vị nhận' },
+    { value: 'ALL', label: tr('Tất cả đơn vị nhận') },
     ...CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const templateItems = [
-    { value: 'ALL', label: 'Tất cả mẫu ấn chỉ' },
+    { value: 'ALL', label: tr('Tất cả mẫu ấn chỉ') },
     ...templates.map((t) => ({ value: String(t.id), label: `${t.code} v${t.version} — ${t.name}` })),
   ];
 
@@ -200,10 +202,9 @@ export function StockReceiptsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Nhận ấn chỉ (Nhập kho)</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{tr('Nhận ấn chỉ (Nhập kho)')}</h1>
           <p className="text-sm text-muted-foreground">
-            Ghi nhận chứng từ nhập kho bất biến và tra cứu chi tiết 3 cấp (Phiếu → Mẫu ấn chỉ → Dải
-            seri).
+            {tr('Ghi nhận chứng từ nhập kho bất biến và tra cứu chi tiết 3 cấp (Phiếu → Mẫu ấn chỉ → Dải seri).')}
           </p>
         </div>
 
@@ -211,12 +212,12 @@ export function StockReceiptsPage() {
           {canOperateCustody ? (
             <Button onClick={() => setSheetOpen(true)}>
               <Plus data-icon="inline-start" />
-              Nhập kho mới
+              {tr('Nhập kho mới')}
             </Button>
           ) : null}
           <Button variant="outline" onClick={handleExportCsv}>
             <Download data-icon="inline-start" />
-            Xuất CSV
+            {tr('Xuất CSV')}
           </Button>
         </div>
       </div>
@@ -225,14 +226,14 @@ export function StockReceiptsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Bộ lọc chứng từ nhập kho</CardTitle>
-          <CardDescription>Lọc theo mã phiếu, đơn vị nhận, mẫu ấn chỉ và ngày nhận.</CardDescription>
+          <CardTitle>{tr('Bộ lọc chứng từ nhập kho')}</CardTitle>
+          <CardDescription>{tr('Lọc theo mã phiếu, đơn vị nhận, mẫu ấn chỉ và ngày nhận.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-6">
             <Input
-              aria-label="Tìm theo mã phiếu nhập"
-              placeholder="Mã phiếu (VD: PN250001)"
+              aria-label={tr('Tìm theo mã phiếu nhập')}
+              placeholder={tr('Mã phiếu (VD: PN250001)')}
               value={codeFilter}
               onChange={(e) => setCodeFilter(e.target.value)}
             />
@@ -241,7 +242,7 @@ export function StockReceiptsPage() {
               value={custodianFilter}
               onValueChange={(v) => setCustodianFilter(v ?? 'ALL')}
             >
-              <SelectTrigger aria-label="Lọc đơn vị nhận" className="w-full">
+              <SelectTrigger aria-label={tr('Lọc đơn vị nhận')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -259,7 +260,7 @@ export function StockReceiptsPage() {
               value={templateFilter}
               onValueChange={(v) => setTemplateFilter(v ?? 'ALL')}
             >
-              <SelectTrigger aria-label="Lọc mẫu ấn chỉ" className="w-full">
+              <SelectTrigger aria-label={tr('Lọc mẫu ấn chỉ')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -273,20 +274,20 @@ export function StockReceiptsPage() {
               </SelectContent>
             </Select>
             <DatePicker
-              aria-label="Nhận từ ngày"
-              placeholder="Nhận từ ngày"
+              aria-label={tr('Nhận từ ngày')}
+              placeholder={tr('Nhận từ ngày')}
               value={dateFrom}
               onValueChange={setDateFrom}
             />
             <DatePicker
-              aria-label="Nhận đến ngày"
-              placeholder="Nhận đến ngày"
+              aria-label={tr('Nhận đến ngày')}
+              placeholder={tr('Nhận đến ngày')}
               value={dateTo}
               onValueChange={setDateTo}
             />
             <Button variant="outline" onClick={handleReset}>
               <RotateCcw data-icon="inline-start" />
-              Tìm mới
+              {tr('Tìm mới')}
             </Button>
           </div>
         </CardContent>
@@ -305,9 +306,9 @@ export function StockReceiptsPage() {
                 <EmptyMedia variant="icon">
                   <PackageCheck />
                 </EmptyMedia>
-                <EmptyTitle>Chưa có phiếu nhập kho</EmptyTitle>
+                <EmptyTitle>{tr('Chưa có phiếu nhập kho')}</EmptyTitle>
                 <EmptyDescription>
-                  Nhấn &quot;Nhập kho mới&quot; để tiếp nhận ấn chỉ vào tồn kho đơn vị.
+                  {tr('Nhấn "Nhập kho mới" để tiếp nhận ấn chỉ vào tồn kho đơn vị.')}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -316,13 +317,13 @@ export function StockReceiptsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10" />
-                  <TableHead>Mã phiếu</TableHead>
-                  <TableHead>Ngày nhận</TableHead>
-                  <TableHead>Đơn vị nhận</TableHead>
-                  <TableHead>Người ghi nhận</TableHead>
-                  <TableHead>Chứng từ</TableHead>
-                  <TableHead className="text-right">Số dòng</TableHead>
-                  <TableHead className="text-right">Tổng thành tiền</TableHead>
+                  <TableHead>{tr('Mã phiếu')}</TableHead>
+                  <TableHead>{tr('Ngày nhận')}</TableHead>
+                  <TableHead>{tr('Đơn vị nhận')}</TableHead>
+                  <TableHead>{tr('Người ghi nhận')}</TableHead>
+                  <TableHead>{tr('Chứng từ')}</TableHead>
+                  <TableHead className="text-right">{tr('Số dòng')}</TableHead>
+                  <TableHead className="text-right">{tr('Tổng thành tiền')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -342,7 +343,7 @@ export function StockReceiptsPage() {
                             type="button"
                             variant="ghost"
                             size="icon-xs"
-                            aria-label={`Mở rộng phiếu ${receipt.code}`}
+                            aria-label={tr('Mở rộng phiếu {code}', { code: receipt.code })}
                             aria-expanded={isOpen}
                             onClick={() => toggleReceipt(receipt.id)}
                           >
@@ -384,7 +385,10 @@ export function StockReceiptsPage() {
                                       type="button"
                                       variant="ghost"
                                       size="icon-xs"
-                                      aria-label={`Mở rộng nhóm ${tplCode} của ${receipt.code}`}
+                                      aria-label={tr('Mở rộng nhóm {tplCode} của {code}', {
+                                        tplCode,
+                                        code: receipt.code,
+                                      })}
                                       aria-expanded={groupOpen}
                                       onClick={() => toggleGroup(groupKey)}
                                     >
@@ -401,10 +405,10 @@ export function StockReceiptsPage() {
                                     ) : null}
                                   </TableCell>
                                   <TableCell className="text-xs">
-                                    SL ĐV: <strong>{formatNumber(group.totalQuantity)}</strong>
+                                    {tr('SL ĐV')}: <strong>{formatNumber(group.totalQuantity)}</strong>
                                   </TableCell>
                                   <TableCell className="text-xs">
-                                    Số tờ:{' '}
+                                    {tr('Số tờ')}:{' '}
                                     <strong>
                                       {group.totalSerialCount != null
                                         ? formatNumber(group.totalSerialCount)
@@ -412,7 +416,7 @@ export function StockReceiptsPage() {
                                     </strong>
                                   </TableCell>
                                   <TableCell className="text-right text-xs">
-                                    {group.lines.length} dòng
+                                    {tr('{count} dòng', { count: group.lines.length })}
                                   </TableCell>
                                   <TableCell className="text-right text-xs font-semibold">
                                     {formatCurrency(group.totalAmount)}
@@ -429,8 +433,8 @@ export function StockReceiptsPage() {
                                         <TableCell />
                                         <TableCell className="pl-10 text-muted-foreground">
                                           {line.printBatchId != null
-                                            ? `Lô #${line.printBatchId}`
-                                            : 'Không gắn lô'}
+                                            ? tr('Lô #{printBatchId}', { printBatchId: line.printBatchId })
+                                            : tr('Không gắn lô')}
                                         </TableCell>
                                         <TableCell>
                                           {formatNumber(line.quantity)}{' '}
@@ -439,11 +443,11 @@ export function StockReceiptsPage() {
                                         <TableCell colSpan={2} className="font-mono">
                                           {line.serialFrom && line.serialTo
                                             ? `${line.serialFrom} → ${line.serialTo}`
-                                            : 'Không quản lý seri'}
+                                            : tr('Không quản lý seri')}
                                         </TableCell>
                                         <TableCell>
                                           {line.serialCount != null
-                                            ? `${formatNumber(line.serialCount)} tờ`
+                                            ? tr('{count} tờ', { count: formatNumber(line.serialCount) })
                                             : '—'}
                                         </TableCell>
                                         <TableCell className="text-right">
@@ -467,8 +471,11 @@ export function StockReceiptsPage() {
           )}
 
           <StatusFooter
-            left={`Hiển thị ${filteredReceipts.length} / ${receipts.length} phiếu nhập kho`}
-            right={<span>Tổng giá trị nhập: {formatCurrency(grandTotalAmount)}</span>}
+            left={tr('Hiển thị {shown} / {count} phiếu nhập kho', {
+              shown: filteredReceipts.length,
+              count: receipts.length,
+            })}
+            right={<span>{tr('Tổng giá trị nhập')}: {formatCurrency(grandTotalAmount)}</span>}
           />
         </CardContent>
       </Card>

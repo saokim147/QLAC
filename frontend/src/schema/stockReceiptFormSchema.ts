@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { translate, messageKey } from '@/i18n/translate';
 import { getSerialSchema } from '@/reference-data';
 import type { PublicationTemplate } from '@/types/catalog';
 import { checkSerialDivisibility, parseSerialRange } from '@/utils/serial-range';
@@ -23,7 +24,7 @@ export const receiptLineSchema = z.object({
 });
 
 export const stockReceiptFormBaseSchema = receiptHeaderSchema.extend({
-  lines: z.array(receiptLineSchema).min(1, { message: 'Phiếu nhập cần ít nhất một dòng.' }),
+  lines: z.array(receiptLineSchema).min(1, { message: messageKey('Phiếu nhập cần ít nhất một dòng.') }),
 });
 
 export type StockReceiptFormValues = z.infer<typeof stockReceiptFormBaseSchema>;
@@ -40,7 +41,7 @@ export function buildStockReceiptFormSchema(templateById: Map<string, Publicatio
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['lines', index, 'serialFrom'],
-            message: 'Mẫu quản lý theo seri phải nhập đầy đủ dải seri.',
+            message: translate('Mẫu quản lý theo seri phải nhập đầy đủ dải seri.'),
           });
           return;
         }
@@ -70,7 +71,7 @@ export function buildStockReceiptFormSchema(templateById: Map<string, Publicatio
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['lines', index, 'serialFrom'],
-            message: 'Mẫu quản lý theo số lượng không sử dụng dải seri.',
+            message: translate('Mẫu quản lý theo số lượng không sử dụng dải seri.'),
           });
         }
       }

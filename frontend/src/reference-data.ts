@@ -1,6 +1,8 @@
+import { translate, type PlainMessageKey } from '@/i18n/translate';
+
 export interface PackagingUnitRef {
   id: number;
-  name: string;
+  name: PlainMessageKey;
 }
 
 export interface SerialSchemaRef {
@@ -205,7 +207,8 @@ export const CUSTODIANS: readonly CustodianRef[] = [
 
 export function getPackagingUnitName(id: number | null | undefined): string {
   if (id == null) return '—';
-  return PACKAGING_UNITS.find((u) => u.id === id)?.name ?? `ĐV #${id}`;
+  const unit = PACKAGING_UNITS.find((u) => u.id === id);
+  return unit ? translate(unit.name) : translate('ĐV #{id}', { id });
 }
 
 export function getSerialSchema(id: number | null | undefined): SerialSchemaRef | undefined {
@@ -219,17 +222,17 @@ export function getSerialSchemaLabel(schema: SerialSchemaRef): string {
 
 export function getPrinterName(id: number | null | undefined): string {
   if (id == null) return '—';
-  return PRINTERS.find((p) => p.id === id)?.name ?? `Nhà in #${id}`;
+  return PRINTERS.find((p) => p.id === id)?.name ?? translate('Nhà in #{id}', { id });
 }
 
 export function getCustodianLabel(id: number | null | undefined): string {
   if (id == null) return '—';
-  return CUSTODIANS.find((c) => c.id === id)?.label ?? `Đơn vị #${id}`;
+  return CUSTODIANS.find((c) => c.id === id)?.label ?? translate('Đơn vị #{id}', { id });
 }
 
 export function getCustodianShortLabel(id: number | null | undefined): string {
   if (id == null) return '—';
-  return CUSTODIANS.find((c) => c.id === id)?.shortLabel ?? `Đơn vị #${id}`;
+  return CUSTODIANS.find((c) => c.id === id)?.shortLabel ?? translate('Đơn vị #{id}', { id });
 }
 
 export function getSubordinates(id: number): CustodianRef[] {

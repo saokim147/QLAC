@@ -49,6 +49,7 @@ Zustand stores live outside the React tree and survive component unmounts.
 
 - Every store exposes `reset()` restoring initial state.
 - Call `useXxxStore.getState().reset()` inside `useLogout` in `src/hooks/auth.ts` alongside `queryClient.clear()` so drafts and workspace selections never leak across sessions (introduce a small reset registry once there are 3+ stores).
+- `useLanguageStore` is the exception: the language belongs to the browser, not the session, so logout keeps it and the sign-in screen stays in the chosen language.
 
 ## Testing (Vitest)
 

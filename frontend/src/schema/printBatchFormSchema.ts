@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { translate, messageKey } from '@/i18n/translate';
 import { getSerialSchema } from '@/reference-data';
 import type { PublicationTemplate } from '@/types/catalog';
 import { parseSerialRange } from '@/utils/serial-range';
@@ -16,7 +17,7 @@ export const printBatchFormBaseSchema = z.object({
   quantity: positiveIntText('Số lượng phải là số nguyên lớn hơn 0.'),
   quantityUnitId: idValue('Vui lòng chọn đơn vị tính.'),
   unitCost: nonNegativeNumberText('Đơn giá in phải là số không âm.'),
-  currency: z.string().trim().length(3, { message: 'Tiền tệ phải đúng 3 ký tự (VD: VND).' }),
+  currency: z.string().trim().length(3, { message: messageKey('Tiền tệ phải đúng 3 ký tự (VD: VND).') }),
   serialFrom: z.string(),
   serialTo: z.string(),
 });
@@ -35,7 +36,7 @@ export function buildPrintBatchFormSchema(templates: readonly PublicationTemplat
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['serialFrom'],
-        message: 'Mẫu quản lý theo seri phải nhập đầy đủ dải seri.',
+        message: translate('Mẫu quản lý theo seri phải nhập đầy đủ dải seri.'),
       });
       return;
     }

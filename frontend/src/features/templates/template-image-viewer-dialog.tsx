@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { getTemplateImageContentUrl } from '@/api/catalog';
+import { useTranslate } from '@/i18n/translate';
 import type { PublicationTemplate, PublicationTemplateImage } from '@/types/catalog';
 import { cn } from '@/utils/cn';
 import { formatImageByteSize, getTemplateImageLabel } from './template-image-helpers';
@@ -30,6 +31,7 @@ export function TemplateImageViewerDialog({
   open,
   onOpenChange,
 }: TemplateImageViewerDialogProps) {
+  const tr = useTranslate();
   const images = useMemo(
     () => overrideImages ?? template?.images ?? [],
     [overrideImages, template?.images],
@@ -89,7 +91,7 @@ export function TemplateImageViewerDialog({
                 type="button"
                 variant="secondary"
                 size="icon-sm"
-                aria-label="Ảnh trước"
+                aria-label={tr('Ảnh trước')}
                 className="absolute left-2 top-1/2 -translate-y-1/2 shadow-sm"
                 onClick={() =>
                   setActiveIndex((prev) => (prev - 1 + images.length) % images.length)
@@ -101,7 +103,7 @@ export function TemplateImageViewerDialog({
                 type="button"
                 variant="secondary"
                 size="icon-sm"
-                aria-label="Ảnh tiếp theo"
+                aria-label={tr('Ảnh tiếp theo')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 shadow-sm"
                 onClick={() => setActiveIndex((prev) => (prev + 1) % images.length)}
               >
@@ -149,7 +151,7 @@ export function TemplateImageViewerDialog({
 
         <DialogFooter className="sm:justify-between">
           <span className="text-xs text-muted-foreground">
-            Ảnh {safeIndex + 1} / {images.length}
+            {tr('Ảnh')} {safeIndex + 1} / {images.length}
           </span>
           <div className="flex items-center gap-2">
             <a
@@ -159,10 +161,10 @@ export function TemplateImageViewerDialog({
               className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-3 text-xs font-medium hover:bg-muted"
             >
               <ExternalLink className="size-3.5" />
-              Mở ảnh gốc
+              {tr('Mở ảnh gốc')}
             </a>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Đóng
+              {tr('Đóng')}
             </Button>
           </div>
         </DialogFooter>

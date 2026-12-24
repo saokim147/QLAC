@@ -1,3 +1,4 @@
+import { translate } from '@/i18n/translate';
 import type { SerialSchemaRef } from '@/reference-data';
 
 export type SerialSchemaLike = Pick<SerialSchemaRef, 'prefix' | 'suffix' | 'sequenceLength'>;
@@ -68,14 +69,17 @@ export function parseSerialRange(
   const from = serialFrom?.trim() ?? '';
   const to = serialTo?.trim() ?? '';
   if (!from || !to) {
-    return { ok: false, error: 'Vui lòng nhập đầy đủ Từ seri và Đến seri.' };
+    return { ok: false, error: translate('Vui lòng nhập đầy đủ Từ seri và Đến seri.') };
   }
 
   const seqFrom = tryParseSerialSequence(from, schema);
   if (seqFrom === null) {
     return {
       ok: false,
-      error: `Từ seri "${from}" không đúng định dạng mẫu (${describeSerialPattern(schema)}).`,
+      error: translate('Từ seri "{from}" không đúng định dạng mẫu ({pattern}).', {
+        from,
+        pattern: describeSerialPattern(schema),
+      }),
     };
   }
 
@@ -83,12 +87,15 @@ export function parseSerialRange(
   if (seqTo === null) {
     return {
       ok: false,
-      error: `Đến seri "${to}" không đúng định dạng mẫu (${describeSerialPattern(schema)}).`,
+      error: translate('Đến seri "{to}" không đúng định dạng mẫu ({pattern}).', {
+        to,
+        pattern: describeSerialPattern(schema),
+      }),
     };
   }
 
   if (seqFrom > seqTo) {
-    return { ok: false, error: 'Từ seri không được lớn hơn Đến seri.' };
+    return { ok: false, error: translate('Từ seri không được lớn hơn Đến seri.') };
   }
 
   return {
@@ -109,7 +116,7 @@ export function checkSerialDivisibility(serialCount: number, quantity: number): 
       valid: false,
       serialCount,
       sheetsPerUnit: null,
-      reason: 'Số lượng phải lớn hơn 0.',
+      reason: translate('Số lượng phải lớn hơn 0.'),
     };
   }
   if (serialCount < quantity) {
@@ -117,7 +124,7 @@ export function checkSerialDivisibility(serialCount: number, quantity: number): 
       valid: false,
       serialCount,
       sheetsPerUnit: null,
-      reason: `Số seri (${serialCount}) nhỏ hơn số lượng (${quantity}).`,
+      reason: translate('Số seri ({count}) nhỏ hơn số lượng ({quantity}).', { count: serialCount, quantity }),
     };
   }
   if (serialCount % quantity !== 0) {
@@ -125,7 +132,7 @@ export function checkSerialDivisibility(serialCount: number, quantity: number): 
       valid: false,
       serialCount,
       sheetsPerUnit: null,
-      reason: `Số seri (${serialCount}) phải chia hết cho số lượng (${quantity}).`,
+      reason: translate('Số seri ({count}) phải chia hết cho số lượng ({quantity}).', { count: serialCount, quantity }),
     };
   }
   return {
@@ -168,7 +175,7 @@ export function describeSerialPattern(schema: SerialSchemaLike): string {
   const prefix = schema.prefix ?? '';
   const suffix = schema.suffix ?? '';
   const min = formatSerialSequence(1, schema);
-  return `${prefix}${'0'.repeat(schema.sequenceLength)}${suffix} (VD: ${min})`;
+  return `${prefix}${'0'.repeat(schema.sequenceLength)}${suffix} ${translate('(VD: {example})', { example: min })}`;
 }
 
 export function splitMultiSerialRanges(
@@ -181,7 +188,7 @@ export function splitMultiSerialRanges(
     .filter(Boolean);
 
   if (rawTokens.length === 0) {
-    return { ok: false, error: 'Vui lòng nhập ít nhất một dải seri.' };
+    return { ok: false, error: translate('Vui lòng nhập ít nhất một dải seri.') };
   }
 
   const expectedLength = (schema.prefix ?? '').length + schema.sequenceLength + (schema.suffix ?? '').length;
@@ -194,7 +201,7 @@ export function splitMultiSerialRanges(
     if (token.includes('..')) {
       const parts = token.split('..').map((p) => p.trim());
       if (parts.length !== 2) {
-        return { ok: false, error: `Dải "${token}" không hợp lệ.` };
+        return { ok: false, error: translate('Dải "{token}" không hợp lệ.', { token }) };
       }
       [fromRaw, toRaw] = parts;
     } else if (token.length === expectedLength && matchesSerialSchema(token, schema)) {
@@ -204,14 +211,17 @@ export function splitMultiSerialRanges(
       const left = token.slice(0, expectedLength);
       const rest = token.slice(expectedLength).trim();
       if (!rest.startsWith('-')) {
-        return { ok: false, error: `Dải "${token}" không đúng cú pháp (dùng "A-B" hoặc "A..B").` };
+        return { ok: false, error: translate('Dải "{token}" không đúng cú pháp (dùng "A-B" hoặc "A..B").', { token }) };
       }
       fromRaw = left;
       toRaw = rest.slice(1).trim();
     } else {
       return {
         ok: false,
-        error: `Dải "${token}" không khớp định dạng ${describeSerialPattern(schema)}.`,
+        error: translate('Dải "{token}" không khớp định dạng {pattern}.', {
+          token,
+          pattern: describeSerialPattern(schema),
+        }),
       };
     }
 

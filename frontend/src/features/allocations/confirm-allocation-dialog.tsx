@@ -13,6 +13,7 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { useTranslate } from '@/i18n/translate';
 import { useActiveUsername } from '@/hooks/auth';
 import { useConfirmAllocation } from '@/hooks/custody';
 import { ApiClientError } from '@/api/client';
@@ -32,6 +33,7 @@ export function ConfirmAllocationDialog({
   templates,
   onOpenChange,
 }: ConfirmAllocationDialogProps) {
+  const tr = useTranslate();
   const activeUser = useActiveUsername();
   const confirmMutation = useConfirmAllocation();
   const [confirmedBy, setConfirmedBy] = useState(activeUser);
@@ -66,7 +68,7 @@ export function ConfirmAllocationDialog({
           expectedAdjustments: allocation.adjustments.length,
         },
       });
-      toast.success(`Đã xác nhận nhận phiếu cấp phát ${allocation.code}.`);
+      toast.success(tr('Đã xác nhận nhận phiếu cấp phát {code}.', { code: allocation.code }));
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);
@@ -82,10 +84,9 @@ export function ConfirmAllocationDialog({
     <Dialog open={Boolean(allocation)} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Xác nhận nhận ấn chỉ — {allocation?.code}</DialogTitle>
+          <DialogTitle>{tr('Xác nhận nhận ấn chỉ')} — {allocation?.code}</DialogTitle>
           <DialogDescription>
-            Chuyển toàn bộ ấn chỉ từ trạng thái đang vận chuyển (IN_TRANSIT) sang tồn kho khả dụng
-            (AVAILABLE) của đơn vị nhận.
+            {tr('Chuyển toàn bộ ấn chỉ từ trạng thái đang vận chuyển (IN_TRANSIT) sang tồn kho khả dụng (AVAILABLE) của đơn vị nhận.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -95,31 +96,34 @@ export function ConfirmAllocationDialog({
 
             <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3 text-xs">
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Đơn vị cấp:</span>
+                <span className="text-muted-foreground">{tr('Đơn vị cấp')}:</span>
                 <span className="font-medium">
                   {getCustodianShortLabel(allocation.fromCustodianId)}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Đơn vị nhận:</span>
+                <span className="text-muted-foreground">{tr('Đơn vị nhận')}:</span>
                 <span className="font-medium">
                   {getCustodianShortLabel(allocation.toCustodianId)}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">Ngày cấp:</span>
+                <span className="text-muted-foreground">{tr('Ngày cấp')}:</span>
                 <span>{allocation.allocatedOn}</span>
               </div>
               {allocation.adjustments.length > 0 ? (
                 <div className="flex justify-between gap-2">
-                  <span className="text-muted-foreground">Đã điều chỉnh:</span>
+                  <span className="text-muted-foreground">{tr('Đã điều chỉnh')}:</span>
                   <span className="text-right">
-                    {allocation.adjustments.length} lần — {allocation.adjustments[allocation.adjustments.length - 1].reason}
+                    {tr('{count} lần — {reason}', {
+                      count: allocation.adjustments.length,
+                      reason: allocation.adjustments[allocation.adjustments.length - 1].reason,
+                    })}
                   </span>
                 </div>
               ) : null}
               <div className="mt-1 flex flex-col gap-1 border-t pt-2">
-                <span className="font-medium">Chi tiết ấn chỉ bàn giao:</span>
+                <span className="font-medium">{tr('Chi tiết ấn chỉ bàn giao')}:</span>
                 {allocation.lines.map((line) => {
                   const tpl = templateById.get(line.templateId);
                   return (
@@ -131,7 +135,7 @@ export function ConfirmAllocationDialog({
                       <span>
                         {line.serialFrom && line.serialTo
                           ? `${line.serialFrom} → ${line.serialTo}`
-                          : 'Không seri'}
+                          : tr('Không seri')}
                       </span>
                     </div>
                   );
@@ -141,7 +145,7 @@ export function ConfirmAllocationDialog({
 
             <FieldGroup>
               <Field data-invalid={Boolean(fieldErrors.confirmedBy) || undefined}>
-                <FieldLabel htmlFor="confirm-by-input">Người xác nhận nhận *</FieldLabel>
+                <FieldLabel htmlFor="confirm-by-input">{tr('Người xác nhận nhận')} *</FieldLabel>
                 <Input
                   id="confirm-by-input"
                   value={confirmedBy}
@@ -157,11 +161,11 @@ export function ConfirmAllocationDialog({
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                Hủy
+                {tr('Hủy')}
               </Button>
               <Button type="submit" disabled={submitting}>
                 {submitting ? <Spinner data-icon="inline-start" /> : null}
-                Xác nhận đã nhận
+                {tr('Xác nhận đã nhận')}
               </Button>
             </DialogFooter>
           </form>

@@ -46,6 +46,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useTranslate } from '@/i18n/translate';
 import { useCanEditCatalog } from '@/hooks/auth';
 import {
   useAllCertificateTemplates,
@@ -74,12 +75,14 @@ import {
   toTemplateQuery,
   type TemplateListFilters,
 } from './template-list-query';
+import { Trans } from '@/i18n/trans';
 
 type SortKey = TemplateSortKey;
 
 const FILTER_DEBOUNCE_MS = 300;
 
 export function CertificateTemplatesPage() {
+  const tr = useTranslate();
   const canEditCatalog = useCanEditCatalog();
 
   const [filters, setFilters] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
@@ -173,7 +176,7 @@ export function CertificateTemplatesPage() {
 
   const pageSizeItems = PAGE_SIZES.map((size) => ({
     value: String(size),
-    label: `${size} dòng / trang`,
+    label: tr('{size} dòng / trang', { size }),
   }));
 
   const handleExportCsv = async () => {
@@ -184,21 +187,21 @@ export function CertificateTemplatesPage() {
         'danh-muc-mau-an-chi.csv',
         [
           'ID',
-          'Mã mẫu',
-          'Phiên bản',
-          'Tên mẫu',
-          'Nghiệp vụ',
-          'Đối tượng',
-          'Cách theo dõi',
+          tr('Mã mẫu'),
+          tr('Phiên bản'),
+          tr('Tên mẫu'),
+          tr('Nghiệp vụ'),
+          tr('Đối tượng'),
+          tr('Cách theo dõi'),
           'Serial Schema',
-          'Số liên',
-          'Nội dung',
-          'Phạm vi',
-          'ĐV phân phối',
-          'ĐV quản lý',
-          'QĐ ban hành',
-          'Ngày duyệt',
-          'Trạng thái',
+          tr('Số liên'),
+          tr('Nội dung'),
+          tr('Phạm vi'),
+          tr('ĐV phân phối'),
+          tr('ĐV quản lý'),
+          tr('QĐ ban hành'),
+          tr('Ngày duyệt'),
+          tr('Trạng thái'),
         ],
         rows.map((t) => {
           const schema = getSerialSchema(t.certificateDetail?.serialSchemaId);
@@ -233,7 +236,7 @@ export function CertificateTemplatesPage() {
     try {
       setActionError(null);
       await retireMutation.mutateAsync(retireTarget.id);
-      toast.success(`Đã ngưng sử dụng mẫu ấn chỉ ${retireTarget.code}.`);
+      toast.success(tr('Đã ngưng sử dụng mẫu ấn chỉ {code}.', { code: retireTarget.code }));
       setRetireTarget(null);
     } catch (err) {
       setActionError(err);
@@ -243,29 +246,28 @@ export function CertificateTemplatesPage() {
   };
 
   const trackingItems = [
-    { value: 'ALL', label: 'Tất cả cách theo dõi' },
-    { value: 'SERIALIZED', label: 'Theo Seri (SERIALIZED)' },
-    { value: 'QUANTITY', label: 'Theo Số lượng (QUANTITY)' },
+    { value: 'ALL', label: tr('Tất cả cách theo dõi') },
+    { value: 'SERIALIZED', label: tr('Theo Seri (SERIALIZED)') },
+    { value: 'QUANTITY', label: tr('Theo Số lượng (QUANTITY)') },
   ];
   const scopeItems = [
-    { value: 'ALL', label: 'Tất cả phạm vi' },
+    { value: 'ALL', label: tr('Tất cả phạm vi') },
     { value: 'HQ_SHARED', label: 'HQ_SHARED' },
     { value: 'BRANCH_LOCKED', label: 'BRANCH_LOCKED' },
   ];
   const statusItems = [
-    { value: 'ALL', label: 'Tất cả trạng thái' },
-    { value: 'ACTIVE', label: 'Đang sử dụng (ACTIVE)' },
-    { value: 'RETIRED', label: 'Ngưng sử dụng (RETIRED)' },
+    { value: 'ALL', label: tr('Tất cả trạng thái') },
+    { value: 'ACTIVE', label: tr('Đang sử dụng (ACTIVE)') },
+    { value: 'RETIRED', label: tr('Ngưng sử dụng (RETIRED)') },
   ];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Danh mục Mẫu ấn chỉ</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{tr('Danh mục Mẫu ấn chỉ')}</h1>
           <p className="text-sm text-muted-foreground">
-            Quản lý quy cách mẫu ấn chỉ, cấu hình seri, phạm vi sở hữu và phiên bản ban hành. Nhấp
-            đúp vào một dòng để xem hoặc sửa.
+            {tr('Quản lý quy cách mẫu ấn chỉ, cấu hình seri, phạm vi sở hữu và phiên bản ban hành. Nhấp đúp vào một dòng để xem hoặc sửa.')}
           </p>
         </div>
 
@@ -279,7 +281,7 @@ export function CertificateTemplatesPage() {
                 }}
               >
                 <Plus data-icon="inline-start" />
-                Thêm mới
+                {tr('Thêm mới')}
               </Button>
               <Button
                 variant="outline"
@@ -291,7 +293,7 @@ export function CertificateTemplatesPage() {
                 }}
               >
                 <Pencil data-icon="inline-start" />
-                Sửa
+                {tr('Sửa')}
               </Button>
               <Button
                 variant="destructive"
@@ -301,13 +303,13 @@ export function CertificateTemplatesPage() {
                 }}
               >
                 <Archive data-icon="inline-start" />
-                Ngưng sử dụng
+                {tr('Ngưng sử dụng')}
               </Button>
             </>
           ) : null}
           <Button variant="outline" onClick={handleExportCsv}>
             <Download data-icon="inline-start" />
-            Xuất CSV
+            {tr('Xuất CSV')}
           </Button>
         </div>
       </div>
@@ -316,20 +318,20 @@ export function CertificateTemplatesPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Bộ lọc tìm kiếm</CardTitle>
-          <CardDescription>Lọc nhanh theo mã mẫu, nghiệp vụ, cách theo dõi và trạng thái.</CardDescription>
+          <CardTitle>{tr('Bộ lọc tìm kiếm')}</CardTitle>
+          <CardDescription>{tr('Lọc nhanh theo mã mẫu, nghiệp vụ, cách theo dõi và trạng thái.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-6">
             <Input
-              aria-label="Tìm theo mã hoặc tên mẫu"
-              placeholder="Mã / Tên mẫu..."
+              aria-label={tr('Tìm theo mã hoặc tên mẫu')}
+              placeholder={tr('Mã / Tên mẫu...')}
               value={filters.search}
               onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
             />
             <Input
-              aria-label="Lọc theo nghiệp vụ"
-              placeholder="Nghiệp vụ (VD: BH XeCG)"
+              aria-label={tr('Lọc theo nghiệp vụ')}
+              placeholder={tr('Nghiệp vụ (VD: BH XeCG)')}
               value={filters.lineOfBusiness}
               onChange={(e) => setFilters((f) => ({ ...f, lineOfBusiness: e.target.value }))}
             />
@@ -338,7 +340,7 @@ export function CertificateTemplatesPage() {
               value={filters.trackingMode}
               onValueChange={(v) => setFilters((f) => ({ ...f, trackingMode: v ?? 'ALL' }))}
             >
-              <SelectTrigger aria-label="Lọc cách theo dõi" className="w-full">
+              <SelectTrigger aria-label={tr('Lọc cách theo dõi')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -356,7 +358,7 @@ export function CertificateTemplatesPage() {
               value={filters.ownershipScope}
               onValueChange={(v) => setFilters((f) => ({ ...f, ownershipScope: v ?? 'ALL' }))}
             >
-              <SelectTrigger aria-label="Lọc phạm vi" className="w-full">
+              <SelectTrigger aria-label={tr('Lọc phạm vi')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -374,7 +376,7 @@ export function CertificateTemplatesPage() {
               value={filters.status}
               onValueChange={(v) => setFilters((f) => ({ ...f, status: v ?? 'ALL' }))}
             >
-              <SelectTrigger aria-label="Lọc trạng thái" className="w-full">
+              <SelectTrigger aria-label={tr('Lọc trạng thái')} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
@@ -389,7 +391,7 @@ export function CertificateTemplatesPage() {
             </Select>
             <Button variant="outline" onClick={() => setFilters(NO_TEMPLATE_FILTERS)}>
               <RotateCcw data-icon="inline-start" />
-              Tìm mới
+              {tr('Tìm mới')}
             </Button>
           </div>
         </CardContent>
@@ -413,9 +415,9 @@ export function CertificateTemplatesPage() {
                   <EmptyMedia variant="icon">
                     <FileSpreadsheet />
                   </EmptyMedia>
-                  <EmptyTitle>Chưa có mẫu ấn chỉ phù hợp</EmptyTitle>
+                  <EmptyTitle>{tr('Chưa có mẫu ấn chỉ phù hợp')}</EmptyTitle>
                   <EmptyDescription>
-                    Thay đổi điều kiện lọc hoặc nhấn &quot;Thêm mới&quot; để tạo mẫu ấn chỉ đầu tiên.
+                    {tr('Thay đổi điều kiện lọc hoặc nhấn "Thêm mới" để tạo mẫu ấn chỉ đầu tiên.')}
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -438,32 +440,32 @@ export function CertificateTemplatesPage() {
                         onClick={() => toggleSort('code')}
                         className="inline-flex items-center gap-1 font-medium"
                       >
-                        Mã mẫu <ArrowUpDown className="size-3.5" />
+                        {tr('Mã mẫu')} <ArrowUpDown className="size-3.5" />
                       </button>
                     </TableHead>
-                    <TableHead>Phiên bản</TableHead>
+                    <TableHead>{tr('Phiên bản')}</TableHead>
                     <TableHead aria-sort={sortState('name')}>
                       <button
                         type="button"
                         onClick={() => toggleSort('name')}
                         className="inline-flex items-center gap-1 font-medium"
                       >
-                        Tên mẫu <ArrowUpDown className="size-3.5" />
+                        {tr('Tên mẫu')} <ArrowUpDown className="size-3.5" />
                       </button>
                     </TableHead>
-                    <TableHead>Hình ảnh</TableHead>
-                    <TableHead>Nghiệp vụ / Đối tượng</TableHead>
-                    <TableHead>Theo dõi &amp; Serial Schema</TableHead>
-                    <TableHead>Số liên / Nội dung</TableHead>
-                    <TableHead>Phạm vi</TableHead>
-                    <TableHead>QĐ ban hành &amp; Duyệt</TableHead>
+                    <TableHead>{tr('Hình ảnh')}</TableHead>
+                    <TableHead>{tr('Nghiệp vụ / Đối tượng')}</TableHead>
+                    <TableHead>{tr('Theo dõi & Serial Schema')}</TableHead>
+                    <TableHead>{tr('Số liên / Nội dung')}</TableHead>
+                    <TableHead>{tr('Phạm vi')}</TableHead>
+                    <TableHead>{tr('QĐ ban hành & Duyệt')}</TableHead>
                     <TableHead aria-sort={sortState('status')}>
                       <button
                         type="button"
                         onClick={() => toggleSort('status')}
                         className="inline-flex items-center gap-1 font-medium"
                       >
-                        Trạng thái <ArrowUpDown className="size-3.5" />
+                        {tr('Trạng thái')} <ArrowUpDown className="size-3.5" />
                       </button>
                     </TableHead>
                   </TableRow>
@@ -492,7 +494,10 @@ export function CertificateTemplatesPage() {
                           {tpl.images && tpl.images.length > 0 ? (
                             <button
                               type="button"
-                              aria-label={`Xem ${tpl.images.length} hình ảnh của ${tpl.code}`}
+                              aria-label={tr('Xem {count} hình ảnh của {code}', {
+                                count: tpl.images.length,
+                                code: tpl.code,
+                              })}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setPreviewTemplate(tpl);
@@ -537,7 +542,10 @@ export function CertificateTemplatesPage() {
                         </TableCell>
                         <TableCell className="text-xs">
                           {tpl.certificateDetail
-                            ? `${tpl.certificateDetail.plyCount} liên · ${tpl.certificateDetail.contentMode}`
+                            ? tr('{count} liên · {contentMode}', {
+                              count: tpl.certificateDetail.plyCount,
+                              contentMode: tpl.certificateDetail.contentMode,
+                            })
                             : '—'}
                         </TableCell>
                         <TableCell className="text-xs">
@@ -569,14 +577,18 @@ export function CertificateTemplatesPage() {
             {result ? (
               <>
                 <StatusFooter
-                  left={`Hiển thị ${firstRow}–${lastRow} / ${result.totalCount} mẫu ấn chỉ`}
+                  left={tr('Hiển thị {firstRow}–{lastRow} / {count} mẫu ấn chỉ', {
+                    firstRow,
+                    lastRow,
+                    count: result.totalCount,
+                  })}
                   right={
                     <>
                       <span>
-                        Đang hoạt động: {allTemplates.filter((t) => t.status === 'ACTIVE').length}
+                        {tr('Đang hoạt động')}: {allTemplates.filter((t) => t.status === 'ACTIVE').length}
                       </span>
                       <span>
-                        Ngưng sử dụng: {allTemplates.filter((t) => t.status === 'RETIRED').length}
+                        {tr('Ngưng sử dụng|status')}: {allTemplates.filter((t) => t.status === 'RETIRED').length}
                       </span>
                     </>
                   }
@@ -592,7 +604,7 @@ export function CertificateTemplatesPage() {
                         setPage(1);
                       }}
                     >
-                      <SelectTrigger aria-label="Số dòng mỗi trang" className="w-40">
+                      <SelectTrigger aria-label={tr('Số dòng mỗi trang')} className="w-40">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
@@ -606,7 +618,7 @@ export function CertificateTemplatesPage() {
                       </SelectContent>
                     </Select>
                     <span className="text-sm text-muted-foreground">
-                      Trang {result.page} / {result.totalPages}
+                      {tr('Trang')} {result.page} / {result.totalPages}
                     </span>
                   </div>
 
@@ -639,21 +651,26 @@ export function CertificateTemplatesPage() {
       <AlertDialog open={Boolean(retireTarget)} onOpenChange={(o) => !o && setRetireTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Ngưng sử dụng mẫu ấn chỉ?</AlertDialogTitle>
+            <AlertDialogTitle>{tr('Ngưng sử dụng mẫu ấn chỉ?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Mẫu <strong>{retireTarget?.code}</strong> (v{retireTarget?.version}) sẽ chuyển sang
-              trạng thái <strong>RETIRED</strong>. Mẫu ngưng sử dụng không thể chỉnh sửa hoặc dùng
-              cho lô in, phiếu nhập kho và phiếu cấp phát mới.
+              <Trans
+                message="Mẫu {code} (v{version}) sẽ chuyển sang trạng thái {status}. Mẫu ngưng sử dụng không thể chỉnh sửa hoặc dùng cho lô in, phiếu nhập kho và phiếu cấp phát mới."
+                values={{
+                  code: <strong>{retireTarget?.code}</strong>,
+                  version: retireTarget?.version,
+                  status: <strong>RETIRED</strong>,
+                }}
+              />
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogCancel>{tr('Hủy')}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={retiring}
               onClick={handleConfirmRetire}
             >
-              Xác nhận ngưng sử dụng
+              {tr('Xác nhận ngưng sử dụng')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

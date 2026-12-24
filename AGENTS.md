@@ -56,6 +56,7 @@ tofu fmt -check -recursive infra && tofu -chdir=infra init -backend=false && tof
 - **New modules** must register a scoped `DbContext` and repository; concrete-context handlers need `options.CodeGeneration.AlwaysUseServiceLocationFor<TDbContext>()`. Cross-assembly handlers need `options.Discovery.IncludeAssembly(...)`.
 - **Database naming**: all columns snake_case (`JsonNamingPolicy.SnakeCaseLower`); IDs are plain `long`.
 - **Seed ids**: keep the ids in `scripts/seed-catalog-refs.sql` in sync with `frontend/src/reference-data.ts`, which resolves them statically.
+- **Frontend text** goes through `useTranslate`/`translate` with the Vietnamese text as the key and an English entry in `frontend/src/i18n/en.ts` (see `frontend/README.md`, Languages).
 - Tests use snake_case method names stating behavior (`Reusing_last_committed_serial_is_rejected`).
 - Typos exist (`CatalogEnpoints.cs`); don't propagate them to new files.
 

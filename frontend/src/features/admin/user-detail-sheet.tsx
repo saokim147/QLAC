@@ -10,10 +10,12 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useTranslate } from '@/i18n/translate';
 import { useUser } from '@/hooks/admin';
 import { getCustodianShortLabel } from '@/reference-data';
-import { formatFullName, NO_ROLE_LABEL, ROLE_LABELS } from './user-labels';
+import { formatFullName, NO_ROLE_LABEL, getRoleLabel } from './user-labels';
 import { UserRoleEditor } from './user-role-editor';
+import { formatDateTime } from '@/utils/format';
 
 interface UserDetailSheetProps {
   userId: string | null;
@@ -30,15 +32,18 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) {
+  const tr = useTranslate();
   const { data: user, error, isPending } = useUser(userId);
 
   return (
     <Sheet open={userId !== null} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-xl">
         <SheetHeader>
-          <SheetTitle>{user ? `Người dùng ${user.username}` : 'Chi tiết người dùng'}</SheetTitle>
+          <SheetTitle>{user ? tr('Người dùng {username}', {
+            username: user.username,
+          }) : tr('Chi tiết người dùng')}</SheetTitle>
           <SheetDescription>
-            Thông tin tài khoản trên Keycloak, vai trò và đơn vị làm việc mặc định.
+            {tr('Thông tin tài khoản trên Keycloak, vai trò và đơn vị làm việc mặc định.')}
           </SheetDescription>
         </SheetHeader>
 
@@ -53,50 +58,50 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
           ) : user ? (
             <>
               <dl data-testid="user-detail">
-                <Row label="Tên đăng nhập">
+                <Row label={tr('Tên đăng nhập')}>
                   <span className="font-medium">{user.username}</span>
                 </Row>
-                <Row label="Họ tên">{formatFullName(user)}</Row>
+                <Row label={tr('Họ tên')}>{formatFullName(user)}</Row>
                 <Row label="Email">
                   {user.email ?? '—'}{' '}
                   {user.email ? (
                     <StatusBadge status={user.emailVerified ? 'EMAIL_VERIFIED' : 'EMAIL_UNVERIFIED'}>
-                      {user.emailVerified ? 'Đã xác minh' : 'Chưa xác minh'}
+                      {user.emailVerified ? tr('Đã xác minh') : tr('Chưa xác minh')}
                     </StatusBadge>
                   ) : null}
                 </Row>
-                <Row label="Trạng thái">
+                <Row label={tr('Trạng thái')}>
                   <StatusBadge status={user.enabled ? 'ENABLED' : 'LOCKED'}>
-                    {user.enabled ? 'Đang hoạt động' : 'Đã khóa'}
+                    {user.enabled ? tr('Đang hoạt động') : tr('Đã khóa')}
                   </StatusBadge>
                 </Row>
-                <Row label="Vai trò">
+                <Row label={tr('Vai trò')}>
                   {user.roles.length > 0 ? (
                     <span className="flex flex-wrap gap-1">
                       {user.roles.map((role) => (
                         <Badge key={role} variant={role === 'admin' ? 'default' : 'outline'}>
-                          {ROLE_LABELS[role] ?? role}
+                          {getRoleLabel(role)}
                         </Badge>
                       ))}
                     </span>
                   ) : (
-                    <span className="text-muted-foreground">{NO_ROLE_LABEL}</span>
+                    <span className="text-muted-foreground">{tr(NO_ROLE_LABEL)}</span>
                   )}
                 </Row>
-                <Row label="Kích hoạt nghiệp vụ">
+                <Row label={tr('Kích hoạt nghiệp vụ')}>
                   <StatusBadge status={user.isOnboarded ? 'ONBOARDED' : 'NOT_ONBOARDED'}>
-                    {user.isOnboarded ? 'Đã phân quyền' : 'Chưa phân quyền'}
+                    {user.isOnboarded ? tr('Đã phân quyền') : tr('Chưa phân quyền')}
                   </StatusBadge>
                 </Row>
-                <Row label="Đơn vị mặc định">{getCustodianShortLabel(user.primaryCustodianId)}</Row>
-                <Row label="Phạm vi đơn vị">{user.isOnboarded ? 'Tất cả đơn vị' : '—'}</Row>
-                <Row label="Yêu cầu cần thực hiện">
+                <Row label={tr('Đơn vị mặc định')}>{getCustodianShortLabel(user.primaryCustodianId)}</Row>
+                <Row label={tr('Phạm vi đơn vị')}>{user.isOnboarded ? tr('Tất cả đơn vị') : '—'}</Row>
+                <Row label={tr('Yêu cầu cần thực hiện')}>
                   {user.requiredActions.length > 0 ? user.requiredActions.join(', ') : '—'}
                 </Row>
-                <Row label="Ngày tạo">
-                  {user.createdAt ? new Date(user.createdAt).toLocaleString('vi-VN') : '—'}
+                <Row label={tr('Ngày tạo')}>
+                  {formatDateTime(user.createdAt)}
                 </Row>
-                <Row label="Mã Keycloak">
+                <Row label={tr('Mã Keycloak')}>
                   <span className="font-mono text-xs">{user.id}</span>
                 </Row>
               </dl>

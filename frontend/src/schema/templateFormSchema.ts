@@ -6,6 +6,7 @@ import {
   positiveIntText,
   requiredText,
 } from './form-field';
+import { translate, messageKey } from '@/i18n/translate';
 
 export const templateIdentitySchema = z.object({
   code: requiredText('Vui lòng nhập mã mẫu ấn chỉ.'),
@@ -32,16 +33,16 @@ export const templateUnitsSchema = z.object({
 
 export const templateScopeSchema = z.object({
   ownershipScope: z.enum(['HQ_SHARED', 'BRANCH_LOCKED'], {
-    message: 'Vui lòng chọn phạm vi sở hữu.',
+    message: messageKey('Vui lòng chọn phạm vi sở hữu.'),
   }),
   ownerUnitId: z.string(),
 });
 
 export const templateTrackingSchema = z.object({
-  trackingMode: z.enum(['SERIALIZED', 'QUANTITY'], { message: 'Vui lòng chọn cách theo dõi.' }),
+  trackingMode: z.enum(['SERIALIZED', 'QUANTITY'], { message: messageKey('Vui lòng chọn cách theo dõi.') }),
   serialSchemaId: z.string(),
   plyCount: positiveIntText('Số liên phải là số nguyên lớn hơn 0.'),
-  contentMode: z.enum(['WITH_CONTENT', 'BLANK'], { message: 'Vui lòng chọn kiểu nội dung.' }),
+  contentMode: z.enum(['WITH_CONTENT', 'BLANK'], { message: messageKey('Vui lòng chọn kiểu nội dung.') }),
   replacesTemplateId: z.string(),
 });
 
@@ -56,14 +57,14 @@ export const templateFormSchema = templateIdentitySchema
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['ownerUnitId'],
-        message: 'Mẫu khóa theo đơn vị phải chọn đơn vị sở hữu.',
+        message: translate('Mẫu khóa theo đơn vị phải chọn đơn vị sở hữu.'),
       });
     }
     if (data.trackingMode === 'SERIALIZED' && data.serialSchemaId.trim() === '') {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['serialSchemaId'],
-        message: 'Mẫu quản lý theo seri phải chọn Serial Schema.',
+        message: translate('Mẫu quản lý theo seri phải chọn Serial Schema.'),
       });
     }
   });

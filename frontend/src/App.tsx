@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   createHashHistory,
   createRootRoute,
@@ -21,6 +22,8 @@ import { RequestsPage } from '@/features/requests/requests-page';
 import { RecallsPage } from '@/features/recalls/recalls-page';
 import { CustodianStockPage } from '@/features/stock/custodian-stock-page';
 import { CertificateTemplatesPage } from '@/features/templates/certificate-templates-page';
+import { useTranslate } from '@/i18n/translate';
+import { useLanguageStore } from '@/stores/language-store';
 
 const VALID_ROUTES: Record<AppRoute, true> = {
   stock: true,
@@ -127,6 +130,14 @@ declare module '@tanstack/react-router' {
 }
 
 export default function App() {
+  const tr = useTranslate();
+  const language = useLanguageStore((s) => s.language);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = tr('QLAC — Quản lý Ấn chỉ Bảo hiểm');
+  }, [language, tr]);
+
   return (
     <TooltipProvider>
       <AuthGate>

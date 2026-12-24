@@ -8,13 +8,14 @@ import type {
   RecallStatus,
   SerialHolding,
 } from '@/types/custody';
+import type { PlainMessageKey } from '@/i18n/translate';
 
-export const RECALL_STATUS_LABELS: Record<RecallStatus, string> = {
+export const RECALL_STATUS_LABELS: Record<RecallStatus, PlainMessageKey> = {
   REQUESTED: 'Chờ trả',
   RETURNED: 'Đã trả, chờ xác nhận',
   CONFIRMED: 'Hoàn tất',
   CANCELLED: 'Đã hủy',
-  REJECTED: 'Từ chối',
+  REJECTED: 'Từ chối|status',
 };
 
 export type RecallAction = 'return' | RecallDecision;

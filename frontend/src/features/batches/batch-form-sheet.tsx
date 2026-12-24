@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiClientError } from '@/api/client';
+import { useTranslate } from '@/i18n/translate';
 import { useCreatePrintBatch, useUpdatePrintBatch } from '@/hooks/catalog';
 import { getSerialSchema, PACKAGING_UNITS, PRINTERS } from '@/reference-data';
 import {
@@ -88,6 +89,7 @@ export function BatchFormSheet({
   templates,
   readOnly = false,
 }: BatchFormSheetProps) {
+  const tr = useTranslate();
   const createMutation = useCreatePrintBatch();
   const updateMutation = useUpdatePrintBatch();
   const selectableTemplates = templates.filter(
@@ -119,7 +121,7 @@ export function BatchFormSheet({
   }, [open, editingBatch]);
 
   const templateItems = [
-    { value: '', label: '— Chọn mẫu ấn chỉ —' },
+    { value: '', label: tr('— Chọn mẫu ấn chỉ —') },
     ...selectableTemplates.map((t) => ({
       value: String(t.id),
       label: `${t.code} v${t.version} — ${t.name} (${t.certificateDetail?.trackingMode ?? ''})`,
@@ -129,7 +131,7 @@ export function BatchFormSheet({
     value: String(p.id),
     label: `#${p.id} ${p.name}`,
   }));
-  const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: u.name }));
+  const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
 
   const handleValidSubmit = async (values: PrintBatchFormValues) => {
     if (readOnly) return;
@@ -152,10 +154,10 @@ export function BatchFormSheet({
     try {
       if (editingBatch) {
         await updateMutation.mutateAsync({ id: editingBatch.id, payload });
-        toast.success(`Đã cập nhật lô in #${editingBatch.id}.`);
+        toast.success(tr('Đã cập nhật lô in #{id}.', { id: editingBatch.id }));
       } else {
         const newId = await createMutation.mutateAsync(payload);
-        toast.success(`Đã ghi nhận lô in #${newId}.`);
+        toast.success(tr('Đã ghi nhận lô in #{newId}.', { newId }));
       }
       onOpenChange(false);
     } catch (err) {
@@ -175,12 +177,12 @@ export function BatchFormSheet({
           <SheetTitle>
             {editingBatch
               ? readOnly
-                ? `Chi tiết lô in #${editingBatch.id}`
-                : `Sửa lô in #${editingBatch.id}`
-              : 'Thêm lô in ấn chỉ'}
+                ? tr('Chi tiết lô in #{id}', { id: editingBatch.id })
+                : tr('Sửa lô in #{id}', { id: editingBatch.id })
+              : tr('Thêm lô in ấn chỉ')}
           </SheetTitle>
           <SheetDescription>
-            Ghi nhận lô in đã hoàn thành từ nhà in để làm nguồn cho phiếu nhập kho.
+            {tr('Ghi nhận lô in đã hoàn thành từ nhà in để làm nguồn cho phiếu nhập kho.')}
           </SheetDescription>
         </SheetHeader>
 
@@ -192,7 +194,7 @@ export function BatchFormSheet({
               data-invalid={Boolean(errors.templateId) || undefined}
               data-disabled={readOnly || undefined}
             >
-              <FieldLabel>Mẫu ấn chỉ *</FieldLabel>
+              <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
               <Controller
                 control={form.control}
                 name="templateId"
@@ -215,7 +217,7 @@ export function BatchFormSheet({
                     }}
                     disabled={readOnly}
                   >
-                    <SelectTrigger aria-label="Mẫu ấn chỉ" className="w-full">
+                    <SelectTrigger aria-label={tr('Mẫu ấn chỉ')} className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent alignItemWithTrigger={false}>
@@ -238,7 +240,7 @@ export function BatchFormSheet({
                 data-invalid={Boolean(errors.printerId) || undefined}
                 data-disabled={readOnly || undefined}
               >
-                <FieldLabel>Nhà in *</FieldLabel>
+                <FieldLabel>{tr('Nhà in')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="printerId"
@@ -249,7 +251,7 @@ export function BatchFormSheet({
                       onValueChange={(v) => v && field.onChange(v)}
                       disabled={readOnly}
                     >
-                      <SelectTrigger aria-label="Nhà in" className="w-full">
+                      <SelectTrigger aria-label={tr('Nhà in')} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
@@ -271,7 +273,7 @@ export function BatchFormSheet({
                 data-invalid={Boolean(errors.printedOn) || undefined}
                 data-disabled={readOnly || undefined}
               >
-                <FieldLabel htmlFor="batch-printed-on">Ngày in *</FieldLabel>
+                <FieldLabel htmlFor="batch-printed-on">{tr('Ngày in')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="printedOn"
@@ -294,7 +296,7 @@ export function BatchFormSheet({
                 data-invalid={Boolean(errors.quantity) || undefined}
                 data-disabled={readOnly || undefined}
               >
-                <FieldLabel htmlFor="batch-quantity">Số lượng *</FieldLabel>
+                <FieldLabel htmlFor="batch-quantity">{tr('Số lượng')} *</FieldLabel>
                 <Input
                   id="batch-quantity"
                   type="number"
@@ -310,7 +312,7 @@ export function BatchFormSheet({
                 data-invalid={Boolean(errors.quantityUnitId) || undefined}
                 data-disabled={readOnly || undefined}
               >
-                <FieldLabel>Đơn vị tính *</FieldLabel>
+                <FieldLabel>{tr('Đơn vị tính')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="quantityUnitId"
@@ -321,7 +323,7 @@ export function BatchFormSheet({
                       onValueChange={(v) => v && field.onChange(v)}
                       disabled={readOnly}
                     >
-                      <SelectTrigger aria-label="Đơn vị tính" className="w-full">
+                      <SelectTrigger aria-label={tr('Đơn vị tính')} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
@@ -348,7 +350,7 @@ export function BatchFormSheet({
                 data-invalid={Boolean(errors.unitCost) || undefined}
                 data-disabled={readOnly || undefined}
               >
-                <FieldLabel htmlFor="batch-unit-cost">Đơn giá in *</FieldLabel>
+                <FieldLabel htmlFor="batch-unit-cost">{tr('Đơn giá in')} *</FieldLabel>
                 <Input
                   id="batch-unit-cost"
                   type="number"
@@ -365,7 +367,7 @@ export function BatchFormSheet({
                 data-invalid={Boolean(errors.currency) || undefined}
                 data-disabled={readOnly || undefined}
               >
-                <FieldLabel htmlFor="batch-currency">Tiền tệ (3 ký tự) *</FieldLabel>
+                <FieldLabel htmlFor="batch-currency">{tr('Tiền tệ (3 ký tự)')} *</FieldLabel>
                 <Input
                   id="batch-currency"
                   {...form.register('currency')}
@@ -381,7 +383,7 @@ export function BatchFormSheet({
               <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3">
                 {schema ? (
                   <p className="text-xs text-muted-foreground" data-testid="batch-schema-hint">
-                    Định dạng seri mẫu: <span className="font-mono font-medium">{describeSerialPattern(schema)}</span>
+                    {tr('Định dạng seri mẫu')}: <span className="font-mono font-medium">{describeSerialPattern(schema)}</span>
                   </p>
                 ) : null}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -389,7 +391,7 @@ export function BatchFormSheet({
                     data-invalid={Boolean(errors.serialFrom) || undefined}
                     data-disabled={readOnly || undefined}
                   >
-                    <FieldLabel htmlFor="batch-serial-from">Từ seri *</FieldLabel>
+                    <FieldLabel htmlFor="batch-serial-from">{tr('Từ seri')} *</FieldLabel>
                     <Input
                       id="batch-serial-from"
                       {...form.register('serialFrom')}
@@ -406,7 +408,7 @@ export function BatchFormSheet({
                     data-invalid={Boolean(errors.serialTo) || undefined}
                     data-disabled={readOnly || undefined}
                   >
-                    <FieldLabel htmlFor="batch-serial-to">Đến seri *</FieldLabel>
+                    <FieldLabel htmlFor="batch-serial-to">{tr('Đến seri')} *</FieldLabel>
                     <Input
                       id="batch-serial-to"
                       {...form.register('serialTo')}
@@ -420,19 +422,19 @@ export function BatchFormSheet({
               </div>
             ) : (
               <FieldDescription>
-                Mẫu quản lý theo số lượng (QUANTITY) không sử dụng dải seri.
+                {tr('Mẫu quản lý theo số lượng (QUANTITY) không sử dụng dải seri.')}
               </FieldDescription>
             )}
           </FieldGroup>
 
           <SheetFooter className="mt-auto px-0 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              {readOnly ? 'Đóng' : 'Hủy'}
+              {readOnly ? tr('Đóng') : tr('Hủy')}
             </Button>
             {!readOnly ? (
               <Button type="submit" disabled={submitting}>
                 {submitting ? <Spinner data-icon="inline-start" /> : null}
-                {editingBatch ? 'Lưu lô in' : 'Ghi nhận lô in'}
+                {editingBatch ? tr('Lưu lô in') : tr('Ghi nhận lô in')}
               </Button>
             ) : null}
           </SheetFooter>

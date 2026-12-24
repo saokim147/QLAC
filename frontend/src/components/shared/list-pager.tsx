@@ -7,6 +7,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from '@/components/ui/pagination';
+import { useTranslate } from '@/i18n/translate';
 import type { PagedList } from '@/types/api';
 import { cn } from '@/utils/cn';
 import { buildPageNumbers } from '@/utils/pagination';
@@ -17,6 +18,7 @@ interface ListPagerProps {
 }
 
 export function ListPager({ result, onPageChange }: ListPagerProps) {
+  const tr = useTranslate();
   const { page, totalPages, hasPreviousPage, hasNextPage } = result;
   if (totalPages <= 1) return null;
 
@@ -25,12 +27,12 @@ export function ListPager({ result, onPageChange }: ListPagerProps) {
   };
 
   return (
-    <Pagination aria-label="Chọn trang">
+    <Pagination aria-label={tr('Chọn trang')}>
       <PaginationContent>
         <PaginationItem>
           <PaginationPrevious
-            text="Trước"
-            aria-label="Trang trước"
+            text={tr('Trước')}
+            aria-label={tr('Trang trước')}
             className={cn(!hasPreviousPage && 'pointer-events-none opacity-50')}
             aria-disabled={!hasPreviousPage}
             onClick={() => goToPage(page - 1)}
@@ -51,8 +53,8 @@ export function ListPager({ result, onPageChange }: ListPagerProps) {
         )}
         <PaginationItem>
           <PaginationNext
-            text="Sau"
-            aria-label="Trang sau"
+            text={tr('Sau')}
+            aria-label={tr('Trang sau')}
             className={cn(!hasNextPage && 'pointer-events-none opacity-50')}
             aria-disabled={!hasNextPage}
             onClick={() => goToPage(page + 1)}
