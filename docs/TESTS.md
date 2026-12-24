@@ -537,11 +537,11 @@ Setup: a new seeded database per test with a quantity template, 40 units at #1 a
 1. Send a second request for 40 while the first is saving 40 of the 60 available; expect it to wait.
 2. Expect 201 for the first, 409 for the second, and one recall saved.
 
-### 1.15 Stock movements (`Custody/CustodyStockTests.cs`)
+### 1.15 Stock movements (`Custody/CustodyStockTests.cs`, `Custody/RandomStockMovementTests.cs`)
 
 Setup: a new migrated database per test. These call `CustodyStock` directly, with made-up templates and no catalog data.
 
-**`Random_movements_never_create_lose_or_overlap_stock`** (3 cases, one per random seed)
+**`Random_movements_never_create_lose_or_overlap_stock`** (3 classes, one per random seed, so they run in parallel)
 1. Run 120 random steps: receive stock, reserve it for an allocation or a recall, and release it to the receiver or back to the giver, or release it and reserve different lines in the same save. Some reservations ask for more than the giver has; expect `CustodyConflictException`.
 2. After every step, compare each serial's holder and voucher, and each custodian's balance, with a simple model kept by the test.
 3. Expect available ranges that touch to be one holding, and `CountAvailableAsync` to match.
