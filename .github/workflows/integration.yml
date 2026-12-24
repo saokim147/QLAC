@@ -13,17 +13,27 @@ permissions:
   pull-requests: read
 
 jobs:
-  integration:
-    name: Integration tests
+  backend:
+    name: Backend tests (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Keycloak
+            artifact: keycloak
+            filter: FullyQualifiedName~KeycloakIntegrationTests
+          - name: everything else
+            artifact: other
+            filter: FullyQualifiedName!~KeycloakIntegrationTests
     steps:
       - name: Check for backend changes
         id: changes
         uses: dorny/paths-filter@v4
         with:
           filters: |
-            shared: &shared
+            backend:
               - '.editorconfig'
               - 'QLAC.slnx'
               - 'Directory.Build.props'
@@ -33,52 +43,83 @@ jobs:
               - 'nuget.config'
               - 'NuGet.Config'
               - '.github/workflows/integration.yml'
-            backend:
-              - *shared
               - 'scripts/**'
+              - 'QLAC.BuildingBlocks/**'
+              - 'QLAC.BuildingBlocks.Core/**'
               - 'QLAC.Server/**'
               - 'QLAC.Server.Tests/**'
-            apphost:
-              - *shared
-              - 'QLAC.AppHost/**'
-              - 'aspire.config.json'
+              - 'QLAC.AppHost/keycloak/**'
 
       - name: Checkout repository
-        if: steps.changes.outputs.backend == 'true' || steps.changes.outputs.apphost == 'true'
+        if: steps.changes.outputs.backend == 'true'
         uses: actions/checkout@v7
 
       - name: Setup .NET SDK
-        if: steps.changes.outputs.backend == 'true' || steps.changes.outputs.apphost == 'true'
+        if: steps.changes.outputs.backend == 'true'
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
-      - name: Cache NuGet packages
-        if: steps.changes.outputs.backend == 'true' || steps.changes.outputs.apphost == 'true'
-        uses: actions/cache@v6
+      - name: Run tests (Docker required)
+        id: tests
+        if: steps.changes.outputs.backend == 'true'
+        run: dotnet test QLAC.Server.Tests/QLAC.Server.Tests.csproj --configuration Release -warnaserror --filter "${{ matrix.filter }}" --logger "trx" --results-directory TestResults -- RunConfiguration.TreatNoTestsAsError=true
+
+      - name: Upload test results (.trx)
+        if: failure() && steps.tests.outcome == 'failure'
+        uses: actions/upload-artifact@v7
         with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', '**/Directory.Packages.props') }}
-          restore-keys: |
-            ${{ runner.os }}-nuget-
+          name: integration-test-results-${{ matrix.artifact }}
+          path: TestResults/**/*.trx
+          if-no-files-found: warn
+          retention-days: 7
+
+  apphost:
+    name: AppHost build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check for AppHost changes
+        id: changes
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            apphost:
+              - '.editorconfig'
+              - 'QLAC.slnx'
+              - 'Directory.Build.props'
+              - 'Directory.Build.targets'
+              - 'Directory.Packages.props'
+              - 'global.json'
+              - 'nuget.config'
+              - 'NuGet.Config'
+              - '.github/workflows/integration.yml'
+              - 'QLAC.AppHost/**'
+              - 'aspire.config.json'
+
+      - name: Checkout repository
+        if: steps.changes.outputs.apphost == 'true'
+        uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        if: steps.changes.outputs.apphost == 'true'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
 
       - name: Build AppHost
         if: steps.changes.outputs.apphost == 'true'
         run: dotnet build QLAC.AppHost/QLAC.AppHost.csproj --configuration Release -warnaserror
 
-      - name: Run integration tests (Docker required)
-        id: integration_tests
-        if: steps.changes.outputs.backend == 'true'
-        run: dotnet test QLAC.Server.Tests/QLAC.Server.Tests.csproj --configuration Release -warnaserror --logger "trx" --results-directory TestResults -- RunConfiguration.TreatNoTestsAsError=true
-
-      - name: Upload test results (.trx)
-        if: failure() && steps.integration_tests.outcome == 'failure'
-        uses: actions/upload-artifact@v7
-        with:
-          name: integration-test-results
-          path: TestResults/**/*.trx
-          if-no-files-found: warn
-          retention-days: 7
+  integration:
+    name: Integration tests
+    needs: [backend, apphost]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the backend tests and the AppHost build to pass
+        run: '[ "${{ needs.backend.result }}" = success ] && [ "${{ needs.apphost.result }}" = success ]'
 
   frontend:
     name: Frontend lint, build & logic tests
