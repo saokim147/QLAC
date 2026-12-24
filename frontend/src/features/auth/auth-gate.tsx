@@ -99,7 +99,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </div>
             <CardTitle className="text-xl">{tr('QLAC — Quản lý Ấn chỉ Bảo hiểm')}</CardTitle>
             <CardDescription>
-              {tr('Đăng nhập bằng tài khoản Bảo Minh SSO (Keycloak) để truy cập danh mục mẫu ấn chỉ và tồn kho đơn vị.')}
+              {tr('Đăng nhập bằng tài khoản Bảo Minh để truy cập danh mục mẫu ấn chỉ và tồn kho đơn vị.')}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
