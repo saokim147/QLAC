@@ -104,6 +104,11 @@ public static class RecordStockReceiptHandler
             throw VoucherLineRules.Invalid(nameof(receipt.Lines), "At least one stock receipt line is required.");
         }
 
+        if (!await db.Custodians.AnyAsync(c => c.Id == receipt.ReceivingCustodianId, ct))
+        {
+            throw VoucherLineRules.Invalid(nameof(receipt.ReceivingCustodianId), "Unknown custodian.");
+        }
+
         var templates = new Dictionary<long, CatalogTemplateSnapshot>();
         var batchQuantities = new Dictionary<long, int>();
 
