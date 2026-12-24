@@ -1,3 +1,5 @@
+import type { PagedList } from '@/types/api';
+
 export type OwnershipScope = 'HQ_SHARED' | 'BRANCH_LOCKED';
 export type TrackingMode = 'SERIALIZED' | 'QUANTITY';
 export type ContentMode = 'WITH_CONTENT' | 'BLANK';
@@ -96,6 +98,19 @@ export interface PrintBatch {
   serialFrom: string | null;
   serialTo: string | null;
   status: string; // "COMPLETED"
+}
+
+export interface PrintBatchQuery {
+  page: number;
+  pageSize: number;
+  templateId?: number;
+  printerId?: number;
+  printedFrom?: string;
+  printedTo?: string;
+}
+
+export interface PrintBatchPage extends PagedList<PrintBatch> {
+  totalCost: number;
 }
 
 export interface WritePrintBatchRequest {

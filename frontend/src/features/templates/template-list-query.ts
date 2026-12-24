@@ -2,11 +2,6 @@ import type { CertificateTemplateQuery, TemplateSortKey } from '@/types/catalog'
 
 export const ALL = 'ALL';
 
-/** The server caps a page at 100 rows. */
-export const MAX_TEMPLATE_PAGE_SIZE = 100;
-export const DEFAULT_TEMPLATE_PAGE_SIZE = 20;
-export const TEMPLATE_PAGE_SIZES = [10, 20, 50, MAX_TEMPLATE_PAGE_SIZE] as const;
-
 export interface TemplateListFilters {
   search: string;
   lineOfBusiness: string;

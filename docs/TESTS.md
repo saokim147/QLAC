@@ -4,10 +4,10 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 95 methods (121 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 71 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 102 methods (130 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 74 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 12 | The full stack running | No, run it locally |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 13 | The full stack running | No, run it locally |
 
 ```bash
 # Backend
@@ -258,7 +258,44 @@ Setup: a serialized template with one print batch covering `CERT-0001`–`CERT-0
 2. Expect `CatalogConflictException`.
 3. In a new scope, list batches; expect only the original, unchanged.
 
-### 1.8 Image storage and schema (`Catalog/TemplateImageStorageAndMigrationTests.cs`)
+### 1.8 Print batch list API (`Catalog/PrintBatchApiTests.cs`)
+
+Setup: a new seeded database and one quantity template per test. Tests filter by that template to exclude seed data.
+
+**`Batch_list_returns_the_requested_page_newest_first`**
+1. Record five batches.
+2. Request page 2, size 2.
+3. Expect the third and second batch, with 5 rows, 3 pages, and both a previous and a next page.
+
+**`Batch_list_totals_the_cost_of_every_filtered_batch_not_only_of_the_page`**
+1. Record batches costing 15, 40 and 90, one per day.
+2. Request one row per page; expect one row but a total cost of 145.
+3. Keep only the first two days; expect 55.
+
+**`Batch_list_filters_by_printer_and_by_an_inclusive_print_date_range`**
+1. Record batches on 1–4 December, the second one from printer 2.
+2. Filter by printer 2; expect only the second.
+3. Filter from 1 to 3 December; expect the first three, both end dates included.
+
+**`Batch_list_matching_nothing_is_an_empty_first_page_that_costs_nothing`**
+1. List the batches of a template that has none.
+2. Expect no items on page 1, with zero rows, pages and cost.
+
+**`Batch_list_defaults_to_the_first_page_and_clamps_the_page_size`**
+1. Load the unpaged list for comparison.
+2. Request with no paging values; expect page 1, size 20.
+3. Request page 0, size 5000; expect page 1, size 100.
+4. Expect the total to match the unpaged list, and the clamped page to be its newest 100 rows.
+
+**`Batch_list_serializes_the_page_and_its_total_cost_in_camel_case`**
+1. GET the list and parse the raw JSON.
+2. Expect the paging properties and `totalCost` with the right types.
+
+**`Batch_list_reports_unreadable_query_values_as_client_errors`** (3 cases: `page=1.5`, `templateId=abc`, `printedFrom=yesterday`)
+1. GET the list with the bad value.
+2. Expect 400.
+
+### 1.9 Image storage and schema (`Catalog/TemplateImageStorageAndMigrationTests.cs`)
 
 Setup: a new MinIO bucket and a migrated database with one 3-ply serialized template.
 
@@ -286,7 +323,7 @@ Setup: a new MinIO bucket and a migrated database with one 3-ply serialized temp
 1. Save an image row.
 2. Save another with the same storage key; expect a unique violation.
 
-### 1.9 Allocations (`Custody/AllocationTests.cs`)
+### 1.10 Allocations (`Custody/AllocationTests.cs`)
 
 Setup: a new migrated database per test. Each test seeds its own units, printers and schemas.
 
@@ -342,7 +379,7 @@ Setup: a new migrated database per test. Each test seeds its own units, printers
 2. Allocate the case's range to #2; expect it in transit and locked by the allocation, and the rest of #1's stock available.
 3. Confirm; expect #2 to hold exactly the requested range and #1 only the rest.
 
-### 1.10 Custody API (`Custody/CustodyApiTests.cs`)
+### 1.11 Custody API (`Custody/CustodyApiTests.cs`)
 
 Setup: a new seeded database per test, plus a unit, a printer and an `API-0001` style serial schema.
 
@@ -365,7 +402,7 @@ Setup: a new seeded database per test, plus a unit, a printer and an `API-0001` 
 7. Allocate serials #1 does not hold; expect 409.
 8. List allocations; expect none.
 
-### 1.11 Stock races (`Custody/CustodyConcurrencyTests.cs`)
+### 1.12 Stock races (`Custody/CustodyConcurrencyTests.cs`)
 
 Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP request after the first one has read stock but before it saves, so each race happens the same way every run.
 
@@ -407,7 +444,7 @@ Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP 
 2. That session then inserts 0001–0010, so each waits for the other and PostgreSQL cancels the receipt.
 3. Expect 409 asking the user to reload, and no stock.
 
-### 1.12 Recall rules (`Custody/RecallTests.cs`)
+### 1.13 Recall rules (`Custody/RecallTests.cs`)
 
 Setup: a new migrated database per test, using the seeded hierarchy 1 → 2 → 101 → 201 and 1 → 3 → 102. "Conflict" means `CustodyConflictException`.
 
@@ -475,7 +512,7 @@ Setup: a new migrated database per test, using the seeded hierarchy 1 → 2 → 
 1. #2 returns serials 1–10, then the template is switched to quantity tracking directly in the database, as older data may contain.
 2. #1 confirms; expect #1 to hold 1–10 and #2 to hold 11–30.
 
-### 1.13 Recall API (`Custody/RecallApiTests.cs`)
+### 1.14 Recall API (`Custody/RecallApiTests.cs`)
 
 Setup: a new seeded database per test with a quantity template, 40 units at #1 and 60 at #2. `kt.tsc` acts for #1 and `qldl.angiang` for #2. Races use `SaveRaceInterceptor` (see 1.11).
 
@@ -499,7 +536,7 @@ Setup: a new seeded database per test with a quantity template, 40 units at #1 a
 1. Send a second request for 40 while the first is saving 40 of the 60 available; expect it to wait.
 2. Expect 201 for the first, 409 for the second, and one recall saved.
 
-### 1.14 Stock movements (`Custody/CustodyStockTests.cs`)
+### 1.15 Stock movements (`Custody/CustodyStockTests.cs`)
 
 Setup: a new migrated database per test. These call `CustodyStock` directly, with made-up templates and no catalog data.
 
@@ -519,7 +556,7 @@ Setup: a new migrated database per test. These call `CustodyStock` directly, wit
 **`Stock_cannot_be_reserved_for_a_voucher_that_is_not_being_saved`**
 1. Reserve for an allocation that was not added to the context; expect `InvalidOperationException`.
 
-### 1.15 Allocation adjustments (`Custody/AllocationAdjustmentTests.cs`)
+### 1.16 Allocation adjustments (`Custody/AllocationAdjustmentTests.cs`)
 
 Setup: a new migrated database per test, with serials 1–30 and 100 units at #1. Adjusted allocations start as #1 → #2.
 
@@ -538,7 +575,7 @@ Setup: a new migrated database per test, with serials 1–30 and 100 units at #1
 1. Allocate serials, then retire both templates.
 2. Add a line of the other template; expect a conflict. Reduce the serials; expect success.
 
-### 1.16 Allocation requests (`Custody/AllocationRequestTests.cs`)
+### 1.17 Allocation requests (`Custody/AllocationRequestTests.cs`)
 
 Setup: a new migrated database per test, with serials 1–100 of one template and 100 units of two others at #1.
 
@@ -564,7 +601,7 @@ Setup: a new migrated database per test, with serials 1–100 of one template an
 1. Leave out the code or lines, repeat a template, ask for 0, or use an unknown custodian or template; expect a validation error on that field.
 2. Reuse a code, ask as headquarters, or ask for a retired template or one locked to another unit; expect conflicts. Ask from below the owner unit; expect success.
 
-### 1.17 Paging (`Pagination/PagedListTests.cs`)
+### 1.18 Paging (`Pagination/PagedListTests.cs`)
 
 These are plain unit tests with no database.
 
@@ -588,7 +625,7 @@ These are plain unit tests with no database.
 1. Build page 5 of 45 rows, 20 per page.
 2. Expect no items, the metadata kept, a previous page and no next page.
 
-### 1.18 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
+### 1.19 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
 
 These use an in-memory configuration. The two tests that load secrets use a stub HTTP handler, so no OpenBao server is needed.
 
@@ -677,7 +714,21 @@ Setup: the axios transport is replaced by a stub that records requests and retur
 3. Expect the first request to be `multipart/form-data` with a boundary, and the second `application/json` with the right body.
 4. Stop the server.
 
-### 2.3 Recall helpers (`src/features/recalls/__tests__/recall-helpers.test.ts`)
+### 2.3 Batch list search (`src/features/batches/__tests__/batch-list-search.test.ts`)
+
+**`asks for the first page of the default size when the URL says nothing`**
+1. Parse an empty URL search and build the query.
+2. Expect page 1, size 20 and no filters.
+
+**`keeps every valid value of the URL`**
+1. Parse a search with paging, a template, a printer and a date range.
+2. Expect all of them in the query.
+
+**`drops values the list cannot use and keeps the others`**
+1. Parse page 0, an unlisted page size, a text template ID, an impossible date and a valid printer.
+2. Expect the default paging and only the printer filter.
+
+### 2.4 Recall helpers (`src/features/recalls/__tests__/recall-helpers.test.ts`)
 
 | Test | Steps |
 |---|---|
@@ -688,14 +739,14 @@ Setup: the axios transport is replaced by a stub that records requests and retur
 | `cuts a suggested range to what is still owed` | Suggest from a long range and a short one; expect 20 serials, then the whole short range. |
 | `knows the direct subordinates of each unit` | Look up #1, #2, #3, #101 and #201; expect the hierarchy seeded in the database. |
 
-### 2.4 Allocation request helpers (`src/features/requests/__tests__/request-helpers.test.ts`)
+### 2.5 Allocation request helpers (`src/features/requests/__tests__/request-helpers.test.ts`)
 
 | Test | Steps |
 |---|---|
 | `offers each side only the steps an open request allows` | List the steps for the superior, the requester and another unit; expect only what the server allows, and none once closed. |
 | `counts serials, not books, in what was allocated` | Count a template given as 2 books of 10 serials plus 5 serials; expect 25. Expect no figure before the allocation. |
 
-### 2.5 Template list query (`src/features/templates/__tests__/template-list-query.test.ts`)
+### 2.6 Template list query (`src/features/templates/__tests__/template-list-query.test.ts`)
 
 **`leaves "ALL" and blank filters out so the server applies none`**
 1. Build a query with no filters.
@@ -709,7 +760,7 @@ Setup: the axios transport is replaced by a stub that records requests and retur
 1. Compare a filter set with a copy; expect equal.
 2. Compare it with a different set; expect not equal.
 
-### 2.6 Form schemas (`src/schema/__tests__/form-schemas.test.ts`)
+### 2.7 Form schemas (`src/schema/__tests__/form-schemas.test.ts`)
 
 Setup: helpers build valid form values, and each test changes only what it checks. Template 6 is serialized (`AC-00001`) and template 7 is quantity-tracked.
 
@@ -737,7 +788,7 @@ Setup: helpers build valid form values, and each test changes only what it check
 | Login | `trims login username while preserving exact password characters` | Parse padded credentials; expect only the username trimmed. Try blank credentials; expect them rejected. |
 | Register | `validates registration fields and password confirmation match` | Parse a valid padded form; expect success. Try mismatched passwords; expect an error on the confirmation. Try a bad username, email and short password; expect an error on each. |
 
-### 2.7 Workspace store (`src/stores/__tests__/workspace-store.test.ts`)
+### 2.8 Workspace store (`src/stores/__tests__/workspace-store.test.ts`)
 
 Setup: the store is reset before each store test.
 
@@ -785,7 +836,7 @@ The remaining tests check which custodian becomes active:
 1. List choices for an onboarded user assigned #2; expect every known custodian.
 2. Resolve no selection; expect 2. Resolve selection 4; expect 4.
 
-### 2.8 Page numbers (`src/utils/__tests__/pagination.test.ts`)
+### 2.9 Page numbers (`src/utils/__tests__/pagination.test.ts`)
 
 Each test calls `buildPageNumbers(current, total)` and checks the buttons shown (`…` is an ellipsis).
 
@@ -798,7 +849,7 @@ Each test calls `buildPageNumbers(current, total)` and checks the buttons shown 
 | `does not show an ellipsis for a single missing page` | 17 of 20 | 1 … 15 16 17 18 19 20 |
 | `shows nothing for an empty list` | 1 of 0 | nothing |
 
-### 2.9 Serial ranges (`src/utils/__tests__/serial-range.test.ts`)
+### 2.10 Serial ranges (`src/utils/__tests__/serial-range.test.ts`)
 
 These keep the frontend consistent with the server's `SerialNumberCodec.cs`.
 
@@ -826,7 +877,7 @@ These keep the frontend consistent with the server's `SerialNumberCodec.cs`.
 3. Mix an `OTO-` range with an `AC-` serial; expect failure.
 4. Split `AC-00001-AC-00010, AC-00025`; expect a range of 10 and a single serial.
 
-### 2.10 Status colours (`src/utils/__tests__/status-tone.test.ts`)
+### 2.11 Status colours (`src/utils/__tests__/status-tone.test.ts`)
 
 **`gives every status of … its own colour`** (holdings, allocations, allocation requests, recalls, templates, users)
 1. Look up the colour of every status in the group; expect no two to match.
@@ -895,7 +946,16 @@ These drive the real app in a browser, against the real server, database and Key
 6. As #2, expect the rejection reason on one request, and the allocation code with 40 asked and 30 given on the other.
 7. Confirm the allocation; expect #2 to hold `250000001`–`250000030`.
 
-### 3.4 Inquiry, roles and export (`inquiry-roles-and-export.spec.ts`)
+### 3.4 Print batch list paging (`batch-pagination.spec.ts`)
+
+**`the server pages and filters the batch list, and the URL keeps the page`**
+1. Create a template and 11 batches through the API.
+2. Filter by that template; expect 11 rows. Set 10 rows per page; expect the newest 10, without the oldest.
+3. Go to the next page; expect only the oldest batch, and the same total cost as on page 1.
+4. Reload; expect the same page and filter. Go back, then forward; expect page 1, then page 2.
+5. Delete the only batch on page 2; expect 204, a return to page 1 with 10 rows, no pager and a lower total cost.
+
+### 3.5 Inquiry, roles and export (`inquiry-roles-and-export.spec.ts`)
 
 **`expands 3-level receipt rollups, matches serial containment, enforces capability gating, and exports BOM CSV`**
 1. Log in as `qldl.binhduong` (#3) and note the current stock totals.
@@ -910,7 +970,7 @@ These drive the real app in a browser, against the real server, database and Key
 10. Log in as `pkt02.binhduong` (#102); expect a confirm button, and a sidebar badge matching the number of pending rows.
 11. Confirm; expect the row to go and the badge to still match.
 
-### 3.5 Quantity stock lifecycle (`quantity-lifecycle.spec.ts`)
+### 3.6 Quantity stock lifecycle (`quantity-lifecycle.spec.ts`)
 
 **`hides serial fields, locks packaging unit to managementUnitId, sends null serials, and updates QuantityBalances`**
 1. As the system user, switch to custodian #3 and note the available quantity.
@@ -926,7 +986,7 @@ These drive the real app in a browser, against the real server, database and Key
 11. Expect #102 to have 150 available.
 12. Switch back to `qldl.binhduong` (#3); expect 350 available and nothing in transit.
 
-### 3.6 Recall (`recall-lifecycle.spec.ts`)
+### 3.7 Recall (`recall-lifecycle.spec.ts`)
 
 **`recall: request -> short return -> sent back -> full return -> confirm`**
 1. Through the API, give #1 serials `250000041`–`250000100` and #2 `250000001`–`250000040`.
@@ -938,7 +998,7 @@ These drive the real app in a browser, against the real server, database and Key
 7. As #1, confirm; expect the recall closed, both attempts listed and the CSV row to hold the final figures.
 8. Expect #1 to hold two available ranges, `250000001`–`250000030` and `250000041`–`250000100`.
 
-### 3.7 Routing and reload (`routing-and-persistence.spec.ts`)
+### 3.8 Routing and reload (`routing-and-persistence.spec.ts`)
 
 **`preserves hash route, authenticated user, and custodian scope after page.reload()`**
 1. Log in as `qldl.binhduong` and open the allocations page.
@@ -946,7 +1006,7 @@ These drive the real app in a browser, against the real server, database and Key
 3. Open the print batches page by URL; expect it to load.
 4. Open an unknown route; expect the stock page.
 
-### 3.8 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
+### 3.9 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
 
 **`template -> print batch -> receipt auto-fill -> 3-way split allocation -> handover confirm -> adjacent merge`**
 1. Create a serialized template using schema #1.
@@ -963,7 +1023,7 @@ These drive the real app in a browser, against the real server, database and Key
 12. Allocate the adjacent `250000301`–`250000400` to #2, and confirm as `qldl.angiang`.
 13. Expect #2 to hold one merged range, `250000101`–`250000400`.
 
-### 3.9 Template list paging (`template-pagination.spec.ts`)
+### 3.10 Template list paging (`template-pagination.spec.ts`)
 
 **`the server pages, filters and sorts the template list`**
 1. Create three templates through the API, so there are more than 10 in total.
@@ -974,7 +1034,7 @@ These drive the real app in a browser, against the real server, database and Key
 6. Click "Tìm mới"; expect the full list.
 7. Sort by ID; expect ID 1 first. Go to page 2; expect its first ID to be higher than the last on page 1.
 
-### 3.10 Role assignment (`user-role-assignment.spec.ts`)
+### 3.11 Role assignment (`user-role-assignment.spec.ts`)
 
 Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password and grants it `admin`.
 
@@ -988,7 +1048,7 @@ Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password 
 7. Log in as the new user; expect no pending card and headquarters (#1) as the default. Switch to #4; expect it to work.
 8. Delete the user from Keycloak, even if the test failed.
 
-### 3.11 Validation and conflicts (`validation-and-conflicts.spec.ts`)
+### 3.12 Validation and conflicts (`validation-and-conflicts.spec.ts`)
 
 **`blocks invalid create/edit forms client-side, surfaces 409 conflicts, enforces post-print and retirement locks`** (90 s timeout)
 1. Submit an empty template form; expect an error on the code field.

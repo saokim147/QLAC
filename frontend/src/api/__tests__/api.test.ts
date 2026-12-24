@@ -4,7 +4,7 @@ import {
   getTemplateImageContentUrl,
   listAllCertificateTemplates,
   listCertificateTemplates,
-  listPrintBatches,
+  listAllPrintBatches,
   updateCertificateTemplate,
   uploadCertificateTemplateImage,
 } from '../catalog';
@@ -175,7 +175,7 @@ describe('api client contract gotchas', () => {
       new AxiosError('Network Error', AxiosError.ERR_NETWORK, config),
     );
 
-    await expect(listPrintBatches()).rejects.toSatisfy((err: unknown) => {
+    await expect(listAllPrintBatches()).rejects.toSatisfy((err: unknown) => {
       return err instanceof ApiClientError && err.statusCode === 0;
     });
   });
@@ -400,7 +400,7 @@ describe('api client contract gotchas', () => {
         }),
       );
 
-      await expect(listPrintBatches()).rejects.toSatisfy(
+      await expect(listAllPrintBatches()).rejects.toSatisfy(
         (err: unknown) => err instanceof ApiClientError && err.statusCode === 401,
       );
       expect(onUnauth).toHaveBeenCalledTimes(1);

@@ -103,8 +103,19 @@ internal sealed class CatalogApiClient : TypedApiClient
     public Task<ApiResult<long>> RecordPrintBatchAsync(WritePrintBatchRequest request) =>
         PostAsync<long>(BatchesUrl, request);
 
-    public Task<ApiResult<PrintBatch[]>> ListPrintBatchesAsync() =>
-        GetAsync<PrintBatch[]>(BatchesUrl);
+    public Task<ApiResult<PrintBatchPage>> GetPrintBatchesPageAsync(PrintBatchQuery query) =>
+        GetAsync<PrintBatchPage>(QueryHelpers.AddQueryString(BatchesUrl, new Dictionary<string, string?>
+        {
+            ["page"] = query.Page?.ToString(),
+            ["pageSize"] = query.PageSize?.ToString(),
+            ["templateId"] = query.TemplateId?.ToString(),
+            ["printerId"] = query.PrinterId?.ToString(),
+            ["printedFrom"] = query.PrintedFrom?.ToString("O"),
+            ["printedTo"] = query.PrintedTo?.ToString("O"),
+        }));
+
+    public Task<ApiResult<PrintBatch[]>> ListAllPrintBatchesAsync() =>
+        GetAsync<PrintBatch[]>(BatchesUrl + "/all");
 
     public Task<ApiResult<PrintBatch>> GetPrintBatchAsync(long id) =>
         GetAsync<PrintBatch>($"{BatchesUrl}/{id}");

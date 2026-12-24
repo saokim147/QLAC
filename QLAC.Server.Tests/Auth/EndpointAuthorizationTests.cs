@@ -38,6 +38,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         {
             (HttpMethod.Get, "/api/v1/catalog/certificate-templates"),
             (HttpMethod.Get, "/api/v1/catalog/print-batches"),
+            (HttpMethod.Get, "/api/v1/catalog/print-batches/all"),
             (HttpMethod.Get, "/api/v1/custody/stock-receipts"),
             (HttpMethod.Get, "/api/v1/custody/allocations"),
             (HttpMethod.Get, "/api/v1/custody/allocation-requests"),

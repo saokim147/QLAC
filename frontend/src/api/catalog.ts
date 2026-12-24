@@ -4,6 +4,8 @@ import type {
   CertificateTemplateQuery,
   CreateCertificateTemplateRequest,
   PrintBatch,
+  PrintBatchPage,
+  PrintBatchQuery,
   PublicationTemplate,
   PublicationTemplateImage,
   TemplateImageKind,
@@ -127,8 +129,12 @@ export function deleteCertificateTemplateImage(templateId: number, imageId: numb
 
 // Print Batches
 
-export function listPrintBatches() {
-  return request<PrintBatch[]>({ url: '/catalog/print-batches' });
+export function listPrintBatches(query: PrintBatchQuery) {
+  return request<PrintBatchPage>({ url: '/catalog/print-batches', params: query });
+}
+
+export function listAllPrintBatches() {
+  return request<PrintBatch[]>({ url: '/catalog/print-batches/all' });
 }
 
 export function getPrintBatch(id: number) {

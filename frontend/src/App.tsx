@@ -14,6 +14,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthGate } from '@/features/auth/auth-gate';
 import { UsersPage } from '@/features/admin/users-page';
 import { AllocationsPage } from '@/features/allocations/allocations-page';
+import { parseBatchListSearch } from '@/features/batches/batch-list-search';
 import { PrintBatchesPage } from '@/features/batches/print-batches-page';
 import { StockReceiptsPage } from '@/features/receipts/stock-receipts-page';
 import { RequestsPage } from '@/features/requests/requests-page';
@@ -97,6 +98,7 @@ const templatesRoute = createRoute({
 const printBatchesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/print-batches',
+  validateSearch: parseBatchListSearch,
   component: PrintBatchesPage,
 });
 

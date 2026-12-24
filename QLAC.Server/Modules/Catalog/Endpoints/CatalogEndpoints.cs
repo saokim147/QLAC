@@ -45,7 +45,10 @@ public class CatalogEndpoints : IEndpoint
         batches.MapPost("", RecordPrintBatch)
             .RequireAuthorization(AuthPolicies.CatalogWrite)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
-        batches.MapGet("", ListPrintBatches);
+        batches.MapGet("", GetPrintBatchesPage)
+            .Produces<ApiResponse<PrintBatchPage>>();
+        batches.MapGet("/all", ListPrintBatches)
+            .Produces<ApiResponse<PrintBatch[]>>();
         batches.MapGet("/{id:long}", GetPrintBatch);
         batches.MapPut("/{id:long}", UpdatePrintBatch)
             .RequireAuthorization(AuthPolicies.CatalogWrite);
@@ -243,6 +246,15 @@ public class CatalogEndpoints : IEndpoint
     {
         var id = await bus.InvokeAsync<long>(request, ct);
         return ApiResponses.Created($"/api/v1/catalog/print-batches/{id}", id, "Print batch recorded.");
+    }
+
+    private static async Task<IResult> GetPrintBatchesPage(
+        [AsParameters] PrintBatchQuery query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var page = await bus.InvokeAsync<PrintBatchPage>(query, ct);
+        return ApiResponses.Ok(page);
     }
 
     private static async Task<IResult> ListPrintBatches(

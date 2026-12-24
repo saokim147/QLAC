@@ -26,7 +26,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useCanOperateCustody } from '@/hooks/auth';
-import { useAllCertificateTemplates, usePrintBatches } from '@/hooks/catalog';
+import { useAllCertificateTemplates, useAllPrintBatches } from '@/hooks/catalog';
 import { useStockReceipts } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
 import type { StockReceiptLine } from '@/types/custody';
@@ -66,7 +66,7 @@ export function StockReceiptsPage() {
 
   const receiptsQuery = useStockReceipts();
   const templatesQuery = useAllCertificateTemplates();
-  const batchesQuery = usePrintBatches();
+  const batchesQuery = useAllPrintBatches();
   const receipts = useMemo(() => receiptsQuery.data ?? [], [receiptsQuery.data]);
   const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
   const batches = batchesQuery.data ?? [];

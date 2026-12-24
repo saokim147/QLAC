@@ -18,6 +18,12 @@ export class PrintBatchesPage extends BasePage {
   readonly sheetHeading = this.page.getByRole('heading', { name: 'Thêm lô in ấn chỉ' });
   readonly deleteButton = this.page.getByRole('button', { name: 'Xóa', exact: true });
   readonly deleteConfirmButton = this.page.getByRole('button', { name: 'Xác nhận xóa' });
+  readonly rows = this.page.locator('tbody tr');
+  readonly footer = this.page.getByText(/^Hiển thị /);
+  readonly totalCost = this.page.getByText(/^Tổng chi phí lọc: /);
+  readonly pageSizeSelect = this.page.getByLabel('Số dòng mỗi trang');
+  readonly templateFilter = this.page.getByLabel('Lọc theo mẫu ấn chỉ');
+  readonly pager = this.page.getByRole('navigation', { name: 'Chọn trang' });
 
   // --- Parameterized locators ---
   deleteConfirmHeading(id: number): Locator {
@@ -29,6 +35,10 @@ export class PrintBatchesPage extends BasePage {
       .getByRole('row')
       .filter({ has: this.page.getByRole('cell', { name: `#${id}`, exact: true }) })
       .first();
+  }
+
+  pagerButton(name: string | RegExp): Locator {
+    return this.pager.getByRole('button', { name });
   }
 
   // --- Actions ---
@@ -92,5 +102,14 @@ export class PrintBatchesPage extends BasePage {
     return this.waitForApi('DELETE', `${API_BASE}/catalog/print-batches/${id}`, () =>
       this.deleteConfirmButton.click(),
     );
+  }
+
+  async expectRows(from: number, to: number, total: number): Promise<void> {
+    await expect(this.footer).toHaveText(`Hiển thị ${from}–${to} / ${total} lô in`);
+    await expect(this.rows).toHaveCount(to - from + 1);
+  }
+
+  async setPageSize(size: number): Promise<void> {
+    await this.selectOption(this.pageSizeSelect, `${size} dòng / trang`);
   }
 }

@@ -1,21 +1,13 @@
 import { useEffect, useState } from 'react';
 import { RotateCcw, ShieldAlert, Users } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { ListPager } from '@/components/shared/list-pager';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from '@/components/ui/pagination';
 import {
   Select,
   SelectContent,
@@ -38,7 +30,6 @@ import { useCurrentUser } from '@/hooks/auth';
 import { getCustodianShortLabel } from '@/reference-data';
 import type { QlacRole, UserListQuery } from '@/types/admin';
 import { cn } from '@/utils/cn';
-import { buildPageNumbers } from '@/utils/pagination';
 import { UserDetailSheet } from './user-detail-sheet';
 import { formatFullName, NO_ROLE_LABEL, ROLE_LABELS } from './user-labels';
 
@@ -100,12 +91,6 @@ export function UsersPage() {
       </Empty>
     );
   }
-
-  const pageNumbers = result ? buildPageNumbers(result.page, result.totalPages) : [];
-  const goToPage = (next: number) => {
-    if (!result || next < 1 || next > result.totalPages) return;
-    setPage(next);
-  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -269,43 +254,7 @@ export function UsersPage() {
                   <span className="text-sm text-muted-foreground">
                     {result.totalCount} người dùng • Trang {result.page} / {Math.max(result.totalPages, 1)}
                   </span>
-                  {result.totalPages > 1 ? (
-                    <Pagination aria-label="Chọn trang">
-                      <PaginationContent>
-                        <PaginationItem>
-                          <PaginationPrevious
-                            text="Trước"
-                            aria-label="Trang trước"
-                            className={cn(!result.hasPreviousPage && 'pointer-events-none opacity-50')}
-                            aria-disabled={!result.hasPreviousPage}
-                            onClick={() => goToPage(result.page - 1)}
-                          />
-                        </PaginationItem>
-                        {pageNumbers.map((number, index) =>
-                          number === 'ellipsis' ? (
-                            <PaginationItem key={`ellipsis-${index}`}>
-                              <PaginationEllipsis />
-                            </PaginationItem>
-                          ) : (
-                            <PaginationItem key={number}>
-                              <PaginationLink isActive={number === result.page} onClick={() => goToPage(number)}>
-                                {number}
-                              </PaginationLink>
-                            </PaginationItem>
-                          ),
-                        )}
-                        <PaginationItem>
-                          <PaginationNext
-                            text="Sau"
-                            aria-label="Trang sau"
-                            className={cn(!result.hasNextPage && 'pointer-events-none opacity-50')}
-                            aria-disabled={!result.hasNextPage}
-                            onClick={() => goToPage(result.page + 1)}
-                          />
-                        </PaginationItem>
-                      </PaginationContent>
-                    </Pagination>
-                  ) : null}
+                  <ListPager result={result} onPageChange={setPage} />
                 </div>
               </>
             )}

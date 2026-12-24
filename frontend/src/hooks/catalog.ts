@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createCertificateTemplate,
   createPrintBatch,
   deleteCertificateTemplateImage,
   deletePrintBatch,
   listAllCertificateTemplates,
+  listAllPrintBatches,
   listCertificateTemplates,
   listPrintBatches,
   retireCertificateTemplate,
@@ -17,6 +18,8 @@ import type {
   CertificateTemplateQuery,
   CreateCertificateTemplateRequest,
   PrintBatch,
+  PrintBatchPage,
+  PrintBatchQuery,
   PublicationTemplate,
   TemplateImageKind,
   WritePrintBatchRequest,
@@ -28,6 +31,8 @@ export const catalogKeys = {
   templatePage: (query: CertificateTemplateQuery) => ['catalog', 'templates', 'page', query] as const,
   allTemplates: ['catalog', 'templates', 'all'] as const,
   printBatches: ['catalog', 'print-batches'] as const,
+  printBatchPage: (query: PrintBatchQuery) => ['catalog', 'print-batches', 'page', query] as const,
+  allPrintBatches: ['catalog', 'print-batches', 'all'] as const,
 };
 
 /** One page of the template management list; the query key carries every filter. */
@@ -46,10 +51,18 @@ export function useAllCertificateTemplates() {
   });
 }
 
-export function usePrintBatches() {
+export function usePrintBatchesPage(query: PrintBatchQuery) {
+  return useQuery<PrintBatchPage>({
+    queryKey: catalogKeys.printBatchPage(query),
+    queryFn: () => listPrintBatches(query),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAllPrintBatches() {
   return useQuery<PrintBatch[]>({
-    queryKey: catalogKeys.printBatches,
-    queryFn: listPrintBatches,
+    queryKey: catalogKeys.allPrintBatches,
+    queryFn: listAllPrintBatches,
   });
 }
 

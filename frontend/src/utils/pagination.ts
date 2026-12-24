@@ -1,3 +1,7 @@
+export const MAX_PAGE_SIZE = 100;
+export const DEFAULT_PAGE_SIZE = 20;
+export const PAGE_SIZES = [10, 20, 50, MAX_PAGE_SIZE] as const;
+
 export type PageNumber = number | 'ellipsis';
 
 /**

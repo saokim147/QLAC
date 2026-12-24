@@ -1,8 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { getRouteApi } from '@tanstack/react-router';
 import { Download, Pencil, Plus, Printer, RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { listPrintBatches } from '@/api/catalog';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { DatePicker } from '@/components/shared/date-picker';
+import { FilterSelect } from '@/components/shared/filter-select';
+import { ListPager } from '@/components/shared/list-pager';
 import { StatusFooter } from '@/components/shared/status-footer';
 import {
   AlertDialog,
@@ -36,73 +40,103 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useCanEditCatalog } from '@/hooks/auth';
-import { useAllCertificateTemplates, useDeletePrintBatch, usePrintBatches } from '@/hooks/catalog';
+import {
+  useAllCertificateTemplates,
+  useDeletePrintBatch,
+  usePrintBatchesPage,
+} from '@/hooks/catalog';
 import { getPackagingUnitName, getPrinterName, PRINTERS } from '@/reference-data';
 import type { PrintBatch } from '@/types/catalog';
 import { cn } from '@/utils/cn';
 import { downloadCsv } from '@/utils/csv';
 import { formatCurrency, formatNumber } from '@/utils/format';
+import { MAX_PAGE_SIZE, PAGE_SIZES } from '@/utils/pagination';
+import { toBatchQuery, type BatchListSearch } from './batch-list-search';
 import { BatchFormSheet } from './batch-form-sheet';
+
+const ALL = 'ALL';
+
+const route = getRouteApi('/print-batches');
+
+const pageSizeItems = PAGE_SIZES.map((size) => ({
+  value: String(size),
+  label: `${size} dòng / trang`,
+}));
+
+function toIdFilter(value: string | null): number | undefined {
+  return value === null || value === ALL ? undefined : Number(value);
+}
 
 export function PrintBatchesPage() {
   const canEditCatalog = useCanEditCatalog();
 
-  const [templateFilter, setTemplateFilter] = useState('ALL');
-  const [printerFilter, setPrinterFilter] = useState('ALL');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
+  const query = toBatchQuery(search);
+
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingBatch, setEditingBatch] = useState<PrintBatch | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PrintBatch | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [exportError, setExportError] = useState<unknown>(null);
 
   const deleteMutation = useDeletePrintBatch();
-  const batchesQuery = usePrintBatches();
+  const batchesQuery = usePrintBatchesPage(query);
   const templatesQuery = useAllCertificateTemplates();
-  const batches = useMemo(() => batchesQuery.data ?? [], [batchesQuery.data]);
+  const result = batchesQuery.data ?? null;
   const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
-  const loading = batchesQuery.isPending || templatesQuery.isPending;
-  const loadError = deleteMutation.error ?? batchesQuery.error ?? templatesQuery.error;
+  const lastPage = Math.max(result?.totalPages ?? 1, 1);
+  const isPastLastPage = result !== null && result.page > lastPage;
+  const loading = batchesQuery.isPending || templatesQuery.isPending || isPastLastPage;
+  const loadError =
+    deleteMutation.error ?? batchesQuery.error ?? templatesQuery.error ?? exportError;
 
   const templateById = useMemo(
     () => new Map(templates.map((t) => [t.id, t])),
     [templates],
   );
 
-  const filteredBatches = useMemo(() => {
-    return batches.filter((b) => {
-      if (templateFilter !== 'ALL' && String(b.templateId ?? '') !== templateFilter) {
-        return false;
-      }
-      if (printerFilter !== 'ALL' && String(b.printerId) !== printerFilter) {
-        return false;
-      }
-      if (dateFrom && b.printedOn < dateFrom) return false;
-      if (dateTo && b.printedOn > dateTo) return false;
-      return true;
-    });
-  }, [batches, templateFilter, printerFilter, dateFrom, dateTo]);
+  const selectedBatch = result?.items.find((b) => b.id === selectedId) ?? null;
 
-  const selectedBatch = useMemo(
-    () => batches.find((b) => b.id === selectedId) ?? null,
-    [batches, selectedId],
-  );
+  const firstRow = result && result.items.length > 0 ? (result.page - 1) * result.pageSize + 1 : 0;
+  const lastRow = firstRow > 0 && result ? firstRow + result.items.length - 1 : 0;
 
-  const totalCost = useMemo(
-    () => filteredBatches.reduce((sum, b) => sum + b.quantity * b.unitCost, 0),
-    [filteredBatches],
-  );
+  useEffect(() => {
+    if (isPastLastPage) {
+      void navigate({ search: (current) => ({ ...current, page: lastPage }), replace: true });
+    }
+  }, [isPastLastPage, lastPage, navigate]);
 
-  const handleReset = () => {
-    setTemplateFilter('ALL');
-    setPrinterFilter('ALL');
-    setDateFrom('');
-    setDateTo('');
+  const changeSearch = (change: BatchListSearch) => {
+    setSelectedId(null);
+    void navigate({ search: (current) => ({ ...current, page: undefined, ...change }) });
   };
 
-  const handleExportCsv = () => {
+  const handleReset = () => {
+    setSelectedId(null);
+    void navigate({ search: { pageSize: search.pageSize } });
+  };
+
+  const loadFilteredBatches = async () => {
+    const rows: PrintBatch[] = [];
+    for (let page = 1; ; page++) {
+      const chunk = await listPrintBatches({ ...query, page, pageSize: MAX_PAGE_SIZE });
+      rows.push(...chunk.items);
+      if (!chunk.hasNextPage) return rows;
+    }
+  };
+
+  const handleExportCsv = async () => {
+    let rows: PrintBatch[];
+    try {
+      setExportError(null);
+      rows = await loadFilteredBatches();
+    } catch (err) {
+      setExportError(err);
+      return;
+    }
     downloadCsv(
       'danh-muc-lo-in.csv',
       [
@@ -120,7 +154,7 @@ export function PrintBatchesPage() {
         'Tổng chi phí',
         'Trạng thái',
       ],
-      filteredBatches.map((b) => {
+      rows.map((b) => {
         const tpl = b.templateId != null ? templateById.get(b.templateId) : undefined;
         return [
           b.id,
@@ -157,11 +191,11 @@ export function PrintBatchesPage() {
   };
 
   const templateFilterItems = [
-    { value: 'ALL', label: 'Tất cả mẫu ấn chỉ' },
+    { value: ALL, label: 'Tất cả mẫu ấn chỉ' },
     ...templates.map((t) => ({ value: String(t.id), label: `${t.code} v${t.version} — ${t.name}` })),
   ];
   const printerFilterItems = [
-    { value: 'ALL', label: 'Tất cả nhà in' },
+    { value: ALL, label: 'Tất cả nhà in' },
     ...PRINTERS.map((p) => ({ value: String(p.id), label: p.name })),
   ];
 
@@ -229,8 +263,8 @@ export function PrintBatchesPage() {
           <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
             <Select
               items={templateFilterItems}
-              value={templateFilter}
-              onValueChange={(v) => setTemplateFilter(v ?? 'ALL')}
+              value={String(search.templateId ?? ALL)}
+              onValueChange={(v) => changeSearch({ templateId: toIdFilter(v) })}
             >
               <SelectTrigger aria-label="Lọc theo mẫu ấn chỉ" className="w-full">
                 <SelectValue />
@@ -248,8 +282,8 @@ export function PrintBatchesPage() {
 
             <Select
               items={printerFilterItems}
-              value={printerFilter}
-              onValueChange={(v) => setPrinterFilter(v ?? 'ALL')}
+              value={String(search.printerId ?? ALL)}
+              onValueChange={(v) => changeSearch({ printerId: toIdFilter(v) })}
             >
               <SelectTrigger aria-label="Lọc theo nhà in" className="w-full">
                 <SelectValue />
@@ -268,14 +302,14 @@ export function PrintBatchesPage() {
             <DatePicker
               aria-label="In từ ngày"
               placeholder="In từ ngày"
-              value={dateFrom}
-              onValueChange={setDateFrom}
+              value={search.printedFrom ?? ''}
+              onValueChange={(printedFrom) => changeSearch({ printedFrom })}
             />
             <DatePicker
               aria-label="In đến ngày"
               placeholder="In đến ngày"
-              value={dateTo}
-              onValueChange={setDateTo}
+              value={search.printedTo ?? ''}
+              onValueChange={(printedTo) => changeSearch({ printedTo })}
             />
 
             <Button variant="outline" onClick={handleReset}>
@@ -294,7 +328,7 @@ export function PrintBatchesPage() {
               <Skeleton className="h-9 w-full" />
               <Skeleton className="h-9 w-full" />
             </div>
-          ) : filteredBatches.length === 0 ? (
+          ) : result === null ? null : result.items.length === 0 ? (
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -322,7 +356,7 @@ export function PrintBatchesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredBatches.map((batch) => {
+                {result.items.map((batch) => {
                   const tpl =
                     batch.templateId != null ? templateById.get(batch.templateId) : undefined;
                   const selected = batch.id === selectedId;
@@ -381,10 +415,28 @@ export function PrintBatchesPage() {
             </Table>
           )}
 
-          <StatusFooter
-            left={`Hiển thị ${filteredBatches.length} / ${batches.length} lô in`}
-            right={<span>Tổng chi phí lọc: {formatCurrency(totalCost)}</span>}
-          />
+          {result ? (
+            <>
+              <StatusFooter
+                left={`Hiển thị ${firstRow}–${lastRow} / ${result.totalCount} lô in`}
+                right={<span>Tổng chi phí lọc: {formatCurrency(result.totalCost)}</span>}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+                <div className="flex items-center gap-3">
+                  <FilterSelect
+                    label="Số dòng mỗi trang"
+                    items={pageSizeItems}
+                    value={String(query.pageSize)}
+                    onChange={(size) => changeSearch({ pageSize: Number(size) })}
+                  />
+                  <span className="text-sm whitespace-nowrap text-muted-foreground">
+                    Trang {result.page} / {lastPage}
+                  </span>
+                </div>
+                <ListPager result={result} onPageChange={(page) => changeSearch({ page })} />
+              </div>
+            </>
+          ) : null}
         </CardContent>
       </Card>
 
