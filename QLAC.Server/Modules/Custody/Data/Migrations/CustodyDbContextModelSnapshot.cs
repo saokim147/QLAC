@@ -83,6 +83,88 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.AllocationAdjustment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("AdjustedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("adjusted_at");
+
+                    b.Property<string>("AdjustedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("adjusted_by");
+
+                    b.Property<long>("AllocationId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("allocation_id");
+
+                    b.Property<string>("PreviousReceivingAgentCode")
+                        .HasColumnType("text")
+                        .HasColumnName("previous_receiving_agent_code");
+
+                    b.Property<long>("PreviousToCustodianId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("previous_to_custodian_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AllocationId");
+
+                    b.ToTable("allocation_adjustment", (string)null);
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.AllocationAdjustmentLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AllocationAdjustmentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("allocation_adjustment_id");
+
+                    b.Property<long>("PackagingUnitId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("packaging_unit_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("SerialFrom")
+                        .HasColumnType("text")
+                        .HasColumnName("serial_from");
+
+                    b.Property<string>("SerialTo")
+                        .HasColumnType("text")
+                        .HasColumnName("serial_to");
+
+                    b.Property<long>("TemplateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("template_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AllocationAdjustmentId");
+
+                    b.ToTable("allocation_adjustment_line", (string)null);
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.AllocationLine", b =>
                 {
                     b.Property<long>("Id")
@@ -623,6 +705,24 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.AllocationAdjustment", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.Allocation", null)
+                        .WithMany("Adjustments")
+                        .HasForeignKey("AllocationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.AllocationAdjustmentLine", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.AllocationAdjustment", null)
+                        .WithMany("PreviousLines")
+                        .HasForeignKey("AllocationAdjustmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.AllocationLine", b =>
                 {
                     b.HasOne("QLAC.Server.Modules.Custody.Data.Allocation", null)
@@ -706,7 +806,14 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
 
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.Allocation", b =>
                 {
+                    b.Navigation("Adjustments");
+
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.AllocationAdjustment", b =>
+                {
+                    b.Navigation("PreviousLines");
                 });
 
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.Recall", b =>

@@ -244,6 +244,8 @@ Decided on 2026-12-23 for recalls, matching how allocations already work: custod
 
 **H8 · An Allocation Adjustment has no gate.** The Superior simply looks up the earlier allocation and types new figures [S AC01.11] — no approval, and no check that the serials being reassigned are not already issued, lost or settled. *Is an adjustment a corrective record that keeps the original, and what must it validate?*
 
+Decided on 2026-12-24: only the Superior who gave the stock can adjust, with a reason and only until the Subordinate confirms receipt; after that, a recall corrects it. The Allocation keeps what it said before each adjustment. The new serials and quantities must be available in the Superior's stock or already held by this Allocation, so issued or lost ones cannot be used.
+
 **H9 · Every rejection is a dead end.** A refused allocation [S AC01.04], a refused loss report [S AC04.04] and a failed settlement check [S AC07.03] all jump straight to "end" — no reason captured, nobody told, no resubmission. *What should happen on each?*
 
 **H10 · Reissuance leaves the old blank in limbo.** AC02 ends with the new serial being entered [S AC02.11]; the entity document adds only *"hủy CNBH cũ, cấp CNBH mới với nội dung như cũ"* [E Kho]. Nothing says what status the old Certificate gets, whether old and new are linked, whose stock the replacement blank comes from, or whether iBMI must also reissue the policy. *What happens to the old Certificate, and is the replacement a new policy or the same one?*

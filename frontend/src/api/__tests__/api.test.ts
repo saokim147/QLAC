@@ -8,7 +8,7 @@ import {
   updateCertificateTemplate,
   uploadCertificateTemplateImage,
 } from '../catalog';
-import { confirmAllocation, createAllocation, recordStockReceipt } from '../custody';
+import { adjustAllocation, confirmAllocation, createAllocation, recordStockReceipt } from '../custody';
 import { buildLoginUrl, buildRegisterUrl, getCurrentUser, logoutSession } from '../auth';
 import {
   ApiClientError,
@@ -226,6 +226,22 @@ describe('api client contract gotchas', () => {
     expect(allocation.receivingAgentCode).toBeNull();
     expect((allocation.lines as Array<Record<string, unknown>>)[0].serialFrom).toBeNull();
     expect((allocation.lines as Array<Record<string, unknown>>)[0].serialTo).toBeNull();
+
+    await adjustAllocation(7, {
+      actingCustodianId: 1,
+      toCustodianId: 2,
+      reason: ' Giao thiếu ',
+      receivingAgentCode: ' ',
+      lines: [{ templateId: 5, quantity: 30, packagingUnitId: 3, serialFrom: '', serialTo: '' }],
+    });
+    const adjustment = transport.mock.calls[2][0];
+    expect(adjustment.url).toBe('/custody/allocations/7/adjust');
+    const adjustmentBody = typeof adjustment.data === 'string' ? JSON.parse(adjustment.data) : adjustment.data;
+    expect(adjustmentBody).toMatchObject({
+      reason: 'Giao thiếu',
+      receivingAgentCode: null,
+      lines: [{ quantity: 30, serialFrom: null, serialTo: null }],
+    });
   });
 
   it('puts every paging and filter option in the request params and returns the page', async () => {

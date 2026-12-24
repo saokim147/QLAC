@@ -33,6 +33,9 @@ internal sealed class CustodyApiClient : TypedApiClient
     public Task<HttpStatusCode> ConfirmAllocationAsync(long id, ConfirmAllocationReceiptRequest request) =>
         PostForStatusAsync($"{AllocationsUrl}/{id}/confirm", request);
 
+    public Task<ApiResult<object>> AdjustAllocationAsync(long id, AdjustAllocationRequest request) =>
+        PostAsync<object>($"{AllocationsUrl}/{id}/adjust", request);
+
     public Task<ApiResult<Allocation[]>> ListAllocationsAsync(ListAllocations? query = null)
     {
         query ??= new ListAllocations();

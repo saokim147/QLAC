@@ -23,7 +23,10 @@ public static class ListAllocationsHandler
             throw new ForbiddenAccessException("Unit assignment is required to view allocations.");
         }
 
-        IQueryable<Allocation> allocations = db.Allocations.AsNoTracking().Include(a => a.Lines);
+        IQueryable<Allocation> allocations = db.Allocations.AsNoTracking()
+            .Include(a => a.Lines.OrderBy(l => l.Id))
+            .Include(a => a.Adjustments.OrderBy(x => x.Id)).ThenInclude(x => x.PreviousLines.OrderBy(l => l.Id))
+            .AsSplitQuery();
         if (!actor.HasGlobalCustodianScope)
         {
             allocations = allocations.Where(a =>

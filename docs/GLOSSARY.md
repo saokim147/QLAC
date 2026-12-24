@@ -109,7 +109,7 @@ A formal downward transfer (*Cấp phát ấn chỉ*, also called *phân phối*
 _Avoid_: Issuance (selling to a customer), export, cấp (unqualified)
 
 **Allocation Adjustment**:
-A formal correction (*Điều chỉnh cấp phát* — `AC01`) updating the recorded recipient, quantity, or **Serial Range** of a prior **Allocation** when actual physical handover differed from the initial declaration.
+A formal correction (*Điều chỉnh cấp phát* — `AC01`) updating the recorded recipient, quantity, or **Serial Range** of a prior **Allocation** when actual physical handover differed from the initial declaration. The giving **Custodian** makes it, with a reason, while the stock is still **Stock in Transit**, and the Allocation keeps what it said before; once receipt is confirmed, a **Recall** is used instead.
 _Avoid_: Re-allocation, edit slip
 
 **Recall Request**:

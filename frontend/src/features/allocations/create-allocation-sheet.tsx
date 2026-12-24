@@ -34,7 +34,7 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
-import { useCreateAllocation, useCustodianStock } from '@/hooks/custody';
+import { useAdjustAllocation, useCreateAllocation, useCustodianStock } from '@/hooks/custody';
 import { ApiClientError } from '@/api/client';
 import type { AllocateDraftPrefill } from '@/stores/workspace-store';
 import {
@@ -50,7 +50,7 @@ import {
   type AllocationFormValues,
 } from '@/schema/allocationFormSchema';
 import type { PublicationTemplate } from '@/types/catalog';
-import type { CreateAllocationRequest } from '@/types/custody';
+import type { Allocation, CreateAllocationRequest } from '@/types/custody';
 import { applyServerFieldErrors } from '@/utils/form-errors';
 import { todayIsoDate } from '@/utils/date';
 import { formatNumber } from '@/utils/format';
@@ -66,6 +66,19 @@ interface CreateAllocationSheetProps {
   onOpenChange: (open: boolean) => void;
   templates: PublicationTemplate[];
   prefill: AllocateDraftPrefill | null;
+  /** The allocation being corrected; null to create a new one. */
+  adjusting: Allocation | null;
+}
+
+function toLineValues(line: Allocation['lines'][number]): AllocationLineValues {
+  return {
+    templateId: String(line.templateId),
+    quantity: String(line.quantity),
+    packagingUnitId: String(line.packagingUnitId),
+    serialFrom: line.serialFrom ?? '',
+    serialTo: line.serialTo ?? '',
+    multiRangeText: '',
+  };
 }
 
 function createEmptyLineValues(
@@ -98,13 +111,19 @@ export function CreateAllocationSheet({
   onOpenChange,
   templates,
   prefill,
+  adjusting,
 }: CreateAllocationSheetProps) {
   const activeCustodianId = useActiveCustodianId();
   const activeUser = useActiveUsername();
   const createMutation = useCreateAllocation();
+  const adjustMutation = useAdjustAllocation();
+  // A template retired since then stays selectable on an allocation that already holds it.
   const activeTemplates = useMemo(
-    () => templates.filter((t) => t.status === 'ACTIVE'),
-    [templates],
+    () =>
+      templates.filter(
+        (t) => t.status === 'ACTIVE' || adjusting?.lines.some((l) => l.templateId === t.id),
+      ),
+    [templates, adjusting],
   );
 
   const templateById = useMemo(
@@ -113,8 +132,8 @@ export function CreateAllocationSheet({
   );
 
   const resolverSchema = useMemo(
-    () => buildAllocationFormSchema(templateById),
-    [templateById],
+    () => buildAllocationFormSchema(templateById, { needsReason: adjusting !== null }),
+    [templateById, adjusting],
   );
 
   const form = useForm<AllocationFormValues>({
@@ -126,6 +145,7 @@ export function CreateAllocationSheet({
       allocatedOn: todayIsoDate(),
       recordedBy: activeUser,
       receivingAgentCode: '',
+      reason: '',
       lines: [],
     },
   });
@@ -148,7 +168,20 @@ export function CreateAllocationSheet({
   const [multiRangeErrors, setMultiRangeErrors] = useState<Record<number, string | null>>({});
 
   useEffect(() => {
-    if (open) {
+    if (open && adjusting) {
+      form.reset({
+        code: adjusting.code,
+        fromCustodianId: String(adjusting.fromCustodianId),
+        toCustodianId: String(adjusting.toCustodianId),
+        allocatedOn: adjusting.allocatedOn,
+        recordedBy: adjusting.recordedBy,
+        receivingAgentCode: adjusting.receivingAgentCode ?? '',
+        reason: '',
+        lines: adjusting.lines.map(toLineValues),
+      });
+      setSubmitError(null);
+      setMultiRangeErrors({});
+    } else if (open) {
       const initialFrom = prefill?.fromCustodianId ?? activeCustodianId;
       form.reset({
         code: '',
@@ -157,13 +190,14 @@ export function CreateAllocationSheet({
         allocatedOn: todayIsoDate(),
         recordedBy: activeUser,
         receivingAgentCode: '',
+        reason: '',
         lines: [createEmptyLineValues(activeTemplates, prefill)],
       });
       setSubmitError(null);
       setMultiRangeErrors({});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, prefill, activeCustodianId, activeUser]);
+  }, [open, prefill, adjusting, activeCustodianId, activeUser]);
 
   useEffect(() => {
     if (!open || activeTemplates.length === 0) return;
@@ -263,8 +297,22 @@ export function CreateAllocationSheet({
     };
 
     try {
-      const id = await createMutation.mutateAsync(payload);
-      toast.success(`Đã lập phiếu cấp phát ${payload.code} (#${id}) — chờ đơn vị nhận xác nhận.`);
+      if (adjusting) {
+        await adjustMutation.mutateAsync({
+          id: adjusting.id,
+          payload: {
+            actingCustodianId: adjusting.fromCustodianId,
+            toCustodianId: payload.toCustodianId,
+            reason: values.reason,
+            lines: payload.lines,
+            receivingAgentCode: payload.receivingAgentCode,
+          },
+        });
+        toast.success(`Đã điều chỉnh phiếu cấp phát ${payload.code} — chờ đơn vị nhận xác nhận.`);
+      } else {
+        const id = await createMutation.mutateAsync(payload);
+        toast.success(`Đã lập phiếu cấp phát ${payload.code} (#${id}) — chờ đơn vị nhận xác nhận.`);
+      }
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);
@@ -280,10 +328,13 @@ export function CreateAllocationSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-3xl">
         <SheetHeader>
-          <SheetTitle>Lập phiếu cấp phát ấn chỉ</SheetTitle>
+          <SheetTitle>
+            {adjusting ? `Điều chỉnh phiếu cấp phát ${adjusting.code}` : 'Lập phiếu cấp phát ấn chỉ'}
+          </SheetTitle>
           <SheetDescription>
-            Khóa tồn kho khả dụng của đơn vị cấp sang trạng thái đang giao nhận (IN_TRANSIT) cho đến
-            khi đơn vị nhận xác nhận.
+            {adjusting
+              ? 'Sửa đơn vị nhận, mã đại lý hoặc ấn chỉ cho đúng thực tế bàn giao. Nội dung cũ được lưu lại trong phiếu.'
+              : 'Khóa tồn kho khả dụng của đơn vị cấp sang trạng thái đang giao nhận (IN_TRANSIT) cho đến khi đơn vị nhận xác nhận.'}
           </SheetDescription>
         </SheetHeader>
 
@@ -297,6 +348,7 @@ export function CreateAllocationSheet({
                 <Input
                   id="alloc-code"
                   {...form.register('code')}
+                  readOnly={adjusting !== null}
                   aria-invalid={Boolean(errors.code) || undefined}
                   placeholder="VD: CP250001"
                 />
@@ -312,6 +364,7 @@ export function CreateAllocationSheet({
                     <Select
                       items={senderItems}
                       value={field.value}
+                      disabled={adjusting !== null}
                       onValueChange={(v) => {
                         if (!v) return;
                         field.onChange(v);
@@ -382,6 +435,7 @@ export function CreateAllocationSheet({
                       id="alloc-date"
                       value={field.value}
                       onValueChange={field.onChange}
+                      disabled={adjusting !== null}
                       aria-invalid={Boolean(errors.allocatedOn) || undefined}
                     />
                   )}
@@ -396,6 +450,7 @@ export function CreateAllocationSheet({
                 <Input
                   id="alloc-recorded-by"
                   {...form.register('recordedBy')}
+                  readOnly={adjusting !== null}
                   aria-invalid={Boolean(errors.recordedBy) || undefined}
                 />
                 {errors.recordedBy ? <FieldError>{errors.recordedBy.message}</FieldError> : null}
@@ -410,6 +465,19 @@ export function CreateAllocationSheet({
                 />
               </Field>
             </div>
+
+            {adjusting ? (
+              <Field data-invalid={Boolean(errors.reason) || undefined}>
+                <FieldLabel htmlFor="alloc-reason">Lý do điều chỉnh *</FieldLabel>
+                <Input
+                  id="alloc-reason"
+                  {...form.register('reason')}
+                  aria-invalid={Boolean(errors.reason) || undefined}
+                  placeholder="VD: Đại lý chỉ nhận 5 quyển"
+                />
+                {errors.reason ? <FieldError>{errors.reason.message}</FieldError> : null}
+              </Field>
+            ) : null}
           </FieldGroup>
 
           <Separator />
@@ -439,11 +507,18 @@ export function CreateAllocationSheet({
 
               const availableHoldings =
                 senderStock?.serialHoldings.filter(
-                  (h) => String(h.templateId) === line?.templateId && h.status === 'AVAILABLE',
+                  (h) =>
+                    String(h.templateId) === line?.templateId &&
+                    (h.status === 'AVAILABLE' ||
+                      (adjusting !== null && h.lockedByAllocationId === adjusting.id)),
                 ) ?? [];
-              const availableQtyBalance = senderStock?.quantityBalances.find(
-                (b) => String(b.templateId) === line?.templateId,
-              );
+              // What this allocation holds now can be used again by its correction.
+              const heldQuantity = (adjusting?.lines ?? [])
+                .filter((l) => String(l.templateId) === line?.templateId)
+                .reduce((sum, l) => sum + l.quantity, 0);
+              const availableQuantity =
+                (senderStock?.quantityBalances.find((b) => String(b.templateId) === line?.templateId)
+                  ?.availableQuantity ?? 0) + heldQuantity;
 
               const parsedRange =
                 isSerialized && schema && (line?.serialFrom || line?.serialTo)
@@ -516,7 +591,9 @@ export function CreateAllocationSheet({
                     {tpl ? (
                       <div className="flex flex-col gap-1.5 rounded-md border border-dashed bg-muted/30 p-2.5 text-xs">
                         <span className="font-medium text-muted-foreground">
-                          Tồn kho khả dụng tại đơn vị cấp:
+                          {adjusting
+                            ? 'Tồn kho khả dụng tại đơn vị cấp, gồm cả phần phiếu này đang giữ:'
+                            : 'Tồn kho khả dụng tại đơn vị cấp:'}
                         </span>
                         {loadingStock ? (
                           <span className="text-muted-foreground">Đang tải tồn kho...</span>
@@ -549,7 +626,7 @@ export function CreateAllocationSheet({
                           <span>
                             Khả dụng:{' '}
                             <strong>
-                              {formatNumber(availableQtyBalance?.availableQuantity ?? 0)}{' '}
+                              {formatNumber(availableQuantity)}{' '}
                               {getPackagingUnitName(tpl.managementUnitId)}
                             </strong>
                           </span>
@@ -710,7 +787,7 @@ export function CreateAllocationSheet({
             </Button>
             <Button type="submit" disabled={submitting}>
               {submitting ? <Spinner data-icon="inline-start" /> : null}
-              Lập phiếu cấp phát
+              {adjusting ? 'Lưu điều chỉnh' : 'Lập phiếu cấp phát'}
             </Button>
           </SheetFooter>
         </form>

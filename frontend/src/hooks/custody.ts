@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  adjustAllocation,
   confirmAllocation,
   createAllocation,
   createRecall,
@@ -12,6 +13,7 @@ import {
   returnRecall,
 } from '@/api/custody';
 import type {
+  AdjustAllocationRequest,
   Allocation,
   AllocationQueryFilter,
   ConfirmAllocationReceiptRequest,
@@ -117,12 +119,26 @@ export function useCreateAllocation() {
   });
 }
 
+/** Refreshes even after a failure: the recipient may have confirmed in the meantime. */
+export function useAdjustAllocation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: AdjustAllocationRequest }) =>
+      adjustAllocation(id, payload),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.allocations });
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
+    },
+  });
+}
+
+/** Refreshes even after a failure: the sender may have adjusted the allocation in the meantime. */
 export function useConfirmAllocation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: ConfirmAllocationReceiptRequest }) =>
       confirmAllocation(id, payload),
-    onSuccess: () => {
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: custodyKeys.allocations });
       void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
     },

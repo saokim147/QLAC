@@ -25,8 +25,9 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 | **Custody** | Stock Receipts | Update / Delete | — | — | Not implemented |
 | **Custody** | Allocations | Create | `POST /api/custody/allocations` | `CreateAllocationRequest` (Command) | Only to a direct subordinate in the `custodian` table; branch-locked stock only to its owner unit or below. Cross-module Catalog reads via `IMessageBus` |
 | **Custody** | Allocations | Confirm (Action) | `POST /api/custody/allocations/{id}/confirm` | `ConfirmAllocationReceipt` (Command) | Cross-module Catalog reads via `IMessageBus` |
+| **Custody** | Allocations | Adjust (Action) | `POST /api/custody/allocations/{id}/adjust` | `AdjustAllocation` (Command) | Sender, with a reason, before confirmation; replaces the recipient, agent and lines and keeps the previous ones |
 | **Custody** | Allocations | Read (List) | `GET /api/custody/allocations` | `ListAllocations` (Query) | Optional query filters: `fromCustodianId`, `toCustodianId`, `status` |
-| **Custody** | Allocations | Read (By ID) | `GET /api/custody/allocations/{id}` | `GetAllocation` (Query) | Includes lines |
+| **Custody** | Allocations | Read (By ID) | `GET /api/custody/allocations/{id}` | `GetAllocation` (Query) | Includes lines and every adjustment |
 | **Custody** | Allocations | Update / Delete | — | — | Not implemented |
 | **Custody** | Recalls | Create | `POST /api/custody/recalls` | `CreateRecallRequest` (Command) | Only the direct superior in the `custodian` table; capped by the subordinate's available stock minus its other open requests |
 | **Custody** | Recalls | Read (List) | `GET /api/custody/recalls` | `ListRecalls` (Query) | Optional query filters: `superiorCustodianId`, `subordinateCustodianId`, `status` |

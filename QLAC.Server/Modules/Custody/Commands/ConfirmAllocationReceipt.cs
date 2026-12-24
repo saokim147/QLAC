@@ -1,19 +1,26 @@
 using FluentValidation;
-using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Stock;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
+/// <param name="ConfirmedByCustodianId">The recipient.</param>
+/// <param name="ConfirmedBy">Ignored; the signed-in user is recorded.</param>
+/// <param name="ExpectedAdjustments">
+/// How many adjustments the recipient has seen. The confirmation is refused if there are more, so nobody
+/// confirms figures that changed after the page was opened. Not checked when left out.
+/// </param>
 public sealed record ConfirmAllocationReceiptRequest(
     long ConfirmedByCustodianId,
-    string? ConfirmedBy = null);
+    string? ConfirmedBy = null,
+    int? ExpectedAdjustments = null);
 
 public sealed record ConfirmAllocationReceipt(
     long AllocationId,
     long ConfirmedByCustodianId,
-    string? ConfirmedBy = null);
+    string? ConfirmedBy = null,
+    int? ExpectedAdjustments = null);
 
 public sealed class ConfirmAllocationReceiptValidator : AbstractValidator<ConfirmAllocationReceipt>
 {
@@ -43,9 +50,7 @@ public static class ConfirmAllocationReceiptHandler
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {
-            var allocation = await db.Allocations
-                .Include(a => a.Lines)
-                .SingleOrDefaultAsync(a => a.Id == command.AllocationId, ct);
+            var allocation = await AllocationRules.LoadLockedAsync(db, command.AllocationId, ct);
             if (allocation is null)
             {
                 return false;
@@ -64,6 +69,11 @@ public static class ConfirmAllocationReceiptHandler
             if (allocation.ToCustodianId != command.ConfirmedByCustodianId)
             {
                 throw new CustodyConflictException("Only the designated recipient custodian can confirm this allocation.");
+            }
+
+            if (command.ExpectedAdjustments is { } expected && expected != allocation.Adjustments.Count)
+            {
+                throw new CustodyConflictException("The sender adjusted this allocation. Reload it and check the new figures.");
             }
 
             await new CustodyStock(db).ReleaseAsync(

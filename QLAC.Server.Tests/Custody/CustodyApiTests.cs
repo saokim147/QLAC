@@ -121,9 +121,17 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
             new ListAllocations(ToCustodianId: 2, Status: "CONFIRMED"))).Data;
         Assert.Empty(confirmedBefore);
 
+        // A correction to the same figures keeps the stock where it is, and is listed in the allocation.
+        var adjustment = new AdjustAllocationRequest(
+            1, 2, "Đổi đại lý", [new AllocationLineInput(templateId, 20, unitId, "API-0011", "API-0030")], "DL-02");
+        Assert.Equal(HttpStatusCode.NoContent, (await _custody.AdjustAllocationAsync(allocationId, adjustment)).Status);
+        var adjusted = (await _custody.GetAllocationAsync(allocationId)).Data;
+        Assert.Equal(("DL-02", "Đổi đại lý"), (adjusted.ReceivingAgentCode, Assert.Single(adjusted.Adjustments).Reason));
+
         Assert.Equal(HttpStatusCode.NoContent, await _custody.ConfirmAllocationAsync(
             allocationId,
             new ConfirmAllocationReceiptRequest(ConfirmedByCustodianId: 2, ConfirmedBy: "recipient.user")));
+        Assert.Equal(HttpStatusCode.Conflict, (await _custody.AdjustAllocationAsync(allocationId, adjustment)).Status);
 
         var senderStock = (await _custody.GetCustodianStockAsync(1)).Data;
         Assert.Equal(
@@ -185,6 +193,13 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
         Assert.Equal(HttpStatusCode.BadRequest, badAlloc.Status);
         Assert.Contains(badAlloc.Errors!, e => e.Field == "ToCustodianId");
         Assert.Contains(badAlloc.Errors!, e => e.Field.Contains("SerialFrom", StringComparison.Ordinal));
+
+        var badAdjustment = await _custody.AdjustAllocationAsync(9999, new AdjustAllocationRequest(0, 2, "", []));
+        Assert.Equal(HttpStatusCode.BadRequest, badAdjustment.Status);
+        Assert.Superset(new HashSet<string> { "ActingCustodianId", "Reason", "Lines" },
+            badAdjustment.Errors!.Select(e => e.Field).ToHashSet());
+        Assert.Equal(HttpStatusCode.NotFound, (await _custody.AdjustAllocationAsync(9999, new AdjustAllocationRequest(
+            1, 2, "x", [new AllocationLineInput(templateId, 1, unitId)]))).Status);
 
         // 3. FluentValidation 400 on ConfirmAllocation (invalid ConfirmedByCustodianId)
         Assert.Equal(HttpStatusCode.BadRequest, await _custody.ConfirmAllocationAsync(
