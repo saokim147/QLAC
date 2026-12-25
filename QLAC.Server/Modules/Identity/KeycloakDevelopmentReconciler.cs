@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
 using QLAC.BuildingBlocks.Auth;
+using QLAC.BuildingBlocks.Http;
 using QLAC.Server.Modules.Identity.Models;
 
 namespace QLAC.Server.Modules.Identity;
@@ -31,81 +32,21 @@ public sealed class KeycloakDevelopmentReconciler(
 
         try
         {
-            var http = httpClientFactory.CreateClient(CookieTokenRefreshService.HttpClientName);
-            var baseUrl = options.Authority.TrimEnd('/');
+            using var http = httpClientFactory.CreateClient(CookieTokenRefreshService.HttpClientName);
+            var rest = new RestClient(http);
 
-            using var tokenForm = new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["grant_type"] = "password",
-                ["client_id"] = "admin-cli",
-                ["username"] = options.AdminUsername,
-                ["password"] = options.AdminPassword,
-            });
-
-            using var adminTokenRes = await http.PostAsync(
-                $"{baseUrl}/realms/master/protocol/openid-connect/token",
-                tokenForm,
-                ct);
-            if (!adminTokenRes.IsSuccessStatusCode)
-            {
-                logger.LogWarning(
-                    "Skipping dev Keycloak realm reconciliation: master token request returned HTTP {StatusCode}.",
-                    (int)adminTokenRes.StatusCode);
-                return;
-            }
-
-            var adminPayload = await adminTokenRes.Content.ReadFromJsonAsync<AdminTokenResponse>(cancellationToken: ct);
-            if (string.IsNullOrWhiteSpace(adminPayload?.AccessToken))
+            if (await RequestAdminTokenAsync(rest, options, ct) is not { } token)
             {
                 return;
             }
 
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
             var adminBase = options.RealmAdminAuthority;
 
-            using var getRealmReq = new HttpRequestMessage(HttpMethod.Get, adminBase);
-            getRealmReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminPayload.AccessToken);
-            using var getRealmRes = await http.SendAsync(getRealmReq, ct);
-            if (getRealmRes.IsSuccessStatusCode &&
-                await getRealmRes.Content.ReadFromJsonAsync<JsonObject>(cancellationToken: ct) is { } realmJson &&
-                !string.Equals(realmJson["loginTheme"]?.GetValue<string>(), LoginThemeName, StringComparison.Ordinal))
-            {
-                realmJson["loginTheme"] = LoginThemeName;
-                using var putRealmReq = new HttpRequestMessage(HttpMethod.Put, adminBase)
-                {
-                    Content = JsonContent.Create(realmJson),
-                };
-                putRealmReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminPayload.AccessToken);
-                using var putRealmRes = await http.SendAsync(putRealmReq, ct);
-                putRealmRes.EnsureSuccessStatusCode();
-            }
-
-            using var getClientsReq = new HttpRequestMessage(
-                HttpMethod.Get,
-                $"{adminBase}/clients?clientId={Uri.EscapeDataString(options.ClientId)}");
-            getClientsReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminPayload.AccessToken);
-            using var getClientsRes = await http.SendAsync(getClientsReq, ct);
-            if (getClientsRes.IsSuccessStatusCode &&
-                await getClientsRes.Content.ReadFromJsonAsync<JsonArray>(cancellationToken: ct) is [JsonObject bffClient, ..] &&
-                bffClient["id"]?.GetValue<string>() is { Length: > 0 } clientUuid)
-            {
-                var directEnabled = bffClient["directAccessGrantsEnabled"]?.GetValue<bool>() == true;
-                var serviceAccountEnabled = bffClient["serviceAccountsEnabled"]?.GetValue<bool>() == true;
-                if (directEnabled || serviceAccountEnabled)
-                {
-                    bffClient["directAccessGrantsEnabled"] = false;
-                    bffClient["serviceAccountsEnabled"] = false;
-                    using var putClientReq = new HttpRequestMessage(HttpMethod.Put, $"{adminBase}/clients/{clientUuid}")
-                    {
-                        Content = JsonContent.Create(bffClient),
-                    };
-                    putClientReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminPayload.AccessToken);
-                    using var putClientRes = await http.SendAsync(putClientReq, ct);
-                    putClientRes.EnsureSuccessStatusCode();
-                }
-            }
-
-            await EnsureAdminRoleAsync(http, adminBase, adminPayload.AccessToken, ct);
-            await EnsureAdminApiClientAsync(http, adminBase, adminPayload.AccessToken, options.AdminApi, ct);
+            await EnsureLoginThemeAsync(rest, adminBase, ct);
+            await EnsureBffClientGrantsDisabledAsync(rest, adminBase, options.ClientId, ct);
+            await EnsureAdminRoleAsync(rest, adminBase, ct);
+            await EnsureAdminApiClientAsync(rest, adminBase, options.AdminApi, ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
@@ -113,36 +54,90 @@ public sealed class KeycloakDevelopmentReconciler(
         }
     }
 
-    private static async Task EnsureAdminRoleAsync(HttpClient http, string adminBase, string token, CancellationToken ct)
+    private async Task<string?> RequestAdminTokenAsync(RestClient rest, AuthOptions options, CancellationToken ct)
     {
-        using var getRes = await SendAsync(http, HttpMethod.Get, $"{adminBase}/roles/{QlacRoles.Admin}", token, null, ct);
-        if (getRes.StatusCode != HttpStatusCode.NotFound)
+        try
         {
-            getRes.EnsureSuccessStatusCode();
+            var payload = await rest.PostFormAsync<AdminTokenResponse>(
+                $"{options.Authority.TrimEnd('/')}/realms/master/protocol/openid-connect/token",
+                new Dictionary<string, string>
+                {
+                    ["grant_type"] = "password",
+                    ["client_id"] = "admin-cli",
+                    ["username"] = options.AdminUsername,
+                    ["password"] = options.AdminPassword,
+                },
+                ct);
+            return string.IsNullOrWhiteSpace(payload?.AccessToken) ? null : payload.AccessToken;
+        }
+        catch (RestClientException ex)
+        {
+            logger.LogWarning(
+                "Skipping dev Keycloak realm reconciliation: master token request returned HTTP {StatusCode}.",
+                (int?)ex.StatusCode);
+            return null;
+        }
+    }
+
+    private static async Task EnsureLoginThemeAsync(RestClient rest, string adminBase, CancellationToken ct)
+    {
+        var realm = await GetOrDefaultAsync<JsonObject>(rest, adminBase, ct);
+        if (realm is null || realm["loginTheme"]?.GetValue<string>() == LoginThemeName)
+        {
             return;
         }
 
-        using var postRes = await SendAsync(http, HttpMethod.Post, $"{adminBase}/roles", token,
-            new { name = QlacRoles.Admin, description = DefaultAdminBootstrapper.AdminRoleDescription }, ct);
-        postRes.EnsureSuccessStatusCode();
+        realm["loginTheme"] = LoginThemeName;
+        await rest.PutAsync<JsonObject, object>(adminBase, realm, ct);
+    }
+
+    private static async Task EnsureBffClientGrantsDisabledAsync(
+        RestClient rest, string adminBase, string clientId, CancellationToken ct)
+    {
+        var clients = await GetOrDefaultAsync<List<JsonObject>>(rest, ClientSearchUrl(adminBase, clientId), ct);
+        if (clients?.FirstOrDefault() is not { } client || GetId(client) is not { Length: > 0 } clientUuid)
+        {
+            return;
+        }
+
+        if (client["directAccessGrantsEnabled"]?.GetValue<bool>() != true &&
+            client["serviceAccountsEnabled"]?.GetValue<bool>() != true)
+        {
+            return;
+        }
+
+        client["directAccessGrantsEnabled"] = false;
+        client["serviceAccountsEnabled"] = false;
+        await rest.PutAsync<JsonObject, object>($"{adminBase}/clients/{clientUuid}", client, ct);
+    }
+
+    private static async Task EnsureAdminRoleAsync(RestClient rest, string adminBase, CancellationToken ct)
+    {
+        try
+        {
+            await rest.GetAsync<JsonObject>($"{adminBase}/roles/{QlacRoles.Admin}", ct: ct);
+        }
+        catch (RestClientException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            await rest.PostAsync<object, object>(
+                $"{adminBase}/roles",
+                new { name = QlacRoles.Admin, description = DefaultAdminBootstrapper.AdminRoleDescription },
+                ct);
+        }
     }
 
     private static async Task EnsureAdminApiClientAsync(
-        HttpClient http,
-        string adminBase,
-        string token,
-        KeycloakAdminApiOptions adminApi,
-        CancellationToken ct)
+        RestClient rest, string adminBase, KeycloakAdminApiOptions adminApi, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(adminApi.ClientSecret))
         {
             return;
         }
 
-        var clientUuid = await FindClientUuidAsync(http, adminBase, token, adminApi.ClientId, ct);
+        var clientUuid = await FindClientUuidAsync(rest, adminBase, adminApi.ClientId, ct);
         if (clientUuid is null)
         {
-            using var createRes = await SendAsync(http, HttpMethod.Post, $"{adminBase}/clients", token, new
+            await rest.PostAsync<object, object>($"{adminBase}/clients", new
             {
                 clientId = adminApi.ClientId,
                 name = "QLAC Keycloak Admin API (service account)",
@@ -155,89 +150,81 @@ public sealed class KeycloakDevelopmentReconciler(
                 directAccessGrantsEnabled = false,
                 serviceAccountsEnabled = true,
             }, ct);
-            createRes.EnsureSuccessStatusCode();
-            clientUuid = await FindClientUuidAsync(http, adminBase, token, adminApi.ClientId, ct)
+            clientUuid = await FindClientUuidAsync(rest, adminBase, adminApi.ClientId, ct)
                 ?? throw new InvalidOperationException($"Client '{adminApi.ClientId}' was not found after creation.");
         }
 
-        using var saRes = await SendAsync(http, HttpMethod.Get, $"{adminBase}/clients/{clientUuid}/service-account-user", token, null, ct);
-        saRes.EnsureSuccessStatusCode();
-        var serviceAccountId = (await saRes.Content.ReadFromJsonAsync<JsonObject>(cancellationToken: ct))?["id"]?.GetValue<string>()
-            ?? throw new InvalidOperationException($"Client '{adminApi.ClientId}' has no service-account user.");
+        await EnsureAdminApiManagementRolesAsync(rest, adminBase, adminApi.ClientId, clientUuid, ct);
+        await EnsureAdminApiAudienceScopeAsync(rest, adminBase, clientUuid, ct);
+    }
 
-        var realmManagementUuid = await FindClientUuidAsync(http, adminBase, token, "realm-management", ct)
+    private static async Task EnsureAdminApiManagementRolesAsync(
+        RestClient rest, string adminBase, string clientId, string clientUuid, CancellationToken ct)
+    {
+        var serviceAccount = await rest.GetAsync<JsonObject>(
+            $"{adminBase}/clients/{clientUuid}/service-account-user", ct: ct);
+        var serviceAccountId = GetId(serviceAccount)
+            ?? throw new InvalidOperationException($"Client '{clientId}' has no service-account user.");
+
+        var realmManagementUuid = await FindClientUuidAsync(rest, adminBase, "realm-management", ct)
             ?? throw new InvalidOperationException("The realm-management client was not found.");
         var mappingsUrl = $"{adminBase}/users/{serviceAccountId}/role-mappings/clients/{realmManagementUuid}";
 
-        using var mappedRes = await SendAsync(http, HttpMethod.Get, mappingsUrl, token, null, ct);
-        mappedRes.EnsureSuccessStatusCode();
-        var mapped = (await mappedRes.Content.ReadFromJsonAsync<JsonArray>(cancellationToken: ct) ?? [])
-            .Select(r => r?["name"]?.GetValue<string>())
-            .ToHashSet(StringComparer.Ordinal);
-
-        var missing = new JsonArray();
-        foreach (var roleName in AdminApiManagementRoles.Where(r => !mapped.Contains(r)))
+        var mapped = (await rest.GetAsync<List<JsonObject>>(mappingsUrl, ct: ct) ?? []).Select(GetName);
+        var missing = new List<JsonObject?>();
+        foreach (var roleName in AdminApiManagementRoles.Except(mapped))
         {
-            using var roleRes = await SendAsync(http, HttpMethod.Get,
-                $"{adminBase}/clients/{realmManagementUuid}/roles/{roleName}", token, null, ct);
-            roleRes.EnsureSuccessStatusCode();
-            missing.Add(await roleRes.Content.ReadFromJsonAsync<JsonObject>(cancellationToken: ct));
+            missing.Add(await rest.GetAsync<JsonObject>(
+                $"{adminBase}/clients/{realmManagementUuid}/roles/{roleName}", ct: ct));
         }
 
         if (missing.Count > 0)
         {
-            using var addRes = await SendAsync(http, HttpMethod.Post, mappingsUrl, token, missing, ct);
-            addRes.EnsureSuccessStatusCode();
+            await rest.PostAsync<List<JsonObject?>, object>(mappingsUrl, missing, ct);
         }
-
-        await EnsureAdminApiAudienceScopeAsync(http, adminBase, token, clientUuid, ct);
     }
 
     private static async Task EnsureAdminApiAudienceScopeAsync(
-        HttpClient http, string adminBase, string token, string clientUuid, CancellationToken ct)
+        RestClient rest, string adminBase, string clientUuid, CancellationToken ct)
     {
-        using var scopesRes = await SendAsync(http, HttpMethod.Get, $"{adminBase}/client-scopes", token, null, ct);
-        scopesRes.EnsureSuccessStatusCode();
-        var scopeId = (await scopesRes.Content.ReadFromJsonAsync<JsonArray>(cancellationToken: ct) ?? [])
-            .FirstOrDefault(s => s?["name"]?.GetValue<string>() == AdminApiAudienceScope)?["id"]?.GetValue<string>();
-        if (scopeId is null)
+        var scopes = await rest.GetAsync<List<JsonObject>>($"{adminBase}/client-scopes", ct: ct) ?? [];
+        if (GetId(scopes.FirstOrDefault(s => GetName(s) == AdminApiAudienceScope)) is not { } scopeId)
         {
             return;
         }
 
         var defaultsUrl = $"{adminBase}/clients/{clientUuid}/default-client-scopes";
-        using var defaultsRes = await SendAsync(http, HttpMethod.Get, defaultsUrl, token, null, ct);
-        defaultsRes.EnsureSuccessStatusCode();
-        var assigned = (await defaultsRes.Content.ReadFromJsonAsync<JsonArray>(cancellationToken: ct) ?? [])
-            .Any(s => s?["id"]?.GetValue<string>() == scopeId);
-        if (!assigned)
+        var assigned = await rest.GetAsync<List<JsonObject>>(defaultsUrl, ct: ct) ?? [];
+        if (assigned.All(s => GetId(s) != scopeId))
         {
-            using var addRes = await SendAsync(http, HttpMethod.Put, $"{defaultsUrl}/{scopeId}", token, null, ct);
-            addRes.EnsureSuccessStatusCode();
+            await rest.PutAsync($"{defaultsUrl}/{scopeId}", ct);
         }
     }
 
     private static async Task<string?> FindClientUuidAsync(
-        HttpClient http, string adminBase, string token, string clientId, CancellationToken ct)
+        RestClient rest, string adminBase, string clientId, CancellationToken ct)
     {
-        using var res = await SendAsync(http, HttpMethod.Get,
-            $"{adminBase}/clients?clientId={Uri.EscapeDataString(clientId)}", token, null, ct);
-        res.EnsureSuccessStatusCode();
-        return await res.Content.ReadFromJsonAsync<JsonArray>(cancellationToken: ct) is [JsonObject client, ..]
-            ? client["id"]?.GetValue<string>()
-            : null;
+        var clients = await rest.GetAsync<List<JsonObject>>(ClientSearchUrl(adminBase, clientId), ct: ct);
+        return GetId(clients?.FirstOrDefault());
     }
 
-    private static async Task<HttpResponseMessage> SendAsync(
-        HttpClient http, HttpMethod method, string url, string token, object? body, CancellationToken ct)
+    private static async Task<T?> GetOrDefaultAsync<T>(RestClient rest, string url, CancellationToken ct)
+        where T : class
     {
-        using var request = new HttpRequestMessage(method, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        if (body is not null)
+        try
         {
-            request.Content = JsonContent.Create(body, body.GetType());
+            return await rest.GetAsync<T>(url, ct: ct);
         }
-
-        return await http.SendAsync(request, ct);
+        catch (RestClientException)
+        {
+            return null;
+        }
     }
+
+    private static string ClientSearchUrl(string adminBase, string clientId) =>
+        $"{adminBase}/clients?clientId={Uri.EscapeDataString(clientId)}";
+
+    private static string? GetId(JsonObject? representation) => representation?["id"]?.GetValue<string>();
+
+    private static string? GetName(JsonObject? representation) => representation?["name"]?.GetValue<string>();
 }
