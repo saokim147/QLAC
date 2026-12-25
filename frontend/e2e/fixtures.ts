@@ -1,5 +1,6 @@
 import { expect, test as base, type APIResponse, type Page, type TestInfo } from '@playwright/test';
 import { AdminUsersPage } from './pages/admin-users.page';
+import { AgentsPage } from './pages/agents.page';
 import { AllocationsPage } from './pages/allocations.page';
 import { API_BASE, idFromEnvelope } from './pages/base.page';
 import { AppShellPage } from './pages/app-shell.page';
@@ -10,6 +11,7 @@ import { RequestsPage } from './pages/requests.page';
 import { RecallsPage } from './pages/recalls.page';
 import { StockReceiptsPage } from './pages/stock-receipts.page';
 import { TemplatesPage } from './pages/templates.page';
+import { UsageReportPage } from './pages/usage-report.page';
 
 interface AppFixtures {
   shell: AppShellPage;
@@ -21,6 +23,8 @@ interface AppFixtures {
   requestsPage: RequestsPage;
   recallsPage: RecallsPage;
   declarationsPage: DeclarationsPage;
+  agentsPage: AgentsPage;
+  usageReportPage: UsageReportPage;
   adminUsersPage: AdminUsersPage;
   runTag: string;
   trackTemplate: (id: number) => void;
@@ -79,6 +83,12 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
   },
   declarationsPage: async ({ page }, use) => {
     await use(new DeclarationsPage(page));
+  },
+  agentsPage: async ({ page }, use) => {
+    await use(new AgentsPage(page));
+  },
+  usageReportPage: async ({ page }, use) => {
+    await use(new UsageReportPage(page));
   },
   adminUsersPage: async ({ page }, use) => {
     await use(new AdminUsersPage(page));

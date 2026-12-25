@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import {
   ArrowLeftRight,
   BadgeCheck,
+  ChartColumn,
   Building2,
   ClipboardList,
   FileSpreadsheet,
+  IdCard,
   LogOut,
   PackageCheck,
   Printer,
@@ -46,6 +48,8 @@ export type AppRoute =
   | 'allocations'
   | 'recalls'
   | 'temporary-declarations'
+  | 'usage-report'
+  | 'agents'
   | 'templates'
   | 'print-batches'
   | 'admin-users';
@@ -165,6 +169,8 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
       badgeTestId: 'pending-recall-badge',
     },
     { route: 'temporary-declarations', label: tr('Khai báo phát sinh'), icon: BadgeCheck },
+    { route: 'usage-report', label: tr('Tình hình sử dụng'), icon: ChartColumn },
+    { route: 'agents', label: tr('Đại lý & Hợp đồng'), icon: IdCard },
   ];
 
   const catalogItems: NavItem[] = [
@@ -176,7 +182,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
 
   return (
     <div className="flex min-h-screen w-full bg-muted/30 text-foreground">
-      <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
+      <aside className="flex w-64 print:hidden shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
         <div className="flex items-center gap-2.5 px-4 py-4">
           <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
             QL
@@ -201,7 +207,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b bg-background px-5 py-3">
+        <header className="print:hidden sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b bg-background px-5 py-3">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
               <Building2 className="size-4 text-muted-foreground" />

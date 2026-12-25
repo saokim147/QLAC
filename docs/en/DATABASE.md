@@ -2,7 +2,7 @@
 
 Vietnamese version: [vn/DATABASE.md](../vn/DATABASE.md)
 
-This document lists every table in the QLAC database, what each column means, and the rules the database and the code enforce. It describes the schema on `main` at commit `51f75f5`, after the temporary declaration feature (AC06).
+This document lists every table in the QLAC database, what each column means, and the rules the database and the code enforce. It describes the schema after migration `20261225030326_AddRetailAgent`, which added agents and their contracts (AC01).
 
 Business terms follow [GLOSSARY.md](../GLOSSARY.md). Process codes such as AC01 come from [TailieuDacTaModuleQLAC.md](../TailieuDacTaModuleQLAC.md).
 
@@ -18,12 +18,12 @@ Business terms follow [GLOSSARY.md](../GLOSSARY.md). Process codes such as AC01 
 
 ## Overview
 
-QLAC uses one PostgreSQL database, named `Catalog`, with all tables in the `public` schema. There are 24 business tables and one table for migration history. Two modules own them:
+QLAC uses one PostgreSQL database, named `Catalog`, with all tables in the `public` schema. There are 26 business tables and one table for migration history. Two modules own them:
 
 | Module | Tables | What it stores |
 |---|---|---|
 | Catalog | 7 | The approved designs, their images, the printers and the print runs |
-| Custody | 17 | Who holds the printed stock, and every voucher that moved it |
+| Custody | 19 | Who holds the printed stock, every voucher that moved it, and the agents and their contracts |
 
 | Table | Module | One row is | Process |
 |---|---|---|---|
@@ -49,6 +49,8 @@ QLAC uses one PostgreSQL database, named `Catalog`, with all tables in the `publ
 | [`recall_return_line`](#recall_return_line) | Custody | an item sent back | AC03 |
 | [`temporary_declaration`](#temporary_declaration) | Custody | an early report that certificates were sold | AC06 |
 | [`temporary_declaration_line`](#temporary_declaration_line) | Custody | an item reported as sold | AC06 |
+| [`retail_agent`](#retail_agent) | Custody | a sales agent | AC01 |
+| [`agency_contract`](#agency_contract) | Custody | a contract of an agent | AC01 |
 | [`serial_holding`](#serial_holding) | Custody | a range of serials held now | Current stock |
 | [`quantity_balance`](#quantity_balance) | Custody | a count held now, for stock without serials | Current stock |
 | [`__EFMigrationsHistory`](#migrations-and-seed-data) | both | an applied migration | |
@@ -102,6 +104,8 @@ erDiagram
     custodian ||--o{ temporary_declaration : "reports"
     temporary_declaration ||--o{ temporary_declaration_line : "contains"
     publication_template ||..o{ temporary_declaration_line : "issued as"
+    custodian ||--o{ retail_agent : "manages"
+    retail_agent ||--o{ agency_contract : "signs"
     publication_template ||..o{ serial_holding : "held as serials"
     custodian ||..o{ serial_holding : "holds"
     allocation |o--o{ serial_holding : "locks"
@@ -407,7 +411,7 @@ One production run (*lần in*). It records what was printed and what it cost. I
 
 ## Custody tables
 
-Custody tables are of two kinds:
+Most Custody tables are of two kinds:
 
 - **Vouchers** record what happened: receipts, requests, allocations, recalls and declarations. They stay as history.
 - **Current stock** is in `serial_holding` and `quantity_balance`. These say who holds what now, and are rewritten as stock moves.
@@ -971,6 +975,71 @@ Only the unit that recorded the declaration can cancel it. Cancelling makes the 
 - `ck_temporary_declaration_line_quantity`: `quantity` is above zero.
 - `ck_temporary_declaration_line_serials`: the four serial columns are all empty or all filled, and when filled `quantity` equals the size of the range.
 
+### Agents and contracts (AC01)
+
+```mermaid
+erDiagram
+    custodian ||--o{ retail_agent : "manages"
+    retail_agent ||--o{ agency_contract : "signs"
+
+    retail_agent {
+        bigint id PK
+        text code UK
+        text name
+        bigint managing_custodian_id FK
+        text recorded_by
+        timestamptz recorded_at
+    }
+
+    agency_contract {
+        bigint id PK
+        bigint retail_agent_id FK
+        text contract_number UK
+        date starts_on
+        date ends_on
+        text recorded_by
+        timestamptz recorded_at
+        date terminated_on
+        text terminated_by
+        text termination_reason
+    }
+```
+
+#### retail_agent
+
+A sales agent. Before stock is allocated for a new agent, the superior looks the agent up here to see whether a contract exists. The lookup informs and does not block. Vouchers keep `receiving_agent_code` as free text, with no link to this table.
+
+| Column | Type | Null | Key | Description |
+|---|---|---|---|---|
+| `id` | bigint | no | PK | Surrogate key. |
+| `code` | text | no | UK | Agent code, stored in capitals. Cannot be changed. |
+| `name` | text | no |  | Agent name. |
+| `managing_custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit that manages the agent. |
+| `recorded_by` | text | no |  | Username of the person who registered the agent. |
+| `recorded_at` | timestamptz | no |  | Time it was registered. |
+
+#### agency_contract
+
+A contract of an agent. The status is worked out from the dates and today in Vietnam, and is not stored: `TERMINATED` from `terminated_on`, `EXPIRED` after `ends_on`, `UPCOMING` before `starts_on`, otherwise `ACTIVE`.
+
+| Column | Type | Null | Key | Description |
+|---|---|---|---|---|
+| `id` | bigint | no | PK | Surrogate key. |
+| `retail_agent_id` | bigint | no | FK → [`retail_agent`](#retail_agent) | Agent who signed it. |
+| `contract_number` | text | no | UK | Contract number. |
+| `starts_on` | date | no |  | First day it applies. |
+| `ends_on` | date | yes |  | Last day it applies. Null when it has no end date. |
+| `recorded_by` | text | no |  | Username of the person who entered it. |
+| `recorded_at` | timestamptz | no |  | Time it was entered. |
+| `terminated_on` | date | yes |  | Day it was ended early. |
+| `terminated_by` | text | yes |  | Username of the person who ended it. |
+| `termination_reason` | text | yes |  | Why it was ended. |
+
+**Checks**
+
+- `ck_agency_contract_dates`: `ends_on` is empty or not before `starts_on`.
+- `ck_agency_contract_termination`: the three termination columns are all empty or all filled.
+
 ### Current stock
 
 ```mermaid
@@ -1105,6 +1174,8 @@ Primary key indexes are left out.
 
 | Table | Index | Columns | Kind |
 |---|---|---|---|
+| `agency_contract` | `IX_agency_contract_contract_number` | contract_number | unique |
+| `agency_contract` | `IX_agency_contract_retail_agent_id` | retail_agent_id | index |
 | `allocation` | `IX_allocation_allocation_request_id` | allocation_request_id | unique |
 | `allocation` | `IX_allocation_code` | code | unique |
 | `allocation_adjustment` | `IX_allocation_adjustment_allocation_id` | allocation_id | index |
@@ -1133,6 +1204,8 @@ Primary key indexes are left out.
 | `recall_line` | `IX_recall_line_recall_id_template_id` | recall_id, template_id | unique |
 | `recall_return` | `IX_recall_return_recall_id` | recall_id | index |
 | `recall_return_line` | `IX_recall_return_line_recall_return_id` | recall_return_id | index |
+| `retail_agent` | `IX_retail_agent_code` | code | unique |
+| `retail_agent` | `IX_retail_agent_managing_custodian_id` | managing_custodian_id | index |
 | `serial_holding` | `IX_serial_holding_locked_by_allocation_id` | locked_by_allocation_id | index |
 | `serial_holding` | `IX_serial_holding_locked_by_recall_id` | locked_by_recall_id | index |
 | `serial_holding` | `IX_serial_holding_template_id_custodian_id_status_seq_from` | template_id, custodian_id, status, seq_from | index |
@@ -1165,6 +1238,7 @@ Each module has its own EF Core migrations, applied when the server starts: Cata
 | `20261224091627_AddAllocationAdjustment` | Custody | Added the two adjustment tables |
 | `20261224102538_AddAllocationRequest` | Custody | Added the two request tables and `allocation.allocation_request_id` |
 | `20261224173027_AddTemporaryDeclaration` | Custody | Added the two declaration tables and the issued state in stock |
+| `20261225030326_AddRetailAgent` | Custody | Added the agent and contract tables |
 
 In development, or when `Seed:Enabled` is true, the server also loads `scripts/seed-catalog-refs.sql` (units, serial schemas and printers). If there are no templates yet, it adds sample templates and print batches.
 

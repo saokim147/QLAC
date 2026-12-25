@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.WebUtilities;
+using QLAC.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Queries;
@@ -12,6 +13,7 @@ internal sealed class CustodyApiClient : TypedApiClient
     private const string AllocationsUrl = "/api/v1/custody/allocations";
     private const string RequestsUrl = "/api/v1/custody/allocation-requests";
     private const string RecallsUrl = "/api/v1/custody/recalls";
+    private const string AgentsUrl = "/api/v1/custody/retail-agents";
     private const string DeclarationsUrl = "/api/v1/custody/temporary-declarations";
 
     public CustodyApiClient(HttpClient http)
@@ -109,6 +111,24 @@ internal sealed class CustodyApiClient : TypedApiClient
 
     public Task<ApiResult<TemporaryDeclaration>> GetTemporaryDeclarationAsync(long id) =>
         GetAsync<TemporaryDeclaration>($"{DeclarationsUrl}/{id}");
+
+    public Task<ApiResult<long>> RegisterRetailAgentAsync(RegisterRetailAgentRequest request) =>
+        PostAsync<long>(AgentsUrl, request);
+
+    public Task<HttpStatusCode> UpdateRetailAgentAsync(long id, UpdateRetailAgentRequest request) =>
+        PutForStatusAsync($"{AgentsUrl}/{id}", request);
+
+    public Task<ApiResult<object>> AddAgencyContractAsync(long id, AgencyContractInput request) =>
+        PostAsync<object>($"{AgentsUrl}/{id}/contracts", request);
+
+    public Task<ApiResult<object>> TerminateAgencyContractAsync(long id, long contractId, TerminateAgencyContractRequest request) =>
+        PostAsync<object>($"{AgentsUrl}/{id}/contracts/{contractId}/terminate", request);
+
+    public Task<ApiResult<PagedList<RetailAgentView>>> ListRetailAgentsAsync(string query = "") =>
+        GetAsync<PagedList<RetailAgentView>>($"{AgentsUrl}?{query}");
+
+    public Task<ApiResult<UsageReport>> GetUsageReportAsync(string query) =>
+        GetAsync<UsageReport>($"/api/v1/custody/usage-report?{query}");
 
     public Task<ApiResult<SerialMatch[]>> FindSerialAsync(string serial) =>
         GetAsync<SerialMatch[]>(QueryHelpers.AddQueryString("/api/v1/custody/serials", "serial", serial));

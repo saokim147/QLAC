@@ -2,7 +2,7 @@
 
 Bản tiếng Anh: [en/DATABASE.md](../en/DATABASE.md)
 
-Tài liệu này liệt kê mọi bảng trong cơ sở dữ liệu QLAC, ý nghĩa từng cột, và các quy tắc do cơ sở dữ liệu và mã nguồn kiểm soát. Nội dung mô tả schema trên nhánh `main` tại commit `51f75f5`, sau khi có chức năng khai báo phát sinh tạm thời (AC06).
+Tài liệu này liệt kê mọi bảng trong cơ sở dữ liệu QLAC, ý nghĩa từng cột, và các quy tắc do cơ sở dữ liệu và mã nguồn kiểm soát. Nội dung mô tả schema sau migration `20261225030326_AddRetailAgent`, thêm đại lý và hợp đồng (AC01).
 
 Thuật ngữ nghiệp vụ theo [GLOSSARY.md](../GLOSSARY.md). Các mã quy trình như AC01 lấy từ [TailieuDacTaModuleQLAC.md](../TailieuDacTaModuleQLAC.md).
 
@@ -18,12 +18,12 @@ Thuật ngữ nghiệp vụ theo [GLOSSARY.md](../GLOSSARY.md). Các mã quy tr�
 
 ## Tổng quan
 
-QLAC dùng một cơ sở dữ liệu PostgreSQL tên là `Catalog`, mọi bảng nằm trong schema `public`. Có 24 bảng nghiệp vụ và một bảng lưu lịch sử migration. Các bảng thuộc hai module:
+QLAC dùng một cơ sở dữ liệu PostgreSQL tên là `Catalog`, mọi bảng nằm trong schema `public`. Có 26 bảng nghiệp vụ và một bảng lưu lịch sử migration. Các bảng thuộc hai module:
 
 | Module | Số bảng | Lưu gì |
 |---|---|---|
 | Catalog | 7 | Các mẫu đã duyệt, ảnh mẫu, nhà in và lô in |
-| Custody | 17 | Ai đang giữ ấn chỉ, và mọi phiếu đã làm ấn chỉ luân chuyển |
+| Custody | 19 | Ai đang giữ ấn chỉ, mọi phiếu đã làm ấn chỉ luân chuyển, và đại lý cùng hợp đồng |
 
 | Bảng | Module | Mỗi dòng là | Quy trình |
 |---|---|---|---|
@@ -49,6 +49,8 @@ QLAC dùng một cơ sở dữ liệu PostgreSQL tên là `Catalog`, mọi bản
 | [`recall_return_line`](#recall_return_line) | Custody | một dòng ấn chỉ được trả | AC03 |
 | [`temporary_declaration`](#temporary_declaration) | Custody | một báo cáo sớm rằng ấn chỉ đã bán | AC06 |
 | [`temporary_declaration_line`](#temporary_declaration_line) | Custody | một dòng được báo là đã bán | AC06 |
+| [`retail_agent`](#retail_agent) | Custody | một đại lý bán lẻ | AC01 |
+| [`agency_contract`](#agency_contract) | Custody | một hợp đồng của đại lý | AC01 |
 | [`serial_holding`](#serial_holding) | Custody | một dải seri đang được giữ | Tồn kho hiện tại |
 | [`quantity_balance`](#quantity_balance) | Custody | số lượng đang giữ, với ấn chỉ không seri | Tồn kho hiện tại |
 | [`__EFMigrationsHistory`](#migration-và-dữ-liệu-khởi-tạo) | cả hai | một migration đã chạy | |
@@ -102,6 +104,8 @@ erDiagram
     custodian ||--o{ temporary_declaration : "khai báo"
     temporary_declaration ||--o{ temporary_declaration_line : "gồm"
     publication_template ||..o{ temporary_declaration_line : "đã phát hành"
+    custodian ||--o{ retail_agent : "quản lý"
+    retail_agent ||--o{ agency_contract : "ký"
     publication_template ||..o{ serial_holding : "tồn theo seri"
     custodian ||..o{ serial_holding : "giữ"
     allocation |o--o{ serial_holding : "khóa"
@@ -407,7 +411,7 @@ Một lô in (lần in). Bảng ghi nhận đã in gì và chi phí bao nhiêu. 
 
 ## Các bảng Custody
 
-Các bảng Custody chia làm hai loại:
+Phần lớn các bảng Custody thuộc hai loại:
 
 - **Phiếu** ghi lại những gì đã xảy ra: nhập kho, đề nghị, cấp phát, thu hồi và khai báo. Phiếu được giữ lại làm lịch sử.
 - **Tồn kho hiện tại** nằm trong `serial_holding` và `quantity_balance`. Hai bảng này cho biết ai đang giữ gì, và được ghi lại mỗi khi ấn chỉ luân chuyển.
@@ -971,6 +975,71 @@ Chỉ đơn vị đã ghi nhận khai báo mới được hủy. Khi hủy, ấn
 - `ck_temporary_declaration_line_quantity`: `quantity` lớn hơn 0.
 - `ck_temporary_declaration_line_serials`: bốn cột seri cùng để trống hoặc cùng có giá trị. Khi có giá trị, `quantity` bằng số seri trong dải.
 
+### Đại lý và hợp đồng (AC01)
+
+```mermaid
+erDiagram
+    custodian ||--o{ retail_agent : "quản lý"
+    retail_agent ||--o{ agency_contract : "ký"
+
+    retail_agent {
+        bigint id PK
+        text code UK
+        text name
+        bigint managing_custodian_id FK
+        text recorded_by
+        timestamptz recorded_at
+    }
+
+    agency_contract {
+        bigint id PK
+        bigint retail_agent_id FK
+        text contract_number UK
+        date starts_on
+        date ends_on
+        text recorded_by
+        timestamptz recorded_at
+        date terminated_on
+        text terminated_by
+        text termination_reason
+    }
+```
+
+#### retail_agent
+
+Một đại lý bán lẻ. Trước khi cấp ấn chỉ cho đại lý mới, cấp trên tra cứu tại đây xem đại lý đã có hợp đồng chưa. Kết quả tra cứu chỉ để tham khảo, không chặn việc cấp. Các phiếu vẫn lưu `receiving_agent_code` dạng chữ tự do, không liên kết đến bảng này.
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| `id` | bigint | không | PK | Khóa tự sinh. |
+| `code` | text | không | UK | Mã đại lý, lưu bằng chữ hoa. Không sửa được. |
+| `name` | text | không |  | Tên đại lý. |
+| `managing_custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị quản lý đại lý. |
+| `recorded_by` | text | không |  | Tên đăng nhập của người thêm đại lý. |
+| `recorded_at` | timestamptz | không |  | Thời điểm thêm. |
+
+#### agency_contract
+
+Một hợp đồng của đại lý. Trạng thái không được lưu mà tính từ các ngày và ngày hiện tại theo giờ Việt Nam: `TERMINATED` (đã chấm dứt) kể từ `terminated_on`, `EXPIRED` (hết hạn) sau `ends_on`, `UPCOMING` (chưa hiệu lực) trước `starts_on`, còn lại là `ACTIVE` (còn hiệu lực).
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| `id` | bigint | không | PK | Khóa tự sinh. |
+| `retail_agent_id` | bigint | không | FK → [`retail_agent`](#retail_agent) | Đại lý ký hợp đồng. |
+| `contract_number` | text | không | UK | Số hợp đồng. |
+| `starts_on` | date | không |  | Ngày bắt đầu hiệu lực. |
+| `ends_on` | date | có |  | Ngày cuối cùng còn hiệu lực. Null nếu không thời hạn. |
+| `recorded_by` | text | không |  | Tên đăng nhập của người nhập. |
+| `recorded_at` | timestamptz | không |  | Thời điểm nhập. |
+| `terminated_on` | date | có |  | Ngày chấm dứt trước hạn. |
+| `terminated_by` | text | có |  | Tên đăng nhập của người chấm dứt. |
+| `termination_reason` | text | có |  | Lý do chấm dứt. |
+
+**Ràng buộc check**
+
+- `ck_agency_contract_dates`: `ends_on` để trống hoặc không trước `starts_on`.
+- `ck_agency_contract_termination`: ba cột chấm dứt cùng để trống hoặc cùng có giá trị.
+
 ### Tồn kho hiện tại
 
 ```mermaid
@@ -1105,6 +1174,8 @@ Bảng này không liệt kê chỉ mục của khóa chính.
 
 | Bảng | Chỉ mục | Cột | Loại |
 |---|---|---|---|
+| `agency_contract` | `IX_agency_contract_contract_number` | contract_number | duy nhất |
+| `agency_contract` | `IX_agency_contract_retail_agent_id` | retail_agent_id | thường |
 | `allocation` | `IX_allocation_allocation_request_id` | allocation_request_id | duy nhất |
 | `allocation` | `IX_allocation_code` | code | duy nhất |
 | `allocation_adjustment` | `IX_allocation_adjustment_allocation_id` | allocation_id | thường |
@@ -1133,6 +1204,8 @@ Bảng này không liệt kê chỉ mục của khóa chính.
 | `recall_line` | `IX_recall_line_recall_id_template_id` | recall_id, template_id | duy nhất |
 | `recall_return` | `IX_recall_return_recall_id` | recall_id | thường |
 | `recall_return_line` | `IX_recall_return_line_recall_return_id` | recall_return_id | thường |
+| `retail_agent` | `IX_retail_agent_code` | code | duy nhất |
+| `retail_agent` | `IX_retail_agent_managing_custodian_id` | managing_custodian_id | thường |
 | `serial_holding` | `IX_serial_holding_locked_by_allocation_id` | locked_by_allocation_id | thường |
 | `serial_holding` | `IX_serial_holding_locked_by_recall_id` | locked_by_recall_id | thường |
 | `serial_holding` | `IX_serial_holding_template_id_custodian_id_status_seq_from` | template_id, custodian_id, status, seq_from | thường |
@@ -1165,6 +1238,7 @@ Mỗi module có các migration EF Core riêng, chạy khi máy chủ khởi đ�
 | `20261224091627_AddAllocationAdjustment` | Custody | Thêm hai bảng điều chỉnh |
 | `20261224102538_AddAllocationRequest` | Custody | Thêm hai bảng đề nghị và cột `allocation.allocation_request_id` |
 | `20261224173027_AddTemporaryDeclaration` | Custody | Thêm hai bảng khai báo và trạng thái đã phát hành trong tồn kho |
+| `20261225030326_AddRetailAgent` | Custody | Thêm bảng đại lý và bảng hợp đồng |
 
 Ở môi trường phát triển, hoặc khi `Seed:Enabled` là true, máy chủ còn nạp `scripts/seed-catalog-refs.sql` (đơn vị đóng gói, quy cách seri và nhà in). Nếu chưa có mẫu nào, máy chủ thêm các mẫu và lô in ví dụ.
 

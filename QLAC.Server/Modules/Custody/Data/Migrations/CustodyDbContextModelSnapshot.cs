@@ -22,6 +22,68 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.AgencyContract", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ContractNumber")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("contract_number");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("RecordedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<long>("RetailAgentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("retail_agent_id");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<string>("TerminatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("terminated_by");
+
+                    b.Property<DateOnly?>("TerminatedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("terminated_on");
+
+                    b.Property<string>("TerminationReason")
+                        .HasColumnType("text")
+                        .HasColumnName("termination_reason");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContractNumber")
+                        .IsUnique();
+
+                    b.HasIndex("RetailAgentId");
+
+                    b.ToTable("agency_contract", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_agency_contract_dates", "ends_on IS NULL OR ends_on >= starts_on");
+
+                            t.HasCheckConstraint("ck_agency_contract_termination", "num_nonnulls(terminated_on, terminated_by, termination_reason) IN (0, 3)");
+                        });
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.Allocation", b =>
                 {
                     b.Property<long>("Id")
@@ -646,6 +708,48 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.RetailAgent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<long>("ManagingCustodianId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("managing_custodian_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("RecordedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("recorded_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("ManagingCustodianId");
+
+                    b.ToTable("retail_agent", (string)null);
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.SerialHolding", b =>
                 {
                     b.Property<long>("Id")
@@ -950,6 +1054,15 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.AgencyContract", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.RetailAgent", null)
+                        .WithMany("Contracts")
+                        .HasForeignKey("RetailAgentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.Allocation", b =>
                 {
                     b.HasOne("QLAC.Server.Modules.Custody.Data.AllocationRequest", null)
@@ -1059,6 +1172,15 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.RetailAgent", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.Custodian", null)
+                        .WithMany()
+                        .HasForeignKey("ManagingCustodianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.SerialHolding", b =>
                 {
                     b.HasOne("QLAC.Server.Modules.Custody.Data.Allocation", null)
@@ -1139,6 +1261,11 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.RecallReturn", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.RetailAgent", b =>
+                {
+                    b.Navigation("Contracts");
                 });
 
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.StockReceipt", b =>

@@ -26,6 +26,12 @@ import {
   buildAllocationFormSchema,
   type AllocationFormValues,
 } from '@/schema/allocationFormSchema';
+import {
+  agentFormSchema,
+  buildTerminationFormSchema,
+  contractFormSchema,
+  toContractPayload,
+} from '@/schema/agentFormSchema';
 import { loginFormSchema, registerFormSchema } from '@/schema/authFormSchema';
 import type { PublicationTemplate } from '@/types/catalog';
 
@@ -483,5 +489,47 @@ describe('temporary declaration schema', () => {
         { templateId: 7, quantity: 3, serialFrom: null, serialTo: null },
       ],
     });
+  });
+});
+
+describe('agent and contract forms', () => {
+  const agent = {
+    code: ' DL-AG-01 ',
+    name: 'Nguyễn Văn An',
+    managingCustodianId: '2',
+    contractNumber: '',
+    startsOn: '',
+    endsOn: '',
+  };
+  const errorPaths = (overrides: Partial<typeof agent>) =>
+    agentFormSchema.safeParse({ ...agent, ...overrides }).error?.issues.map((i) => i.path.join('.'));
+
+  it('registers an agent without a contract, but not with half of one', () => {
+    expect(agentFormSchema.parse(agent).code).toBe('DL-AG-01');
+    expect(errorPaths({ name: ' ' })).toEqual(['name']);
+    expect(errorPaths({ managingCustodianId: '' })).toEqual(['managingCustodianId']);
+    expect(errorPaths({ contractNumber: 'HD-1' })).toEqual(['startsOn']);
+    expect(errorPaths({ startsOn: '2026-01-01' })).toEqual(['contractNumber']);
+    expect(errorPaths({ contractNumber: 'HD-1', startsOn: '2026-01-02', endsOn: '2026-01-01' })).toEqual(['endsOn']);
+    expect(errorPaths({ contractNumber: 'HD-1', startsOn: '2026-01-02', endsOn: '2026-01-02' })).toBeUndefined();
+  });
+
+  it('sends a contract without an end date as open-ended', () => {
+    const values = contractFormSchema.parse({ contractNumber: ' HD-1 ', startsOn: '2026-01-01', endsOn: '' });
+    expect(toContractPayload(values)).toEqual({ contractNumber: 'HD-1', startsOn: '2026-01-01', endsOn: null });
+  });
+
+  it('ends a contract only within its period and with a reason', () => {
+    const errors = (endsOn: string | null, terminatedOn: string, reason = 'Nghỉ việc') =>
+      buildTerminationFormSchema({ startsOn: '2026-01-01', endsOn })
+        .safeParse({ terminatedOn, reason })
+        .error?.issues.map((i) => i.path.join('.'));
+
+    expect(errors('2026-12-31', '2026-01-01')).toBeUndefined();
+    expect(errors('2026-12-31', '2026-12-31')).toBeUndefined();
+    expect(errors(null, '2030-01-01')).toBeUndefined();
+    expect(errors('2026-12-31', '2025-12-31')).toEqual(['terminatedOn']);
+    expect(errors('2026-12-31', '2027-01-01')).toEqual(['terminatedOn']);
+    expect(errors(null, '2026-06-01', ' ')).toEqual(['reason']);
   });
 });

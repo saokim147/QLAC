@@ -4,10 +4,10 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 114 methods (147 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 86 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 128 methods (167 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 96 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 14 | The full stack running | No, run it locally |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 15 | The full stack running | No, run it locally |
 
 ```bash
 # Backend
@@ -683,7 +683,53 @@ Setup: a new seeded database per test with 20 serials moved from #1 to #2. `kt.t
 **`Declaring_a_serial_that_is_being_allocated_at_the_same_time_gets_409`**
 1. Allocate a serial while its declaration is being saved; expect the allocation to win, 409 for the declaration, and nothing declared.
 
-### 1.20 Paging (`Pagination/PagedListTests.cs`)
+### 1.20 Usage report (`Custody/UsageReportTests.cs`)
+
+Setup: a new seeded database per test. #1 receives 100 serials (`UR-0001`–`0100`) and 100 units on 1 November 2026. #2 confirms 1–40 and 50 units at 23:30 on 30 November, Vietnam time, and #101 confirms 1–20 and 30 units at 00:30 on 1 December.
+
+**`Movements_count_in_the_vietnam_day_they_happened_and_carry_into_the_next_period`**
+1. Declare 5 serials and 12 units sold by #101 in December.
+2. Report on #2 for November; expect only #2's receipts. Report for December; expect them as its opening stock, the stock passed to #101, and #101's receipts and issued stock.
+3. Report on #1 and #101; expect the headquarters figures, and only #101 for the unit with nothing below it.
+
+**`Cancelled_unconfirmed_and_sent_back_vouchers_do_not_count_and_closing_matches_the_stock_held`**
+1. Cancel a declaration, leave an allocation to #201 unconfirmed, and send back a recall return; return it again and expect nothing counted until the superior confirms.
+2. Confirm; expect the recall under #2 and the return under #101.
+3. Expect every closing figure to equal the stock the unit holds, in transit included and issued excluded.
+
+**`A_period_that_ends_before_it_starts_or_an_unknown_unit_is_rejected`**
+1. Report on a unit that never held stock; expect no rows.
+2. Reverse the dates, then use an unknown unit; expect validation errors.
+
+### 1.21 Retail agent API (`Custody/RetailAgentApiTests.cs`)
+
+Setup: a new seeded database per test. `kt.tsc` acts for #1.
+
+**`Agents_are_found_by_code_name_or_contract_number_with_an_exact_code_first`**
+1. Register `DL-10` under #101 with a contract and ` dl-1 ` under #3 without one; expect the code trimmed and in capitals.
+2. Search by code, name and contract number; expect the exact code first and `%` to match nothing.
+3. Filter by #2; expect the agent of the unit below it. Filter by active contract; expect each agent once. Ask for page 2; expect the second agent.
+
+**`Contract_status_follows_its_dates`** (6 cases)
+1. Add a contract that is open-ended, for today only, not started, ended, ending tomorrow or ended today.
+2. Expect `ACTIVE`, `ACTIVE`, `UPCOMING`, `EXPIRED`, `ACTIVE` and `TERMINATED`, and only active contracts to match the filter.
+
+**`An_agent_can_be_renamed_moved_and_given_a_new_contract_after_termination`**
+1. Rename and move an agent. Terminate the contract; expect 204, then 409 the second time.
+2. Add a new contract; expect it first and active, with who ended the old one and why.
+
+**`Errors_map_to_400_404_and_409`**
+1. Send blank fields, a contract that ends before it starts, an unknown unit, a termination before the start or without a reason; expect 400.
+2. Reuse an agent code or contract number; expect 409. Use an unknown agent; expect 404.
+
+**`Reads_need_a_business_role_and_writes_need_custody_operator`**
+1. Expect 401 without a session and 403 for a user with no role, on every route, the usage report included.
+2. A `catalog_editor` can read; expect 403 on every write.
+
+**`Usage_report_query_errors_are_400`**
+1. Leave out the end date, then reverse the dates; expect 400. Send a correct query; expect the unit and dates back.
+
+### 1.22 Paging (`Pagination/PagedListTests.cs`)
 
 These are plain unit tests with no database.
 
@@ -707,7 +753,7 @@ These are plain unit tests with no database.
 1. Build page 5 of 45 rows, 20 per page.
 2. Expect no items, the metadata kept, a previous page and no next page.
 
-### 1.21 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
+### 1.23 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
 
 These use an in-memory configuration. The two tests that load secrets use a stub HTTP handler, so no OpenBao server is needed.
 
@@ -873,6 +919,9 @@ Setup: helpers build valid form values, and each test changes only what it check
 | Recall return | `checks return lines, totals and the shortfall reason` | Return the requested 20 serials and 5 units; expect success. Return more, less without a reason, or a wrong prefix; expect the error on that field. Return less with a reason; expect success. |
 | Temporary declaration | `checks the unit, time, source and every line` | Validate a correct declaration; expect success. Leave out the unit, time, source or lines, use a future date, a wrong prefix, a reversed range or a quantity of 0; expect the error on that field. |
 | Temporary declaration | `sends a single serial as a range of one and the local time as an instant` | Build the request from a line with no end serial; expect the start serial used for both ends, and the local date and time sent in UTC. |
+| Agent | `registers an agent without a contract, but not with half of one` | Parse an agent with no contract; expect success and the code trimmed. Try a blank name, no unit, a contract number without a start date, the reverse, and an end before the start; expect the error on that field. |
+| Contract | `sends a contract without an end date as open-ended` | Build the request with a blank end date; expect null. |
+| Contract termination | `ends a contract only within its period and with a reason` | End it on the first and last day; expect success. Try the day before, the day after and a blank reason; expect the error on that field. |
 | Login | `trims login username while preserving exact password characters` | Parse padded credentials; expect only the username trimmed. Try blank credentials; expect them rejected. |
 | Register | `validates registration fields and password confirmation match` | Parse a valid padded form; expect success. Try mismatched passwords; expect an error on the confirmation. Try a bad username, email and short password; expect an error on each. |
 
@@ -967,7 +1016,7 @@ These keep the frontend consistent with the server's `SerialNumberCodec.cs`.
 
 ### 2.11 Status colours (`src/utils/__tests__/status-tone.test.ts`)
 
-**`gives every status of … its own colour`** (holdings, temporary declarations, allocations, allocation requests, recalls, templates, users)
+**`gives every status of … its own colour`** (holdings, temporary declarations, allocations, allocation requests, recalls, agency contracts, templates, users)
 1. Look up the colour of every status in the group; expect no two to match.
 
 **`shows an unknown server status in grey`**
@@ -1002,6 +1051,21 @@ Setup: the language is reset to Vietnamese before each test.
 | `translates form schema messages and leaves server messages unchanged` | Validate a recall without a code in English; expect the English error. Pass a server message; expect it unchanged. |
 | `switches number formats and helper messages with the language` | Format 1234567; expect `1.234.567`, then `1,234,567` in English. Parse a reversed serial range; expect the English error. |
 
+### 2.14 Usage report search (`src/features/usage/__tests__/usage-report-search.test.ts`)
+
+| Test | Steps and expected result |
+|---|---|
+| `covers the working unit from the first of the month to today when the URL says nothing` | Read an empty URL; expect the working unit, the first of the month and today. |
+| `keeps the unit and period of the URL` | Read a full URL; expect the same values. |
+| `drops values it cannot use and starts in the month of the end date` | Use a bad unit and 31 February with a valid end date; expect the working unit and the first of that month. |
+
+### 2.15 Agent helpers (`src/features/agents/__tests__/agent-helpers.test.ts`)
+
+| Test | Steps and expected result |
+|---|---|
+| `matches a typed code exactly, whatever its case and spacing` | Look up ` dl-ag-01 `; expect `DL-AG-01`. Look up part of a code; expect nothing. |
+| `shows a contract without an end date as open-ended` | Describe a period with and without an end date; expect both dates, then "không thời hạn". |
+
 ---
 
 ## 3. End-to-end tests
@@ -1014,7 +1078,7 @@ These drive the real app in a browser, against the real server, database and Key
 - **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.
 - **Unique codes**: `runTag` adds a unique suffix to codes, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
 - **Login**: tests that open a page without logging in are signed in as `qlac.system`. Seeded users share the password `Qlac@123`.
-- **Timeout**: 45 s per test; the quantity, serialized, recall, adjustment, request and declaration tests allow 120 s, and the validation test 90 s.
+- **Timeout**: 45 s per test; the quantity, serialized, recall, adjustment, request, review and declaration tests allow 120 s, and the validation test 90 s.
 - **Cleanup**: templates passed to `trackTemplate` are retired after the test, even if it fails. Receipts and allocations remain.
 - **Browser errors**: a passing test fails if the page threw an uncaught exception.
 - **Page objects**: `e2e/pages/` holds the clicks and form filling for each screen.
@@ -1196,3 +1260,13 @@ Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password 
 ## 4. Keeping this guide current
 
 When you add, rename or change a test, update its entry here and the counts in the first table.
+
+### 3.14 Allocation review (`allocation-review.spec.ts`)
+
+**`allocation review: agent contract check -> usage of the requesting unit`**
+1. Through the API, receive 100 units at #1, move 40 to #2 and declare 7 of them sold.
+2. As #2, add an agent with a contract number but no start date; expect a field error. Clear the number; expect 201 and "Chưa có hợp đồng" in the list.
+3. On a new allocation request, type an unknown agent; expect a warning. Type the agent's name and pick the suggestion; expect the code filled in and a warning that no contract is active. Send the request.
+4. Add a contract to the agent; expect it active.
+5. As #1, open the request; expect the active contract. Follow the link to #2's usage report; expect 40 received, 7 issued and 33 left, and a CSV with the template.
+6. Search by contract number and terminate the contract without a reason; expect a field error. Give one; expect 204, the contract shown as terminated and no terminate button.

@@ -12,7 +12,7 @@ Roles are Keycloak realm roles, defined in `QlacRoles` (`QLAC.BuildingBlocks/Aut
 |---|---|---|---|
 | `admin` | Quản trị | Manages users and has every business permission | Startup bootstrap (default admin) or directly in Keycloak; never through QLAC's user administration |
 | `catalog_editor` | Biên tập danh mục | Maintains certificate templates and print batches | An `admin`, on the "Người dùng" page |
-| `custody_operator` | Nghiệp vụ ấn chỉ | Records receipts, allocation requests, allocations, recalls and temporary declarations | An `admin`, on the "Người dùng" page |
+| `custody_operator` | Nghiệp vụ ấn chỉ | Records receipts, allocation requests, allocations, recalls, temporary declarations, agents and agency contracts | An `admin`, on the "Người dùng" page |
 | *(none)* | Chưa gán vai trò | Signed in, for example after self-registration, but has no business access | — |
 
 ## Permissions
@@ -84,6 +84,10 @@ Paths are relative to `/api/v1`. ✅ allowed, — refused with 403. Anonymous re
 | Find a serial | `GET /custody/serials` | — | — | ✅ | ✅ | ✅ |
 | Record a temporary declaration | `POST /custody/temporary-declarations` | Any unit above the holder | — | — | ✅ | ✅ |
 | Cancel a temporary declaration | `POST /custody/temporary-declarations/{id}/cancel` | Declaring unit | — | — | ✅ | ✅ |
+| View the usage report | `GET /custody/usage-report` | — | — | ✅ | ✅ | ✅ |
+| Look up agents and contracts | `GET /custody/retail-agents` | — | — | ✅ | ✅ | ✅ |
+| Register or change an agent | `POST /custody/retail-agents`, `PUT /{id}` | — | — | — | ✅ | ✅ |
+| Add or terminate a contract | `POST /custody/retail-agents/{id}/contracts`, `/{contractId}/terminate` | — | — | — | ✅ | ✅ |
 
 ### User administration
 
@@ -98,7 +102,7 @@ Setting roles replaces the user's `catalog_editor` and `custody_operator` roles 
 
 - The Keycloak attributes `custodian_id` and `allowed_custodian_ids` only pick the default working custodian. Without them it is headquarters (#1).
 - The acting custodian comes from the request and is not checked against those attributes. One `custody_operator` can therefore complete both sides of a transfer, such as requesting stock and approving the request, or sending an allocation and confirming its receipt. **The system does not enforce separation of duties between custodians.**
-- The server stamps the signed-in username on receipts, allocation requests, allocations, adjustments, recalls and temporary declarations, ignoring any name in the request, so the record shows who really acted.
+- The server stamps the signed-in username on receipts, allocation requests, allocations, adjustments, recalls, temporary declarations, agents and agency contracts, ignoring any name in the request, so the record shows who really acted.
 - Handlers still call `CanAccessCustodian`, and `CatalogCommandRules` still checks template ownership. Neither restricts anyone today, because every role has global scope (`HasGlobalCustodianScope`).
 
 ## Frontend
@@ -119,6 +123,8 @@ The UI hides what a user cannot do, using the flags from `GET /auth/me`. The ser
 | | | Return, reject, confirm, send back, cancel | `canOperateCustody`, working custodian is the side whose turn it is |
 | Khai báo phát sinh | View, find a serial | Declare certificates sold | `canOperateCustody`, working custodian has units below it |
 | | | Cancel | `canOperateCustody`, working custodian made the declaration, which is not cancelled |
+| Tình hình sử dụng | View, print, export | — | — |
+| Đại lý & Hợp đồng | View, search | Add and edit agents, add and terminate contracts | `canOperateCustody` |
 | Mẫu ấn chỉ | View (read-only form) | Create, edit, retire | `canEditCatalog` |
 | Lô in ấn chỉ | View (read-only form) | Create, edit, delete | `canEditCatalog` |
 | Người dùng | Hidden | View users, set business roles | `isAdmin` |

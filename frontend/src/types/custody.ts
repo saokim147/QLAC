@@ -339,3 +339,76 @@ export interface CustodianStock {
   serialHoldings: SerialHolding[];
   quantityBalances: QuantityBalance[];
 }
+
+export type AgencyContractStatus = 'UPCOMING' | 'ACTIVE' | 'EXPIRED' | 'TERMINATED';
+
+export interface AgencyContract {
+  id: number;
+  contractNumber: string;
+  startsOn: string;
+  endsOn: string | null;
+  terminatedOn: string | null;
+  terminatedBy: string | null;
+  terminationReason: string | null;
+  status: AgencyContractStatus;
+}
+
+export interface RetailAgent {
+  id: number;
+  code: string;
+  name: string;
+  managingCustodianId: number;
+  hasActiveContract: boolean;
+  contracts: AgencyContract[];
+}
+
+export interface RetailAgentQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  managingCustodianId?: number;
+  hasActiveContract?: boolean;
+}
+
+export interface AgencyContractInput {
+  contractNumber: string;
+  startsOn: string;
+  endsOn: string | null;
+}
+
+export interface UpdateRetailAgentRequest {
+  name: string;
+  managingCustodianId: number;
+}
+
+export interface RegisterRetailAgentRequest extends UpdateRetailAgentRequest {
+  code: string;
+  contract: AgencyContractInput | null;
+}
+
+export interface TerminateAgencyContractRequest {
+  terminatedOn: string;
+  reason: string;
+}
+
+export interface UsageReportQuery {
+  custodianId: number;
+  from: string;
+  to: string;
+}
+
+export interface UsageReportRow {
+  custodianId: number;
+  templateId: number;
+  opening: number;
+  received: number;
+  recalledFromBelow: number;
+  allocatedDown: number;
+  returnedUp: number;
+  issued: number;
+  closing: number;
+}
+
+export interface UsageReport extends UsageReportQuery {
+  rows: UsageReportRow[];
+}

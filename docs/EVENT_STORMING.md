@@ -116,7 +116,7 @@ Repeats at every level: Headquarters → Member Company → Sales Department →
 | # | 🟠 Domain event | 🔵 Command | 👤 Actor | 🟡 Aggregate | 🟣 Policy, and what happens next | Source |
 |---|---|---|---|---|---|---|
 | E11 | **Allocation requested** (*Bảng đề nghị cấp ấn chỉ*) | Submit a request stating the requesting unit, the quantity wanted in books and the Retail Agent to receive it; the serial span is left for the Superior to fill in | Subordinate | Allocation | Whenever a request arrives, the Superior reviews it | [S AC01.01–03] · manual |
-| E12 | **Allocation approved** or **Allocation rejected** (*Đồng ý / Không đồng ý*) | Review and decide: look at the Subordinate's settlement and usage record; for a new Retail Agent, check that an Agency Contract exists | Superior | Allocation | Needs the Subordinate's usage report and an agent lookup 🟢. A rejection simply ends the process 🔴 H9 | [S AC01.04] · system + manual |
+| E12 | **Allocation approved** or **Allocation rejected** (*Đồng ý / Không đồng ý*) | Review and decide: look at the Subordinate's settlement and usage record; for a new Retail Agent, check that an Agency Contract exists | Superior | Allocation | Needs the Subordinate's usage report and an agent lookup 🟢, both built. A rejection simply ends the process 🔴 H9 | [S AC01.04] · system + manual |
 | E13 | **Certificates allocated** (*giao nhận ấn chỉ*) | Record what was actually handed over — quantity, from-serial, to-serial, receiving agent — then hand over the stock | Superior | Allocation | Whenever stock is handed over, the Subordinate must confirm receipt | [S AC01.05] · system + manual |
 | E14 | **Allocation receipt confirmed** | Confirm receipt — in the system, or by signing the Superior's ledger | Subordinate | Allocation | Whenever receipt is confirmed, custody passes to the Subordinate 🔶 (no document says at which step the holder changes) 🔴 H7, H13 | [S AC01.06] |
 | E15 | **Subordinate's ledger updated** (*sổ theo dõi*) | Record the receipt in the Subordinate's own paper ledger | Subordinate | — | A manual mirror of E13, kept for later reconciliation. It produces no system event | [S AC01.07] · manual |
@@ -210,7 +210,7 @@ Hotspots here: H7, H12, H16, H17.
 | # | 🟠 Domain event | Source and notes |
 |---|---|---|
 | U1 | **Organization structure defined** — the internal tree, and a Corporate Agency Partner attached to a Member Company or to Headquarters | [S §5.1] 🔴 H16 |
-| U2 | **Agency Contract signed** | [S AC01.04] — looked up before stock is allocated to a new Retail Agent; the system holding it is not named |
+| U2 | **Agency Contract signed** | [S AC01.04] — looked up before stock is allocated to a new Retail Agent; the system holding it is not named, so QLAC keeps its own register |
 | U3 | **Retail Agent registered** — code and name | [S AC01.01, AC01.04] |
 | U4 | **Printer registered** — name, Tax Code, address, business line | [E Nhà in] |
 | U5 | **Insurance Product defined** — benefits, sums insured, premium formula, approved discounts | [E Sản phẩm BH] — adjacent domain, outside QLAC |
@@ -320,7 +320,7 @@ Sources: [S §1] [S AC02] [S AC04] [S AC06] [S AC07]. Two different facts share 
 | PSEA | Receives car data from iBMI and feeds SAP | iBMI → PSEA → SAP | [T s2] |
 | PREMIA | Holds group policy H0931; sends contract and claims data to iBMI | PREMIA → iBMI | [T s3] |
 | SAP | Accounting; receives schedules from iBMI, and the Settlement Schedule from the Agency Management Officer 🔶 | iBMI → SAP; QLAC → SAP 🔶 | [T s2–3] [S §2] |
-| Agency-contract register | Says whether a Retail Agent has a contract; consulted before allocating to a new agent | QLAC → register | [S AC01.04] — the system is not named |
+| Agency-contract register | Says whether a Retail Agent has a contract; consulted before allocating to a new agent | QLAC → register | [S AC01.04] — the system is not named; until it is, contracts are entered in QLAC |
 | Printer | Produces Print Batches | offline → Stock Receipt | [E Nhà in] |
 | Police | Certifies the customer's loss report | offline | [S AC02.01] |
 

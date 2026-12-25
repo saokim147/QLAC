@@ -49,6 +49,12 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 | **Custody** | Temporary Declarations | Cancel (Action) | `POST /api/custody/temporary-declarations/{id}/cancel` | `CancelTemporaryDeclaration` (Command) | Declaring unit, with a reason; `RECORDED` → `CANCELLED`, the whole declaration's stock becomes available again |
 | **Custody** | Serials | Find | `GET /api/custody/serials?serial=` | `FindSerial` (Query) | Holder, status and declaration of one serial, across all units; one result per template |
 | **Custody** | Custodian Stock | Read (By Custodian) | `GET /api/custody/custodians/{custodianId}/stock` | `GetCustodianStock` (Query) | Returns `SerialHoldings` & `QuantityBalances` |
+| **Custody** | Usage Report | Read | `GET /api/custody/usage-report?custodianId=&from=&to=` | `GetUsageReport` (Query) | The unit and every unit below it, one row per unit and template. Days are Vietnam days; issued figures come from temporary declarations |
+| **Custody** | Retail Agents | Create | `POST /api/custody/retail-agents` | `RegisterRetailAgentRequest` (Command) | Optional first contract |
+| **Custody** | Retail Agents | Read (List) | `GET /api/custody/retail-agents` | `ListRetailAgents` (Query) | Paged, with contracts; optional `search` (code, name or contract number), `managingCustodianId` (includes units below) and `hasActiveContract` |
+| **Custody** | Retail Agents | Update | `PUT /api/custody/retail-agents/{id}` | `UpdateRetailAgent` (Command) | Name and managing unit; the code is fixed |
+| **Custody** | Agency Contracts | Create | `POST /api/custody/retail-agents/{id}/contracts` | `AddAgencyContract` (Command) | Contract numbers are unique |
+| **Custody** | Agency Contracts | Terminate (Action) | `POST /api/custody/retail-agents/{id}/contracts/{contractId}/terminate` | `TerminateAgencyContract` (Command) | With a date in the contract period and a reason; only once |
 
 ## Internal Cross-Module Queries (No HTTP Endpoint)
 

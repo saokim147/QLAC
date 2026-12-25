@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  addAgencyContract,
   adjustAllocation,
   cancelTemporaryDeclaration,
   closeAllocationRequest,
@@ -9,18 +10,25 @@ import {
   decideRecall,
   findSerial,
   getCustodianStock,
+  getUsageReport,
   listAllocationRequests,
   listAllocations,
   listRecalls,
+  listRetailAgents,
   listStockReceipts,
   listTemporaryDeclarations,
   recordStockReceipt,
   recordTemporaryDeclaration,
+  registerRetailAgent,
   returnRecall,
   submitAllocationRequest,
+  terminateAgencyContract,
+  updateRetailAgent,
 } from '@/api/custody';
+import type { PagedList } from '@/types/api';
 import type {
   AdjustAllocationRequest,
+  AgencyContractInput,
   Allocation,
   AllocationQueryFilter,
   AllocationRequest,
@@ -38,18 +46,28 @@ import type {
   RecallQueryFilter,
   RecordStockReceiptRequest,
   RecordTemporaryDeclarationRequest,
+  RegisterRetailAgentRequest,
+  RetailAgent,
+  RetailAgentQuery,
   ReturnRecallRequest,
   SerialMatch,
   StockReceipt,
   SubmitAllocationRequest,
   TemporaryDeclaration,
   TemporaryDeclarationQueryFilter,
+  TerminateAgencyContractRequest,
+  UpdateRetailAgentRequest,
+  UsageReport,
+  UsageReportQuery,
 } from '@/types/custody';
 
 export const custodyKeys = {
   stock: ['custody', 'stock'] as const,
   custodianStock: (custodianId: number) => ['custody', 'stock', custodianId] as const,
   serial: (serial: string) => ['custody', 'stock', 'serial', serial] as const,
+  usageReport: (query: UsageReportQuery) => ['custody', 'stock', 'usage-report', query] as const,
+  agents: ['custody', 'retail-agents'] as const,
+  agentList: (query: RetailAgentQuery) => ['custody', 'retail-agents', 'list', query] as const,
   declarations: ['custody', 'temporary-declarations'] as const,
   declarationList: (filter: TemporaryDeclarationQueryFilter) =>
     ['custody', 'temporary-declarations', 'list', filter] as const,
@@ -238,5 +256,57 @@ export function useRecordTemporaryDeclaration() {
 export function useCancelTemporaryDeclaration() {
   return useDeclarationMutation(({ id, payload }: { id: number; payload: CancelTemporaryDeclarationRequest }) =>
     cancelTemporaryDeclaration(id, payload),
+  );
+}
+
+export function useUsageReport(query: UsageReportQuery) {
+  return useQuery<UsageReport>({
+    queryKey: custodyKeys.usageReport(query),
+    queryFn: () => getUsageReport(query),
+    enabled: query.from <= query.to,
+    staleTime: 0,
+  });
+}
+
+export function useRetailAgents(query: RetailAgentQuery, enabled = true) {
+  return useQuery<PagedList<RetailAgent>>({
+    queryKey: custodyKeys.agentList(query),
+    queryFn: () => listRetailAgents(query),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+function useAgentMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: custodyKeys.agents }),
+  });
+}
+
+export function useRegisterRetailAgent() {
+  return useAgentMutation((payload: RegisterRetailAgentRequest) => registerRetailAgent(payload));
+}
+
+export function useUpdateRetailAgent() {
+  return useAgentMutation(({ id, payload }: { id: number; payload: UpdateRetailAgentRequest }) =>
+    updateRetailAgent(id, payload),
+  );
+}
+
+export function useAddAgencyContract() {
+  return useAgentMutation(({ agentId, payload }: { agentId: number; payload: AgencyContractInput }) =>
+    addAgencyContract(agentId, payload),
+  );
+}
+
+export function useTerminateAgencyContract() {
+  return useAgentMutation(
+    ({ agentId, contractId, payload }: {
+      agentId: number;
+      contractId: number;
+      payload: TerminateAgencyContractRequest;
+    }) => terminateAgencyContract(agentId, contractId, payload),
   );
 }

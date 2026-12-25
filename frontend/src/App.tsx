@@ -14,6 +14,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthGate } from '@/features/auth/auth-gate';
 import { UsersPage } from '@/features/admin/users-page';
+import { AgentsPage } from '@/features/agents/agents-page';
 import { AllocationsPage } from '@/features/allocations/allocations-page';
 import { parseBatchListSearch } from '@/features/batches/batch-list-search';
 import { PrintBatchesPage } from '@/features/batches/print-batches-page';
@@ -23,6 +24,8 @@ import { RequestsPage } from '@/features/requests/requests-page';
 import { RecallsPage } from '@/features/recalls/recalls-page';
 import { CustodianStockPage } from '@/features/stock/custodian-stock-page';
 import { CertificateTemplatesPage } from '@/features/templates/certificate-templates-page';
+import { UsageReportPage } from '@/features/usage/usage-report-page';
+import { parseUsageReportSearch } from '@/features/usage/usage-report-search';
 import { useTranslate } from '@/i18n/translate';
 import { useLanguageStore } from '@/stores/language-store';
 
@@ -33,6 +36,8 @@ const VALID_ROUTES: Record<AppRoute, true> = {
   allocations: true,
   recalls: true,
   'temporary-declarations': true,
+  'usage-report': true,
+  agents: true,
   templates: true,
   'print-batches': true,
   'admin-users': true,
@@ -99,6 +104,19 @@ const temporaryDeclarationsRoute = createRoute({
   component: DeclarationsPage,
 });
 
+const usageReportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/usage-report',
+  validateSearch: parseUsageReportSearch,
+  component: UsageReportPage,
+});
+
+const agentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/agents',
+  component: AgentsPage,
+});
+
 const templatesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/templates',
@@ -125,6 +143,8 @@ const routeTree = rootRoute.addChildren([
   allocationsRoute,
   recallsRoute,
   temporaryDeclarationsRoute,
+  usageReportRoute,
+  agentsRoute,
   templatesRoute,
   printBatchesRoute,
   adminUsersRoute,
