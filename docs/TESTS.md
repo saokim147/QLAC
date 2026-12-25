@@ -272,6 +272,15 @@ Setup: a serialized template with one print batch covering `CERT-0001`–`CERT-0
 2. Expect `CatalogConflictException`.
 3. In a new scope, list batches; expect only the original, unchanged.
 
+**`Batch_with_received_stock_cannot_be_edited_or_deleted`**
+1. Receive one serial of the batch.
+2. Edit the batch, then delete it; expect `CatalogConflictException` saying its stock was received, both times.
+3. In a new scope, list batches; expect the original, unchanged.
+
+**`Batch_without_received_stock_can_be_edited_and_deleted_while_another_batch_is_in_stock`**
+1. Record a second batch of the same template and receive it.
+2. Edit the first batch, then delete it; expect both to work and only the second batch to remain.
+
 ### 1.8 Print batch list API (`Catalog/PrintBatchApiTests.cs`)
 
 Setup: a new seeded database and one quantity template per test. Tests filter by that template to exclude seed data.
@@ -452,6 +461,10 @@ Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP 
 **`Racing_receipts_of_overlapping_serials_let_only_one_win`**
 1. Race receipts of `RC-0001`–`0010` and `RC-0010`–`0019`; expect one 201 and one 409 naming the overlap, with 0001–0010 in stock once.
 2. Receive 0011–0020; expect 201, because ranges may touch.
+
+**`Changing_a_print_batch_waits_for_a_running_receipt_of_its_stock_and_is_refused`** (2 cases: `edit`, `delete`)
+1. Start receiving 60 of a batch of 100, and change the batch before the receipt is saved; expect the change to wait.
+2. Expect 201 for the receipt, 409 for the change, and the batch still at 100.
 
 **`Receipts_that_deadlock_on_each_others_serials_report_a_conflict`**
 1. A second database session inserts 0011–0020 without committing, and a receipt of 0001–0010 and 0011–0020 waits for it.
@@ -742,6 +755,10 @@ Setup: the axios transport is replaced by a stub that records requests and retur
 **`surfaces 400 validation errors with normalized fieldErrors and 409 conflicts cleanly`**
 1. Stub a 400 and update a template; expect an `ApiClientError` with the message under `code`.
 2. Stub a 409 and list templates; expect an `ApiClientError` with status 409 and the server's message.
+
+**`shows the refusal to change a received print batch in the chosen language`**
+1. Stub the 409 for a batch with received stock and delete a print batch; expect the Vietnamese message.
+2. Switch to English and delete again; expect the English message.
 
 **`reports network failures (no response) as ApiClientError with status 0`**
 1. Stub a network error and list print batches.

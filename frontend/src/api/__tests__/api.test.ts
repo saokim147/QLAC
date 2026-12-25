@@ -5,6 +5,7 @@ import {
   listAllCertificateTemplates,
   listCertificateTemplates,
   listAllPrintBatches,
+  deletePrintBatch,
   updateCertificateTemplate,
   uploadCertificateTemplateImage,
 } from '../catalog';
@@ -25,6 +26,7 @@ import {
   onUnauthorized,
   setCsrfToken,
 } from '../client';
+import { useLanguageStore } from '@/stores/language-store';
 
 const originalAdapter = httpClient.defaults.adapter;
 
@@ -164,6 +166,21 @@ describe('api client contract gotchas', () => {
         err.message.includes('serial schema')
       );
     });
+  });
+
+  it('shows the refusal to change a received print batch in the chosen language', async () => {
+    const refusal = 'This print batch cannot be edited or deleted because its stock has already been received.';
+    stubTransport((config) => httpError(config, 409, { statusCode: 409, message: refusal, errors: null }));
+
+    useLanguageStore.getState().reset();
+    await expect(deletePrintBatch(5)).rejects.toMatchObject({
+      statusCode: 409,
+      message: 'Không thể sửa hoặc xóa lô in này vì ấn chỉ của lô đã được nhập kho.',
+    });
+
+    useLanguageStore.getState().switchLanguage('en');
+    await expect(deletePrintBatch(5)).rejects.toMatchObject({ statusCode: 409, message: refusal });
+    useLanguageStore.getState().reset();
   });
 
   it('reports network failures (no response) as ApiClientError with status 0', async () => {

@@ -1,8 +1,14 @@
 import axios, { AxiosError, type AxiosRequestConfig } from 'axios';
-import { translate } from '@/i18n/translate';
+import { messageKey, translate, type PlainMessageKey } from '@/i18n/translate';
 import type { ApiError, ApiResponse } from '@/types/api';
 
 const API_BASE = '/api/v1';
+
+const SERVER_MESSAGE_KEYS: Partial<Record<string, PlainMessageKey>> = {
+  'This print batch cannot be edited or deleted because its stock has already been received.': messageKey(
+    'Không thể sửa hoặc xóa lô in này vì ấn chỉ của lô đã được nhập kho.',
+  ),
+};
 
 let currentCsrfToken: string | null = null;
 const unauthorizedListeners = new Set<() => void>();
@@ -92,11 +98,13 @@ function toApiClientError(error: unknown): unknown {
     response.data && typeof response.data === 'object'
       ? (response.data as Record<string, unknown>)
       : null;
-  const message =
+  const serverMessage =
     (typeof record?.message === 'string' && record.message) ||
     (typeof record?.detail === 'string' && record.detail) ||
     (typeof record?.title === 'string' && record.title) ||
     translate('Yêu cầu thất bại (HTTP {status}).', { status: response.status });
+  const knownKey = SERVER_MESSAGE_KEYS[serverMessage];
+  const message = knownKey ? translate(knownKey) : serverMessage;
   const errors = Array.isArray(record?.errors) ? (record.errors as ApiError[]) : [];
   return new ApiClientError(response.status, message, errors);
 }

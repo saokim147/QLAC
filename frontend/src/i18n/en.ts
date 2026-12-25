@@ -584,6 +584,8 @@ export const en = {
   'Thao tác này xóa vĩnh viễn lô in khỏi hệ thống. Nếu lô in đã được tham chiếu trong phiếu nhập kho, máy chủ sẽ từ chối xóa.':
     'This permanently deletes the print batch. If a stock receipt refers to it, the server will refuse to delete it.',
   'Xác nhận xóa': 'Delete',
+  'Không thể sửa hoặc xóa lô in này vì ấn chỉ của lô đã được nhập kho.':
+    'This print batch cannot be edited or deleted because its stock has already been received.',
   'Đã cập nhật lô in #{id}.': 'Print batch #{id} updated.',
   'Đã ghi nhận lô in #{newId}.': 'Print batch #{newId} recorded.',
   'Chi tiết lô in #{id}': 'Print batch #{id} details',

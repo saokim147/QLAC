@@ -3,6 +3,8 @@ using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Data;
+using QLAC.Server.Modules.Custody.Queries;
+using Wolverine;
 
 namespace QLAC.Server.Modules.Catalog.Commands;
 
@@ -57,6 +59,14 @@ internal static class CatalogCommandRules
             db.PublicationTemplates.Any(t => t.Id == d.TemplateId && t.Status == "ACTIVE"), ct))
         {
             throw new CatalogConflictException("The serial schema is already used by an active certificate template.");
+        }
+    }
+
+    public static async Task EnsureBatchStockNotReceivedAsync(IMessageBus bus, long batchId, CancellationToken ct)
+    {
+        if (await bus.InvokeAsync<bool>(new CheckPrintBatchStockReceived(batchId), ct))
+        {
+            throw new CatalogConflictException(CatalogConflictException.PrintBatchStockReceived);
         }
     }
 

@@ -211,6 +211,28 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         Assert.Equal(["RC-0001..RC-0020 AVAILABLE"], await HoldingsAsync(1));
     }
 
+    [Theory]
+    [InlineData("edit")]
+    [InlineData("delete")]
+    public async Task Changing_a_print_batch_waits_for_a_running_receipt_of_its_stock_and_is_refused(string change)
+    {
+        var templateId = await CreateTemplateAsync("QUANTITY");
+        var batch = new WritePrintBatchRequest(1, new DateOnly(2026, 12, 5), 100, _unitId, 1000m, "VND", templateId);
+        var batchId = (await _catalog.RecordPrintBatchAsync(batch)).Data;
+
+        Task<HttpStatusCode> rival = null!;
+        host.CustodySaveRace.RunBeforeNextSave(async () => rival = await StartBlockedAsync(() => change == "edit"
+            ? _catalog.UpdatePrintBatchAsync(batchId, batch with { Quantity = 10 })
+            : _catalog.DeletePrintBatchAsync(batchId)));
+        var receipt = await _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
+            "PN-RC", 1, new DateOnly(2026, 12, 6), null,
+            [new StockReceiptLineInput(templateId, 60, _unitId, 1000m, batchId)]));
+
+        Assert.Equal(HttpStatusCode.Created, receipt.Status);
+        Assert.Equal(HttpStatusCode.Conflict, await rival);
+        Assert.Equal(100, (await _catalog.GetPrintBatchAsync(batchId)).Data.Quantity);
+    }
+
     [Fact]
     public async Task Receipts_that_deadlock_on_each_others_serials_report_a_conflict()
     {

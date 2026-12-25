@@ -104,6 +104,7 @@ public static class RecordStockReceiptHandler
             throw VoucherLineRules.Invalid(nameof(receipt.ReceivingCustodianId), "Unknown custodian.");
         }
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var templates = new Dictionary<long, CatalogTemplateSnapshot>();
         var batchQuantities = new Dictionary<long, int>();
 
@@ -137,6 +138,7 @@ public static class RecordStockReceiptHandler
             PrintBatch? batch = null;
             if (line.PrintBatchId is { } batchId)
             {
+                await PrintBatchLock.ForReceiptAsync(db.Database, batchId, ct);
                 batch = await bus.InvokeAsync<PrintBatch?>(new GetPrintBatch(batchId), ct)
                     ?? throw VoucherLineRules.Invalid(nameof(line.PrintBatchId), "Unknown print batch.");
                 if (batch.TemplateId != line.TemplateId)
@@ -193,7 +195,6 @@ public static class RecordStockReceiptHandler
             receipt.Lines.Where(l => l.SeqFrom is not null).Select(l => (l.TemplateId, l.SeqFrom!.Value, l.SeqTo!.Value)),
             "Receipt contains overlapping serial ranges.");
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {
             if (await db.StockReceipts.AnyAsync(r => r.Code == receipt.Code, ct))

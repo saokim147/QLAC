@@ -403,6 +403,7 @@ One production run (*lần in*). It records what was printed and what it cost. I
 
 - Serial ranges of the same template cannot overlap between batches. The code checks this; the database has no constraint for it.
 - A new batch cannot use a retired template.
+- Once a stock receipt line points to a batch, the batch cannot be edited or deleted. The code checks this and locks the batch row, so a receipt saved at the same moment is seen too.
 
 ## Custody tables
 
@@ -1092,12 +1093,11 @@ These rules depend on the code, so a script that writes to the database directly
 | Every column marked `ref` points to an existing row | All voucher lines, both stock tables, `stock_receipt`, `allocation`, `allocation_adjustment`, `publication_template.owner_unit_id` |
 | A serial is in only one stock row | `serial_holding` |
 | Print batches of a template do not overlap | `print_batch` |
+| A print batch with received stock is not edited or deleted | `print_batch` |
 | Two active templates do not share a serial schema | `certificate_template_detail` |
 | `ownership_scope` and `print_batch.status` hold known values | `publication_template`, `print_batch` |
 | Vouchers follow the custodian tree | `allocation`, `allocation_request`, `recall`, `temporary_declaration` |
 | Stock counts match the vouchers | `serial_holding`, `quantity_balance` |
-
-**Known gap.** The API lets a user edit or delete a print batch after its stock was received. Neither the code nor the database checks `stock_receipt_line.print_batch_id` at that point, so a receipt line can point to a batch that no longer exists.
 
 ## Indexes
 
