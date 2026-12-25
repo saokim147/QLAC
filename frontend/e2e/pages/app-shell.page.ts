@@ -20,6 +20,7 @@ const ROUTE_LABELS: Record<ShellRoute, string> = {
 export class AppShellPage extends BasePage {
   readonly systemUser = 'qlac.system';
   readonly mainNav = this.page.getByRole('navigation', { name: 'Điều hướng chính' });
+  readonly sidebarToggle = this.page.getByTestId('sidebar-toggle');
   readonly activeCustodianBadge = this.page.getByTestId('active-custodian-badge');
   readonly activeCustodianSelect = this.page.getByTestId('active-custodian-select');
   readonly authenticatedUser = this.page.getByTestId('authenticated-user');

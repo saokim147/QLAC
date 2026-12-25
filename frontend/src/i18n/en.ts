@@ -13,6 +13,8 @@ export const en = {
   'Cấp phát & Xác nhận': 'Allocations & Receipt',
   'Thu hồi ấn chỉ': 'Recalls',
   'Khai báo phát sinh': 'Temporary declarations',
+  'Ẩn menu': 'Hide menu',
+  'Hiện menu': 'Show menu',
   'Tình hình sử dụng': 'Usage report',
   'Đại lý & Hợp đồng': 'Agents & Contracts',
   'Mẫu ấn chỉ|nav': 'Certificate templates',

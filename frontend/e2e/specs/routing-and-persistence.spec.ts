@@ -27,4 +27,18 @@ test.describe('Hash routing and authenticated workspace persistence across hard 
     await page.goto('/#/khong-ton-tai');
     await expect(page.getByRole('heading', { name: 'Tồn kho đơn vị' })).toBeVisible();
   });
+
+  test('hides the sidebar, keeps it hidden after page.reload() and shows it again', async ({ shell, page }) => {
+    await shell.gotoRoute('stock');
+    await shell.sidebarToggle.click();
+    await expect(shell.mainNav).toBeHidden();
+    await expect(shell.sidebarToggle).toHaveAccessibleName('Hiện menu');
+
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Tồn kho đơn vị' })).toBeVisible();
+    await expect(shell.mainNav).toBeHidden();
+
+    await shell.sidebarToggle.click();
+    await expect(shell.mainNav).toBeVisible();
+  });
 });

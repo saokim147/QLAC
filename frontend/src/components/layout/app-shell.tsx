@@ -9,6 +9,8 @@ import {
   IdCard,
   LogOut,
   PackageCheck,
+  PanelLeftClose,
+  PanelLeftOpen,
   Printer,
   User,
   Undo2,
@@ -36,6 +38,7 @@ import {
 } from '@/hooks/auth';
 import { usePendingAllocationCount, usePendingRecalls, usePendingRequests } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel } from '@/reference-data';
+import { useLayoutStore } from '@/stores/layout-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { cn } from '@/utils/cn';
 import { LanguageSwitch } from '@/components/shared/language-switch';
@@ -126,6 +129,8 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
   const logoutMutation = useLogout();
   const activeCustodianId = useActiveCustodianId();
   const selectCustodian = useWorkspaceStore((s) => s.selectCustodian);
+  const isSidebarHidden = useLayoutStore((s) => s.isSidebarHidden);
+  const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
 
   const selectableCustodianIds = getSelectableCustodianIds(user);
   const activeUser = user?.username ?? '';
@@ -180,9 +185,18 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
 
   const adminItems: NavItem[] = [{ route: 'admin-users', label: tr('Người dùng'), icon: Users }];
 
+  const sidebarToggleLabel = isSidebarHidden ? tr('Hiện menu') : tr('Ẩn menu');
+  const SidebarToggleIcon = isSidebarHidden ? PanelLeftOpen : PanelLeftClose;
+
   return (
     <div className="flex min-h-screen w-full bg-muted/30 text-foreground">
-      <aside className="flex w-64 print:hidden shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
+      <aside
+        id="app-sidebar"
+        className={cn(
+          'flex w-64 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground print:hidden',
+          isSidebarHidden && 'hidden',
+        )}
+      >
         <div className="flex items-center gap-2.5 px-4 py-4">
           <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
             QL
@@ -209,6 +223,18 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="print:hidden sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b bg-background px-5 py-3">
           <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={sidebarToggleLabel}
+              title={sidebarToggleLabel}
+              aria-expanded={!isSidebarHidden}
+              aria-controls="app-sidebar"
+              data-testid="sidebar-toggle"
+              onClick={toggleSidebar}
+            >
+              <SidebarToggleIcon />
+            </Button>
             <div className="flex items-center gap-2">
               <Building2 className="size-4 text-muted-foreground" />
               <span className="text-xs font-medium text-muted-foreground">{tr('Đơn vị làm việc')}</span>

@@ -5,9 +5,9 @@ What every automated test in QLAC does, step by step.
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
 | [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 128 methods (167 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 96 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 98 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 15 | The full stack running | No, run it locally |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 16 | The full stack running | No, run it locally |
 
 ```bash
 # Backend
@@ -1066,6 +1066,18 @@ Setup: the language is reset to Vietnamese before each test.
 | `matches a typed code exactly, whatever its case and spacing` | Look up ` dl-ag-01 `; expect `DL-AG-01`. Look up part of a code; expect nothing. |
 | `shows a contract without an end date as open-ended` | Describe a period with and without an end date; expect both dates, then "không thời hạn". |
 
+### 2.16 Layout store (`src/stores/__tests__/layout-store.test.ts`)
+
+Setup: the store is reset before each test.
+
+**`shows the sidebar at first, hides it, shows it again and resets`**
+1. Toggle the sidebar twice; expect it hidden, then shown.
+2. Hide it and reset; expect it shown.
+
+**`persists only whether the sidebar is hidden`**
+1. Hide the sidebar.
+2. Expect only that choice in the data to be persisted.
+
 ---
 
 ## 3. End-to-end tests
@@ -1186,6 +1198,10 @@ These drive the real app in a browser, against the real server, database and Key
 2. Reload; expect the same page, user and custodian (#3).
 3. Open the print batches page by URL; expect it to load.
 4. Open an unknown route; expect the stock page.
+
+**`hides the sidebar, keeps it hidden after page.reload() and shows it again`**
+1. Click the menu button in the header; expect the sidebar hidden and the button named "Hiện menu".
+2. Reload; expect the sidebar still hidden. Click again; expect it shown.
 
 ### 3.9 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
 
