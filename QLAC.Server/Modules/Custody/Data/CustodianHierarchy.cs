@@ -28,4 +28,7 @@ internal sealed class CustodianHierarchy
 
         return false;
     }
+
+    public long[] GetSubtree(long custodianId) =>
+        [.. _parents.Keys.Where(id => IsWithin(id, custodianId)).Order()];
 }

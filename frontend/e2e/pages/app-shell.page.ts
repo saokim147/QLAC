@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { API_BASE, BasePage } from './base.page';
 
-export type ShellRoute = 'stock' | 'receipts' | 'allocation-requests' | 'allocations' | 'recalls' | 'temporary-declarations' | 'templates' | 'print-batches' | 'admin-users';
+export type ShellRoute = 'stock' | 'receipts' | 'allocation-requests' | 'allocations' | 'recalls' | 'temporary-declarations' | 'usage-report' | 'agents' | 'templates' | 'print-batches' | 'admin-users';
 
 const ROUTE_LABELS: Record<ShellRoute, string> = {
   stock: 'Tồn kho đơn vị',
@@ -10,6 +10,8 @@ const ROUTE_LABELS: Record<ShellRoute, string> = {
   allocations: 'Cấp phát & Xác nhận',
   recalls: 'Thu hồi ấn chỉ',
   'temporary-declarations': 'Khai báo phát sinh',
+  'usage-report': 'Tình hình sử dụng',
+  agents: 'Đại lý & Hợp đồng',
   templates: 'Mẫu ấn chỉ',
   'print-batches': 'Lô in ấn chỉ',
   'admin-users': 'Người dùng',
@@ -18,6 +20,7 @@ const ROUTE_LABELS: Record<ShellRoute, string> = {
 export class AppShellPage extends BasePage {
   readonly systemUser = 'qlac.system';
   readonly mainNav = this.page.getByRole('navigation', { name: 'Điều hướng chính' });
+  readonly sidebarToggle = this.page.getByTestId('sidebar-toggle');
   readonly activeCustodianBadge = this.page.getByTestId('active-custodian-badge');
   readonly activeCustodianSelect = this.page.getByTestId('active-custodian-select');
   readonly authenticatedUser = this.page.getByTestId('authenticated-user');

@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { ChevronDown, ChevronRight, ClipboardList, Plus } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { FilterSelect } from '@/components/shared/filter-select';
@@ -10,6 +11,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AgentCodeHint } from '@/features/agents/agent-code-hint';
 import { CreateAllocationSheet } from '@/features/allocations/create-allocation-sheet';
 import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
@@ -107,6 +109,16 @@ export function RequestsPage() {
               );
             })}
           </ul>
+          {request.receivingAgentCode ? <AgentCodeHint code={request.receivingAgentCode} /> : null}
+          <Link
+            to="/usage-report"
+            search={{ custodianId: request.requestingCustodianId }}
+            className="w-fit font-medium text-primary underline underline-offset-4"
+          >
+            {tr('Xem tình hình sử dụng của {custodian}', {
+              custodian: getCustodianShortLabel(request.requestingCustodianId),
+            })}
+          </Link>
         </div>
       </TableCell>
     </TableRow>

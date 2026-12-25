@@ -18,6 +18,8 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
     public DbSet<Custodian> Custodians => Set<Custodian>();
     public DbSet<Recall> Recalls => Set<Recall>();
     public DbSet<TemporaryDeclaration> TemporaryDeclarations => Set<TemporaryDeclaration>();
+    public DbSet<RetailAgent> RetailAgents => Set<RetailAgent>();
+    public DbSet<AgencyContract> AgencyContracts => Set<AgencyContract>();
     public DbSet<SerialHolding> SerialHoldings => Set<SerialHolding>();
     public DbSet<QuantityBalance> QuantityBalances => Set<QuantityBalance>();
 
@@ -149,6 +151,22 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
                 "(seq_from IS NULL AND seq_to IS NULL AND serial_from IS NULL AND serial_to IS NULL) OR " +
                 "(seq_from IS NOT NULL AND seq_to IS NOT NULL AND serial_from IS NOT NULL AND serial_to IS NOT NULL AND quantity = (seq_to - seq_from + 1))");
         });
+
+        var agent = model.Entity<RetailAgent>();
+        agent.ToTable("retail_agent");
+        agent.HasIndex(a => a.Code).IsUnique();
+        agent.HasOne<Custodian>().WithMany().HasForeignKey(a => a.ManagingCustodianId).OnDelete(DeleteBehavior.Restrict);
+        agent.HasMany(a => a.Contracts).WithOne().HasForeignKey(c => c.RetailAgentId).OnDelete(DeleteBehavior.Cascade);
+
+        var contract = model.Entity<AgencyContract>();
+        contract.ToTable("agency_contract", t =>
+        {
+            t.HasCheckConstraint("ck_agency_contract_dates", "ends_on IS NULL OR ends_on >= starts_on");
+            t.HasCheckConstraint(
+                "ck_agency_contract_termination",
+                "num_nonnulls(terminated_on, terminated_by, termination_reason) IN (0, 3)");
+        });
+        contract.HasIndex(c => c.ContractNumber).IsUnique();
 
         var holding = model.Entity<SerialHolding>();
         holding.ToTable("serial_holding", t =>

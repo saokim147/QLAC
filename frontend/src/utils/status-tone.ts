@@ -1,5 +1,6 @@
 import type { TemplateStatus } from '@/types/catalog';
 import type {
+  AgencyContractStatus,
   AllocationRequestStatus,
   AllocationStatus,
   HoldingStatus,
@@ -10,6 +11,7 @@ import type {
 type UserStatus = 'ENABLED' | 'LOCKED' | 'ONBOARDED' | 'NOT_ONBOARDED' | 'EMAIL_VERIFIED' | 'EMAIL_UNVERIFIED';
 
 export type Status =
+  | AgencyContractStatus
   | AllocationStatus
   | AllocationRequestStatus
   | HoldingStatus
@@ -48,6 +50,9 @@ const STATUS_TONES = new Map<string, string>(Object.entries({
 
   ACTIVE: GREEN,
   RETIRED: GREY,
+  UPCOMING: BLUE,
+  EXPIRED: GREY,
+  TERMINATED: RED,
   COMPLETED: GREEN,
 
   ENABLED: GREEN,

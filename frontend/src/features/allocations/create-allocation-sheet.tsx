@@ -35,6 +35,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslate } from '@/i18n/translate';
 import { useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
+import { AgentCodeHint } from '@/features/agents/agent-code-hint';
 import { suggestReturnRange, sumAvailableStock } from '@/features/recalls/recall-helpers';
 import { useAdjustAllocation, useCreateAllocation, useCustodianStock } from '@/hooks/custody';
 import { ApiClientError } from '@/api/client';
@@ -553,6 +554,10 @@ export function CreateAllocationSheet({
                   id="alloc-agent-code"
                   {...form.register('receivingAgentCode')}
                   placeholder={tr('Tùy chọn (VD: DL-AG-01)')}
+                />
+                <AgentCodeHint
+                  code={form.watch('receivingAgentCode')}
+                  onPick={(code) => form.setValue('receivingAgentCode', code)}
                 />
               </Field>
             </div>

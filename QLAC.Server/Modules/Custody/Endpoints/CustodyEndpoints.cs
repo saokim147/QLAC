@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.BuildingBlocks.Endpoint;
+using QLAC.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Queries;
@@ -85,6 +86,22 @@ public sealed class CustodyEndpoints : IEndpoint
             .RequireAuthorization(AuthPolicies.CustodyWrite)
             .Produces(StatusCodes.Status204NoContent);
 
+        var agents = custody.MapGroup("/retail-agents");
+        agents.MapPost("", RegisterRetailAgent)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
+        agents.MapGet("", ListRetailAgents);
+        agents.MapPut("/{id:long}", UpdateRetailAgent)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
+        agents.MapPost("/{id:long}/contracts", AddAgencyContract)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
+        agents.MapPost("/{id:long}/contracts/{contractId:long}/terminate", TerminateAgencyContract)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces(StatusCodes.Status204NoContent);
+
+        custody.MapGet("/usage-report", GetUsageReport);
         custody.MapGet("/serials", FindSerial);
         custody.MapGet("/custodians/{custodianId:long}/stock", GetCustodianStock);
     }
@@ -326,6 +343,66 @@ public sealed class CustodyEndpoints : IEndpoint
         return ApiResponses.Changed(found, "Temporary declaration");
     }
 
+    private static async Task<IResult> RegisterRetailAgent(
+        RegisterRetailAgentRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var id = await bus.InvokeAsync<long>(request, ct);
+        return ApiResponses.Created($"/api/v1/custody/retail-agents/{id}", id, "Agent registered.");
+    }
+
+    private static async Task<IResult> ListRetailAgents(
+        [AsParameters] ListRetailAgents query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var agents = await bus.InvokeAsync<PagedList<RetailAgentView>>(query, ct);
+        return ApiResponses.Ok(agents);
+    }
+
+    private static async Task<IResult> UpdateRetailAgent(
+        long id,
+        UpdateRetailAgentRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(
+            new UpdateRetailAgent(id, request.Name, request.ManagingCustodianId), ct);
+        return ApiResponses.Changed(found, "Agent");
+    }
+
+    private static async Task<IResult> AddAgencyContract(
+        long id,
+        AgencyContractInput request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new AddAgencyContract(id, request), ct);
+        return ApiResponses.Changed(found, "Agent");
+    }
+
+    private static async Task<IResult> TerminateAgencyContract(
+        long id,
+        long contractId,
+        TerminateAgencyContractRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(
+            new TerminateAgencyContract(id, contractId, request.TerminatedOn, request.Reason), ct);
+        return ApiResponses.Changed(found, "Contract");
+    }
+
+    private static async Task<IResult> GetUsageReport(
+        [AsParameters] GetUsageReport query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var report = await bus.InvokeAsync<UsageReport>(query, ct);
+        return ApiResponses.Ok(report);
+    }
+
     private static async Task<IResult> FindSerial(
         [AsParameters] FindSerial query,
         IMessageBus bus,
@@ -388,7 +465,7 @@ public sealed class CustodyEndpoints : IEndpoint
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            return ApiResponses.Error(StatusCodes.Status409Conflict, "The voucher code is already in use.");
+            return ApiResponses.Error(StatusCodes.Status409Conflict, "The code is already in use.");
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
         {

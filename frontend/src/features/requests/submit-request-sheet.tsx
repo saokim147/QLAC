@@ -26,6 +26,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
+import { AgentCodeHint } from '@/features/agents/agent-code-hint';
 import { sumAvailableStock } from '@/features/recalls/recall-helpers';
 import { useTranslate } from '@/i18n/translate';
 import { useCustodianStock, useSubmitAllocationRequest } from '@/hooks/custody';
@@ -156,6 +157,10 @@ export function SubmitRequestSheet({
                   id="request-agent"
                   {...form.register('receivingAgentCode')}
                   placeholder={tr('Tùy chọn (VD: DL-AG-01)')}
+                />
+                <AgentCodeHint
+                  code={form.watch('receivingAgentCode')}
+                  onPick={(code) => form.setValue('receivingAgentCode', code)}
                 />
               </Field>
             </div>

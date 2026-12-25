@@ -1,6 +1,8 @@
 import { normalizeOptionalString, request } from '@/api/client';
+import type { PagedList } from '@/types/api';
 import type {
   AdjustAllocationRequest,
+  AgencyContractInput,
   Allocation,
   AllocationLineInput,
   AllocationQueryFilter,
@@ -19,12 +21,19 @@ import type {
   RecallQueryFilter,
   RecordStockReceiptRequest,
   RecordTemporaryDeclarationRequest,
+  RegisterRetailAgentRequest,
+  RetailAgent,
+  RetailAgentQuery,
   ReturnRecallRequest,
   SerialMatch,
   StockReceipt,
   SubmitAllocationRequest,
   TemporaryDeclaration,
   TemporaryDeclarationQueryFilter,
+  TerminateAgencyContractRequest,
+  UpdateRetailAgentRequest,
+  UsageReport,
+  UsageReportQuery,
 } from '@/types/custody';
 
 function sanitizeStockReceiptPayload(input: RecordStockReceiptRequest): RecordStockReceiptRequest {
@@ -211,4 +220,32 @@ export function findSerial(serial: string) {
 
 export function getCustodianStock(custodianId: number) {
   return request<CustodianStock>({ url: `/custody/custodians/${custodianId}/stock` });
+}
+
+export function getUsageReport(query: UsageReportQuery) {
+  return request<UsageReport>({ url: '/custody/usage-report', params: query });
+}
+
+export function listRetailAgents(query: RetailAgentQuery) {
+  return request<PagedList<RetailAgent>>({ url: '/custody/retail-agents', params: query });
+}
+
+export function registerRetailAgent(payload: RegisterRetailAgentRequest) {
+  return request<number>({ url: '/custody/retail-agents', method: 'POST', data: payload });
+}
+
+export function updateRetailAgent(id: number, payload: UpdateRetailAgentRequest) {
+  return request<void>({ url: `/custody/retail-agents/${id}`, method: 'PUT', data: payload });
+}
+
+export function addAgencyContract(agentId: number, payload: AgencyContractInput) {
+  return request<void>({ url: `/custody/retail-agents/${agentId}/contracts`, method: 'POST', data: payload });
+}
+
+export function terminateAgencyContract(agentId: number, contractId: number, payload: TerminateAgencyContractRequest) {
+  return request<void>({
+    url: `/custody/retail-agents/${agentId}/contracts/${contractId}/terminate`,
+    method: 'POST',
+    data: payload,
+  });
 }

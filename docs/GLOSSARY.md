@@ -150,6 +150,10 @@ _Avoid_: Inventory report, tồn kho (unqualified)
 A statement of how many **Publications** or **Certificates** have been consumed — sold, destroyed, or used — by day, month, quarter or year and by unit (*Báo cáo tiêu thụ*).
 _Avoid_: Usage report, bán (unqualified)
 
+**Usage Report**:
+A statement of how a **Custodian** and every unit below it used their stock in a period (*Báo cáo tình hình sử dụng ấn chỉ*, `AC01.04`): opening stock, received, recalled from below, allocated down, returned up, issued and closing stock, by unit and template. The **Superior** reads it before an **Allocation**. Until **Settlement Batches** exist, issued figures come from **Temporary Declarations** and are not settled.
+_Avoid_: Consumption report, usage schedule, báo cáo sử dụng (unqualified)
+
 ### Verification, Reconciliation & Settlement
 
 **Customer Copy**:
@@ -219,7 +223,7 @@ An external individual sales agent (*Đại lý bán lẻ*) authorized under an 
 _Avoid_: Agent, broker, collaborator
 
 **Agency Contract**:
-The legal agreement (*Hợp đồng đại lý*) between Bao Minh and a **Retail Agent**. Before stock is allocated to a *new* Retail Agent, the Superior checks that a contract exists [S AC01.04]; whether it is checked for other allocations is not stated.
+The legal agreement (*Hợp đồng đại lý*) between Bao Minh and a **Retail Agent**. Before stock is allocated to a *new* Retail Agent, the Superior checks that a contract exists [S AC01.04]; whether it is checked for other allocations is not stated. QLAC keeps its own register of agents and contracts, because the source system is not named; the check informs the Superior and does not block the **Allocation**.
 _Avoid_: Partner agreement, mandate
 
 **Corporate Agency Partner**:
