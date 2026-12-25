@@ -14,6 +14,9 @@ public interface IRestClient
         TRequest body, 
         CancellationToken ct = default);
 
+    Task PutAsync(string url,
+        CancellationToken ct = default);
+
     Task<TResponse?> PatchAsync<TRequest, TResponse>(string url, 
         TRequest body, 
         CancellationToken ct = default);

@@ -51,6 +51,11 @@ public class RestClient : IRestClient
         return await SendAsync<TResponse>(HttpMethod.Put, url, JsonContent.Create(body), ct);        
     }
 
+    public async Task PutAsync(string url, CancellationToken ct = default)
+    {
+        await SendAsync<object>(HttpMethod.Put, url, null, ct);
+    }
+
     public async Task<TResponse?> PatchAsync<TRequest, TResponse>(string url, 
         TRequest body, 
         CancellationToken ct = default)

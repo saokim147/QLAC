@@ -167,6 +167,19 @@ Setup: a real Keycloak container, a seeded database, and a fake clock so tests c
 1. POST credentials to `/auth/login`; expect 405.
 2. POST to `/auth/register`; expect 405.
 
+#### Realm repair (`Auth/ReconcilerKeycloakIntegrationTests.cs`)
+
+Setup: its own Keycloak container. The tests run `KeycloakDevelopmentReconciler` directly, without the server.
+
+**`Drifted_realm_is_repaired_and_a_second_run_changes_nothing`**
+1. Change the login theme, turn on password and service-account logins for `qlac-bff`, and delete the `admin` role and the `qlac-admin-api` client.
+2. Run the reconciler; expect no warnings, and all of it restored, including the five `realm-management` roles and the `kc-admin-api` scope on `qlac-admin-api`.
+3. Run it again; expect no warnings and the same role and client ids.
+
+**`Rejected_admin_credentials_skip_reconciliation_with_a_warning`**
+1. Change the login theme, then run the reconciler with a wrong admin password.
+2. Expect one warning naming HTTP 401, and the theme left as it was.
+
 ### 1.4 Catalog seeding (`Catalog/CatalogSeederTests.cs`)
 
 Setup: a new migrated, empty database per test.
