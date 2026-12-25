@@ -403,6 +403,7 @@ Một lô in (lần in). Bảng ghi nhận đã in gì và chi phí bao nhiêu. 
 
 - Dải seri của các lô in cùng một mẫu không được trùng nhau. Mã nguồn kiểm tra điều này; cơ sở dữ liệu không có ràng buộc.
 - Lô in mới không được dùng mẫu đã ngưng sử dụng.
+- Khi đã có dòng nhập kho trỏ đến lô in, không thể sửa hoặc xóa lô đó. Mã nguồn kiểm tra điều này và khóa dòng của lô in, nên phiếu nhập kho được lưu cùng lúc cũng được tính đến.
 
 ## Các bảng Custody
 
@@ -1092,12 +1093,11 @@ Các quy tắc sau chỉ do mã nguồn bảo đảm, nên một script ghi th�
 | Mọi cột đánh dấu `ref` trỏ đến một dòng có thật | Mọi dòng phiếu, hai bảng tồn kho, `stock_receipt`, `allocation`, `allocation_adjustment`, `publication_template.owner_unit_id` |
 | Mỗi số seri chỉ nằm trong một dòng tồn kho | `serial_holding` |
 | Các lô in của một mẫu không trùng dải seri | `print_batch` |
+| Lô in đã có ấn chỉ nhập kho không bị sửa hoặc xóa | `print_batch` |
 | Hai mẫu đang dùng không chung quy cách seri | `certificate_template_detail` |
 | `ownership_scope` và `print_batch.status` chỉ có giá trị hợp lệ | `publication_template`, `print_batch` |
 | Phiếu tuân theo cây tổ chức | `allocation`, `allocation_request`, `recall`, `temporary_declaration` |
 | Tồn kho khớp với các phiếu | `serial_holding`, `quantity_balance` |
-
-**Lỗ hổng đã biết.** API cho phép sửa hoặc xóa một lô in sau khi ấn chỉ của lô đã nhập kho. Lúc đó cả mã nguồn lẫn cơ sở dữ liệu đều không kiểm tra `stock_receipt_line.print_batch_id`, nên một dòng nhập kho có thể trỏ đến lô in không còn tồn tại.
 
 ## Chỉ mục
 

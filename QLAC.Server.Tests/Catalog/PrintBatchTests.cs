@@ -2,6 +2,7 @@ using QLAC.Server.Modules.Catalog;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Queries;
+using QLAC.Server.Modules.Custody.Commands;
 using Xunit;
 
 namespace QLAC.Server.Tests.Catalog;
@@ -61,6 +62,51 @@ public class PrintBatchTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using var reader = _database.CreateScope();
         var saved = Assert.Single(await reader.InvokeAsync<PrintBatch[]>(new ListPrintBatches()));
         Assert.Equal((_originalId, "CERT-0001", "CERT-0010"), (saved.Id, saved.SerialFrom, saved.SerialTo));
+    }
+
+    [Fact]
+    public async Task Batch_with_received_stock_cannot_be_edited_or_deleted()
+    {
+        await using (var scope = _database.CreateScope())
+        {
+            await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                "PN-01", 1, new DateOnly(2026, 12, 12), null,
+                [new StockReceiptLineInput(_templateId, 1, _unitId, 1, _originalId, "CERT-0001", "CERT-0001")]));
+        }
+
+        await AssertRefusedAsync(new UpdatePrintBatch(_originalId, Batch("CERT-0001", "CERT-0005", 5)));
+        await AssertRefusedAsync(new DeletePrintBatch(_originalId));
+
+        await using var reader = _database.CreateScope();
+        var saved = Assert.Single(await reader.InvokeAsync<PrintBatch[]>(new ListPrintBatches()));
+        Assert.Equal(
+            (_originalId, "CERT-0001", "CERT-0010", 10),
+            (saved.Id, saved.SerialFrom, saved.SerialTo, saved.Quantity));
+
+        async Task AssertRefusedAsync(object command)
+        {
+            await using var scope = _database.CreateScope();
+            var refusal = await Assert.ThrowsAsync<CatalogConflictException>(() => scope.InvokeAsync<bool>(command));
+            Assert.Equal(CatalogConflictException.PrintBatchStockReceived, refusal.Message);
+        }
+    }
+
+    [Fact]
+    public async Task Batch_without_received_stock_can_be_edited_and_deleted_while_another_batch_is_in_stock()
+    {
+        await using var scope = _database.CreateScope();
+        var receivedId = await scope.InvokeAsync<long>(Batch("CERT-0011", "CERT-0020", 10));
+        await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+            "PN-01", 1, new DateOnly(2026, 12, 12), null,
+            [new StockReceiptLineInput(_templateId, 10, _unitId, 1, receivedId, "CERT-0011", "CERT-0020")]));
+
+        Assert.True(await scope.InvokeAsync<bool>(
+            new UpdatePrintBatch(_originalId, Batch("CERT-0001", "CERT-0005", 5))));
+        var edited = await scope.InvokeAsync<PrintBatch>(new GetPrintBatch(_originalId));
+        Assert.Equal(("CERT-0005", 5), (edited.SerialTo, edited.Quantity));
+
+        Assert.True(await scope.InvokeAsync<bool>(new DeletePrintBatch(_originalId)));
+        Assert.Equal(receivedId, Assert.Single(await scope.InvokeAsync<PrintBatch[]>(new ListPrintBatches())).Id);
     }
 
     private WritePrintBatchRequest Batch(string from, string to, int quantity) => new(
