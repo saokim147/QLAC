@@ -123,6 +123,7 @@ public static class RecordTemporaryDeclarationHandler
             db.TemporaryDeclarations.Add(declaration);
             await new CustodyStock(db).ReserveAsync(
                 StockVoucher.Of(declaration), declaration.ToStockLines(), templates, ct);
+            await EnsureHeldSinceIssueDayAsync(db, declaration, ct);
             await db.SaveChangesAsync(ct);
             return declaration.Id;
         }
@@ -130,6 +131,25 @@ public static class RecordTemporaryDeclarationHandler
         {
             db.ChangeTracker.Clear();
             throw;
+        }
+    }
+
+    private static async Task EnsureHeldSinceIssueDayAsync(
+        CustodyDbContext db, TemporaryDeclaration declaration, CancellationToken ct)
+    {
+        var issueDay = VietnamTime.DayOf(declaration.IssuedAt);
+        var movements = new StockMovements(db);
+        foreach (var lines in declaration.Lines.Index().GroupBy(l => l.Item.TemplateId))
+        {
+            var declared = lines.Sum(l => (long)l.Item.Quantity);
+            var held = await movements.GetLowestBalanceSinceAsync(
+                declaration.HolderCustodianId, lines.Key, issueDay, ct);
+            if (declared > held)
+            {
+                throw new CustodyConflictException(
+                    $"Line {lines.First().Index + 1}: {declared} declared as sold on {issueDay:dd/MM/yyyy}, " +
+                    $"but the stock records since that day only cover {Math.Max(held, 0)}. Check the issue date.");
+            }
         }
     }
 }

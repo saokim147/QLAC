@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
@@ -52,6 +53,9 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
         Assert.Equal(HttpStatusCode.Created, (await ReceiveAsync(_hq, "PN-TREE", 1, 1, 100)).Status);
         _toCompany = await TransferAsync(_hq, _company, "CP-TREE-2", 1, 2, 1, 50);
         _toDepartment = await TransferAsync(_company, _department, "CP-TREE-101", 2, 101, 1, 20);
+        await using var custody = _testDb.CreateCustodyContext();
+        await custody.Allocations.ExecuteUpdateAsync(
+            a => a.SetProperty(x => x.ConfirmedAt, new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero)));
     }
 
     public async Task DisposeAsync()

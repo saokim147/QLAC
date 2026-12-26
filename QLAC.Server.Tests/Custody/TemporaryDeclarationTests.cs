@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody;
@@ -13,6 +14,7 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
 {
     private static readonly DateOnly Day = new(2026, 12, 10);
     private static readonly DateTimeOffset IssuedAt = new(2026, 12, 11, 14, 0, 0, TimeSpan.FromHours(7));
+    private static readonly DateTimeOffset ArrivedAt = IssuedAt.AddDays(-1).ToUniversalTime();
 
     private ModuleTestDatabase _database = null!;
     private long _unitId;
@@ -195,6 +197,42 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
         }
     }
 
+    [Fact]
+    public async Task Stock_cannot_be_declared_sold_before_the_unit_held_it()
+    {
+        var arrival = new DateOnly(2026, 12, 10);
+        var beforeArrival = arrival.AddDays(-1);
+
+        await AssertConflictAsync(() => DeclareOnAsync(beforeArrival, Range(1, 1)));
+        await AssertConflictAsync(() => DeclareOnAsync(beforeArrival, new TemporaryDeclarationLineInput(_quantityId, 1)));
+        await AssertConflictAsync(() => DeclareByHolderAsync(1, beforeArrival, new TemporaryDeclarationLineInput(_quantityId, 1)));
+        Assert.Equal("1-20 AVAILABLE", await SerialsAsync(101));
+        Assert.Equal((30, 0, 0), await BalanceAsync(101));
+
+        await DeclareOnAsync(arrival, Range(1, 1), new(_quantityId, 1));
+        Assert.Empty(await ClosingAsync(beforeArrival));
+        Assert.Equal(new[] { 19L, 29L }, await ClosingAsync(arrival));
+    }
+
+    [Fact]
+    public async Task A_backdated_sale_cannot_use_stock_that_replaced_what_was_sold_in_between()
+    {
+        await DeclareAsync(2, 101, new TemporaryDeclarationLineInput(_quantityId, 25));
+        await TransferAsync(2, 101, 21, 22, 20, new DateTimeOffset(2026, 12, 13, 2, 0, 0, TimeSpan.Zero));
+        var arrival = new DateOnly(2026, 12, 10);
+
+        var error = await AssertConflictAsync(
+            () => DeclareOnAsync(arrival, new(_quantityId, 3), new(_quantityId, 3)));
+        Assert.Equal(
+            "Line 1: 6 declared as sold on 10/12/2026, but the stock records since that day only cover 5. Check the issue date.",
+            error.Message);
+
+        await DeclareOnAsync(arrival, new TemporaryDeclarationLineInput(_quantityId, 5));
+        Assert.Equal(new[] { 20L, 25L }, await ClosingAsync(arrival));
+        Assert.Equal(new[] { 20L }, await ClosingAsync(new DateOnly(2026, 12, 12)));
+        await DeclareOnAsync(new DateOnly(2026, 12, 13), new TemporaryDeclarationLineInput(_quantityId, 20));
+    }
+
     private static string Serial(int sequence) => $"TD-{sequence:0000}";
 
     private TemporaryDeclarationLineInput Range(int from, int to) => new(_serialId, null, Serial(from), Serial(to));
@@ -215,7 +253,8 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
             NextCode(), 1, "Declaration template", "QD-TD", new DateOnly(2026, 12, 1), "HQ_SHARED",
             _unitId, _unitId, trackingMode, 1, "BLANK", schemaId));
 
-    private async Task TransferAsync(long from, long to, int serialFrom, int serialTo, int quantity)
+    private async Task TransferAsync(
+        long from, long to, int serialFrom, int serialTo, int quantity, DateTimeOffset? confirmedAt = null)
     {
         var id = await InvokeAsync<long>(new CreateAllocationRequest(NextCode(), from, to, Day, null,
         [
@@ -223,10 +262,26 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
             new AllocationLineInput(_quantityId, quantity, _unitId),
         ]));
         Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(id, to)));
+        await using var db = _database.CreateCustodyContext();
+        await db.Allocations.Where(a => a.Id == id)
+            .ExecuteUpdateAsync(a => a.SetProperty(x => x.ConfirmedAt, confirmedAt ?? ArrivedAt));
     }
 
     private Task<long> DeclareAsync(long declaring, long holder, params TemporaryDeclarationLineInput[] lines) =>
         InvokeAsync<long>(new RecordTemporaryDeclarationRequest(declaring, holder, IssuedAt, IssuanceSource.Phone, lines));
+
+    private Task<long> DeclareOnAsync(DateOnly day, params TemporaryDeclarationLineInput[] lines) =>
+        DeclareByHolderAsync(101, day, lines);
+
+    private Task<long> DeclareByHolderAsync(long holder, DateOnly day, params TemporaryDeclarationLineInput[] lines) =>
+        InvokeAsync<long>(new RecordTemporaryDeclarationRequest(
+            holder, holder, new DateTimeOffset(day.ToDateTime(new TimeOnly(12, 0)), TimeSpan.FromHours(7)),
+            IssuanceSource.Phone, lines));
+
+    private async Task<long[]> ClosingAsync(DateOnly day) =>
+        [.. (await InvokeAsync<UsageReport>(new GetUsageReport(101, day, day))).Rows
+            .Where(r => r.CustodianId == 101)
+            .Select(r => r.Closing)];
 
     private Task<bool> CancelAsync(long id, long custodianId) =>
         InvokeAsync<bool>(new CancelTemporaryDeclaration(id, custodianId, "Nhầm số"));
