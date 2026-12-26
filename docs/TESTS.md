@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 153 methods (198 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 158 methods (203 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 106 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 18 | The full stack running | No, run it locally |
@@ -122,6 +122,16 @@ Setup: headquarters receives serials 1–100, sends 1–50 to company #2, which 
 | `Usage_report_covers_the_tree_for_headquarters_and_one_unit_for_a_company` | HQ's report has #1, #2 and #101; #2's has only #2 |
 | `Agents_are_managed_by_their_unit_and_the_units_above_it` | #2 and #101 manage #101's agent; #3 cannot see or change it, and #2 cannot move it to #3 |
 | `A_business_role_without_a_unit_opens_nothing` | 403 for reads and writes |
+
+### 1.2b Role matrix (`Auth/RoleMatrixTests.cs`)
+
+No database. Each test builds an actor and a matrix in memory.
+
+- **`Built_in_roles_hold_only_their_own_permission`**: each built-in role has exactly its permission, and only for its own unit.
+- **`Admin_holds_every_permission_everywhere_even_with_an_empty_matrix`**: an empty matrix cannot lock an admin out.
+- **`A_role_missing_from_the_matrix_opens_nothing`**: the user is not onboarded and has no permission.
+- **`A_role_without_permissions_is_onboarded_to_read_only`**: the user is onboarded and has no permission.
+- **`The_matrix_cannot_redefine_admin_or_grant_unknown_permissions`**: entries for `admin` and unknown permissions are dropped.
 
 ### 1.3 Keycloak integration (`Auth/KeycloakIntegrationTests.cs`)
 

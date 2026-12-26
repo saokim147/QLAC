@@ -8,7 +8,8 @@ public sealed record GetUser(string Id);
 
 public static class GetUserHandler
 {
-    public static async Task<UserDetail?> Handle(GetUser query, KeycloakAdminClient keycloak, CancellationToken ct)
+    public static async Task<UserDetail?> Handle(
+        GetUser query, KeycloakAdminClient keycloak, IRoleMatrixSource roleMatrix, CancellationToken ct)
     {
         var user = await keycloak.GetUserAsync(query.Id, ct);
         if (user is null)
@@ -17,10 +18,11 @@ public static class GetUserHandler
         }
 
         var realmRoles = await keycloak.GetUserRealmRolesAsync(user.Id, ct);
-        var roles = QlacRoles.All
+        var matrix = roleMatrix.Current;
+        var roles = matrix.AllRoles
             .Where(r => realmRoles.Any(m => string.Equals(m.Name, r, StringComparison.OrdinalIgnoreCase)))
             .ToList();
-        var actor = UserActorProjection.ToActor(user, roles);
+        var actor = UserActorProjection.ToActor(user, roles, matrix);
 
         return new UserDetail(
             user.Id,
