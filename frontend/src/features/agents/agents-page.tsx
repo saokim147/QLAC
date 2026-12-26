@@ -11,11 +11,11 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
+import { useActiveCustodianId, useAgentCustodians, useCanOperateCustody } from '@/hooks/auth';
 import { useRetailAgents } from '@/hooks/custody';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useTranslate } from '@/i18n/translate';
-import { CUSTODIANS, getCustodianShortLabel } from '@/reference-data';
+import { getCustodianShortLabel } from '@/reference-data';
 import type { AgencyContract, RetailAgent } from '@/types/custody';
 import { DEFAULT_PAGE_SIZE } from '@/utils/pagination';
 import { AgentDialog } from './agent-dialog';
@@ -52,7 +52,7 @@ export function AgentsPage() {
 
   const custodianItems = [
     { value: ALL, label: tr('Tất cả đơn vị') },
-    ...CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel })),
+    ...useAgentCustodians().map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const contractItems = [
     { value: ALL, label: tr('Tất cả hợp đồng') },

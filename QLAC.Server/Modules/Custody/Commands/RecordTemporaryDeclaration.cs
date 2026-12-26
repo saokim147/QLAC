@@ -53,7 +53,12 @@ public static class RecordTemporaryDeclarationHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        var recordedBy = RecallRules.RequireOperator(actorAccessor.Current);
+        var actor = actorAccessor.Current;
+        var recordedBy = RecallRules.RequireOperatorOf(actor, command.DeclaringCustodianId);
+        if (!actor.CanActForCustodian(command.HolderCustodianId))
+        {
+            throw new ForbiddenAccessException("You can only declare certificates held by your assigned custodian.");
+        }
 
         var hierarchy = await CustodianHierarchy.LoadAsync(db, ct);
         if (!hierarchy.Contains(command.HolderCustodianId))
@@ -61,10 +66,9 @@ public static class RecordTemporaryDeclarationHandler
             throw VoucherLineRules.Invalid(nameof(command.HolderCustodianId), "Unknown custodian.");
         }
 
-        if (command.HolderCustodianId == command.DeclaringCustodianId ||
-            !hierarchy.IsWithin(command.HolderCustodianId, command.DeclaringCustodianId))
+        if (!hierarchy.IsWithin(command.HolderCustodianId, command.DeclaringCustodianId))
         {
-            throw new CustodyConflictException("Only a unit above the holder can declare its certificates as issued.");
+            throw new CustodyConflictException("Only the holder or a unit above it can declare its certificates as issued.");
         }
 
         var templates = new Dictionary<long, CatalogTemplateSnapshot>();
@@ -110,6 +114,7 @@ public static class RecordTemporaryDeclarationHandler
             db.TemporaryDeclarations.Add(declaration);
             await new CustodyStock(db).ReserveAsync(
                 StockVoucher.Of(declaration), declaration.ToStockLines(), templates, ct);
+            await EnsureHeldSinceIssueDayAsync(db, declaration, ct);
             await db.SaveChangesAsync(ct);
             return declaration.Id;
         }
@@ -117,6 +122,25 @@ public static class RecordTemporaryDeclarationHandler
         {
             db.ChangeTracker.Clear();
             throw;
+        }
+    }
+
+    private static async Task EnsureHeldSinceIssueDayAsync(
+        CustodyDbContext db, TemporaryDeclaration declaration, CancellationToken ct)
+    {
+        var issueDay = VietnamTime.DayOf(declaration.IssuedAt);
+        var movements = new StockMovements(db);
+        foreach (var lines in declaration.Lines.Index().GroupBy(l => l.Item.TemplateId))
+        {
+            var declared = lines.Sum(l => (long)l.Item.Quantity);
+            var held = await movements.GetLowestBalanceSinceAsync(
+                declaration.HolderCustodianId, lines.Key, issueDay, ct);
+            if (declared > held)
+            {
+                throw new CustodyConflictException(
+                    $"Line {lines.First().Index + 1}: {declared} declared as sold on {issueDay:dd/MM/yyyy}, " +
+                    $"but the stock records since that day only cover {Math.Max(held, 0)}. Check the issue date.");
+            }
         }
     }
 }

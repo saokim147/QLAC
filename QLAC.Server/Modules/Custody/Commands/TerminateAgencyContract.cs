@@ -26,13 +26,17 @@ public static class TerminateAgencyContractHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        var terminatedBy = RecallRules.RequireOperator(actorAccessor.Current);
+        var actor = actorAccessor.Current;
+        var terminatedBy = RecallRules.RequireOperator(actor);
         var contract = await db.AgencyContracts.SingleOrDefaultAsync(
             c => c.Id == command.ContractId && c.RetailAgentId == command.AgentId, ct);
         if (contract is null)
         {
             return false;
         }
+
+        var agent = await db.RetailAgents.AsNoTracking().SingleAsync(a => a.Id == command.AgentId, ct);
+        await RetailAgentRules.EnsureManageableAsync(db, actor, ct, agent.ManagingCustodianId);
 
         if (contract.TerminatedOn is not null)
         {

@@ -1,15 +1,24 @@
 using Microsoft.EntityFrameworkCore;
+using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Custody.Data;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
 internal static class RetailAgentRules
 {
-    public static async Task EnsureCustodianExistsAsync(CustodyDbContext db, long custodianId, CancellationToken ct)
+    public static async Task EnsureManageableAsync(
+        CustodyDbContext db, ActorContext actor, CancellationToken ct, params long[] managingCustodianIds)
     {
-        if (!await db.Custodians.AnyAsync(c => c.Id == custodianId, ct))
+        var hierarchy = await CustodianHierarchy.LoadAsync(db, ct);
+        if (!managingCustodianIds.All(hierarchy.Contains))
         {
             throw VoucherLineRules.Invalid(nameof(RetailAgent.ManagingCustodianId), "Unknown custodian.");
+        }
+
+        if (!actor.ActsForAllCustodians &&
+            !managingCustodianIds.All(id => hierarchy.IsWithinAny(id, actor.AllowedCustodianIds)))
+        {
+            throw new ForbiddenAccessException("You can only manage agents of your assigned custodian and the units below it.");
         }
     }
 

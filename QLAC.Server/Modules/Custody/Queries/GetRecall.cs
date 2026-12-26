@@ -14,15 +14,25 @@ public static class GetRecallHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        if (!actorAccessor.Current.IsOnboarded)
+        var actor = actorAccessor.Current;
+        if (!actor.IsOnboarded)
         {
             throw new ForbiddenAccessException("Unit assignment is required to view recalls.");
         }
 
-        return await db.Recalls.AsNoTracking()
+        var recall = await db.Recalls.AsNoTracking()
             .Include(r => r.Lines)
             .Include(r => r.Returns.OrderBy(x => x.Id)).ThenInclude(x => x.Lines)
             .AsSplitQuery()
             .SingleOrDefaultAsync(r => r.Id == query.Id, ct);
+
+        if (recall is not null &&
+            !actor.CanViewCustodian(recall.SuperiorCustodianId) &&
+            !actor.CanViewCustodian(recall.SubordinateCustodianId))
+        {
+            throw new ForbiddenAccessException("You can only view recalls involving your assigned custodian.");
+        }
+
+        return recall;
     }
 }

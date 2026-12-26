@@ -2,7 +2,22 @@
 
 Who may do what in QLAC, as the code enforces it today. For each endpoint's message and behaviour, see [API_CRUD_MATRIX.md](API_CRUD_MATRIX.md).
 
-**A role decides what a user may do, never where.** Every user with a QLAC role sees and acts on every custodian.
+**A role decides what a user may do. The unit assigned to the user decides where.** Both are needed: a business role without a unit opens nothing.
+
+## Unit tree
+
+| Level | Example | Views | Acts on |
+|---|---|---|---|
+| `admin` | — | Every warehouse | Every warehouse, and manages every user |
+| Headquarters (#1) | `kt.tsc` | Every warehouse | Headquarters' warehouse |
+| Member company | `qldl.angiang` (#2) | Its own warehouse, not its departments' | Its own warehouse |
+| Department and below | `pkt01.angiang` (#101) | Its own warehouse | Its own warehouse |
+| Retail agent | — | Not a user. Agents are records managed by a unit | — |
+
+- A document between two units (allocation, allocation request, recall, temporary declaration) is visible to both sides and to everyone who views every warehouse. Each step needs a user who may act for the unit whose turn it is.
+- The agent register is not stock. A unit views and manages the agents of itself and of every unit below it.
+- The usage report covers the chosen unit and the units below it, limited to those the user may view. A serial lookup finds only serials in warehouses the user may view.
+- Everyone onboarded reads the whole catalog. Shared templates and their print batches are edited by headquarters, locked ones by the unit that owns them.
 
 ## Roles
 
@@ -17,7 +32,7 @@ Roles are Keycloak realm roles, defined in `QlacRoles` (`QLAC.BuildingBlocks/Aut
 
 ## Permissions
 
-`ActorContext` turns roles into permissions, and `ActorServiceExtensions` exposes them as authorization policies.
+These columns assume the user has a unit; `admin` needs none. `ActorContext` turns roles into permissions, and `ActorServiceExtensions` exposes them as authorization policies.
 
 | Policy | `ActorContext` property | No role | `catalog_editor` | `custody_operator` | `admin` |
 |---|---|:---:|:---:|:---:|:---:|
@@ -58,7 +73,7 @@ Paths are relative to `/api/v1`. ✅ allowed, — refused with 403. Anonymous re
 
 ### Custody
 
-"Acting custodian" is the custodian the request must name. Naming the wrong one gives 409, not 403, because it is a business rule rather than a permission.
+"Acting custodian" is the custodian the request must name. The user must also be allowed to act for it, otherwise the answer is 403. Naming a custodian the user may act for but whose turn it is not gives 409. Reads return only what the [unit tree](#unit-tree) lets the user view.
 
 | Action | Endpoint | Acting custodian | No role | `catalog_editor` | `custody_operator` | `admin` |
 |---|---|---|:---:|:---:|:---:|:---:|
@@ -66,7 +81,7 @@ Paths are relative to `/api/v1`. ✅ allowed, — refused with 403. Anonymous re
 | View stock receipts | `GET /custody/stock-receipts`, `/{id}` | — | — | ✅ | ✅ | ✅ |
 | Record a stock receipt | `POST /custody/stock-receipts` | Any | — | — | ✅ | ✅ |
 | View allocation requests | `GET /custody/allocation-requests`, `/{id}` | — | — | ✅ | ✅ | ✅ |
-| Request an allocation | `POST /custody/allocation-requests` | Any unit with a superior | — | — | ✅ | ✅ |
+| Request an allocation | `POST /custody/allocation-requests` | Any unit with a superior; headquarters has none and gets 409 | — | — | ✅ | ✅ |
 | Withdraw a request | `POST /custody/allocation-requests/{id}/withdraw` | Requester | — | — | ✅ | ✅ |
 | Reject a request | `POST /custody/allocation-requests/{id}/reject` | Direct superior | — | — | ✅ | ✅ |
 | View allocations | `GET /custody/allocations`, `/{id}` | — | — | ✅ | ✅ | ✅ |
@@ -82,7 +97,7 @@ Paths are relative to `/api/v1`. ✅ allowed, — refused with 403. Anonymous re
 | Cancel a recall | `POST /custody/recalls/{id}/cancel` | Superior | — | — | ✅ | ✅ |
 | View temporary declarations | `GET /custody/temporary-declarations`, `/{id}` | — | — | ✅ | ✅ | ✅ |
 | Find a serial | `GET /custody/serials` | — | — | ✅ | ✅ | ✅ |
-| Record a temporary declaration | `POST /custody/temporary-declarations` | Any unit above the holder | — | — | ✅ | ✅ |
+| Record a temporary declaration | `POST /custody/temporary-declarations` | The holder, or a unit above it; the user must be allowed to act for both | — | — | ✅ | ✅ |
 | Cancel a temporary declaration | `POST /custody/temporary-declarations/{id}/cancel` | Declaring unit | — | — | ✅ | ✅ |
 | View the usage report | `GET /custody/usage-report` | — | — | ✅ | ✅ | ✅ |
 | Look up agents and contracts | `GET /custody/retail-agents` | — | — | ✅ | ✅ | ✅ |
@@ -95,25 +110,29 @@ Paths are relative to `/api/v1`. ✅ allowed, — refused with 403. Anonymous re
 |---|---|:---:|:---:|:---:|:---:|
 | View users | `GET /admin/users`, `/{id}` | — | — | — | ✅ |
 | Set business roles | `PUT /admin/users/{id}/roles` | — | — | — | ✅ |
+| Assign or clear the unit | `PUT /admin/users/{id}/custodian` | — | — | — | ✅ |
 
 Setting roles replaces the user's `catalog_editor` and `custody_operator` roles with the list sent. Sending `admin` gives 400 (`AdminRoleNotAssignable`), and an `admin` role the user already holds is left alone.
 
+Assigning a unit sets the Keycloak attribute `custodian_id` and removes `allowed_custodian_ids`, so the user has exactly that unit. An unknown unit gives 400.
+
 ## Custodian scope
 
-- The Keycloak attributes `custodian_id` and `allowed_custodian_ids` only pick the default working custodian. Without them it is headquarters (#1).
-- The acting custodian comes from the request and is not checked against those attributes. One `custody_operator` can therefore complete both sides of a transfer, such as requesting stock and approving the request, or sending an allocation and confirming its receipt. **The system does not enforce separation of duties between custodians.**
+- The units come from the Keycloak attributes `custodian_id` and `allowed_custodian_ids`, which only an administrator can edit. `custodian_id` is also the default working custodian. An `admin` without a unit starts at headquarters (#1).
+- `ActorContext.CanViewCustodian` guards reads and `CanActForCustodian` guards writes. Holding headquarters gives `ViewsAllCustodians`; only `admin` and the internal system actor have `ActsForAllCustodians`.
+- One user can complete both sides of a transfer only as `admin`, or when assigned several units (the development account `qlac.system`).
+- When a user may not view the subordinate's warehouse, the error for recalling too much does not state how much is left there.
 - The server stamps the signed-in username on receipts, allocation requests, allocations, adjustments, recalls, temporary declarations, agents and agency contracts, ignoring any name in the request, so the record shows who really acted.
-- Handlers still call `CanAccessCustodian`, and `CatalogCommandRules` still checks template ownership. Neither restricts anyone today, because every role has global scope (`HasGlobalCustodianScope`).
 
 ## Frontend
 
-The UI hides what a user cannot do, using the flags from `GET /auth/me`. The server is what enforces permissions.
+The UI hides what a user cannot do, using the flags and units from `GET /auth/me`. The working custodian can be any warehouse the user views; `canOperateCustody` below also needs the user to be allowed to act for it, so headquarters staff see other warehouses read-only. The server is what enforces permissions.
 
 | Screen | Any role | Extra controls | Needs |
 |---|---|---|---|
 | Tồn kho đơn vị | View | Allocate from a holding | `canOperateCustody`, holding available at the working custodian |
 | Nhận ấn chỉ (Nhập kho) | View | Record a receipt | `canOperateCustody` |
-| Đề nghị cấp ấn chỉ | View | Send a request | `canOperateCustody`, working custodian has a superior |
+| Đề nghị cấp ấn chỉ ("Duyệt đề nghị cấp" for headquarters, which only answers requests) | View | Send a request | `canOperateCustody`, working custodian has a superior |
 | | | Withdraw | `canOperateCustody`, working custodian made the request, which is still open |
 | | | Allocate, reject | `canOperateCustody`, working custodian is the superior and the request is still open |
 | Cấp phát & Xác nhận | View | Create an allocation | `canOperateCustody`, working custodian has subordinates |
@@ -121,19 +140,19 @@ The UI hides what a user cannot do, using the flags from `GET /auth/me`. The ser
 | | | Confirm receipt | `canOperateCustody`, working custodian is the recipient |
 | Thu hồi ấn chỉ | View | Request a recall | `canOperateCustody`, working custodian has subordinates |
 | | | Return, reject, confirm, send back, cancel | `canOperateCustody`, working custodian is the side whose turn it is |
-| Khai báo phát sinh | View, find a serial | Declare certificates sold | `canOperateCustody`, working custodian has units below it |
+| Khai báo phát sinh | View, find a serial | Declare certificates sold | `canOperateCustody` |
 | | | Cancel | `canOperateCustody`, working custodian made the declaration, which is not cancelled |
 | Tình hình sử dụng | View, print, export | — | — |
 | Đại lý & Hợp đồng | View, search | Add and edit agents, add and terminate contracts | `canOperateCustody` |
-| Mẫu ấn chỉ | View (read-only form) | Create, edit, retire | `canEditCatalog` |
-| Lô in ấn chỉ | View (read-only form) | Create, edit, delete | `canEditCatalog` |
-| Người dùng | Hidden | View users, set business roles | `isAdmin` |
+| Mẫu ấn chỉ | View (read-only form) | Create, edit, retire | `canEditCatalog`, and the template is one the user may edit |
+| Lô in ấn chỉ | View (read-only form) | Create, edit, delete | `canEditCatalog`, and its template is one the user may edit |
+| Người dùng | Hidden | View users, set business roles, assign a unit | `isAdmin` |
 
-A signed-in user with no role sees only the "Tài khoản chưa được gán vai trò" card.
+A signed-in user without a role or without a unit sees only the "Tài khoản chưa được phân quyền" card.
 
-## When a role change takes effect
+## When a role or unit change takes effect
 
-Roles are read from the access token, so a change applies once the token is renewed. The development realm issues 5-minute tokens, and the server renews a browser session's token on the first request in its last 60 seconds (`RefreshLeadTimeSeconds`). **A revoked role can keep working until then.** Signing out and in again applies the change at once.
+Roles and units are read from the access token, so a change applies once the token is renewed. The development realm issues 5-minute tokens, and the server renews a browser session's token on the first request in its last 60 seconds (`RefreshLeadTimeSeconds`). **A revoked role or unit can keep working until then.** Signing out and in again applies the change at once.
 
 ## Development accounts
 
@@ -141,9 +160,9 @@ From `QLAC.AppHost/keycloak/realms/qlac-realm.json`. The default admin is create
 
 The public AWS demo has the same accounts except `qlac.system`, with a generated password, and self-registration is off (`QLAC.AppHost/deploy/keycloak/production-realm.jq`).
 
-| Username | `catalog_editor` | `custody_operator` | Default custodian |
+| Username | `catalog_editor` | `custody_operator` | Unit |
 |---|:---:|:---:|---|
-| `qlac.system` | ✅ | ✅ | 1 |
+| `qlac.system` | ✅ | ✅ | All, default 1 |
 | `kt.tsc` | ✅ | ✅ | 1 |
 | `qldl.angiang` | ✅ | ✅ | 2 |
 | `qldl.binhduong` | ✅ | ✅ | 3 |

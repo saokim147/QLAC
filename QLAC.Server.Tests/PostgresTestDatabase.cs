@@ -31,6 +31,9 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
     public CatalogDbContext CreateCatalogContext() =>
         new(new DbContextOptionsBuilder<CatalogDbContext>().UseNpgsql(ConnectionString).Options);
 
+    public CustodyDbContext CreateCustodyContext() =>
+        new(new DbContextOptionsBuilder<CustodyDbContext>().UseNpgsql(ConnectionString).Options);
+
     public static async Task<PostgresTestDatabase> CreateAsync()
     {
         var adminConnectionString = await MigratedTemplate.Value;

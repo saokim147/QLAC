@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
+using QLAC.Server.Modules.Custody.Stock;
 
 namespace QLAC.Server.Modules.Custody.Queries;
 
@@ -52,7 +53,7 @@ public static class GetUsageReportHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        if (!actor.IsOnboarded || !actor.CanAccessCustodian(query.CustodianId))
+        if (!actor.IsOnboarded || !actor.CanViewCustodian(query.CustodianId))
         {
             throw new ForbiddenAccessException("You can only view the usage report of your assigned custodian.");
         }
@@ -65,14 +66,14 @@ public static class GetUsageReportHandler
             throw VoucherLineRules.Invalid(nameof(query.CustodianId), "Unknown custodian.");
         }
 
-        var unitIds = hierarchy.GetSubtree(query.CustodianId);
+        var unitIds = hierarchy.GetSubtree(query.CustodianId).Where(actor.CanViewCustodian).ToArray();
         var (firstDay, lastDay) = (query.From, query.To);
         var start = VietnamTime.StartOf(firstDay);
         var end = VietnamTime.StartOf(lastDay.AddDays(1));
 
-        Task<Movement[]> SumAsync(IQueryable<Movement> movements) => movements
-            .Where(m => unitIds.Contains(m.CustodianId))
-            .GroupBy(m => new { m.CustodianId, m.TemplateId, m.IsInPeriod })
+        Task<Movement[]> SumAsync(IQueryable<StockMovement> movements) => movements
+            .Where(m => unitIds.Contains(m.CustodianId) && (m.Day <= lastDay || m.At < end))
+            .GroupBy(m => new { m.CustodianId, m.TemplateId, IsInPeriod = m.Day >= firstDay || m.At >= start })
             .Select(g => new Movement
             {
                 CustodianId = g.Key.CustodianId,
@@ -82,77 +83,13 @@ public static class GetUsageReportHandler
             })
             .ToArrayAsync(ct);
 
-        var receipts = await SumAsync(
-            from r in db.StockReceipts
-            where r.ReceivedOn <= lastDay
-            from l in r.Lines
-            select new Movement
-            {
-                CustodianId = r.ReceivingCustodianId,
-                TemplateId = l.TemplateId,
-                IsInPeriod = r.ReceivedOn >= firstDay,
-                Quantity = l.SeqTo - l.SeqFrom + 1 ?? l.Quantity
-            });
-
-        var confirmed = db.Allocations.Where(a => a.Status == "CONFIRMED" && a.ConfirmedAt < end);
-        var allocatedIn = await SumAsync(
-            from a in confirmed
-            from l in a.Lines
-            select new Movement
-            {
-                CustodianId = a.ToCustodianId,
-                TemplateId = l.TemplateId,
-                IsInPeriod = a.ConfirmedAt >= start,
-                Quantity = l.SeqTo - l.SeqFrom + 1 ?? l.Quantity
-            });
-        var allocatedDown = await SumAsync(
-            from a in confirmed
-            from l in a.Lines
-            select new Movement
-            {
-                CustodianId = a.FromCustodianId,
-                TemplateId = l.TemplateId,
-                IsInPeriod = a.ConfirmedAt >= start,
-                Quantity = l.SeqTo - l.SeqFrom + 1 ?? l.Quantity
-            });
-
-        var recalled = db.Recalls.Where(r => r.Status == RecallStatus.Confirmed && r.ClosedAt < end);
-        var recalledFromBelow = await SumAsync(
-            from r in recalled
-            from x in r.Returns
-            where x.SentBackAt == null
-            from l in x.Lines
-            select new Movement
-            {
-                CustodianId = r.SuperiorCustodianId,
-                TemplateId = l.TemplateId,
-                IsInPeriod = r.ClosedAt >= start,
-                Quantity = l.Quantity
-            });
-        var returnedUp = await SumAsync(
-            from r in recalled
-            from x in r.Returns
-            where x.SentBackAt == null
-            from l in x.Lines
-            select new Movement
-            {
-                CustodianId = r.SubordinateCustodianId,
-                TemplateId = l.TemplateId,
-                IsInPeriod = r.ClosedAt >= start,
-                Quantity = l.Quantity
-            });
-
-        var issued = await SumAsync(
-            from d in db.TemporaryDeclarations
-            where d.Status == TemporaryDeclarationStatus.Recorded && d.IssuedAt < end
-            from l in d.Lines
-            select new Movement
-            {
-                CustodianId = d.HolderCustodianId,
-                TemplateId = l.TemplateId,
-                IsInPeriod = d.IssuedAt >= start,
-                Quantity = l.Quantity
-            });
+        var stock = new StockMovements(db);
+        var receipts = await SumAsync(stock.Receipts);
+        var allocatedIn = await SumAsync(stock.AllocatedIn);
+        var allocatedDown = await SumAsync(stock.AllocatedDown);
+        var recalledFromBelow = await SumAsync(stock.RecalledFromBelow);
+        var returnedUp = await SumAsync(stock.ReturnedUp);
+        var issued = await SumAsync(stock.Issued);
 
         Movement[] incoming = [.. receipts, .. allocatedIn, .. recalledFromBelow];
         Movement[] outgoing = [.. allocatedDown, .. returnedUp, .. issued];

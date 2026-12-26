@@ -44,8 +44,9 @@ public static class RegisterRetailAgentHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        var recordedBy = RecallRules.RequireOperator(actorAccessor.Current);
-        await RetailAgentRules.EnsureCustodianExistsAsync(db, command.ManagingCustodianId, ct);
+        var actor = actorAccessor.Current;
+        var recordedBy = RecallRules.RequireOperator(actor);
+        await RetailAgentRules.EnsureManageableAsync(db, actor, ct, command.ManagingCustodianId);
 
         var code = command.Code.Trim().ToUpperInvariant();
         if (await db.RetailAgents.AnyAsync(a => a.Code == code, ct))

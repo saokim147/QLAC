@@ -26,12 +26,11 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { translate, useTranslate } from '@/i18n/translate';
-import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
+import { useActiveCustodianId, useCanOperateCustody, useViewableCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useCustodianStock } from '@/hooks/custody';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import {
-  CUSTODIANS,
   getCustodianShortLabel,
   getSubordinates,
   getPackagingUnitName,
@@ -63,6 +62,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
   const tr = useTranslate();
   const activeCustodianId = useActiveCustodianId();
   const canOperateCustody = useCanOperateCustody();
+  const viewableCustodians = useViewableCustodians();
   const setAllocatePrefill = useWorkspaceStore((s) => s.setAllocatePrefill);
 
   const [selectedCustodianId, setSelectedCustodianId] = useState<number>(activeCustodianId);
@@ -214,7 +214,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     }
   };
 
-  const custodianItems = CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel }));
+  const custodianItems = viewableCustodians.map((c) => ({ value: String(c.id), label: c.shortLabel }));
   const templateItems = [
     { value: 'ALL', label: tr('Tất cả mẫu ấn chỉ') },
     ...templates.map((t) => ({ value: String(t.id), label: `${t.code} v${t.version} — ${t.name}` })),

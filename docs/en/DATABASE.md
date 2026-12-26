@@ -934,13 +934,13 @@ erDiagram
 
 #### temporary_declaration
 
-An early report that certificates were sold (*khai báo phát sinh tạm thời*), recorded by a unit above the seller. It does not settle revenue or commission. The stock stays in the holder's custody but is no longer available.
+An early report that certificates were sold (*khai báo phát sinh tạm thời*), recorded by the seller or a unit above it. It does not settle revenue or commission. The stock stays in the holder's custody but is no longer available.
 
 | Column | Type | Null | Key | Description |
 |---|---|---|---|---|
 | `id` | bigint | no | PK | Surrogate key. |
 | `holder_custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit that holds the certificates and sold them. |
-| `declaring_custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit that recorded the sale. Must be above the holder, at any distance. |
+| `declaring_custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit that recorded the sale. The holder, or a unit above it at any distance. |
 | `issued_at` | timestamptz | no |  | When the certificates were issued. |
 | `source` | text | no |  | How the news arrived: `PHONE`, `FAX` or `QUICK_REPORT`. |
 | `status` | text | no |  | `RECORDED` or `CANCELLED`. |

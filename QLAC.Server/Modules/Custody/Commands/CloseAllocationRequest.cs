@@ -32,7 +32,7 @@ public static class CloseAllocationRequestHandler
 {
     public static Task<bool> Handle(
         RejectAllocationRequest command, CustodyDbContext db, ICurrentActorAccessor actorAccessor, CancellationToken ct) =>
-        CloseAsync(command.RequestId, AllocationRequestStatus.Rejected, command.Reason, db, actorAccessor.Current, request =>
+        CloseAsync(command.RequestId, command.ActingCustodianId, AllocationRequestStatus.Rejected, command.Reason, db, actorAccessor.Current, request =>
         {
             if (request.SuperiorCustodianId != command.ActingCustodianId)
             {
@@ -42,7 +42,7 @@ public static class CloseAllocationRequestHandler
 
     public static Task<bool> Handle(
         WithdrawAllocationRequest command, CustodyDbContext db, ICurrentActorAccessor actorAccessor, CancellationToken ct) =>
-        CloseAsync(command.RequestId, AllocationRequestStatus.Withdrawn, command.Reason, db, actorAccessor.Current, request =>
+        CloseAsync(command.RequestId, command.ActingCustodianId, AllocationRequestStatus.Withdrawn, command.Reason, db, actorAccessor.Current, request =>
         {
             if (request.RequestingCustodianId != command.ActingCustodianId)
             {
@@ -52,6 +52,7 @@ public static class CloseAllocationRequestHandler
 
     private static async Task<bool> CloseAsync(
         long requestId,
+        long actingCustodianId,
         string status,
         string reason,
         CustodyDbContext db,
@@ -59,12 +60,7 @@ public static class CloseAllocationRequestHandler
         Action<AllocationRequest> ensureActor,
         CancellationToken ct)
     {
-        if (!actor.CanOperateCustody)
-        {
-            throw new ForbiddenAccessException("Custody operator permission is required.");
-        }
-
-        var closedBy = actor.RequireUsername();
+        var closedBy = RecallRules.RequireOperatorOf(actor, actingCustodianId);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {

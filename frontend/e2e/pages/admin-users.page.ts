@@ -15,6 +15,8 @@ export class AdminUsersPage extends BasePage {
   readonly searchInput = this.page.getByLabel('Tìm người dùng');
   readonly userDetail = this.page.getByTestId('user-detail');
   readonly roleEditor = this.page.getByTestId('user-role-editor');
+  readonly unitSelect = this.page.getByLabel('Đơn vị của người dùng');
+  readonly saveUnitButton = this.page.getByTestId('save-user-custodian-button');
   readonly saveRolesButton = this.page.getByTestId('save-user-roles-button');
 
   userRow(username: string): Locator {
@@ -47,6 +49,11 @@ export class AdminUsersPage extends BasePage {
       await this.roleCheckbox(role).setChecked(roles.includes(role));
     }
     return this.waitForApi('PUT', '/roles', () => this.saveRolesButton.click());
+  }
+
+  async assignUnit(label: string): Promise<Response> {
+    await this.selectOption(this.unitSelect, label);
+    return this.waitForApi('PUT', '/custodian', () => this.saveUnitButton.click());
   }
 
   async userIdOf(username: string): Promise<string> {

@@ -49,8 +49,11 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
 
   await shell.gotoRoute('allocation-requests');
   await shell.switchCustodian(HQ);
+  await expect(shell.mainNav.getByRole('link', { name: 'Duyệt đề nghị cấp' })).toBeVisible();
+  await expect(shell.mainNav.getByRole('link', { name: 'Đề nghị cấp ấn chỉ' })).toHaveCount(0);
   await expect(requestsPage.submitButton).toHaveCount(0);
   await shell.switchCustodian(BRANCH);
+  await expect(shell.mainNav.getByRole('link', { name: 'Đề nghị cấp ấn chỉ' })).toBeVisible();
   for (const requestCode of [code, refusedCode]) {
     const submitted = await requestsPage.submit({
       code: requestCode,

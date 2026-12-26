@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AgentCodeHint } from '@/features/agents/agent-code-hint';
 import { CreateAllocationSheet } from '@/features/allocations/create-allocation-sheet';
-import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
+import { useActiveCustodianId, useCanOperateCustody, useCounterpartCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useAllocationRequests, usePendingRequests } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
@@ -37,13 +37,14 @@ const ACTION_LABELS: Record<RequestAction, PlainMessageKey> = {
 
 export function RequestsPage() {
   const tr = useTranslate();
+  const counterparts = useCounterpartCustodians();
   const statusItems = [
     { value: 'ALL', label: tr('Tất cả trạng thái') },
     ...Object.entries(REQUEST_STATUS_LABELS).map(([value, label]) => ({ value, label: tr(label) })),
   ];
   const custodianItems = [
     { value: 'ALL', label: tr('Tất cả đơn vị') },
-    ...CUSTODIANS.filter((c) => c.parentId !== null).map((c) => ({ value: String(c.id), label: c.shortLabel })),
+    ...counterparts.filter((c) => c.parentId !== null).map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const activeCustodianId = useActiveCustodianId();
   const canOperateCustody = useCanOperateCustody();
@@ -221,7 +222,9 @@ export function RequestsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{tr('Đề nghị cấp ấn chỉ')}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">
+          {superiorId === null ? tr('Duyệt đề nghị cấp') : tr('Đề nghị cấp ấn chỉ')}
+        </h1>
         {canOperateCustody && superiorId !== null ? (
           <Button onClick={() => setSubmitOpen(true)}>
             <Plus data-icon="inline-start" />

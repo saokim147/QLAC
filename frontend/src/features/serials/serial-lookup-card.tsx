@@ -53,7 +53,7 @@ export function SerialLookupCard({ templates, renderAction }: SerialLookupCardPr
         <ApiErrorBanner error={lookup.error} />
         {lookup.data?.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {tr('Không tìm thấy số seri {serial} ở đơn vị nào.', { serial })}
+            {tr('Không tìm thấy số seri {serial} trong các kho được xem.', { serial })}
           </p>
         ) : null}
         {lookup.data?.map((match) => {

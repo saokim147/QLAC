@@ -7,6 +7,7 @@ export interface CurrentUser {
   roles: string[];
   primaryCustodianId: number | null;
   allowedCustodianIds: number[];
+  viewsAllCustodians: boolean;
   isOnboarded: boolean;
   canEditCatalog: boolean;
   canOperateCustody: boolean;

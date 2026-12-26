@@ -16,9 +16,10 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
-import { getRoleLabel, NO_ROLE_LABEL } from '@/features/admin/user-labels';
+import { getRoleLabel, NO_CUSTODIAN_LABEL, NO_ROLE_LABEL } from '@/features/admin/user-labels';
 import { useTranslate } from '@/i18n/translate';
 import { AUTH_ME_QUERY_KEY, useCurrentUser, useLogout } from '@/hooks/auth';
+import { getCustodianShortLabel } from '@/reference-data';
 import { Trans } from '@/i18n/trans';
 import { formatDateTime } from '@/utils/format';
 import { LanguageSwitch } from '@/components/shared/language-switch';
@@ -135,11 +136,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <CardHeader className="space-y-2">
             <div className="flex items-center gap-2 text-amber-600">
               <ShieldAlert className="size-5" />
-              <CardTitle className="text-lg">{tr('Tài khoản chưa được gán vai trò')}</CardTitle>
+              <CardTitle className="text-lg">{tr('Tài khoản chưa được phân quyền')}</CardTitle>
             </div>
             <CardDescription>
               <Trans
-                message="Tài khoản {account} đã đăng nhập thành công nhưng chưa được gán vai trò nghiệp vụ. Liên hệ quản trị viên để được gán vai trò."
+                message="Tài khoản {account} đã đăng nhập thành công nhưng chưa có đủ vai trò và đơn vị. Liên hệ quản trị viên để được phân quyền."
                 values={{
                   account: <strong className="text-foreground">{user.username ?? user.email}</strong>,
                 }}
@@ -167,6 +168,20 @@ export function AuthGate({ children }: { children: ReactNode }) {
                     ))
                   ) : (
                     <Badge variant="destructive">{tr(NO_ROLE_LABEL)}</Badge>
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">{tr('Đơn vị')}</span>
+                <span className="flex flex-wrap justify-end gap-1" data-testid="pending-onboarding-custodian">
+                  {user.allowedCustodianIds.length > 0 ? (
+                    user.allowedCustodianIds.map((id) => (
+                      <Badge key={id} variant="outline">
+                        {getCustodianShortLabel(id)}
+                      </Badge>
+                    ))
+                  ) : (
+                    <Badge variant="destructive">{tr(NO_CUSTODIAN_LABEL)}</Badge>
                   )}
                 </span>
               </div>

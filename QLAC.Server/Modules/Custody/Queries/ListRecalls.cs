@@ -17,7 +17,8 @@ public static class ListRecallsHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        if (!actorAccessor.Current.IsOnboarded)
+        var actor = actorAccessor.Current;
+        if (!actor.IsOnboarded)
         {
             throw new ForbiddenAccessException("Unit assignment is required to view recalls.");
         }
@@ -26,6 +27,13 @@ public static class ListRecallsHandler
             .Include(r => r.Lines)
             .Include(r => r.Returns.OrderBy(x => x.Id)).ThenInclude(x => x.Lines)
             .AsSplitQuery();
+        if (!actor.ViewsAllCustodians)
+        {
+            recalls = recalls.Where(r =>
+                actor.AllowedCustodianIds.Contains(r.SuperiorCustodianId) ||
+                actor.AllowedCustodianIds.Contains(r.SubordinateCustodianId));
+        }
+
         if (query.SuperiorCustodianId is { } superiorId)
         {
             recalls = recalls.Where(r => r.SuperiorCustodianId == superiorId);

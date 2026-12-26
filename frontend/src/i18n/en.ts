@@ -10,6 +10,7 @@ export const en = {
   'Tồn kho đơn vị': 'Unit stock',
   'Nhận ấn chỉ (Nhập kho)': 'Stock receipts',
   'Đề nghị cấp ấn chỉ': 'Allocation requests',
+  'Duyệt đề nghị cấp': 'Review requests',
   'Cấp phát & Xác nhận': 'Allocations & Receipt',
   'Thu hồi ấn chỉ': 'Recalls',
   'Khai báo phát sinh': 'Temporary declarations',
@@ -34,9 +35,8 @@ export const en = {
     'Sign in with your Bao Minh SSO account to access certificate templates and unit stock.',
   'Đăng nhập (SSO)': 'Sign in (SSO)',
   'Đăng ký tài khoản mới': 'Register a new account',
-  'Tài khoản chưa được gán vai trò': 'No role assigned to this account',
-  'Tài khoản {account} đã đăng nhập thành công nhưng chưa được gán vai trò nghiệp vụ. Liên hệ quản trị viên để được gán vai trò.':
-    'Account {account} signed in successfully but has no business role yet. Contact an administrator to be assigned one.',
+  'Tài khoản chưa được phân quyền': 'This account has no access yet',
+  'Tài khoản {account} đã đăng nhập thành công nhưng chưa có đủ vai trò và đơn vị. Liên hệ quản trị viên để được phân quyền.': '{account} signed in successfully but does not have both a role and a unit yet. Contact an administrator to get access.',
   'Chờ phân quyền': 'Awaiting access',
   'Hết hạn phiên làm việc': 'Session expires',
   'Làm mới phiên': 'Refresh session',
@@ -364,8 +364,6 @@ export const en = {
   'Khóa tồn kho khả dụng của đơn vị cấp sang trạng thái đang giao nhận (IN_TRANSIT) cho đến khi đơn vị nhận xác nhận.':
     'Moves the giving unit’s available stock to in transit (IN_TRANSIT) until the receiving unit confirms.',
   '{requestingCustodian} đề nghị ngày {requestedOn}': '{requestingCustodian} requested on {requestedOn}',
-  'đề nghị {quantity}, phiếu này cấp {allocated}, đơn vị đề nghị còn tồn':
-    'requested {quantity}, this voucher allocates {allocated}, the requesting unit still holds',
   ' — mẫu đã ngừng sử dụng, không cấp được': ' — template retired, cannot be allocated',
   'Mã phiếu cấp phát': 'Allocation code',
   'VD: CP250001': 'e.g. CP250001',
@@ -457,8 +455,6 @@ export const en = {
   'Phân quyền': 'Access',
   'Đã phân quyền': 'Access granted',
   'Chưa phân quyền': 'No access',
-  'Đơn vị mặc định': 'Default unit',
-  'Phạm vi đơn vị': 'Unit scope',
   'Yêu cầu cần thực hiện': 'Required actions',
   'Ngày tạo': 'Created on',
   'Mã Keycloak': 'Keycloak ID',
@@ -472,6 +468,15 @@ export const en = {
   'Vai trò nghiệp vụ': 'Business roles',
   'Tài khoản đang giữ vai trò Quản trị; vai trò này được giữ nguyên khi lưu.':
     'This account has the Admin role, which is kept when you save.',
+  'Chưa gán đơn vị': 'No unit assigned',
+  'Gán đơn vị': 'Assign unit',
+  'Đơn vị của người dùng': 'User unit',
+  'Lưu đơn vị': 'Save unit',
+  'Đã cập nhật đơn vị cho {username}.': 'Unit updated for {username}.',
+  'Kho được xem': 'Warehouses visible',
+  'Kho được xử lý': 'Warehouses operated',
+  'đề nghị {quantity}, phiếu này cấp {allocated}': 'requested {quantity}, this voucher allocates {allocated}',
+  ', đơn vị đề nghị còn tồn {available}': ', the requesting unit has {available} left',
   'Lưu vai trò': 'Save roles',
   'Tất cả vai trò': 'All roles',
   'Không có quyền truy cập': 'Access denied',
@@ -657,8 +662,6 @@ export const en = {
   'Lọc đơn vị bán': 'Filter by selling unit',
   'Lọc trạng thái khai báo': 'Filter by declaration status',
   'Chưa có khai báo nào': 'No declarations yet',
-  'Khai báo ấn chỉ đã bán khi nhận được báo cáo từ cấp dưới.':
-    'Declare sold certificates when a lower unit reports them.',
   'Thời gian phát hành': 'Issued at',
   'Đơn vị bán': 'Selling unit',
   'Ấn chỉ đã bán': 'Certificates sold',
@@ -686,7 +689,7 @@ export const en = {
   'Tra cứu ấn chỉ': 'Find a certificate',
   'Số seri cần tra cứu': 'Serial number to find',
   'Tra cứu': 'Find',
-  'Không tìm thấy số seri {serial} ở đơn vị nào.': 'Serial {serial} was not found in any unit.',
+  'Không tìm thấy số seri {serial} trong các kho được xem.': 'Serial {serial} was not found in the warehouses you can view.',
   'Phát hành {issuedAt}, nguồn: {source}': 'Issued {issuedAt}, source: {source}',
   'Khai báo đã bán': 'Declare as sold',
   'Vui lòng chọn đơn vị bán.': 'Select the selling unit.',
@@ -798,8 +801,6 @@ export const en = {
   'Phát hành trong kỳ': 'Issued',
   'Tồn cuối kỳ': 'Closing',
   'Không có ấn chỉ trong kỳ này': 'No certificates in this period',
-  'Đơn vị này và các cấp dưới không nắm giữ hay luân chuyển ấn chỉ nào trong kỳ.':
-    'This unit and the units below it held and moved no certificates in this period.',
   'Số phát hành lấy từ khai báo phát sinh tạm thời, chưa phải số quyết toán. Ấn chỉ đang giao nhận vẫn tính vào tồn của đơn vị giao.':
     'Issued figures come from temporary declarations and are not settled. Certificates in transit still count as stock of the unit sending them.',
 

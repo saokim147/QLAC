@@ -34,14 +34,18 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslate } from '@/i18n/translate';
-import { useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
+import {
+  useActionableCustodians,
+  useActiveCustodianId,
+  useActiveUsername,
+  useViewableCustodians,
+} from '@/hooks/auth';
 import { AgentCodeHint } from '@/features/agents/agent-code-hint';
 import { suggestReturnRange, sumAvailableStock } from '@/features/recalls/recall-helpers';
 import { useAdjustAllocation, useCreateAllocation, useCustodianStock } from '@/hooks/custody';
 import { ApiClientError } from '@/api/client';
 import type { AllocateDraftPrefill } from '@/stores/workspace-store';
 import {
-  CUSTODIANS,
   getCustodianShortLabel,
   getPackagingUnitName,
   getSerialSchema,
@@ -194,7 +198,9 @@ export function CreateAllocationSheet({
   );
   const senderStock = senderStockQuery.data ?? null;
   const loadingStock = senderStockQuery.isPending;
-  const requesterStockQuery = useCustodianStock(answering?.requestingCustodianId, open);
+  const viewableCustodians = useViewableCustodians();
+  const showsRequesterStock = viewableCustodians.some((c) => c.id === answering?.requestingCustodianId);
+  const requesterStockQuery = useCustodianStock(answering?.requestingCustodianId, open && showsRequesterStock);
   const requesterStock = useMemo(() => sumAvailableStock(requesterStockQuery.data), [requesterStockQuery.data]);
   const allocated = sumLines(lines, templateById);
 
@@ -245,7 +251,7 @@ export function CreateAllocationSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, activeTemplates, prefill]);
 
-  const senderItems = CUSTODIANS.filter((c) => getSubordinates(c.id).length > 0).map((c) => ({
+  const senderItems = useActionableCustodians().filter((c) => getSubordinates(c.id).length > 0).map((c) => ({
     value: String(c.id),
     label: c.shortLabel,
   }));
@@ -419,11 +425,15 @@ export function CreateAllocationSheet({
                   const template = templateById.get(String(line.templateId));
                   return (
                     <li key={line.id}>
-                      <strong>{template?.code ?? `#${line.templateId}`}</strong>: {tr('đề nghị {quantity}, phiếu này cấp {allocated}, đơn vị đề nghị còn tồn', {
+                      <strong>{template?.code ?? `#${line.templateId}`}</strong>: {tr('đề nghị {quantity}, phiếu này cấp {allocated}', {
                         quantity: formatNumber(line.quantity),
                         allocated: formatNumber(allocated.get(String(line.templateId)) ?? 0),
-                      })}{' '}
-                      {requesterStockQuery.data ? formatNumber(requesterStock.get(line.templateId) ?? 0) : '…'}
+                      })}
+                      {showsRequesterStock
+                        ? tr(', đơn vị đề nghị còn tồn {available}', {
+                          available: requesterStockQuery.data ? formatNumber(requesterStock.get(line.templateId) ?? 0) : '…',
+                        })
+                        : ''}
                       {template?.status === 'ACTIVE' ? '' : tr(' — mẫu đã ngừng sử dụng, không cấp được')}
                     </li>
                   );

@@ -30,11 +30,15 @@ public static class AddAgencyContractHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        var recordedBy = RecallRules.RequireOperator(actorAccessor.Current);
-        if (!await db.RetailAgents.AnyAsync(a => a.Id == command.AgentId, ct))
+        var actor = actorAccessor.Current;
+        var recordedBy = RecallRules.RequireOperator(actor);
+        var agent = await db.RetailAgents.AsNoTracking().SingleOrDefaultAsync(a => a.Id == command.AgentId, ct);
+        if (agent is null)
         {
             return false;
         }
+
+        await RetailAgentRules.EnsureManageableAsync(db, actor, ct, agent.ManagingCustodianId);
 
         var contract = await RetailAgentRules.CreateContractAsync(db, command.Contract, recordedBy, ct);
         contract.RetailAgentId = command.AgentId;

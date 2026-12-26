@@ -9,6 +9,7 @@ public sealed record CurrentUserResponse(
     IReadOnlyList<string> Roles,
     long? PrimaryCustodianId,
     IReadOnlyList<long> AllowedCustodianIds,
+    bool ViewsAllCustodians,
     bool IsOnboarded,
     bool CanEditCatalog,
     bool CanOperateCustody,

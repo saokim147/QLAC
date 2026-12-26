@@ -146,6 +146,8 @@ export const PRINTERS: readonly PrinterRef[] = [
   },
 ] as const;
 
+export const HEADQUARTERS_ID = 1;
+
 export const CUSTODIANS: readonly CustodianRef[] = [
   {
     id: 1,

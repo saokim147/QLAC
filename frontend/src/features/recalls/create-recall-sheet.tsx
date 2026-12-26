@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslate } from '@/i18n/translate';
-import { useActiveCustodianId } from '@/hooks/auth';
+import { useActiveCustodianId, useViewableCustodians } from '@/hooks/auth';
 import { useCreateRecall, useCustodianStock, useRecalls } from '@/hooks/custody';
 import { getCustodianShortLabel, getPackagingUnitName, getSubordinates } from '@/reference-data';
 import { recallRequestFormSchema, type RecallRequestFormValues } from '@/schema/recallFormSchema';
@@ -81,10 +81,12 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
     setSubmitError(null);
   }, [open, subordinates, form]);
 
-  const stockQuery = useCustodianStock(subordinateId, open);
+  const viewableCustodians = useViewableCustodians();
+  const showsStock = viewableCustodians.some((c) => c.id === subordinateId);
+  const stockQuery = useCustodianStock(subordinateId, open && showsStock);
   const openRecallsQuery = useRecalls(
     { subordinateCustodianId: subordinateId, status: 'REQUESTED' },
-    open && subordinateId != null,
+    open && showsStock,
   );
   const available = useMemo(() => sumAvailableStock(stockQuery.data), [stockQuery.data]);
   const requested = useMemo(() => {
@@ -96,7 +98,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
   }, [openRecallsQuery.data]);
 
   const templateItems = templates
-    .filter((t) => available.has(t.id))
+    .filter((t) => !showsStock || available.has(t.id))
     .map((t) => ({
       value: String(t.id),
       label: `${t.code} v${t.version} — ${t.name}${t.status === 'ACTIVE' ? '' : tr(' (ngừng sử dụng)')}`,
@@ -238,7 +240,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
               {tr('Thêm dòng')}
             </Button>
           </div>
-          {subordinateId != null && stockQuery.data && templateItems.length === 0 ? (
+          {showsStock && stockQuery.data && templateItems.length === 0 ? (
             <p className="text-sm text-muted-foreground">{tr('Đơn vị này không còn ấn chỉ khả dụng để thu hồi.')}</p>
           ) : null}
 
@@ -263,7 +265,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
                         <SelectTrigger aria-label={tr('Mẫu ấn chỉ dòng {line}', {
                           line: index + 1,
                         })} className="w-full">
-                          <SelectValue placeholder={tr('Chọn mẫu đang tồn kho')} />
+                          <SelectValue placeholder={showsStock ? tr('Chọn mẫu đang tồn kho') : tr('Chọn mẫu ấn chỉ')} />
                         </SelectTrigger>
                         <SelectContent alignItemWithTrigger={false}>
                           <SelectGroup>
@@ -292,7 +294,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
                     {...form.register(`lines.${index}.quantity`)}
                     aria-invalid={Boolean(lineErrors?.quantity) || undefined}
                   />
-                  {template ? (
+                  {template && showsStock ? (
                     <FieldDescription>
                       {tr('Khả dụng')} {formatNumber(available.get(template.id) ?? 0)}
                       {alreadyRequested > 0 ? tr(', phiếu khác đã yêu cầu {alreadyRequested}', {

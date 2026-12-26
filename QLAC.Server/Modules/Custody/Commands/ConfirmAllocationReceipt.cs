@@ -55,7 +55,7 @@ public static class ConfirmAllocationReceiptHandler
                 throw new CustodyConflictException("Allocation receipt has already been confirmed.");
             }
 
-            if (!actor.CanAccessCustodian(allocation.ToCustodianId))
+            if (!actor.CanActForCustodian(allocation.ToCustodianId))
             {
                 throw new ForbiddenAccessException("You can only confirm allocations addressed to your assigned custodian.");
             }

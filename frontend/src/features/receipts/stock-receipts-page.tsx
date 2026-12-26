@@ -26,10 +26,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useTranslate } from '@/i18n/translate';
-import { useCanOperateCustody } from '@/hooks/auth';
+import { useCanOperateCustody, useViewableCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates, useAllPrintBatches } from '@/hooks/catalog';
 import { useStockReceipts } from '@/hooks/custody';
-import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
+import { getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
 import type { StockReceiptLine } from '@/types/custody';
 import { downloadCsv } from '@/utils/csv';
 import { formatCurrency, formatNumber } from '@/utils/format';
@@ -65,6 +65,7 @@ function groupReceiptLinesByTemplate(lines: StockReceiptLine[]): TemplateRollup[
 export function StockReceiptsPage() {
   const tr = useTranslate();
   const canOperateCustody = useCanOperateCustody();
+  const viewableCustodians = useViewableCustodians();
 
   const receiptsQuery = useStockReceipts();
   const templatesQuery = useAllCertificateTemplates();
@@ -191,7 +192,7 @@ export function StockReceiptsPage() {
 
   const custodianItems = [
     { value: 'ALL', label: tr('Tất cả đơn vị nhận') },
-    ...CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel })),
+    ...viewableCustodians.map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const templateItems = [
     { value: 'ALL', label: tr('Tất cả mẫu ấn chỉ') },

@@ -27,7 +27,7 @@ public static class ListAllocationsHandler
             .Include(a => a.Lines.OrderBy(l => l.Id))
             .Include(a => a.Adjustments.OrderBy(x => x.Id)).ThenInclude(x => x.PreviousLines.OrderBy(l => l.Id))
             .AsSplitQuery();
-        if (!actor.HasGlobalCustodianScope)
+        if (!actor.ViewsAllCustodians)
         {
             allocations = allocations.Where(a =>
                 actor.AllowedCustodianIds.Contains(a.FromCustodianId) ||

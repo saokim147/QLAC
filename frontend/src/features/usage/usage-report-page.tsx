@@ -7,15 +7,15 @@ import { FilterSelect } from '@/components/shared/filter-select';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useActiveCustodianId } from '@/hooks/auth';
+import { useActiveCustodianId, useViewableCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useUsageReport } from '@/hooks/custody';
 import { useTranslate, type PlainMessageKey } from '@/i18n/translate';
-import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
+import { getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
 import type { UsageReportRow } from '@/types/custody';
 import { downloadCsv } from '@/utils/csv';
 import { todayIsoDate } from '@/utils/date';
@@ -51,7 +51,7 @@ export function UsageReportPage() {
   const rows = (isPeriodValid && reportQuery.data?.rows) || [];
   const isReady = isPeriodValid && !reportQuery.isPending && !templatesQuery.isPending && !reportQuery.error;
 
-  const custodianItems = CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel }));
+  const custodianItems = useViewableCustodians().map((c) => ({ value: String(c.id), label: c.shortLabel }));
   const templateLabel = (id: number) => {
     const template = templateById.get(id);
     return template ? `${template.code} v${template.version}` : `#${id}`;
@@ -97,9 +97,6 @@ export function UsageReportPage() {
               <ChartColumn />
             </EmptyMedia>
             <EmptyTitle>{tr('Không có ấn chỉ trong kỳ này')}</EmptyTitle>
-            <EmptyDescription>
-              {tr('Đơn vị này và các cấp dưới không nắm giữ hay luân chuyển ấn chỉ nào trong kỳ.')}
-            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       );

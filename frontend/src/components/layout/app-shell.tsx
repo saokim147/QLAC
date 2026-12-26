@@ -37,7 +37,7 @@ import {
   useLogout,
 } from '@/hooks/auth';
 import { usePendingAllocationCount, usePendingRecalls, usePendingRequests } from '@/hooks/custody';
-import { CUSTODIANS, getCustodianShortLabel } from '@/reference-data';
+import { CUSTODIANS, getCustodianShortLabel, HEADQUARTERS_ID } from '@/reference-data';
 import { useLayoutStore } from '@/stores/layout-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { cn } from '@/utils/cn';
@@ -154,7 +154,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
     { route: 'receipts', label: tr('Nhận ấn chỉ (Nhập kho)'), icon: PackageCheck },
     {
       route: 'allocation-requests',
-      label: tr('Đề nghị cấp ấn chỉ'),
+      label: activeCustodianId === HEADQUARTERS_ID ? tr('Duyệt đề nghị cấp') : tr('Đề nghị cấp ấn chỉ'),
       icon: ClipboardList,
       badgeCount: pendingRequests?.length,
       badgeTestId: 'pending-request-badge',

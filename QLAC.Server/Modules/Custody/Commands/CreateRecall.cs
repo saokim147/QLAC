@@ -53,7 +53,8 @@ public static class CreateRecallHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        var requestedBy = RecallRules.RequireOperator(actorAccessor.Current);
+        var actor = actorAccessor.Current;
+        var requestedBy = RecallRules.RequireOperatorOf(actor, command.SuperiorCustodianId);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
@@ -97,9 +98,10 @@ public static class CreateRecallHandler
                     .SumAsync(l => (long)l.Quantity, ct);
                 if (line.Quantity > available - alreadyRequested)
                 {
-                    throw new CustodyConflictException(
-                        $"Line {i + 1}: requested {line.Quantity}, but the subordinate has {available} available " +
-                        $"and {alreadyRequested} already requested by open recalls.");
+                    throw new CustodyConflictException(actor.CanViewCustodian(command.SubordinateCustodianId)
+                        ? $"Line {i + 1}: requested {line.Quantity}, but the subordinate has {available} available " +
+                          $"and {alreadyRequested} already requested by open recalls."
+                        : $"Line {i + 1}: the subordinate does not have {line.Quantity} left to recall.");
                 }
             }
 

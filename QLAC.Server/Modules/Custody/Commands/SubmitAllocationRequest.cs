@@ -52,7 +52,7 @@ public static class SubmitAllocationRequestHandler
             throw new ForbiddenAccessException("Custody operator permission is required.");
         }
 
-        if (!actor.CanAccessCustodian(command.RequestingCustodianId))
+        if (!actor.CanActForCustodian(command.RequestingCustodianId))
         {
             throw new ForbiddenAccessException("You can only request stock for your assigned custodian.");
         }

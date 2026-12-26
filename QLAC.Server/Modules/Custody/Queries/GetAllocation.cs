@@ -27,8 +27,8 @@ public static class GetAllocationHandler
             .SingleOrDefaultAsync(a => a.Id == query.Id, ct);
 
         if (allocation is not null &&
-            !actor.CanAccessCustodian(allocation.FromCustodianId) &&
-            !actor.CanAccessCustodian(allocation.ToCustodianId))
+            !actor.CanViewCustodian(allocation.FromCustodianId) &&
+            !actor.CanViewCustodian(allocation.ToCustodianId))
         {
             throw new ForbiddenAccessException("You can only view allocations involving your assigned custodian.");
         }

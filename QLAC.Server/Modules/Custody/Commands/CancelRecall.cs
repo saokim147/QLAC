@@ -25,7 +25,7 @@ public static class CancelRecallHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        var username = RecallRules.RequireOperator(actorAccessor.Current);
+        var username = RecallRules.RequireOperatorOf(actorAccessor.Current, command.ActingCustodianId);
         try
         {
             var recall = await RecallRules.LoadAsync(db, command.RecallId, ct);

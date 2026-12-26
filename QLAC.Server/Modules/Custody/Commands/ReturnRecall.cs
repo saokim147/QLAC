@@ -47,8 +47,8 @@ public static class ReturnRecallHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        var returnedBy = RecallRules.RequireOperator(actorAccessor.Current);
         var request = command.Request;
+        var returnedBy = RecallRules.RequireOperatorOf(actorAccessor.Current, request.ActingCustodianId);
 
         try
         {

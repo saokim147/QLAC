@@ -24,7 +24,7 @@ public static class GetStockReceiptHandler
             .Include(r => r.Lines)
             .SingleOrDefaultAsync(r => r.Id == query.Id, ct);
 
-        if (receipt is not null && !actor.CanAccessCustodian(receipt.ReceivingCustodianId))
+        if (receipt is not null && !actor.CanViewCustodian(receipt.ReceivingCustodianId))
         {
             throw new ForbiddenAccessException("You can only view stock receipts for your assigned custodian.");
         }

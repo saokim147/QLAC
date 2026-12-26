@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Commands;
@@ -23,7 +24,7 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
     public async Task InitializeAsync()
     {
         _testDb = await PostgresTestDatabase.CreateSeededAsync();
-        var hqHttp = Track(host.CreateActorClient(_testDb, TestActors.HqOfficer));
+        var hqHttp = Track(host.CreateActorClient(_testDb, TestActors.SystemOperator with { Username = "kt.tsc" }));
         _hq = new CustodyApiClient(hqHttp);
 
         long schemaId;
@@ -45,6 +46,9 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
         var allocation = await AllocateAsync("CP-TD", 1, 2, 1, 20);
         Assert.Equal(HttpStatusCode.NoContent, await _hq.ConfirmAllocationAsync(
             allocation.Data, new ConfirmAllocationReceiptRequest(2)));
+        await using var custody = _testDb.CreateCustodyContext();
+        await custody.Allocations.ExecuteUpdateAsync(
+            a => a.SetProperty(x => x.ConfirmedAt, IssuedAt.AddDays(-1).ToUniversalTime()));
     }
 
     public async Task DisposeAsync()
@@ -86,6 +90,10 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
         Assert.Equal(
             ["DeclaringCustodianId", "HolderCustodianId", "IssuedAt", "Lines", "Source"],
             invalid.Errors!.Select(e => e.Field).Distinct().Order(StringComparer.Ordinal).ToArray());
+
+        var tooEarly = await _hq.RecordTemporaryDeclarationAsync(Request(5, 5) with { IssuedAt = IssuedAt.AddDays(-2) });
+        Assert.Equal(HttpStatusCode.Conflict, tooEarly.Status);
+        Assert.Contains("Check the issue date", tooEarly.Message);
 
         var id = (await DeclareAsync(5, 5)).Data;
         Assert.Equal(HttpStatusCode.Conflict, (await DeclareAsync(5, 6)).Status);

@@ -202,7 +202,7 @@ export function UsersPage() {
                       <TableHead>{tr('Họ tên')}</TableHead>
                       <TableHead>Email</TableHead>
                       <TableHead>{tr('Vai trò')}</TableHead>
-                      <TableHead>{tr('Đơn vị mặc định')}</TableHead>
+                      <TableHead>{tr('Đơn vị')}</TableHead>
                       <TableHead>{tr('Phân quyền')}</TableHead>
                       <TableHead>{tr('Trạng thái')}</TableHead>
                     </TableRow>

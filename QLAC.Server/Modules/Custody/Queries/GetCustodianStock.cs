@@ -20,7 +20,7 @@ public static class GetCustodianStockHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        if (!actor.IsOnboarded || !actor.CanAccessCustodian(query.CustodianId))
+        if (!actor.IsOnboarded || !actor.CanViewCustodian(query.CustodianId))
         {
             throw new ForbiddenAccessException("You can only view stock for your assigned custodian.");
         }

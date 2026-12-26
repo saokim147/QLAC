@@ -70,16 +70,21 @@ public sealed record ActorContext(
     public bool HasBusinessRole =>
         IsAuthenticated && (Roles.Contains(QlacRoles.CatalogEditor) || Roles.Contains(QlacRoles.CustodyOperator));
 
-    public bool HasGlobalCustodianScope => IsSystemActor || IsAdmin || HasBusinessRole;
+    public bool ActsForAllCustodians => IsSystemActor || IsAdmin;
 
-    public bool IsOnboarded => HasGlobalCustodianScope;
+    public bool ViewsAllCustodians => ActsForAllCustodians || AllowedCustodianIds.Contains(HeadquartersCustodianId);
+
+    public bool IsOnboarded => ActsForAllCustodians || (HasBusinessRole && AllowedCustodianIds.Count > 0);
 
     public bool CanEditCatalog => IsSystemActor || IsAdmin || (IsAuthenticated && Roles.Contains(QlacRoles.CatalogEditor));
 
     public bool CanOperateCustody => IsSystemActor || IsAdmin || (IsAuthenticated && Roles.Contains(QlacRoles.CustodyOperator));
 
-    public bool CanAccessCustodian(long custodianId) =>
-        HasGlobalCustodianScope || AllowedCustodianIds.Contains(custodianId);
+    public bool CanViewCustodian(long custodianId) =>
+        ViewsAllCustodians || AllowedCustodianIds.Contains(custodianId);
+
+    public bool CanActForCustodian(long custodianId) =>
+        ActsForAllCustodians || AllowedCustodianIds.Contains(custodianId);
 
     public string RequireUsername() =>
         !string.IsNullOrWhiteSpace(Username)
@@ -152,7 +157,7 @@ public static class ActorContextFactory
         {
             primaryCustodianId = allowedCustodianIds.Min();
         }
-        else if (roles.Count > 0)
+        else if (roles.Contains(QlacRoles.Admin))
         {
             primaryCustodianId = ActorContext.HeadquartersCustodianId;
         }

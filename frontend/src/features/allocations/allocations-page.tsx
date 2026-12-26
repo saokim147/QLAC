@@ -36,11 +36,11 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslate } from '@/i18n/translate';
-import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
+import { useActiveCustodianId, useCanOperateCustody, useCounterpartCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useAllocations, usePendingAllocationCount } from '@/hooks/custody';
 import { useWorkspaceStore, type AllocateDraftPrefill } from '@/stores/workspace-store';
-import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName, getSubordinates } from '@/reference-data';
+import { getCustodianShortLabel, getPackagingUnitName, getSubordinates } from '@/reference-data';
 import type {
   Allocation,
   AllocationLine,
@@ -78,6 +78,7 @@ function groupAllocationLines(lines: AllocationLine[]): AllocationTemplateRollup
 
 export function AllocationsPage() {
   const tr = useTranslate();
+  const counterparts = useCounterpartCustodians();
   const activeCustodianId = useActiveCustodianId();
   const canOperateCustody = useCanOperateCustody();
   const allocatePrefill = useWorkspaceStore((s) => s.allocatePrefill);
@@ -229,7 +230,7 @@ export function AllocationsPage() {
 
   const custodianItems = [
     { value: 'ALL', label: tr('Tất cả đơn vị') },
-    ...CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel })),
+    ...counterparts.map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const statusItems = [
     { value: 'ALL', label: tr('Tất cả trạng thái') },
