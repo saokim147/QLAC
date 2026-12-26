@@ -18,7 +18,7 @@ test.describe('Hash routing and authenticated workspace persistence across hard 
     await expect(
       page.getByRole('heading', { name: 'Cấp phát & Xác nhận giao nhận' }),
     ).toBeVisible();
-    await expect(shell.activeCustodianSelect).toContainText('BM Bình Dương (#3)');
+    await expect(shell.activeCustodianBadge).toContainText('BM Bình Dương (#3)');
     await expect(shell.authenticatedUser).toContainText('qldl.binhduong');
 
     await shell.gotoRoute('print-batches');

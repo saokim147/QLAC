@@ -53,7 +53,12 @@ public static class RecordTemporaryDeclarationHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        var recordedBy = RecallRules.RequireOperator(actorAccessor.Current);
+        var actor = actorAccessor.Current;
+        var recordedBy = RecallRules.RequireOperatorOf(actor, command.DeclaringCustodianId);
+        if (!actor.CanActForCustodian(command.HolderCustodianId))
+        {
+            throw new ForbiddenAccessException("You can only declare certificates held by your assigned custodian.");
+        }
 
         var hierarchy = await CustodianHierarchy.LoadAsync(db, ct);
         if (!hierarchy.Contains(command.HolderCustodianId))
@@ -61,10 +66,9 @@ public static class RecordTemporaryDeclarationHandler
             throw VoucherLineRules.Invalid(nameof(command.HolderCustodianId), "Unknown custodian.");
         }
 
-        if (command.HolderCustodianId == command.DeclaringCustodianId ||
-            !hierarchy.IsWithin(command.HolderCustodianId, command.DeclaringCustodianId))
+        if (!hierarchy.IsWithin(command.HolderCustodianId, command.DeclaringCustodianId))
         {
-            throw new CustodyConflictException("Only a unit above the holder can declare its certificates as issued.");
+            throw new CustodyConflictException("Only the holder or a unit above it can declare its certificates as issued.");
         }
 
         var templates = new Dictionary<long, CatalogTemplateSnapshot>();

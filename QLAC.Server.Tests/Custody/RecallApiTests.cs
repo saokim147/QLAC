@@ -202,7 +202,7 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
         id, "return", new ReturnRecallRequest(2, Day, [new RecallReturnLineInput(_templateId, quantity)]));
 
     private Task<ApiResult<long>> AllocateAsync(string code, long from, long to, int quantity) =>
-        _hq.CreateAllocationAsync(new CreateAllocationRequest(
+        (from == 1 ? _hq : _branch).CreateAllocationAsync(new CreateAllocationRequest(
             code, from, to, Day, null, [new AllocationLineInput(_templateId, quantity, _unitId)]));
 
     private async Task AssertBalanceAsync(long custodianId, int available, int inTransit)

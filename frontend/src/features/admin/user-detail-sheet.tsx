@@ -12,7 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslate } from '@/i18n/translate';
 import { useUser } from '@/hooks/admin';
 import { getCustodianShortLabel } from '@/reference-data';
-import { formatFullName, NO_ROLE_LABEL, getRoleLabel } from './user-labels';
+import { UserCustodianEditor } from './user-custodian-editor';
+import { describeCustodianScope, formatFullName, getAssignedCustodianId, NO_ROLE_LABEL, getRoleLabel } from './user-labels';
 import { UserRoleEditor } from './user-role-editor';
 import { formatDateTime } from '@/utils/format';
 
@@ -89,8 +90,9 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                     {user.isOnboarded ? tr('Đã phân quyền') : tr('Chưa phân quyền')}
                   </StatusBadge>
                 </Row>
-                <Row label={tr('Đơn vị mặc định')}>{getCustodianShortLabel(user.primaryCustodianId)}</Row>
-                <Row label={tr('Phạm vi đơn vị')}>{user.isOnboarded ? tr('Tất cả đơn vị') : '—'}</Row>
+                <Row label={tr('Đơn vị')}>{getCustodianShortLabel(getAssignedCustodianId(user))}</Row>
+                <Row label={tr('Kho được xem')}>{describeCustodianScope(user).view}</Row>
+                <Row label={tr('Kho được xử lý')}>{describeCustodianScope(user).act}</Row>
                 <Row label={tr('Yêu cầu cần thực hiện')}>
                   {user.requiredActions.length > 0 ? user.requiredActions.join(', ') : '—'}
                 </Row>
@@ -101,6 +103,7 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                   <span className="font-mono text-xs">{user.id}</span>
                 </Row>
               </dl>
+              <UserCustodianEditor key={`unit-${user.id}`} user={user} />
               <UserRoleEditor key={user.id} user={user} />
             </>
           ) : null}

@@ -19,7 +19,8 @@ public static class FindSerialHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        if (!actorAccessor.Current.IsOnboarded)
+        var actor = actorAccessor.Current;
+        if (!actor.IsOnboarded)
         {
             throw new ForbiddenAccessException("Unit assignment is required to look up serials.");
         }
@@ -31,7 +32,7 @@ public static class FindSerialHandler
         {
             var holding = await db.SerialHoldings.AsNoTracking().SingleOrDefaultAsync(
                 h => h.TemplateId == templateId && h.SeqFrom <= sequence && h.SeqTo >= sequence, ct);
-            if (holding is null)
+            if (holding is null || !actor.CanViewCustodian(holding.CustodianId))
             {
                 continue;
             }

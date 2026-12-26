@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { assignUserRoles, getUser, listUsers } from '@/api/admin';
+import { assignUserCustodian, assignUserRoles, getUser, listUsers } from '@/api/admin';
 import type { AssignableRole, UserListQuery } from '@/types/admin';
 
 export const adminKeys = {
@@ -22,6 +22,17 @@ export function useUser(id: string | null) {
     queryKey: adminKeys.user(id ?? ''),
     queryFn: () => getUser(id!),
     enabled: id !== null,
+  });
+}
+
+export function useAssignUserCustodian() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, custodianId }: { id: string; custodianId: number | null }) =>
+      assignUserCustodian(id, custodianId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminKeys.users });
+    },
   });
 }
 

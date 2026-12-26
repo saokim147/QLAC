@@ -56,7 +56,8 @@ public static class ListRetailAgentsHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        if (!actorAccessor.Current.IsOnboarded)
+        var actor = actorAccessor.Current;
+        if (!actor.IsOnboarded)
         {
             throw new ForbiddenAccessException("Unit assignment is required to look up agents.");
         }
@@ -76,9 +77,16 @@ public static class ListRetailAgentsHandler
                 a.Contracts.Any(c => EF.Functions.ILike(c.ContractNumber, pattern)));
         }
 
+        var hierarchy = await CustodianHierarchy.LoadAsync(db, ct);
+        if (!actor.ViewsAllCustodians)
+        {
+            var visibleIds = actor.AllowedCustodianIds.SelectMany(hierarchy.GetSubtree).ToArray();
+            agents = agents.Where(a => visibleIds.Contains(a.ManagingCustodianId));
+        }
+
         if (query.ManagingCustodianId is { } custodianId)
         {
-            var unitIds = (await CustodianHierarchy.LoadAsync(db, ct)).GetSubtree(custodianId);
+            var unitIds = hierarchy.GetSubtree(custodianId);
             agents = agents.Where(a => unitIds.Contains(a.ManagingCustodianId));
         }
 

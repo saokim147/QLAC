@@ -47,7 +47,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useTranslate } from '@/i18n/translate';
-import { useCanEditCatalog } from '@/hooks/auth';
+import { useCanEditCatalog, useCanEditTemplate } from '@/hooks/auth';
 import {
   useAllCertificateTemplates,
   useAllPrintBatches,
@@ -84,6 +84,7 @@ const FILTER_DEBOUNCE_MS = 300;
 export function CertificateTemplatesPage() {
   const tr = useTranslate();
   const canEditCatalog = useCanEditCatalog();
+  const canEditTemplate = useCanEditTemplate();
 
   const [filters, setFilters] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
   const [applied, setApplied] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
@@ -280,7 +281,7 @@ export function CertificateTemplatesPage() {
               </Button>
               <Button
                 variant="outline"
-                disabled={!selectedTemplate || selectedTemplate.status !== 'ACTIVE'}
+                disabled={!selectedTemplate || selectedTemplate.status !== 'ACTIVE' || !canEditTemplate(selectedTemplate)}
                 onClick={() => {
                   if (!selectedTemplate) return;
                   setEditingTemplate(selectedTemplate);
@@ -292,7 +293,7 @@ export function CertificateTemplatesPage() {
               </Button>
               <Button
                 variant="destructive"
-                disabled={!selectedTemplate || selectedTemplate.status !== 'ACTIVE'}
+                disabled={!selectedTemplate || selectedTemplate.status !== 'ACTIVE' || !canEditTemplate(selectedTemplate)}
                 onClick={() => {
                   if (selectedTemplate) setRetireTarget(selectedTemplate);
                 }}
@@ -631,7 +632,7 @@ export function CertificateTemplatesPage() {
         allTemplates={allTemplates}
         hasPrintBatches={editingTemplate ? batchTemplateIds.has(editingTemplate.id) : false}
         hasReceivedStock={editingTemplate ? receivedTemplateIds.has(editingTemplate.id) : false}
-        readOnly={!canEditCatalog || editingTemplate?.status === 'RETIRED'}
+        readOnly={!canEditTemplate(editingTemplate ?? undefined) || editingTemplate?.status === 'RETIRED'}
       />
 
       <TemplateImageViewerDialog

@@ -9,9 +9,9 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { useAgentCustodians } from '@/hooks/auth';
 import { useRegisterRetailAgent, useUpdateRetailAgent } from '@/hooks/custody';
 import { useTranslate } from '@/i18n/translate';
-import { CUSTODIANS } from '@/reference-data';
 import {
   agentFormSchema,
   toContractPayload,
@@ -47,7 +47,7 @@ export function AgentDialog({ agent, defaultCustodianId, onClose }: AgentDialogP
     },
   });
   const errors = form.formState.errors;
-  const custodianItems = CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel }));
+  const custodianItems = useAgentCustodians().map((c) => ({ value: String(c.id), label: c.shortLabel }));
 
   const handleValidSubmit = async (values: AgentFormValues) => {
     const details = { name: values.name, managingCustodianId: Number(values.managingCustodianId) };

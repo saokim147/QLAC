@@ -10,10 +10,10 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
+import { useActiveCustodianId, useCanOperateCustody, useCounterpartCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { usePendingRecalls, useRecalls } from '@/hooks/custody';
-import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName, getSubordinates } from '@/reference-data';
+import { getCustodianShortLabel, getPackagingUnitName, getSubordinates } from '@/reference-data';
 import type { Recall, RecallStatus } from '@/types/custody';
 import { downloadCsv } from '@/utils/csv';
 import { todayIsoDate } from '@/utils/date';
@@ -42,13 +42,14 @@ const ACTION_LABELS: Record<RecallAction, PlainMessageKey> = {
 
 export function RecallsPage() {
   const tr = useTranslate();
+  const counterparts = useCounterpartCustodians();
   const statusItems = [
     { value: 'ALL', label: tr('Tất cả trạng thái') },
     ...Object.entries(RECALL_STATUS_LABELS).map(([value, label]) => ({ value, label: tr(label) })),
   ];
   const custodianItems = [
     { value: 'ALL', label: tr('Tất cả đơn vị') },
-    ...CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel })),
+    ...counterparts.map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const activeCustodianId = useActiveCustodianId();
   const canOperateCustody = useCanOperateCustody();

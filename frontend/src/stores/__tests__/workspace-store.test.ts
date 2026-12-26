@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getSelectableCustodianIds, resolveActiveCustodianId } from '@/hooks/auth';
+import {
+  canActForCustodian,
+  canEditTemplate,
+  getAgentCustodians,
+  getCounterpartCustodians,
+  getSelectableCustodianIds,
+  resolveActiveCustodianId,
+} from '@/hooks/auth';
 import { CUSTODIANS } from '@/reference-data';
 import { useWorkspaceStore, type AllocateDraftPrefill } from '@/stores/workspace-store';
 
@@ -91,7 +98,7 @@ describe('resolveActiveCustodianId', () => {
 
   it('falls back to first allowed custodian or 1 when primaryCustodianId is null', () => {
     expect(
-      resolveActiveCustodianId(null, { allowedCustodianIds: [4, 5], primaryCustodianId: null }),
+      resolveActiveCustodianId(null, { allowedCustodianIds: [4, 101], primaryCustodianId: null }),
     ).toBe(4);
     expect(
       resolveActiveCustodianId(null, { allowedCustodianIds: [], primaryCustodianId: null }),
@@ -107,10 +114,36 @@ describe('resolveActiveCustodianId', () => {
     expect(getSelectableCustodianIds({ ...admin, isAdmin: false, allowedCustodianIds: [2] })).toEqual([2]);
   });
 
-  it('lets any onboarded user select every custodian, since roles never limit where they work', () => {
-    const operator = { allowedCustodianIds: [2], primaryCustodianId: 2, isOnboarded: true };
-    expect(getSelectableCustodianIds(operator)).toEqual(CUSTODIANS.map((c) => c.id));
-    expect(resolveActiveCustodianId(null, operator)).toBe(2);
-    expect(resolveActiveCustodianId(4, operator)).toBe(4);
+  it('lets headquarters staff view every custodian but act only for headquarters', () => {
+    const officer = { allowedCustodianIds: [1], primaryCustodianId: 1, viewsAllCustodians: true };
+    expect(getSelectableCustodianIds(officer)).toEqual(CUSTODIANS.map((c) => c.id));
+    expect(resolveActiveCustodianId(4, officer)).toBe(4);
+    expect(CUSTODIANS.filter((c) => canActForCustodian(officer, c.id)).map((c) => c.id)).toEqual([1]);
+  });
+
+  it('keeps a member company and a department on their own custodian', () => {
+    for (const id of [2, 101]) {
+      const operator = { allowedCustodianIds: [id], primaryCustodianId: id };
+      expect(getSelectableCustodianIds(operator)).toEqual([id]);
+      expect(resolveActiveCustodianId(1, operator)).toBe(id);
+    }
+  });
+});
+
+describe('units a member company deals with', () => {
+  const company = { allowedCustodianIds: [2], primaryCustodianId: 2, canEditCatalog: true };
+
+  it('filters documents by itself, its superior and its direct subordinates', () => {
+    expect(getCounterpartCustodians(company).map((c) => c.id)).toEqual([1, 2, 101]);
+  });
+
+  it('manages agents of itself and everything below it', () => {
+    expect(getAgentCustodians(company).map((c) => c.id)).toEqual([2, 101, 201]);
+  });
+
+  it('edits only the templates locked to it', () => {
+    expect(canEditTemplate(company, { ownershipScope: 'BRANCH_LOCKED', ownerUnitId: 2 })).toBe(true);
+    expect(canEditTemplate(company, { ownershipScope: 'BRANCH_LOCKED', ownerUnitId: 3 })).toBe(false);
+    expect(canEditTemplate(company, { ownershipScope: 'HQ_SHARED', ownerUnitId: null })).toBe(false);
   });
 });

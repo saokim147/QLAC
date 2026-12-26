@@ -23,7 +23,7 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
     public async Task InitializeAsync()
     {
         _testDb = await PostgresTestDatabase.CreateSeededAsync();
-        var hqHttp = Track(host.CreateActorClient(_testDb, TestActors.HqOfficer));
+        var hqHttp = Track(host.CreateActorClient(_testDb, TestActors.SystemOperator with { Username = "kt.tsc" }));
         _hq = new CustodyApiClient(hqHttp);
 
         long schemaId;

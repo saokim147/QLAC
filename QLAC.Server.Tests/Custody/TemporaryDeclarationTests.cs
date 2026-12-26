@@ -107,11 +107,11 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     [Theory]
     [InlineData(2, 101, true)]
     [InlineData(1, 101, true)]
-    [InlineData(101, 101, false)]
+    [InlineData(101, 101, true)]
     [InlineData(201, 101, false)]
     [InlineData(3, 101, false)]
     [InlineData(999, 101, false)]
-    public async Task Only_a_unit_above_the_holder_can_declare(long declaring, long holder, bool allowed)
+    public async Task Only_the_holder_or_a_unit_above_it_can_declare(long declaring, long holder, bool allowed)
     {
         if (allowed)
         {

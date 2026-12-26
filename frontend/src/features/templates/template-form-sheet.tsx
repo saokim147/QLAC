@@ -35,6 +35,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { getCertificateTemplate, getTemplateImageContentUrl } from '@/api/catalog';
 import { ApiClientError } from '@/api/client';
 import { useTranslate } from '@/i18n/translate';
+import { useActionableCustodians } from '@/hooks/auth';
 import {
   useCreateCertificateTemplate,
   useDeleteCertificateTemplateImage,
@@ -43,6 +44,7 @@ import {
 } from '@/hooks/catalog';
 import {
   CUSTODIANS,
+  HEADQUARTERS_ID,
   getSerialSchemaLabel,
   PACKAGING_UNITS,
   SERIAL_SCHEMAS,
@@ -75,7 +77,11 @@ interface TemplateFormSheetProps {
   readOnly?: boolean;
 }
 
-function buildInitialValues(template: PublicationTemplate | null): TemplateFormValues {
+function buildInitialValues(
+  template: PublicationTemplate | null,
+  actionableIds: readonly number[],
+): TemplateFormValues {
+  const editsShared = actionableIds.includes(HEADQUARTERS_ID);
   if (!template) {
     return {
       code: '',
@@ -89,8 +95,8 @@ function buildInitialValues(template: PublicationTemplate | null): TemplateFormV
       insuranceProductRef: '',
       distributionUnitId: '1',
       managementUnitId: '3',
-      ownershipScope: 'HQ_SHARED',
-      ownerUnitId: '',
+      ownershipScope: editsShared ? 'HQ_SHARED' : 'BRANCH_LOCKED',
+      ownerUnitId: editsShared ? '' : String(actionableIds[0] ?? ''),
       trackingMode: 'SERIALIZED',
       serialSchemaId: '1',
       plyCount: '2',
@@ -149,9 +155,10 @@ export function TemplateFormSheet({
   const uploadImageMutation = useUploadCertificateTemplateImage();
   const deleteImageMutation = useDeleteCertificateTemplateImage();
 
+  const actionableIds = useActionableCustodians().map((c) => c.id);
   const form = useForm<TemplateFormValues>({
     resolver: zodResolver(templateFormSchema),
-    defaultValues: buildInitialValues(editingTemplate),
+    defaultValues: buildInitialValues(editingTemplate, actionableIds),
   });
   const errors = form.formState.errors;
 
@@ -192,7 +199,7 @@ export function TemplateFormSheet({
 
   useEffect(() => {
     if (open) {
-      form.reset(buildInitialValues(editingTemplate));
+      form.reset(buildInitialValues(editingTemplate, actionableIds));
       setSubmitError(null);
       setExistingImages(editingTemplate?.images ?? []);
       clearStagedImages();
@@ -228,7 +235,12 @@ export function TemplateFormSheet({
   const scopeItems = [
     { value: 'HQ_SHARED', label: tr('Dùng chung toàn hệ thống (HQ_SHARED)') },
     { value: 'BRANCH_LOCKED', label: tr('Khóa theo đơn vị (BRANCH_LOCKED)') },
-  ];
+  ].filter(
+    (item) =>
+      item.value === 'BRANCH_LOCKED' ||
+      actionableIds.includes(HEADQUARTERS_ID) ||
+      editingTemplate?.ownershipScope === item.value,
+  );
   const trackingItems = [
     { value: 'SERIALIZED', label: tr('Quản lý theo Seri (SERIALIZED)') },
     { value: 'QUANTITY', label: tr('Quản lý theo Số lượng (QUANTITY)') },
@@ -237,9 +249,10 @@ export function TemplateFormSheet({
     { value: 'WITH_CONTENT', label: tr('In sẵn nội dung (WITH_CONTENT)') },
     { value: 'BLANK', label: tr('Phôi trắng (BLANK)') },
   ];
+  const defaultOwnerId = actionableIds.find((id) => id !== HEADQUARTERS_ID) ?? actionableIds[0];
   const ownerUnitItems = [
     { value: '', label: tr('— Chọn đơn vị sở hữu —') },
-    ...CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel })),
+    ...CUSTODIANS.filter((c) => actionableIds.includes(c.id) || c.id === editingTemplate?.ownerUnitId).map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const schemaItems = [
     { value: '', label: tr('— Chọn Serial Schema —') },
@@ -716,7 +729,7 @@ export function TemplateFormSheet({
                         if (v === 'HQ_SHARED' || v === 'BRANCH_LOCKED') {
                           form.setValue(
                             'ownerUnitId',
-                            v === 'HQ_SHARED' ? '' : form.getValues('ownerUnitId') || '2',
+                            v === 'HQ_SHARED' ? '' : form.getValues('ownerUnitId') || String(defaultOwnerId ?? ''),
                           );
                           field.onChange(v);
                         }

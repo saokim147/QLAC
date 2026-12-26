@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
+using QLAC.BuildingBlocks.Auth;
 using QLAC.BuildingBlocks.Http;
 using QLAC.Server.Modules.Identity.Models;
 
@@ -130,12 +131,43 @@ public sealed class KeycloakAdminClient(HttpClient httpClient, IOptionsMonitor<A
         _rest.DeleteAsync(
             $"{AdminBase}/users/{Uri.EscapeDataString(userId)}/role-mappings/realm", roles, ct);
 
+    public async Task<bool> SetUserCustodianAsync(string userId, long? custodianId, CancellationToken ct)
+    {
+        var url = $"{AdminBase}/users/{Uri.EscapeDataString(userId)}";
+        JsonObject user;
+        try
+        {
+            user = await _rest.GetAsync<JsonObject>(url, ct: ct)
+                ?? throw new InvalidOperationException("Keycloak returned an empty user.");
+        }
+        catch (RestClientException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+
+        if (user["attributes"] is not JsonObject attributes)
+        {
+            attributes = [];
+            user["attributes"] = attributes;
+        }
+
+        attributes.Remove(QlacClaimTypes.AllowedCustodianIds);
+        attributes.Remove(QlacClaimTypes.CustodianId);
+        if (custodianId is { } id)
+        {
+            attributes[QlacClaimTypes.CustodianId] = new JsonArray(id.ToString(CultureInfo.InvariantCulture));
+        }
+
+        await _rest.PutAsync<JsonObject, object>(url, user, ct);
+        return true;
+    }
+
     public async Task<bool> EnsureUnmanagedAttributesVisibleToAdminsAsync(CancellationToken ct)
     {
         var url = $"{AdminBase}/users/profile";
         var profile = await _rest.GetAsync<JsonObject>(url, ct: ct)
             ?? throw new InvalidOperationException("Keycloak returned an empty user profile configuration.");
-        if (profile["unmanagedAttributePolicy"] is not null)
+        if (profile["unmanagedAttributePolicy"]?.GetValue<string>() == "ADMIN_EDIT")
         {
             return false;
         }

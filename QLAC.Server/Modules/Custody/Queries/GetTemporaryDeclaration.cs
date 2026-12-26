@@ -8,14 +8,29 @@ public sealed record GetTemporaryDeclaration(long Id);
 
 public static class GetTemporaryDeclarationHandler
 {
-    public static Task<TemporaryDeclaration?> Handle(
+    public static async Task<TemporaryDeclaration?> Handle(
         GetTemporaryDeclaration query,
         CustodyDbContext db,
         ICurrentActorAccessor actorAccessor,
-        CancellationToken ct) =>
-        actorAccessor.Current.IsOnboarded
-            ? db.TemporaryDeclarations.AsNoTracking()
-                .Include(d => d.Lines)
-                .SingleOrDefaultAsync(d => d.Id == query.Id, ct)
-            : throw new ForbiddenAccessException("Unit assignment is required to view temporary declarations.");
+        CancellationToken ct)
+    {
+        var actor = actorAccessor.Current;
+        if (!actor.IsOnboarded)
+        {
+            throw new ForbiddenAccessException("Unit assignment is required to view temporary declarations.");
+        }
+
+        var declaration = await db.TemporaryDeclarations.AsNoTracking()
+            .Include(d => d.Lines)
+            .SingleOrDefaultAsync(d => d.Id == query.Id, ct);
+
+        if (declaration is not null &&
+            !actor.CanViewCustodian(declaration.HolderCustodianId) &&
+            !actor.CanViewCustodian(declaration.DeclaringCustodianId))
+        {
+            throw new ForbiddenAccessException("You can only view declarations involving your assigned custodian.");
+        }
+
+        return declaration;
+    }
 }

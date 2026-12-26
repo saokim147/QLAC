@@ -28,9 +28,10 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { sumAvailableStock } from '@/features/recalls/recall-helpers';
+import { useDeclarableCustodians } from '@/hooks/auth';
 import { useCustodianStock, useRecordTemporaryDeclaration } from '@/hooks/custody';
 import { useTranslate } from '@/i18n/translate';
-import { getCustodianShortLabel, getPackagingUnitName, getSerialSchema, getUnitsBelow } from '@/reference-data';
+import { getCustodianShortLabel, getPackagingUnitName, getSerialSchema } from '@/reference-data';
 import {
   buildDeclarationFormSchema,
   toDeclarationPayload,
@@ -55,13 +56,18 @@ const EMPTY_LINE = { templateId: '', quantity: '', serialFrom: '', serialTo: '' 
 export function RecordDeclarationSheet({ custodianId, templates, prefill, onClose }: RecordDeclarationSheetProps) {
   const tr = useTranslate();
   const recordMutation = useRecordTemporaryDeclaration();
+  const holderItems = useDeclarableCustodians().map((c) => ({ value: String(c.id), label: c.shortLabel }));
   const [submitError, setSubmitError] = useState<unknown>(null);
   const templateById = useMemo(() => new Map(templates.map((t) => [String(t.id), t])), [templates]);
   const schema = useMemo(() => buildDeclarationFormSchema(templateById), [templateById]);
   const form = useForm<DeclarationFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      holderCustodianId: prefill ? String(prefill.holderCustodianId) : '',
+      holderCustodianId: prefill
+        ? String(prefill.holderCustodianId)
+        : holderItems.length === 1
+          ? holderItems[0].value
+          : '',
       issuedOn: todayIsoDate(),
       issuedTime: format(new Date(), 'HH:mm'),
       source: 'PHONE',
@@ -79,7 +85,6 @@ export function RecordDeclarationSheet({ custodianId, templates, prefill, onClos
 
   const stockQuery = useCustodianStock(holderId);
   const available = useMemo(() => sumAvailableStock(stockQuery.data), [stockQuery.data]);
-  const holderItems = getUnitsBelow(custodianId).map((c) => ({ value: String(c.id), label: c.shortLabel }));
   const sourceItems = Object.entries(ISSUANCE_SOURCE_LABELS).map(([value, label]) => ({ value, label: tr(label) }));
   const templateItems = templates
     .filter((t) => available.has(t.id))

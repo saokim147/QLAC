@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Commands;
@@ -83,7 +84,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
     }
 
     [Fact]
-    public async Task Business_roles_act_on_every_custodian_while_role_limits_and_server_stamped_actors_hold()
+    public async Task Users_act_only_for_their_own_custodian_and_the_server_stamps_who_acted()
     {
         long unitId, schemaId, hqTemplateId;
         await using (var db = _testDb.CreateCatalogContext())
@@ -136,7 +137,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             TrackingMode: "QUANTITY",
             PlyCount: 1,
             ContentMode: "BLANK"));
-        Assert.Equal(HttpStatusCode.Created, branch2CreateHq.Status);
+        Assert.Equal(HttpStatusCode.Forbidden, branch2CreateHq.Status);
 
         var branch2Own = await branch2Catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "BR2-OWN-01",
@@ -166,7 +167,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             PlyCount: 1,
             ContentMode: "BLANK",
             OwnerUnitId: 3));
-        Assert.Equal(HttpStatusCode.Created, branch2Other.Status);
+        Assert.Equal(HttpStatusCode.Forbidden, branch2Other.Status);
 
         var receipt = await hqCustody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
             Code: "PN-AUTH-01",
@@ -202,8 +203,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
                     SerialFrom: "AUTH-0051",
                     SerialTo: "AUTH-0060")
             ]));
-        Assert.Equal(HttpStatusCode.Created, branch2IntoHq.Status);
-        Assert.Equal("qldl.angiang", (await hqCustody.GetStockReceiptAsync(branch2IntoHq.Data)).Data.RecordedBy);
+        Assert.Equal(HttpStatusCode.Forbidden, branch2IntoHq.Status);
 
         var alloc1To2 = await hqCustody.CreateAllocationAsync(new CreateAllocationRequest(
             Code: "CP-AUTH-1-2",
@@ -220,13 +220,13 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         var wrongRecipient = await hqCustody.ConfirmAllocationAsync(
             alloc1To2.Data,
             new ConfirmAllocationReceiptRequest(1, "kt.tsc"));
-        Assert.Equal(HttpStatusCode.Conflict, wrongRecipient);
+        Assert.Equal(HttpStatusCode.Forbidden, wrongRecipient);
 
         var branch3Read = await branch3Client.GetAsync($"/api/v1/custody/allocations/{alloc1To2.Data}");
-        Assert.Equal(HttpStatusCode.OK, branch3Read.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, branch3Read.StatusCode);
 
         var branch3Stock = await branch3Client.GetAsync("/api/v1/custody/custodians/2/stock");
-        Assert.Equal(HttpStatusCode.OK, branch3Stock.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, branch3Stock.StatusCode);
 
         var branch2Confirm = await branch2Custody.ConfirmAllocationAsync(
             alloc1To2.Data,
@@ -273,6 +273,8 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             using var client = host.CreateActorClient(_testDb, actor);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/admin/users")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/admin/users/some-id")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(
+                "/api/v1/admin/users/some-id/custodian", new { custodianId = 1 })).StatusCode);
         }
 
         using var admin = host.CreateActorClient(_testDb, TestActors.Admin);

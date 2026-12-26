@@ -36,10 +36,9 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { ApiClientError } from '@/api/client';
 import { useTranslate } from '@/i18n/translate';
-import { useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
+import { useActionableCustodians, useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
 import { useRecordStockReceipt } from '@/hooks/custody';
 import {
-  CUSTODIANS,
   getCustodianShortLabel,
   getSerialSchema,
   PACKAGING_UNITS,
@@ -144,7 +143,7 @@ export function CreateReceiptSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, activeCustodianId, activeUser]);
 
-  const custodianItems = CUSTODIANS.map((c) => ({ value: String(c.id), label: c.shortLabel }));
+  const custodianItems = useActionableCustodians().map((c) => ({ value: String(c.id), label: c.shortLabel }));
   const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
   const templateItems = [
     { value: '', label: tr('— Chọn mẫu ấn chỉ —') },

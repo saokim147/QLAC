@@ -6,15 +6,20 @@ import { StatusBadge } from '@/components/shared/status-badge';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { SerialLookupCard } from '@/features/serials/serial-lookup-card';
-import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
+import {
+  useActiveCustodianId,
+  useCanOperateCustody,
+  useCounterpartCustodians,
+  useDeclarableCustodians,
+} from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useTemporaryDeclarations } from '@/hooks/custody';
 import { useTranslate } from '@/i18n/translate';
-import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName, getUnitsBelow } from '@/reference-data';
+import { getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
 import type { SerialMatch, TemporaryDeclaration, TemporaryDeclarationStatus } from '@/types/custody';
 import { downloadCsv } from '@/utils/csv';
 import { formatDateTime, formatNumber } from '@/utils/format';
@@ -30,6 +35,7 @@ import { RecordDeclarationSheet } from './record-declaration-sheet';
 
 export function DeclarationsPage() {
   const tr = useTranslate();
+  const counterparts = useCounterpartCustodians();
   const activeCustodianId = useActiveCustodianId();
   const canOperateCustody = useCanOperateCustody();
   const [status, setStatus] = useState('ALL');
@@ -46,9 +52,9 @@ export function DeclarationsPage() {
   const templateById = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
   const declarations = listQuery.data ?? [];
 
-  const unitsBelow = getUnitsBelow(activeCustodianId);
+  const holders = useDeclarableCustodians();
   const canDeclareFor = (custodianId: number) =>
-    canOperateCustody && unitsBelow.some((unit) => unit.id === custodianId);
+    canOperateCustody && holders.some((unit) => unit.id === custodianId);
 
   const statusItems = [
     { value: 'ALL', label: tr('Tất cả trạng thái') },
@@ -56,7 +62,7 @@ export function DeclarationsPage() {
   ];
   const holderItems = [
     { value: 'ALL', label: tr('Tất cả đơn vị') },
-    ...CUSTODIANS.filter((c) => c.parentId !== null).map((c) => ({ value: String(c.id), label: c.shortLabel })),
+    ...counterparts.filter((c) => c.parentId !== null).map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
 
   const templateCode = (id: number) => templateById.get(id)?.code ?? `#${id}`;
@@ -132,7 +138,6 @@ export function DeclarationsPage() {
               <BadgeCheck />
             </EmptyMedia>
             <EmptyTitle>{tr('Chưa có khai báo nào')}</EmptyTitle>
-            <EmptyDescription>{tr('Khai báo ấn chỉ đã bán khi nhận được báo cáo từ cấp dưới.')}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       );
@@ -200,7 +205,7 @@ export function DeclarationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold tracking-tight">{tr('Khai báo phát sinh')}</h1>
         <div className="flex flex-wrap items-center gap-2">
-          {canOperateCustody && unitsBelow.length > 0 ? (
+          {canOperateCustody ? (
             <Button onClick={() => setRecording({ prefill: null })}>
               <Plus data-icon="inline-start" />
               {tr('Lập khai báo')}

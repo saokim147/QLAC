@@ -40,7 +40,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useTranslate } from '@/i18n/translate';
-import { useCanEditCatalog } from '@/hooks/auth';
+import { useCanEditCatalog, useCanEditTemplate } from '@/hooks/auth';
 import {
   useAllCertificateTemplates,
   useDeletePrintBatch,
@@ -68,6 +68,7 @@ export function PrintBatchesPage() {
   const tr = useTranslate();
   const pageSizeItems = PAGE_SIZES.map((size) => ({ value: String(size), label: tr('{size} dòng / trang', { size }) }));
   const canEditCatalog = useCanEditCatalog();
+  const canEditTemplate = useCanEditTemplate();
 
   const search = route.useSearch();
   const navigate = route.useNavigate();
@@ -97,6 +98,8 @@ export function PrintBatchesPage() {
     [templates],
   );
 
+  const canEditBatch = (batch: PrintBatch | null) =>
+    canEditTemplate(batch?.templateId != null ? templateById.get(batch.templateId) : undefined);
   const selectedBatch = result?.items.find((b) => b.id === selectedId) ?? null;
 
   const firstRow = result && result.items.length > 0 ? (result.page - 1) * result.pageSize + 1 : 0;
@@ -217,7 +220,7 @@ export function PrintBatchesPage() {
               </Button>
               <Button
                 variant="outline"
-                disabled={!selectedBatch}
+                disabled={!selectedBatch || !canEditBatch(selectedBatch)}
                 onClick={() => {
                   if (!selectedBatch) return;
                   setEditingBatch(selectedBatch);
@@ -229,7 +232,7 @@ export function PrintBatchesPage() {
               </Button>
               <Button
                 variant="destructive"
-                disabled={!selectedBatch}
+                disabled={!selectedBatch || !canEditBatch(selectedBatch)}
                 onClick={() => {
                   if (selectedBatch) setDeleteTarget(selectedBatch);
                 }}
@@ -442,7 +445,7 @@ export function PrintBatchesPage() {
         onOpenChange={setSheetOpen}
         editingBatch={editingBatch}
         templates={templates}
-        readOnly={!canEditCatalog}
+        readOnly={!canEditBatch(editingBatch)}
       />
 
       <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>

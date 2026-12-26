@@ -13,6 +13,14 @@ internal static class RecallRules
             ? actor.RequireUsername()
             : throw new ForbiddenAccessException("Custody operator permission is required.");
 
+    public static string RequireOperatorOf(ActorContext actor, long custodianId)
+    {
+        var username = RequireOperator(actor);
+        return actor.CanActForCustodian(custodianId)
+            ? username
+            : throw new ForbiddenAccessException("You can only act for your assigned custodian.");
+    }
+
     public static Task<Recall?> LoadAsync(CustodyDbContext db, long id, CancellationToken ct) =>
         db.Recalls
             .Include(r => r.Lines)

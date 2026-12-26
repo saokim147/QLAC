@@ -53,7 +53,7 @@ test('temporary declaration: find a serial -> declare it sold -> cancel', async 
   const match = declarationsPage.match(tplCode);
   await expect(match).toContainText('BM An Giang (#2)');
   await expect(match).toContainText('Khả dụng');
-  await expect(match.getByRole('button', { name: 'Khai báo đã bán' })).toHaveCount(0);
+  await expect(match.getByRole('button', { name: 'Khai báo đã bán' })).toBeVisible();
 
   await shell.switchCustodian(HQ);
   await match.getByRole('button', { name: 'Khai báo đã bán' }).click();

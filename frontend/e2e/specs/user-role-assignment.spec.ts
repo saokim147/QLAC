@@ -2,12 +2,12 @@ import { expect, test } from '../fixtures';
 import { ROLE_LABELS } from '../pages/admin-users.page';
 import { deleteKeycloakUser, E2E_ADMIN_USERNAME, ensureE2eAdmin } from '../support/keycloak-admin';
 
-test.describe('Admin assigns business roles to a self-registered user', () => {
+test.describe('Admin assigns business roles and a unit to a self-registered user', () => {
   test.beforeAll(async () => {
     await ensureE2eAdmin();
   });
 
-  test('a user registered through the UI starts without roles; an admin grants business roles (never admin), which alone lets the user work on every custodian', async ({
+  test('a user registered through the UI starts without roles or a unit; an admin grants business roles (never admin) and a unit, which lets the user work on that unit only', async ({
     shell,
     adminUsersPage,
     page,
@@ -18,6 +18,7 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
     try {
       await shell.registerWithKeycloak(username);
       await expect(shell.pendingOnboardingRoles).toHaveText('Chưa gán vai trò');
+      await expect(shell.pendingOnboardingCustodian).toHaveText('Chưa gán đơn vị');
       await shell.logout();
 
       await shell.loginWithKeycloak(E2E_ADMIN_USERNAME);
@@ -41,8 +42,13 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
       await expect(adminUsersPage.userDetail).toContainText(ROLE_LABELS.catalog_editor);
       await expect(adminUsersPage.userDetail).toContainText(ROLE_LABELS.custody_operator);
       await expect(adminUsersPage.userDetail).not.toContainText(ROLE_LABELS.admin);
+      await expect(adminUsersPage.userDetail).toContainText('Chưa phân quyền');
+
+      expect((await adminUsersPage.assignUnit('BM Vũng Tàu (#4)')).status()).toBe(204);
+      await expect(page.getByText(`Đã cập nhật đơn vị cho ${username}.`)).toBeVisible();
       await expect(adminUsersPage.userDetail).toContainText('Đã phân quyền');
-      await expect(adminUsersPage.userDetail).toContainText('Tất cả đơn vị');
+      await expect(adminUsersPage.userDetail).toContainText('BM Vũng Tàu (#4)');
+      await expect(adminUsersPage.userDetail).not.toContainText('Tất cả đơn vị');
 
       await adminUsersPage.closeSheet();
       const roles = adminUsersPage.userRowRoles(username);
@@ -62,9 +68,10 @@ test.describe('Admin assigns business roles to a self-registered user', () => {
       await shell.logout();
       await shell.loginWithKeycloak(username, 'Qlac@1234');
       await expect(shell.pendingOnboardingCard).toBeHidden();
-      await expect(shell.activeCustodianSelect).toContainText('Kho TSC (#1)');
-      await shell.switchCustodian('BM Vũng Tàu (#4)');
-      await expect(shell.activeCustodianSelect).toContainText('BM Vũng Tàu (#4)');
+      await expect(shell.activeCustodianBadge).toHaveText('BM Vũng Tàu (#4)');
+      await expect(shell.activeCustodianSelect).toHaveCount(0);
+      expect((await page.request.get('/api/v1/custody/custodians/4/stock')).status()).toBe(200);
+      expect((await page.request.get('/api/v1/custody/custodians/1/stock')).status()).toBe(403);
     } finally {
       await deleteKeycloakUser(username);
     }

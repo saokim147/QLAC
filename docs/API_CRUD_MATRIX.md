@@ -43,13 +43,13 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 | **Custody** | Recalls | Send back (Action) | `POST /api/custody/recalls/{id}/send-back` | `SendBackRecall` (Command) | Superior, with a reason; `RETURNED` → `REQUESTED`, stock goes back to the subordinate |
 | **Custody** | Recalls | Cancel (Action) | `POST /api/custody/recalls/{id}/cancel` | `CancelRecall` (Command) | Superior, with a reason; `REQUESTED` → `CANCELLED` |
 | **Custody** | Recalls | Reject (Action) | `POST /api/custody/recalls/{id}/reject` | `RejectRecall` (Command) | Subordinate, with a reason; `REQUESTED` → `REJECTED` |
-| **Custody** | Temporary Declarations | Create | `POST /api/custody/temporary-declarations` | `RecordTemporaryDeclarationRequest` (Command) | A unit above the holder, at any level; marks the holder's available stock `ISSUED`. Retired templates are allowed |
+| **Custody** | Temporary Declarations | Create | `POST /api/custody/temporary-declarations` | `RecordTemporaryDeclarationRequest` (Command) | The holder or a unit above it, at any level; marks the holder's available stock `ISSUED`. Retired templates are allowed |
 | **Custody** | Temporary Declarations | Read (List) | `GET /api/custody/temporary-declarations` | `ListTemporaryDeclarations` (Query) | Newest first; optional query filters: `holderCustodianId`, `status` |
 | **Custody** | Temporary Declarations | Read (By ID) | `GET /api/custody/temporary-declarations/{id}` | `GetTemporaryDeclaration` (Query) | Includes lines |
 | **Custody** | Temporary Declarations | Cancel (Action) | `POST /api/custody/temporary-declarations/{id}/cancel` | `CancelTemporaryDeclaration` (Command) | Declaring unit, with a reason; `RECORDED` → `CANCELLED`, the whole declaration's stock becomes available again |
-| **Custody** | Serials | Find | `GET /api/custody/serials?serial=` | `FindSerial` (Query) | Holder, status and declaration of one serial, across all units; one result per template |
+| **Custody** | Serials | Find | `GET /api/custody/serials?serial=` | `FindSerial` (Query) | Holder, status and declaration of one serial, in the warehouses the user may view; one result per template |
 | **Custody** | Custodian Stock | Read (By Custodian) | `GET /api/custody/custodians/{custodianId}/stock` | `GetCustodianStock` (Query) | Returns `SerialHoldings` & `QuantityBalances` |
-| **Custody** | Usage Report | Read | `GET /api/custody/usage-report?custodianId=&from=&to=` | `GetUsageReport` (Query) | The unit and every unit below it, one row per unit and template. Days are Vietnam days; issued figures come from temporary declarations |
+| **Custody** | Usage Report | Read | `GET /api/custody/usage-report?custodianId=&from=&to=` | `GetUsageReport` (Query) | The unit and every unit below it that the user may view, one row per unit and template. Days are Vietnam days; issued figures come from temporary declarations |
 | **Custody** | Retail Agents | Create | `POST /api/custody/retail-agents` | `RegisterRetailAgentRequest` (Command) | Optional first contract |
 | **Custody** | Retail Agents | Read (List) | `GET /api/custody/retail-agents` | `ListRetailAgents` (Query) | Paged, with contracts; optional `search` (code, name or contract number), `managingCustodianId` (includes units below) and `hasActiveContract` |
 | **Custody** | Retail Agents | Update | `PUT /api/custody/retail-agents/{id}` | `UpdateRetailAgent` (Command) | Name and managing unit; the code is fixed |
@@ -61,4 +61,5 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 - `GetTemplateSnapshot(long Id)` → `CatalogTemplateSnapshot?`
 - `CheckPackagingUnitExists(long Id)` → `bool`
 - `FindTemplatesBySerial(string Serial)` → `TemplateSerial[]`
+- `CheckCustodianExists(long CustodianId)` → `bool` (Identity asks Custody before assigning a unit to a user)
 - `CheckTemplateStockReceived(long TemplateId)` → `bool` (Catalog asks Custody before a template's tracking settings change)

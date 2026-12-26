@@ -52,7 +52,7 @@ public static class GetUsageReportHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        if (!actor.IsOnboarded || !actor.CanAccessCustodian(query.CustodianId))
+        if (!actor.IsOnboarded || !actor.CanViewCustodian(query.CustodianId))
         {
             throw new ForbiddenAccessException("You can only view the usage report of your assigned custodian.");
         }
@@ -65,7 +65,7 @@ public static class GetUsageReportHandler
             throw VoucherLineRules.Invalid(nameof(query.CustodianId), "Unknown custodian.");
         }
 
-        var unitIds = hierarchy.GetSubtree(query.CustodianId);
+        var unitIds = hierarchy.GetSubtree(query.CustodianId).Where(actor.CanViewCustodian).ToArray();
         var (firstDay, lastDay) = (query.From, query.To);
         var start = VietnamTime.StartOf(firstDay);
         var end = VietnamTime.StartOf(lastDay.AddDays(1));

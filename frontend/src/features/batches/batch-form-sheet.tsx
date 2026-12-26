@@ -31,6 +31,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { ApiClientError } from '@/api/client';
 import { useTranslate } from '@/i18n/translate';
+import { useCanEditTemplate } from '@/hooks/auth';
 import { useCreatePrintBatch, useUpdatePrintBatch } from '@/hooks/catalog';
 import { getSerialSchema, PACKAGING_UNITS, PRINTERS } from '@/reference-data';
 import {
@@ -91,8 +92,9 @@ export function BatchFormSheet({
   const tr = useTranslate();
   const createMutation = useCreatePrintBatch();
   const updateMutation = useUpdatePrintBatch();
+  const canEditTemplate = useCanEditTemplate();
   const selectableTemplates = templates.filter(
-    (t) => t.status === 'ACTIVE' || t.id === editingBatch?.templateId,
+    (t) => (t.status === 'ACTIVE' && canEditTemplate(t)) || t.id === editingBatch?.templateId,
   );
 
   const resolverSchema = useMemo(() => buildPrintBatchFormSchema(templates), [templates]);

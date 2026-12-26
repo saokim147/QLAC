@@ -16,12 +16,20 @@ public static class ListTemporaryDeclarationsHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        if (!actorAccessor.Current.IsOnboarded)
+        var actor = actorAccessor.Current;
+        if (!actor.IsOnboarded)
         {
             throw new ForbiddenAccessException("Unit assignment is required to view temporary declarations.");
         }
 
         IQueryable<TemporaryDeclaration> declarations = db.TemporaryDeclarations.AsNoTracking().Include(d => d.Lines);
+        if (!actor.ViewsAllCustodians)
+        {
+            declarations = declarations.Where(d =>
+                actor.AllowedCustodianIds.Contains(d.HolderCustodianId) ||
+                actor.AllowedCustodianIds.Contains(d.DeclaringCustodianId));
+        }
+
         if (query.HolderCustodianId is { } holderId)
         {
             declarations = declarations.Where(d => d.HolderCustodianId == holderId);

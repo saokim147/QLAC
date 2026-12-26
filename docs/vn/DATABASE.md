@@ -940,7 +940,7 @@ Báo cáo sớm rằng ấn chỉ đã bán, do một cấp trên của người
 |---|---|---|---|---|
 | `id` | bigint | không | PK | Khóa tự sinh. |
 | `holder_custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị đang giữ và đã bán ấn chỉ. |
-| `declaring_custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị ghi nhận việc bán. Phải là cấp trên của đơn vị giữ, có thể cách nhiều cấp. |
+| `declaring_custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị ghi nhận việc bán. Là đơn vị giữ hoặc cấp trên của đơn vị đó, có thể cách nhiều cấp. |
 | `issued_at` | timestamptz | không |  | Thời điểm phát hành ấn chỉ. |
 | `source` | text | không |  | Nguồn thông tin: `PHONE` (điện thoại), `FAX` hoặc `QUICK_REPORT` (báo cáo nhanh). |
 | `status` | text | không |  | `RECORDED` (đã ghi nhận) hoặc `CANCELLED` (đã hủy). |

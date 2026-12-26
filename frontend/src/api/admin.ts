@@ -19,6 +19,14 @@ export function getUser(id: string) {
   return request<UserDetail>({ url: `/admin/users/${encodeURIComponent(id)}` });
 }
 
+export function assignUserCustodian(id: string, custodianId: number | null) {
+  return request<void>({
+    url: `/admin/users/${encodeURIComponent(id)}/custodian`,
+    method: 'PUT',
+    data: { custodianId },
+  });
+}
+
 export function assignUserRoles(id: string, roles: AssignableRole[]) {
   return request<void>({
     url: `/admin/users/${encodeURIComponent(id)}/roles`,

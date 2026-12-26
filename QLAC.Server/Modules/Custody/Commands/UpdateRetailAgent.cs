@@ -26,8 +26,8 @@ public static class UpdateRetailAgentHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        RecallRules.RequireOperator(actorAccessor.Current);
-        await RetailAgentRules.EnsureCustodianExistsAsync(db, command.ManagingCustodianId, ct);
+        var actor = actorAccessor.Current;
+        RecallRules.RequireOperator(actor);
 
         var agent = await db.RetailAgents.SingleOrDefaultAsync(a => a.Id == command.AgentId, ct);
         if (agent is null)
@@ -35,6 +35,8 @@ public static class UpdateRetailAgentHandler
             return false;
         }
 
+        await RetailAgentRules.EnsureManageableAsync(
+            db, actor, ct, agent.ManagingCustodianId, command.ManagingCustodianId);
         agent.Name = command.Name.Trim();
         agent.ManagingCustodianId = command.ManagingCustodianId;
         await db.SaveChangesAsync(ct);

@@ -4,10 +4,10 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 128 methods (167 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 98 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 139 methods (178 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 102 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 16 | The full stack running | No, run it locally |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 17 | The full stack running | No, run it locally |
 
 ```bash
 # Backend
@@ -78,15 +78,15 @@ Setup: a new seeded database per test; each client acts as a chosen test user.
 2. GET the template list and custodian #1's stock; expect 403 for both.
 3. Try to create a template; expect 403.
 
-**`Business_roles_act_on_every_custodian_while_role_limits_and_server_stamped_actors_hold`**
+**`Users_act_only_for_their_own_custodian_and_the_server_stamps_who_acted`**
 1. Seed a packaging unit and a serial schema (`AUTH-0001` style). Create clients for HQ, branches #2 and #3, and sub-department #101.
 2. HQ creates a shared serialized template; expect 201.
-3. Branch #2 creates a shared template, one locked to itself and one locked to branch #3; expect 201 each time.
+3. Branch #2 creates a template locked to itself; expect 201. It tries a shared one and one locked to branch #3; expect 403.
 4. HQ receives serials 0001–0050 into #1 with a false `RecordedBy`; expect the stored value to be `kt.tsc`, the real user.
-5. Branch #2 receives 0051–0060 into #1; expect 201 with `RecordedBy` = `qldl.angiang`.
+5. Branch #2 tries to receive 0051–0060 into #1; expect 403.
 6. HQ allocates 0001–0020 from #1 to #2.
-7. HQ confirms it naming custodian #1, which is not the recipient; expect 409.
-8. Branch #3 reads the allocation and #2's stock; expect 200 for both.
+7. HQ tries to confirm it; expect 403.
+8. Branch #3 reads the allocation and #2's stock; expect 403 for both.
 9. Branch #2 confirms with a false `ConfirmedBy`; expect 204, status `CONFIRMED` and `ConfirmedBy` = `qldl.angiang`.
 10. #101, which only has `custody_operator`, tries to retire the template; expect 403.
 11. Branch #2 allocates 0001–0010 to #101, and #101 confirms; expect 204.
@@ -94,7 +94,7 @@ Setup: a new seeded database per test; each client acts as a chosen test user.
 
 **`Admin_user_endpoints_reject_anonymous_with_401_and_non_admins_with_403`**
 1. GET `/admin/users` anonymously; expect 401.
-2. As three non-admin users, GET the user list and one user; expect 403 each time.
+2. As three non-admin users, GET the user list and one user, and try to assign a unit; expect 403 each time.
 3. GET the list as an admin; expect 502. This shows the admin passed authorization: the test host has no Keycloak to call.
 
 **`Admin_without_custodian_attributes_is_onboarded_and_can_act_on_every_custodian`**
@@ -104,6 +104,23 @@ Setup: a new seeded database per test; each client acts as a chosen test user.
 4. Record a receipt into #3 as the admin, and one into #2 as branch #2; expect 201 for both.
 5. List receipts as the admin; expect to see both.
 6. Expect the admin's receipt to have `RecordedBy` = `admin`, and #3's stock to be readable.
+
+### 1.2a Unit tree (`Auth/UnitTreePermissionTests.cs`)
+
+Setup: headquarters receives serials 1–100, sends 1–50 to company #2, which sends 1–20 to department #101; both confirm. Clients: HQ, company #2, company #3, department #101 and an admin.
+
+| Test | Checks |
+|---|---|
+| `Headquarters_and_admin_view_every_warehouse_and_the_others_only_their_own` | Stock and usage report of #1, #2, #3 and #101 for each client: 200 or 403 |
+| `Headquarters_cannot_process_another_warehouse_but_admin_can` | HQ gets 403 receiving, allocating, declaring, recalling and requesting for #2; an admin succeeds |
+| `Headquarters_never_requests_stock_even_through_an_admin` | A request from #1 gets 409 for the HQ user and for an admin, and nothing is saved |
+| `Transfers_are_visible_to_both_sides_only` | Allocation lists and details per client; #2 does not see headquarters' receipt |
+| `Requests_are_answered_by_the_superior_and_hidden_from_other_units` | #101's request is hidden from #3; only #2 can reject it |
+| `Recalls_need_the_unit_whose_turn_it_is_and_do_not_reveal_the_subordinate_stock` | The conflict states the stock to HQ but not to #2; only #101 can reject |
+| `Units_declare_sales_from_their_own_warehouse_and_find_only_their_own_serials` | #101 declares its own sale, #2 cannot declare for it; declarations and serials per client |
+| `Usage_report_covers_the_tree_for_headquarters_and_one_unit_for_a_company` | HQ's report has #1, #2 and #101; #2's has only #2 |
+| `Agents_are_managed_by_their_unit_and_the_units_above_it` | #2 and #101 manage #101's agent; #3 cannot see or change it, and #2 cannot move it to #3 |
+| `A_business_role_without_a_unit_opens_nothing` | 403 for reads and writes |
 
 ### 1.3 Keycloak integration (`Auth/KeycloakIntegrationTests.cs`)
 
@@ -123,14 +140,14 @@ Setup: a real Keycloak container, a seeded database, and a fake clock so tests c
 3. Expect the login page again with the Vietnamese "wrong username or password" message.
 4. GET `/auth/me`; expect not authenticated.
 
-**`Self_registration_creates_unonboarded_user_then_a_role_alone_unlocks_custody_on_every_custodian_and_logout_revokes_session`**
+**`Self_registration_creates_unonboarded_user_then_a_role_and_a_unit_unlock_only_that_unit_and_logout_revokes_session`**
 1. Open `/auth/register`; expect a redirect to Keycloak's themed registration page.
 2. Register a new, uniquely named user and complete the callback.
 3. GET `/auth/me`; expect authenticated but not onboarded, with no roles or custodians. GET stock; expect 403.
-4. Grant the user `custody_operator` in Keycloak, with no custodian attributes.
-5. Move the clock into the refresh window so the session picks up the role.
-6. GET `/auth/me`; expect onboarded, custody allowed, catalog not allowed, primary custodian 1.
-7. GET stock for #1 and #2; expect 200 for both.
+4. Grant the user `custody_operator` in Keycloak and move the clock into the refresh window; expect still not onboarded, no custodian, and 403 for #1's stock.
+5. As an admin, assign unit #2 through the API; expect 204. Move the clock on.
+6. GET `/auth/me`; expect onboarded, custody allowed, catalog not allowed, only custodian 2.
+7. GET stock; expect 200 for #2 and 403 for #1.
 8. Seed a unit and a quantity template, then POST a receipt into #2 with the CSRF token; expect 201.
 9. POST logout; expect 200 and a Keycloak logout URL. Follow it; expect a redirect.
 10. GET `/auth/me`; expect not authenticated.
@@ -143,7 +160,7 @@ Setup: a real Keycloak container, a seeded database, and a fake clock so tests c
 **`Default_admin_is_bootstrapped_idempotently_with_temporary_password`**
 1. Start the app, which creates the default admin, then run the bootstrapper again.
 2. Look the user up in Keycloak; expect exactly one, enabled, required to change password, with the `admin` role.
-3. Expect the realm's user profile to define `unmanagedAttributePolicy`.
+3. Expect the realm's user profile to have `unmanagedAttributePolicy` = `ADMIN_EDIT`, so users cannot change their own unit.
 
 **`Admin_lists_filters_and_views_users_through_keycloak_while_non_admins_are_forbidden`**
 1. List users as `kt.tsc`; expect 403.
@@ -162,6 +179,12 @@ Setup: a real Keycloak container, a seeded database, and a fake clock so tests c
 6. Try to add `admin`; expect 400 with `AdminRoleNotAssignable`. Try `superuser`; expect 400. Expect roles unchanged.
 7. Grant `admin` directly in Keycloak, then send an empty role list; expect 204 with only `admin` left.
 8. Set roles on an unknown user; expect 404.
+
+**`Admin_assigns_moves_and_clears_the_unit_of_a_user_and_keeps_the_rest_of_the_account`**
+1. Create a user in Keycloak with `custody_operator`. Assign a unit as `kt.tsc`; expect 403.
+2. As an admin, expect the user not to be onboarded. Assign #2, then #101; expect 204, exactly that unit, onboarded, and the name, email and role unchanged.
+3. Assign unit 999; expect 400. Assign to an unknown user; expect 404. Expect #101 still.
+4. Clear the unit; expect 204 and not onboarded.
 
 **`Direct_post_login_and_register_endpoints_are_not_exposed_on_bff`**
 1. POST credentials to `/auth/login`; expect 405.
@@ -644,8 +667,8 @@ Setup: a new seeded database per test with a serialized template (`TD-0001`–`0
 1. Put 1–10 in transit to #201 and declare 10; expect a conflict.
 2. Request a recall of 10, then declare 20. Return 11–20; expect a conflict. Return 11–19 with a reason; expect success.
 
-**`Only_a_unit_above_the_holder_can_declare`** (6 cases: direct superior, headquarters, the holder, its subordinate, another branch, an unknown unit)
-1. Expect the first two to succeed, and a conflict with nothing saved for the others.
+**`Only_the_holder_or_a_unit_above_it_can_declare`** (6 cases: direct superior, headquarters, the holder, its subordinate, another branch, an unknown unit)
+1. Expect the first three to succeed, and a conflict with nothing saved for the others.
 
 **`Invalid_lines_name_the_field_and_leave_stock_unchanged`**
 1. Pair a valid line with a wrong prefix, missing serials, a quantity that does not match its serials, a missing quantity, serials on a quantity template or an unknown template; expect a validation error on that field of line 2.
@@ -961,7 +984,7 @@ The remaining tests check which custodian becomes active:
 2. Expect 3 both times.
 
 **`falls back to first allowed custodian or 1 when primaryCustodianId is null`**
-1. Resolve for a user allowed 4 and 5 with no primary; expect 4.
+1. Resolve for a user allowed 4 and 101 with no primary; expect 4.
 2. Resolve for a user with no custodians, then with no user; expect 1.
 
 **`lets an admin select any known custodian, not only assigned ones`**
@@ -969,9 +992,21 @@ The remaining tests check which custodian becomes active:
 2. List the admin's choices; expect every known custodian.
 3. List choices for a non-admin assigned only #2; expect only #2.
 
-**`lets any onboarded user select every custodian, since roles never limit where they work`**
-1. List choices for an onboarded user assigned #2; expect every known custodian.
-2. Resolve no selection; expect 2. Resolve selection 4; expect 4.
+**`lets headquarters staff view every custodian but act only for headquarters`**
+1. List choices for a user assigned #1 with `viewsAllCustodians`; expect every known custodian. Resolve selection 4; expect 4.
+2. Expect the user to be able to act only for #1.
+
+**`keeps a member company and a department on their own custodian`**
+1. For users assigned #2 and #101, expect only that custodian, and selection 1 to resolve to it.
+
+**`filters documents by itself, its superior and its direct subordinates`**
+1. Expect #1, #2 and #101 for company #2.
+
+**`manages agents of itself and everything below it`**
+1. Expect #2, #101 and #201 for company #2.
+
+**`edits only the templates locked to it`**
+1. Expect company #2 to edit a template locked to #2, but not one locked to #3 or a shared one.
 
 ### 2.9 Page numbers (`src/utils/__tests__/pagination.test.ts`)
 
@@ -1132,7 +1167,7 @@ These drive the real app in a browser, against the real server, database and Key
 
 **`allocation request: ask -> reject one -> allocate less than asked -> confirm`**
 1. Through the API, give #1 serials `250000001`–`250000100`.
-2. As #1, expect no button to make a request. As #2, send two requests for 40 serials; expect 201 and only a withdraw button.
+2. As #1, expect the page to be called "Duyệt đề nghị cấp" and no button to make a request. As #2, send two requests for 40 serials; expect 201 and only a withdraw button.
 3. As #1, expect the badge to match the waiting requests. Reject one without a reason; expect a field error. Give one; expect 204 and the row gone.
 4. Allocate against the other; expect both units locked and the agent filled in. Pick the whole available range; expect it cut to 40 serials.
 5. Change it to 41; expect a field error. Change it to 30; expect 201.
@@ -1235,7 +1270,7 @@ These drive the real app in a browser, against the real server, database and Key
 
 **`temporary declaration: find a serial -> declare it sold -> cancel`**
 1. Through the API, move serials `250000101`–`250000110` from #1 to #2.
-2. As #2, find `250000105`; expect it available at #2, with no button to declare it.
+2. As #2, find `250000105`; expect it available at #2, with a button to declare it.
 3. As #1, click "Khai báo đã bán" on the result; expect the form with that serial filled in.
 4. Extend the range past the stock and submit; expect 409 and a banner. Clear the time; expect a field error.
 5. Submit the single serial; expect 201, the search result to show it issued by phone, and the declaration in the list.
@@ -1246,15 +1281,16 @@ These drive the real app in a browser, against the real server, database and Key
 
 Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password and grants it `admin`.
 
-**`a user registered through the UI starts without roles; an admin grants business roles (never admin), which alone lets the user work on every custodian`**
-1. Register a new user; expect "no role assigned" on the pending card. Log out.
+**`a user registered through the UI starts without roles or a unit; an admin grants business roles (never admin) and a unit, which lets the user work on that unit only`**
+1. Register a new user; expect "no role assigned" and "no unit assigned" on the pending card. Log out.
 2. Log in as `e2e.admin` and search for the user; expect no roles and "not authorized".
 3. Open the user; expect both business roles unticked, no `admin` option and a disabled save button.
-4. Tick both roles and save; expect 204, a success message, both roles shown and access to all custodians.
-5. Close the sheet; expect the list to show the new roles.
-6. Send `admin` as a role directly to the API; expect 400.
-7. Log in as the new user; expect no pending card and headquarters (#1) as the default. Switch to #4; expect it to work.
-8. Delete the user from Keycloak, even if the test failed.
+4. Tick both roles and save; expect 204, a success message, both roles shown and still "not authorized".
+5. Assign unit #4; expect 204, a success message, "authorized", and #4 as the only warehouse.
+6. Close the sheet; expect the list to show the new roles.
+7. Send `admin` as a role directly to the API; expect 400.
+8. Log in as the new user; expect no pending card, #4 with no unit switcher, 200 for #4's stock and 403 for #1's.
+9. Delete the user from Keycloak, even if the test failed.
 
 ### 3.13 Validation and conflicts (`validation-and-conflicts.spec.ts`)
 
@@ -1286,3 +1322,9 @@ When you add, rename or change a test, update its entry here and the counts in t
 4. Add a contract to the agent; expect it active.
 5. As #1, open the request; expect the active contract. Follow the link to #2's usage report; expect 40 received, 7 issued and 33 left, and a CSV with the template.
 6. Search by contract number and terminate the contract without a reason; expect a field error. Give one; expect 204, the contract shown as terminated and no terminate button.
+
+### 3.15 Unit tree (`unit-tree-scope.spec.ts`)
+
+**`headquarters views every warehouse read-only, while a company and a department see only their own`** (90 s timeout)
+1. As `kt.tsc`, open a new receipt; expect #1 as the only receiving unit. Switch to #2; expect no button to record a receipt, a stock page without errors, and 200 for #101's stock.
+2. As `qldl.angiang`, then `pkt01.angiang`, expect no unit switcher, 200 for their own stock and 403 for three other units, and every custody page to load without an error banner.

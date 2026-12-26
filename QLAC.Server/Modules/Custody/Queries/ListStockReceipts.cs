@@ -21,7 +21,7 @@ public static class ListStockReceiptsHandler
         }
 
         IQueryable<StockReceipt> receipts = db.StockReceipts.AsNoTracking().Include(r => r.Lines);
-        if (!actor.HasGlobalCustodianScope)
+        if (!actor.ViewsAllCustodians)
         {
             receipts = receipts.Where(r => actor.AllowedCustodianIds.Contains(r.ReceivingCustodianId));
         }

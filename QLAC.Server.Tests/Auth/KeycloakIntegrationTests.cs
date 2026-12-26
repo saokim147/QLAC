@@ -199,7 +199,7 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     }
 
     [Fact]
-    public async Task Self_registration_creates_unonboarded_user_then_a_role_alone_unlocks_custody_on_every_custodian_and_logout_revokes_session()
+    public async Task Self_registration_creates_unonboarded_user_then_a_role_and_a_unit_unlock_only_that_unit_and_logout_revokes_session()
     {
         using var appHandler = new TestCookieHandler();
         using var appClient = CreateAppClient(appHandler);
@@ -244,15 +244,31 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         await GrantRealmRoleAsync(uniqueUser, QlacRoles.CustodyOperator);
 
         _timeProvider.Advance(TimeSpan.FromMinutes(4).Add(TimeSpan.FromSeconds(15)));
+        var roleOnlyMe = await GetMeAsync(appClient);
+        Assert.False(roleOnlyMe.IsOnboarded);
+        Assert.Null(roleOnlyMe.PrimaryCustodianId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await appClient.GetAsync("/api/v1/custody/custodians/1/stock")).StatusCode);
+
+        await GrantRealmRoleAsync("qldl.vungtau", QlacRoles.Admin);
+        using (var admin = _factory.CreateClient())
+        {
+            admin.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("qldl.vungtau"));
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync(
+                $"/api/v1/admin/users/{roleOnlyMe.UserId}/custodian", new { custodianId = 2 })).StatusCode);
+        }
+
+        _timeProvider.Advance(TimeSpan.FromMinutes(5));
         var onboardedMe = await GetMeAsync(appClient);
         Assert.True(onboardedMe.IsOnboarded);
         Assert.True(onboardedMe.CanOperateCustody);
         Assert.False(onboardedMe.CanEditCatalog);
-        Assert.Empty(onboardedMe.AllowedCustodianIds);
-        Assert.Equal(1, onboardedMe.PrimaryCustodianId);
+        Assert.False(onboardedMe.ViewsAllCustodians);
+        Assert.Equal([2L], onboardedMe.AllowedCustodianIds);
+        Assert.Equal(2, onboardedMe.PrimaryCustodianId);
 
         Assert.Equal(HttpStatusCode.OK, (await appClient.GetAsync("/api/v1/custody/custodians/2/stock")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await appClient.GetAsync("/api/v1/custody/custodians/1/stock")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await appClient.GetAsync("/api/v1/custody/custodians/1/stock")).StatusCode);
 
         long unitId, tplId;
         await using (var db = _testDb.CreateCatalogContext())
@@ -367,7 +383,7 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.Contains(QlacRoles.Admin, roles!.Select(r => r.GetProperty("name").GetString()));
 
         var profile = await adminHttp.GetFromJsonAsync<JsonElement>($"{_keycloakBaseUrl}/admin/realms/qlac/users/profile");
-        Assert.True(profile.TryGetProperty("unmanagedAttributePolicy", out _));
+        Assert.Equal("ADMIN_EDIT", profile.GetProperty("unmanagedAttributePolicy").GetString());
     }
 
     [Fact]
@@ -465,6 +481,51 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.Equal(HttpStatusCode.NotFound,
             (await appClient.PutAsJsonAsync($"/api/v1/admin/users/{Guid.NewGuid()}/roles",
                 new { roles = new[] { QlacRoles.CatalogEditor } })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_assigns_moves_and_clears_the_unit_of_a_user_and_keeps_the_rest_of_the_account()
+    {
+        var username = $"unit.{Guid.NewGuid():N}"[..16];
+        var userId = await CreateRealmUserAsync(username);
+        await GrantRealmRoleAsync(username, QlacRoles.CustodyOperator);
+        var url = $"/api/v1/admin/users/{userId}/custodian";
+
+        using var appClient = _factory.CreateClient();
+        appClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("kt.tsc"));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await appClient.PutAsJsonAsync(url, new { custodianId = 2 })).StatusCode);
+
+        await GrantRealmRoleAsync("qldl.vungtau", QlacRoles.Admin);
+        appClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("qldl.vungtau"));
+        Assert.False((await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}")).IsOnboarded);
+
+        foreach (var custodianId in new long[] { 2, 101 })
+        {
+            Assert.Equal(HttpStatusCode.NoContent,
+                (await appClient.PutAsJsonAsync(url, new { custodianId })).StatusCode);
+            var assigned = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}");
+            Assert.True(assigned.IsOnboarded);
+            Assert.Equal(custodianId, assigned.PrimaryCustodianId);
+            Assert.Equal([custodianId], assigned.AllowedCustodianIds);
+            Assert.Equal((username, "Role", "Test", $"{username}@qlac.local", true),
+                (assigned.Username, assigned.FirstName, assigned.LastName, assigned.Email, assigned.Enabled));
+            Assert.Equal([QlacRoles.CustodyOperator], assigned.Roles);
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await appClient.PutAsJsonAsync(url, new { custodianId = 999 })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await appClient.PutAsJsonAsync($"/api/v1/admin/users/{Guid.NewGuid()}/custodian", new { custodianId = 2 })).StatusCode);
+        Assert.Equal(101, (await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}")).PrimaryCustodianId);
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await appClient.PutAsJsonAsync(url, new { custodianId = (long?)null })).StatusCode);
+        var cleared = await GetEnvelopeAsync<UserDetail>(appClient, $"/api/v1/admin/users/{userId}");
+        Assert.False(cleared.IsOnboarded);
+        Assert.Empty(cleared.AllowedCustodianIds);
     }
 
     [Fact]

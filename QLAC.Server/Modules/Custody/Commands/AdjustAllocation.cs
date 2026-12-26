@@ -56,7 +56,7 @@ public static class AdjustAllocationHandler
                 return false;
             }
 
-            if (!actor.CanAccessCustodian(allocation.FromCustodianId))
+            if (!actor.CanActForCustodian(allocation.FromCustodianId))
             {
                 throw new ForbiddenAccessException("You can only adjust allocations from your assigned custodian.");
             }

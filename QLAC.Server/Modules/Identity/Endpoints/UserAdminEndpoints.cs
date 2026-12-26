@@ -24,6 +24,10 @@ public sealed class UserAdminEndpoints : IEndpoint
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+        users.MapPut("/{id}/custodian", AssignCustodian)
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
     }
 
     private static async Task<IResult> ListUsers(
@@ -51,6 +55,16 @@ public sealed class UserAdminEndpoints : IEndpoint
         CancellationToken ct)
     {
         var found = await bus.InvokeAsync<bool>(new AssignUserRoles(id, request.Roles!), ct);
+        return ApiResponses.Changed(found, "User");
+    }
+
+    private static async Task<IResult> AssignCustodian(
+        string id,
+        AssignUserCustodianRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new AssignUserCustodian(id, request.CustodianId), ct);
         return ApiResponses.Changed(found, "User");
     }
 

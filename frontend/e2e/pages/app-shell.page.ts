@@ -3,10 +3,10 @@ import { API_BASE, BasePage } from './base.page';
 
 export type ShellRoute = 'stock' | 'receipts' | 'allocation-requests' | 'allocations' | 'recalls' | 'temporary-declarations' | 'usage-report' | 'agents' | 'templates' | 'print-batches' | 'admin-users';
 
-const ROUTE_LABELS: Record<ShellRoute, string> = {
+const ROUTE_LABELS: Record<ShellRoute, string | RegExp> = {
   stock: 'Tồn kho đơn vị',
   receipts: 'Nhận ấn chỉ (Nhập kho)',
-  'allocation-requests': 'Đề nghị cấp ấn chỉ',
+  'allocation-requests': /Đề nghị cấp ấn chỉ|Duyệt đề nghị cấp/,
   allocations: 'Cấp phát & Xác nhận',
   recalls: 'Thu hồi ấn chỉ',
   'temporary-declarations': 'Khai báo phát sinh',
@@ -47,6 +47,7 @@ export class AppShellPage extends BasePage {
   readonly registerSubmitButton = this.page.getByTestId('register-submit-button');
   readonly pendingOnboardingCard = this.page.getByTestId('auth-pending-onboarding-card');
   readonly pendingOnboardingRoles = this.page.getByTestId('pending-onboarding-roles');
+  readonly pendingOnboardingCustodian = this.page.getByTestId('pending-onboarding-custodian');
   readonly pendingAllocationRows = this.page.getByTestId('allocation-level1-row');
 
   async gotoRoute(route: ShellRoute): Promise<void> {

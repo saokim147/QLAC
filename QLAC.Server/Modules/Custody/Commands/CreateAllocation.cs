@@ -94,7 +94,7 @@ public static class CreateAllocationHandler
             throw new ForbiddenAccessException("Custody operator permission is required.");
         }
 
-        if (!actor.CanAccessCustodian(command.FromCustodianId))
+        if (!actor.CanActForCustodian(command.FromCustodianId))
         {
             throw new ForbiddenAccessException("You can only allocate stock from your assigned custodian.");
         }

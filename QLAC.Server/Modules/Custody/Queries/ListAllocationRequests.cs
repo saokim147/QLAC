@@ -47,14 +47,20 @@ public static class AllocationRequestQueriesHandler
 
     private static IQueryable<AllocationRequest> Visible(CustodyDbContext db, ICurrentActorAccessor actorAccessor)
     {
-        if (!actorAccessor.Current.IsOnboarded)
+        var actor = actorAccessor.Current;
+        if (!actor.IsOnboarded)
         {
             throw new ForbiddenAccessException("Unit assignment is required to view allocation requests.");
         }
 
-        return db.AllocationRequests.AsNoTracking()
+        IQueryable<AllocationRequest> requests = db.AllocationRequests.AsNoTracking()
             .Include(r => r.Lines.OrderBy(l => l.Id))
             .Include(r => r.Allocation!).ThenInclude(a => a.Lines.OrderBy(l => l.Id))
             .AsSplitQuery();
+        return actor.ViewsAllCustodians
+            ? requests
+            : requests.Where(r =>
+                actor.AllowedCustodianIds.Contains(r.SuperiorCustodianId) ||
+                actor.AllowedCustodianIds.Contains(r.RequestingCustodianId));
     }
 }

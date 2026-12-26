@@ -20,14 +20,14 @@ internal static class CatalogCommandRules
             throw new ForbiddenAccessException("Catalog editing permission is required.");
         }
 
-        if (actor.HasGlobalCustodianScope)
+        if (actor.ActsForAllCustodians)
         {
             return;
         }
 
         if (ownershipScope == "HQ_SHARED")
         {
-            if (!actor.CanAccessCustodian(ActorContext.HeadquartersCustodianId))
+            if (!actor.CanActForCustodian(ActorContext.HeadquartersCustodianId))
             {
                 throw new ForbiddenAccessException("Only Headquarters (#1) catalog editors can modify HQ-shared templates.");
             }
@@ -37,7 +37,7 @@ internal static class CatalogCommandRules
 
         if (ownershipScope == "BRANCH_LOCKED")
         {
-            if (ownerUnitId is not { } unitId || !actor.CanAccessCustodian(unitId))
+            if (ownerUnitId is not { } unitId || !actor.CanActForCustodian(unitId))
             {
                 throw new ForbiddenAccessException("You can only modify branch-locked templates owned by your assigned custodian.");
             }
