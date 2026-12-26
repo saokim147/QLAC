@@ -653,7 +653,7 @@ Setup: a new migrated database per test, with serials 1–100 of one template an
 
 ### 1.18 Temporary declarations (`Custody/TemporaryDeclarationTests.cs`)
 
-Setup: a new seeded database per test with a serialized template (`TD-0001`–`0100`) and a quantity template (100 units) received at #1, then moved down the chain: #2 gets 1–40 and 50 units, and passes 1–20 and 30 units to #101.
+Setup: a new seeded database per test with a serialized template (`TD-0001`–`0100`) and a quantity template (100 units) received at #1, then moved down the chain: #2 gets 1–40 and 50 units, and passes 1–20 and 30 units to #101. The stock arrives on 10 December 2026 and sales are dated 11 December unless stated otherwise.
 
 **`Declared_stock_leaves_the_available_stock_and_cancelling_brings_it_back`**
 1. #2 declares serial 5, serials 8–10 and 12 units sold by #101; expect those issued, the rest available, and the source, issue time and user recorded.
@@ -687,6 +687,14 @@ Setup: a new seeded database per test with a serialized template (`TD-0001`–`0
 2. Find serial 5; expect both, one issued at #101 with its declaration and one available at #3.
 3. Look up a serial never received, a badly formatted one and a blank; expect nothing.
 
+**`Stock_cannot_be_declared_sold_before_the_unit_held_it`**
+1. Declare a serial, then a unit, sold by #101 the day before its stock arrived, and a unit sold by #1 before its receipt; expect conflicts and stock unchanged.
+2. Declare one of each on the day of arrival; expect the usage report to be empty the day before and to close at 19 and 29 that day.
+
+**`A_backdated_sale_cannot_use_stock_that_replaced_what_was_sold_in_between`**
+1. Sell 25 of #101's 30 units on 11 December and deliver 20 more on 13 December. Declare two lines of 3 units sold on 10 December; expect a conflict saying only 5 are covered.
+2. Declare 5 on 10 December and 20 on 13 December; expect success, and no unit left to report on 12 December.
+
 ### 1.19 Temporary declaration API (`Custody/TemporaryDeclarationApiTests.cs`)
 
 Setup: a new seeded database per test with 20 serials moved from #1 to #2. `kt.tsc` acts for #1. The race uses `SaveRaceInterceptor` (see 1.11).
@@ -697,7 +705,7 @@ Setup: a new seeded database per test with 20 serials moved from #1 to #2. `kt.t
 
 **`Errors_map_to_400_404_and_409`**
 1. Send missing units, a future issue time, an unknown source and no lines; expect 400 naming each field.
-2. Declare a serial twice, or cancel from another unit; expect 409. Cancel with a blank reason; expect 400. Use an unknown id; expect 404.
+2. Declare a serial sold before the unit held it, declare one twice, or cancel from another unit; expect 409. Cancel with a blank reason; expect 400. Use an unknown id; expect 404.
 
 **`Declaration_endpoints_need_a_session_and_writes_need_custody_operator`**
 1. Expect 401 without a session and 403 for a user with no role, on every route.
