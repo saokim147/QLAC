@@ -1,6 +1,31 @@
-export type QlacRole = 'admin' | 'catalog_editor' | 'custody_operator';
+import type { Permission } from './permissions';
 
-export type AssignableRole = Exclude<QlacRole, 'admin'>;
+export interface RoleDetails {
+  label: string;
+  permissions: Permission[];
+}
+
+export interface NewRole extends RoleDetails {
+  name: string;
+}
+
+export interface Role extends NewRole {
+  version: number;
+}
+
+export type AccessChangeKind = 'ROLE_CREATED' | 'ROLE_UPDATED' | 'ROLE_DELETED' | 'USER_ROLES_SET';
+
+export interface AccessChange {
+  id: number;
+  kind: AccessChangeKind;
+  subject: string;
+  changedBy: string;
+  changedAt: string;
+  labelBefore: string | null;
+  labelAfter: string | null;
+  entriesBefore: string[];
+  entriesAfter: string[];
+}
 
 export interface UserSummary {
   id: string;
@@ -9,7 +34,7 @@ export interface UserSummary {
   lastName: string | null;
   email: string | null;
   enabled: boolean;
-  roles: QlacRole[];
+  roles: string[];
   primaryCustodianId: number | null;
   isOnboarded: boolean;
 }
@@ -25,6 +50,6 @@ export interface UserListQuery {
   page: number;
   pageSize: number;
   search?: string;
-  role?: QlacRole;
+  role?: string;
   enabled?: boolean;
 }

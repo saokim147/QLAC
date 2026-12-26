@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RotateCcw, ShieldAlert, Users } from 'lucide-react';
+import { RotateCcw, Users } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { ListPager } from '@/components/shared/list-pager';
 import { StatusBadge } from '@/components/shared/status-badge';
@@ -26,34 +26,31 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useTranslate } from '@/i18n/translate';
-import { useUsers } from '@/hooks/admin';
-import { useCurrentUser } from '@/hooks/auth';
+import { useRoles, useUsers } from '@/hooks/admin';
 import { getCustodianShortLabel } from '@/reference-data';
-import type { QlacRole, UserListQuery } from '@/types/admin';
+import type { UserListQuery } from '@/types/admin';
 import { cn } from '@/utils/cn';
+import { AdminOnly } from './admin-only';
 import { UserDetailSheet } from './user-detail-sheet';
-import { formatFullName, NO_ROLE_LABEL, getRoleLabel, ROLE_LABELS } from './user-labels';
+import { formatFullName, NO_ROLE_LABEL, getRoleLabel } from './user-labels';
 
 const ALL = 'ALL';
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 
 
-
-export function UsersPage() {
+function UsersContent() {
   const tr = useTranslate();
+  const { data: roles = [] } = useRoles();
   const roleItems = [
     { value: ALL, label: tr('Tất cả vai trò') },
-    ...Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label: tr(label) })),
+    ...['admin', ...roles.map((r) => r.name)].map((value) => ({ value, label: getRoleLabel(value, roles) })),
   ];
   const statusItems = [
     { value: ALL, label: tr('Tất cả trạng thái') },
     { value: 'true', label: tr('Đang hoạt động') },
     { value: 'false', label: tr('Đã khóa') },
   ];
-  const { data: currentUser } = useCurrentUser();
-  const isAdmin = currentUser?.isAdmin ?? false;
-
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [role, setRole] = useState<string>(ALL);
@@ -73,25 +70,11 @@ export function UsersPage() {
     page,
     pageSize: PAGE_SIZE,
     search: search || undefined,
-    role: role === ALL ? undefined : (role as QlacRole),
+    role: role === ALL ? undefined : role,
     enabled: status === ALL ? undefined : status === 'true',
   };
-  const usersQuery = useUsers(query, isAdmin);
+  const usersQuery = useUsers(query);
   const result = usersQuery.data ?? null;
-
-  if (!isAdmin) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <ShieldAlert />
-          </EmptyMedia>
-          <EmptyTitle>{tr('Không có quyền truy cập')}</EmptyTitle>
-          <EmptyDescription>{tr('Chỉ tài khoản quản trị hệ thống mới xem được danh sách người dùng.')}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -223,7 +206,7 @@ export function UsersPage() {
                             {user.roles.length > 0
                               ? user.roles.map((r) => (
                                   <Badge key={r} variant={r === 'admin' ? 'default' : 'outline'}>
-                                    {getRoleLabel(r)}
+                                    {getRoleLabel(r, roles)}
                                   </Badge>
                                 ))
                               : <span className="text-muted-foreground">{tr(NO_ROLE_LABEL)}</span>}
@@ -267,5 +250,13 @@ export function UsersPage() {
         }}
       />
     </div>
+  );
+}
+
+export function UsersPage() {
+  return (
+    <AdminOnly>
+      <UsersContent />
+    </AdminOnly>
   );
 }

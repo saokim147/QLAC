@@ -1,4 +1,3 @@
-using FluentValidation;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.BuildingBlocks.Endpoint;
 using QLAC.BuildingBlocks.Pagination;
@@ -14,7 +13,7 @@ public sealed class UserAdminEndpoints : IEndpoint
     {
         var users = app.MapGroup("/admin/users")
             .RequireAuthorization(AuthPolicies.UserAdmin)
-            .AddEndpointFilter(MapUserAdminErrors);
+            .AddEndpointFilter(IdentityErrors.MapAsync);
 
         users.MapGet("", ListUsers)
             .Produces<ApiResponse<PagedList<UserSummary>>>();
@@ -66,26 +65,5 @@ public sealed class UserAdminEndpoints : IEndpoint
     {
         var found = await bus.InvokeAsync<bool>(new AssignUserCustodian(id, request.CustodianId), ct);
         return ApiResponses.Changed(found, "User");
-    }
-
-    private static async ValueTask<object?> MapUserAdminErrors(
-        EndpointFilterInvocationContext context,
-        EndpointFilterDelegate next)
-    {
-        try
-        {
-            return await next(context);
-        }
-        catch (ValidationException ex)
-        {
-            return ApiResponses.Error(StatusCodes.Status400BadRequest, "Validation failed.",
-                [.. ex.Errors.Select(e => new ApiError(e.PropertyName, e.ErrorCode, e.ErrorMessage))]);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
-        {
-            context.HttpContext.RequestServices.GetRequiredService<ILogger<UserAdminEndpoints>>()
-                .LogError(ex, "Keycloak admin API call failed.");
-            return ApiResponses.Error(StatusCodes.Status502BadGateway, "The identity provider could not be reached.");
-        }
     }
 }

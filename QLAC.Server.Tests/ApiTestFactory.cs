@@ -102,7 +102,7 @@ public sealed class ApiTestHost : IAsyncLifetime
                 services.ConfigureDbContext<CustodyDbContext>(options => options.AddInterceptors(CustodySaveRace));
 
                 services.RemoveAll<IRoleMatrixSource>();
-                services.AddSingleton<IRoleMatrixSource>(new SwitchableRoleMatrixSource(() => RoleMatrix ?? BuildingBlocks.Auth.RoleMatrix.BuiltIn));
+                services.AddSingleton<IRoleMatrixSource>(new SwitchableRoleMatrixSource(() => RoleMatrix ?? TestRoleMatrix.BuiltIn));
 
                 services.RemoveAll<IObjectStorage>();
                 services.AddSingleton<IObjectStorage>(sp =>
@@ -212,7 +212,7 @@ internal static class TestActors
         },
         PrimaryCustodianId: 1,
         AllowedCustodianIds: new HashSet<long> { 1, 2, 3, 4, 101, 102 },
-        RoleMatrix: RoleMatrix.BuiltIn,
+        RoleMatrix: TestRoleMatrix.BuiltIn,
         IsSystemActor: false);
 
     public static ActorContext UnonboardedUser { get; } = new(
@@ -224,7 +224,7 @@ internal static class TestActors
         Roles: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
         PrimaryCustodianId: null,
         AllowedCustodianIds: new HashSet<long>(),
-        RoleMatrix: RoleMatrix.BuiltIn);
+        RoleMatrix: TestRoleMatrix.BuiltIn);
 
     public static ActorContext Admin { get; } = new(
         IsAuthenticated: true,
@@ -235,7 +235,7 @@ internal static class TestActors
         Roles: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { QlacRoles.Admin },
         PrimaryCustodianId: null,
         AllowedCustodianIds: new HashSet<long>(),
-        RoleMatrix: RoleMatrix.BuiltIn);
+        RoleMatrix: TestRoleMatrix.BuiltIn);
 
     public static ActorContext HqOfficer { get; } = Create(
         "kt.tsc", [QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], 1);
@@ -258,5 +258,5 @@ internal static class TestActors
         Roles: new HashSet<string>(roles, StringComparer.OrdinalIgnoreCase),
         PrimaryCustodianId: custodianId,
         AllowedCustodianIds: new HashSet<long> { custodianId },
-        RoleMatrix: RoleMatrix.BuiltIn);
+        RoleMatrix: TestRoleMatrix.BuiltIn);
 }

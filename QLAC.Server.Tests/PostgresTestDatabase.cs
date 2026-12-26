@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Data;
+using QLAC.Server.Modules.Identity.Data;
 using Testcontainers.PostgreSql;
 
 namespace QLAC.Server.Tests;
@@ -33,6 +34,9 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
 
     public CustodyDbContext CreateCustodyContext() =>
         new(new DbContextOptionsBuilder<CustodyDbContext>().UseNpgsql(ConnectionString).Options);
+
+    public IdentityDbContext CreateIdentityContext() =>
+        new(new DbContextOptionsBuilder<IdentityDbContext>().UseNpgsql(ConnectionString).Options);
 
     public static async Task<PostgresTestDatabase> CreateAsync()
     {
@@ -132,6 +136,12 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
             await using (var custody = new CustodyDbContext(custodyOptions))
             {
                 await custody.Database.MigrateAsync();
+            }
+
+            var identityOptions = new DbContextOptionsBuilder<IdentityDbContext>().UseNpgsql(dataSource).Options;
+            await using (var identity = new IdentityDbContext(identityOptions))
+            {
+                await identity.Database.MigrateAsync();
             }
         }
 

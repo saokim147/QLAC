@@ -1,0 +1,44 @@
+import { expect, type Locator, type Response } from '@playwright/test';
+import { BasePage } from './base.page';
+
+export class AdminRolesPage extends BasePage {
+  readonly heading = this.page.getByRole('heading', { name: 'Vai trò & Quyền' });
+  readonly addButton = this.page.getByRole('button', { name: 'Thêm vai trò' });
+  readonly historyRows = this.page.getByTestId('access-change-row');
+
+  grant(role: string, permission: string): Locator {
+    return this.page.getByTestId(`grant-${role}-${permission}`).getByRole('img');
+  }
+
+  roleHeader(role: string): Locator {
+    return this.page.getByRole('columnheader').filter({ hasText: role });
+  }
+
+  async createRole(name: string, label: string, permissions: string[]): Promise<Response> {
+    await this.addButton.click();
+    await this.dialog.getByLabel('Mã vai trò').fill(name);
+    await this.dialog.getByLabel('Tên vai trò').fill(label);
+    for (const permission of permissions) await this.dialog.getByLabel(permission).check();
+    return this.saveRole('POST');
+  }
+
+  async editRole(name: string, change: () => Promise<void>): Promise<Response> {
+    await this.page.getByRole('button', { name: `Sửa vai trò ${name}` }).click();
+    await expect(this.dialog.getByLabel('Mã vai trò')).toHaveValue(name);
+    await change();
+    return this.saveRole('PUT');
+  }
+
+  async deleteRole(name: string): Promise<Response> {
+    await this.page.getByRole('button', { name: `Xóa vai trò ${name}` }).click();
+    return this.waitForApi('DELETE', `/roles/${name}`, () =>
+      this.page.getByRole('alertdialog').getByRole('button', { name: 'Xóa vai trò' }).click(),
+    );
+  }
+
+  private saveRole(method: 'POST' | 'PUT'): Promise<Response> {
+    return this.waitForApi(method, '/admin/roles', () =>
+      this.dialog.getByRole('button', { name: 'Lưu vai trò' }).click(),
+    );
+  }
+}

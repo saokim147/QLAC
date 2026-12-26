@@ -4,10 +4,10 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 162 methods (207 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 168 methods (213 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 106 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 18 | The full stack running | No, run it locally |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 19 | The full stack running | No, run it locally |
 
 ```bash
 # Backend
@@ -142,6 +142,16 @@ One table lists the 20 custody write endpoints with their permission. Each test 
 - **`Every_other_permission_together_is_refused_by_the_endpoint_and_by_the_handler`**: with all permissions but that one, the endpoint returns 403 and the handler, called without HTTP, throws `ForbiddenAccessException`.
 - **`A_role_without_permissions_reads_but_never_writes`**: stock and print batches return 200, and all 20 writes return 403.
 
+### 1.2d Role administration (`Auth/RoleAdminApiTests.cs`)
+
+Setup: a new migrated database per test, called as an admin unless stated otherwise.
+
+- **`Migration_fills_the_table_with_the_roles_that_were_fixed_in_code`**: `catalog_editor` and `custody_operator` exist with exactly the permissions they had before.
+- **`Saving_a_role_applies_at_once_records_the_change_and_refuses_a_second_save_of_the_same_version`**: the first save returns 204, the same save again 409. The matrix in memory follows, and one history row holds who, before and after.
+- **`Two_saves_at_the_same_moment_let_only_one_through`**: of four saves of the same version sent together, one returns 204 and three 409.
+- **`Invalid_roles_are_refused_and_admin_cannot_be_edited_or_recreated`**: a bad code, an unknown or repeated permission give 400; creating `admin` or an existing role gives 409; changing or deleting `admin` gives 404. Nothing is saved.
+- **`Only_an_administrator_reaches_the_role_screen`**: a headquarters officer gets 403 from all five endpoints.
+
 ### 1.3 Keycloak integration (`Auth/KeycloakIntegrationTests.cs`)
 
 Setup: a real Keycloak container, a seeded database, and a fake clock so tests can move time forward without waiting.
@@ -199,6 +209,13 @@ Setup: a real Keycloak container, a seeded database, and a fake clock so tests c
 6. Try to add `admin`; expect 400 with `AdminRoleNotAssignable`. Try `superuser`; expect 400. Expect roles unchanged.
 7. Grant `admin` directly in Keycloak, then send an empty role list; expect 204 with only `admin` left.
 8. Set roles on an unknown user; expect 404.
+
+**`Admin_creates_edits_assigns_and_deletes_a_role_that_applies_from_the_next_request`**
+1. As an admin, create a role called `offline_access`; expect 409, because Keycloak gives that role to everyone.
+2. Create `stock_clerk` with `stock.receive` and make it the only role of `kt.tsc`. Expect `kt.tsc` to have only that permission.
+3. Change the role to `stock.recall`; expect the same access token to have only that permission on its next request.
+4. Delete the role; expect 409 because it has a user. Give `kt.tsc` the old roles back and delete again; expect 204. Assigning it now gives 400.
+5. Expect five history rows by that admin, newest first, with the old and new roles of `kt.tsc`.
 
 **`Admin_assigns_moves_and_clears_the_unit_of_a_user_and_keeps_the_rest_of_the_account`**
 1. Create a user in Keycloak with `custody_operator`. Assign a unit as `kt.tsc`; expect 403.
@@ -1386,6 +1403,16 @@ Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password 
 7. Send `admin` as a role directly to the API; expect 400.
 8. Log in as the new user; expect no pending card, #4 with no unit switcher, 200 for #4's stock and 403 for #1's.
 9. Delete the user from Keycloak, even if the test failed.
+
+### 3.12a Role matrix (`role-matrix.spec.ts`)
+
+**`an admin creates a role, gives it to a user, changes what it may do, and deletes it once nobody holds it`** (90 s timeout)
+1. Register a user. As `e2e.admin`, open the role page; expect the starting matrix.
+2. Create a role with "Nhập kho"; expect 201, the tick in the matrix and a history row naming the admin.
+3. Give the user unit #4 and the role; expect 204 twice and the role's name on the user.
+4. Replace "Nhập kho" with "Lập đề nghị cấp"; expect 204 and the matrix to follow. Delete the role; expect 409 and a message that it still has users.
+5. Log in as the user; expect only `stock.request`, no link to the role page and 403 from its API.
+6. Delete the user from Keycloak, then delete the role as the admin; expect 204, the column gone and the deletion in the history.
 
 ### 3.13 Validation and conflicts (`validation-and-conflicts.spec.ts`)
 

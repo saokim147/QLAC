@@ -13,6 +13,7 @@ import { AppShell, type AppRoute } from '@/components/layout/app-shell';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthGate } from '@/features/auth/auth-gate';
+import { RolesPage } from '@/features/admin/roles-page';
 import { UsersPage } from '@/features/admin/users-page';
 import { AgentTransfersPage } from '@/features/agent-transfers/agent-transfers-page';
 import { AgentsPage } from '@/features/agents/agents-page';
@@ -43,6 +44,7 @@ const VALID_ROUTES: Record<AppRoute, true> = {
   templates: true,
   'print-batches': true,
   'admin-users': true,
+  'admin-roles': true,
 };
 
 function parseRoute(pathname: string): AppRoute {
@@ -144,6 +146,12 @@ const adminUsersRoute = createRoute({
   component: UsersPage,
 });
 
+const adminRolesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin-roles',
+  component: RolesPage,
+});
+
 const routeTree = rootRoute.addChildren([
   stockRoute,
   receiptsRoute,
@@ -157,6 +165,7 @@ const routeTree = rootRoute.addChildren([
   templatesRoute,
   printBatchesRoute,
   adminUsersRoute,
+  adminRolesRoute,
 ]);
 
 const router = createRouter({ routeTree, history: createHashHistory() });

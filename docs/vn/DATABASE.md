@@ -2,7 +2,7 @@
 
 Bản tiếng Anh: [en/DATABASE.md](../en/DATABASE.md)
 
-Tài liệu này liệt kê mọi bảng trong cơ sở dữ liệu QLAC, ý nghĩa từng cột, và các quy tắc do cơ sở dữ liệu và mã nguồn kiểm soát. Nội dung mô tả schema sau migration `20261225030326_AddRetailAgent`, thêm đại lý và hợp đồng (AC01).
+Tài liệu này liệt kê mọi bảng trong cơ sở dữ liệu QLAC, ý nghĩa từng cột, và các quy tắc do cơ sở dữ liệu và mã nguồn kiểm soát. Nội dung mô tả schema sau migration `20261226192111_AddAccessRoles`, thêm các bảng vai trò.
 
 Thuật ngữ nghiệp vụ theo [GLOSSARY.md](../GLOSSARY.md). Các mã quy trình như AC01 lấy từ [TailieuDacTaModuleQLAC.md](../TailieuDacTaModuleQLAC.md).
 
@@ -10,6 +10,7 @@ Thuật ngữ nghiệp vụ theo [GLOSSARY.md](../GLOSSARY.md). Các mã quy tr�
 - [Cách đọc tài liệu](#cách-đọc-tài-liệu)
 - [Các bảng Catalog](#các-bảng-catalog)
 - [Các bảng Custody](#các-bảng-custody)
+- [Các bảng Identity](#các-bảng-identity)
 - [Ấn chỉ luân chuyển qua các bảng như thế nào](#ấn-chỉ-luân-chuyển-qua-các-bảng-như-thế-nào)
 - [Các quy tắc cơ sở dữ liệu không kiểm soát](#các-quy-tắc-cơ-sở-dữ-liệu-không-kiểm-soát)
 - [Chỉ mục](#chỉ-mục)
@@ -18,12 +19,13 @@ Thuật ngữ nghiệp vụ theo [GLOSSARY.md](../GLOSSARY.md). Các mã quy tr�
 
 ## Tổng quan
 
-QLAC dùng một cơ sở dữ liệu PostgreSQL tên là `Catalog`, mọi bảng nằm trong schema `public`. Có 26 bảng nghiệp vụ và một bảng lưu lịch sử migration. Các bảng thuộc hai module:
+QLAC dùng một cơ sở dữ liệu PostgreSQL tên là `Catalog`, mọi bảng nằm trong schema `public`. Có 29 bảng nghiệp vụ và một bảng lưu lịch sử migration. Các bảng thuộc ba module:
 
 | Module | Số bảng | Lưu gì |
 |---|---|---|
 | Catalog | 7 | Các mẫu đã duyệt, ảnh mẫu, nhà in và lô in |
 | Custody | 19 | Ai đang giữ ấn chỉ, mọi phiếu đã làm ấn chỉ luân chuyển, và đại lý cùng hợp đồng |
+| Identity | 3 | Mỗi vai trò được làm gì, và ai đã thay đổi |
 
 | Bảng | Module | Mỗi dòng là | Quy trình |
 |---|---|---|---|
@@ -56,11 +58,14 @@ QLAC dùng một cơ sở dữ liệu PostgreSQL tên là `Catalog`, mọi bản
 | [`serial_holding`](#serial_holding) | Custody | một dải seri đang được giữ | Tồn kho hiện tại |
 | [`quantity_balance`](#quantity_balance) | Custody | số lượng đang giữ, với ấn chỉ không seri | Tồn kho hiện tại |
 | [`agent_quantity_balance`](#agent_quantity_balance) | Custody | số lượng một đại lý đang giữ | Tồn kho hiện tại |
-| [`__EFMigrationsHistory`](#migration-và-dữ-liệu-khởi-tạo) | cả hai | một migration đã chạy | |
+| [`access_role`](#access_role) | Identity | một vai trò do quản trị viên chỉnh sửa | |
+| [`access_role_permission`](#access_role_permission) | Identity | một quyền của một vai trò | |
+| [`access_change`](#access_change) | Identity | một lần thay đổi vai trò, hoặc thay đổi vai trò của người dùng | |
+| [`__EFMigrationsHistory`](#migration-và-dữ-liệu-khởi-tạo) | tất cả | một migration đã chạy | |
 
 Chưa có bảng cho phát hành lại (AC02), khai báo mất (AC04), kiểm kê (AC05) và quyết toán (AC07). Mượn ấn chỉ (AC08) cũng không có bảng riêng; tài liệu đặc tả mô tả việc mượn là một lần thu hồi rồi một lần cấp phát.
 
-Không có bảng người dùng. Tài khoản và vai trò nằm trong [Keycloak](#các-bảng-keycloak), còn các cột như `recorded_by` lưu tên đăng nhập dạng chữ. Tệp ảnh nằm trong kho lưu trữ tương thích S3; cơ sở dữ liệu chỉ giữ khóa của tệp.
+Không có bảng người dùng. Tài khoản và vai trò của từng người dùng nằm trong [Keycloak](#các-bảng-keycloak), còn các cột như `recorded_by` lưu tên đăng nhập dạng chữ. Tệp ảnh nằm trong kho lưu trữ tương thích S3; cơ sở dữ liệu chỉ giữ khóa của tệp.
 
 ### Sơ đồ toàn hệ thống
 
@@ -1241,6 +1246,52 @@ Mỗi đại lý đang giữ bao nhiêu ấn chỉ chưa bán của một đơn 
 
 - `ck_agent_quantity_balance_non_negative`: số lượng không âm.
 
+## Các bảng Identity
+
+Người dùng nào giữ vai trò nào được lưu trong [Keycloak](#các-bảng-keycloak). Các bảng này lưu vai trò đó được làm gì. Xem [ROLE_MATRIX.md](../ROLE_MATRIX.md).
+
+### access_role
+
+Một vai trò do quản trị viên chỉnh sửa. Migration thêm sẵn `catalog_editor` và `custody_operator`. `admin` cố định trong mã nguồn và không bao giờ có ở đây.
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| `id` | bigint | không | PK | Khóa thay thế. |
+| `name` | text | không | UK | Mã vai trò, trùng với realm role trong Keycloak. Không đổi được. |
+| `label` | text | không |  | Tên hiển thị trên màn hình. |
+| `version` | integer | không |  | Tăng một sau mỗi lần lưu; lần lưu dựa trên phiên bản cũ bị từ chối. |
+
+**Ràng buộc check**
+
+- `ck_access_role_not_admin`: `name` khác `admin`.
+
+### access_role_permission
+
+Một quyền của một vai trò. Các mã quyền cố định trong `Permissions` ở mã nguồn; mã lạ bị bỏ qua.
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| `role_id` | bigint | không | PK, FK → [`access_role`](#access_role) | Vai trò. Xóa vai trò thì xóa dòng này. |
+| `permission` | text | không | PK | Mã quyền, ví dụ `stock.receive`. |
+
+### access_change
+
+Lịch sử thay đổi vai trò. Các dòng không bao giờ bị sửa hay xóa.
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| `id` | bigint | không | PK | Khóa thay thế. |
+| `kind` | text | không |  | `ROLE_CREATED`, `ROLE_UPDATED`, `ROLE_DELETED` hoặc `USER_ROLES_SET`. |
+| `subject` | text | không |  | Mã vai trò, hoặc tên đăng nhập với `USER_ROLES_SET`. |
+| `changed_by` | text | không |  | Tên đăng nhập của quản trị viên. |
+| `changed_at` | timestamptz | không |  | Thời điểm thay đổi. |
+| `label_before`, `label_after` | text | có |  | Tên vai trò trước và sau. Trống với `USER_ROLES_SET`. |
+| `entries_before`, `entries_after` | text[] | không |  | Các mã quyền của vai trò trước và sau, hoặc các mã vai trò của người dùng với `USER_ROLES_SET`. |
+
+**Ràng buộc check**
+
+- `ck_access_change_kind`: `kind` là một trong bốn giá trị trên.
+
 ## Ấn chỉ luân chuyển qua các bảng như thế nào
 
 Ba trạng thái khả dụng, đang giao nhận và đã phát hành là giá trị `status` trong `serial_holding`, và là ba cột riêng trong `quantity_balance`. Ấn chỉ đại lý đang giữ có `status` là `WITH_AGENT` trong `serial_holding`, hoặc nằm trong `agent_quantity_balance`.
@@ -1290,6 +1341,7 @@ Bảng này không liệt kê chỉ mục của khóa chính.
 
 | Bảng | Chỉ mục | Cột | Loại |
 |---|---|---|---|
+| `access_role` | `IX_access_role_name` | name | duy nhất |
 | `agency_contract` | `IX_agency_contract_contract_number` | contract_number | duy nhất |
 | `agency_contract` | `IX_agency_contract_retail_agent_id` | retail_agent_id | thường |
 | `agent_quantity_balance` | `IX_agent_quantity_balance_custodian_id` | custodian_id | thường |
@@ -1344,7 +1396,7 @@ Bảng này không liệt kê chỉ mục của khóa chính.
 
 ## Migration và dữ liệu khởi tạo
 
-Mỗi module có các migration EF Core riêng, chạy khi máy chủ khởi động: Catalog trước, Custody sau. Cả hai ghi vào cùng bảng `__EFMigrationsHistory`.
+Mỗi module có các migration EF Core riêng, chạy khi máy chủ khởi động: Catalog, rồi Custody, rồi Identity. Tất cả ghi vào cùng bảng `__EFMigrationsHistory`.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -1365,6 +1417,7 @@ Mỗi module có các migration EF Core riêng, chạy khi máy chủ khởi đ�
 | `20261225030326_AddRetailAgent` | Custody | Thêm bảng đại lý và bảng hợp đồng |
 | `20261226165159_AddAgentTransfer` | Custody | Thêm hai bảng phiếu giao đại lý, bảng `agent_quantity_balance`, và cột `retail_agent_id` ở khai báo và tồn theo seri |
 | `20261226172210_RemoveSalesOfficerCustodian` | Custody | Bỏ đơn vị 201 (khai thác viên) khỏi `custodian`, trừ khi còn phiếu, tồn kho hoặc đại lý gắn với đơn vị này |
+| `20261226192111_AddAccessRoles` | Identity | Thêm ba bảng vai trò, cùng hai vai trò trước đây cố định trong mã nguồn |
 
 Ở môi trường phát triển, hoặc khi `Seed:Enabled` là true, máy chủ còn nạp `scripts/seed-catalog-refs.sql` (đơn vị đóng gói, quy cách seri và nhà in). Nếu chưa có mẫu nào, máy chủ thêm các mẫu và lô in ví dụ.
 

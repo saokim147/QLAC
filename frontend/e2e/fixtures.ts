@@ -1,4 +1,5 @@
 import { expect, test as base, type APIResponse, type Page, type TestInfo } from '@playwright/test';
+import { AdminRolesPage } from './pages/admin-roles.page';
 import { AdminUsersPage } from './pages/admin-users.page';
 import { AgentTransfersPage } from './pages/agent-transfers.page';
 import { AgentsPage } from './pages/agents.page';
@@ -28,6 +29,7 @@ interface AppFixtures {
   agentTransfersPage: AgentTransfersPage;
   usageReportPage: UsageReportPage;
   adminUsersPage: AdminUsersPage;
+  adminRolesPage: AdminRolesPage;
   runTag: string;
   trackTemplate: (id: number) => void;
   api: {
@@ -97,6 +99,9 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
   },
   adminUsersPage: async ({ page }, use) => {
     await use(new AdminUsersPage(page));
+  },
+  adminRolesPage: async ({ page }, use) => {
+    await use(new AdminRolesPage(page));
   },
   // eslint-disable-next-line no-empty-pattern
   runTag: async ({}, use) => {
