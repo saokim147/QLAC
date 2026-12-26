@@ -135,11 +135,8 @@ export class AppShellPage extends BasePage {
   }
 
   async switchCustodian(label: string | RegExp): Promise<void> {
-    const badgeFirst = await this.activeCustodianBadge
-      .waitFor({ state: 'visible', timeout: 5000 })
-      .then(() => true)
-      .catch(() => false);
-    if (badgeFirst) {
+    await expect(this.activeCustodianBadge.or(this.activeCustodianSelect)).toBeVisible();
+    if (await this.activeCustodianBadge.isVisible()) {
       await expect(this.activeCustodianBadge).toContainText(label);
       return;
     }
