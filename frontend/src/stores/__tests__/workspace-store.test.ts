@@ -138,7 +138,7 @@ describe('units a member company deals with', () => {
   });
 
   it('manages agents of itself and everything below it', () => {
-    expect(getAgentCustodians(company).map((c) => c.id)).toEqual([2, 101, 201]);
+    expect(getAgentCustodians(company).map((c) => c.id)).toEqual([2, 101]);
   });
 
   it('edits only the templates locked to it', () => {

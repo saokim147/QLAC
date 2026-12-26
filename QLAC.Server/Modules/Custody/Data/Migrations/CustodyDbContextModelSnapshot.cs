@@ -588,11 +588,6 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         {
                             Id = 102L,
                             ParentId = 3L
-                        },
-                        new
-                        {
-                            Id = 201L,
-                            ParentId = 101L
                         });
                 });
 

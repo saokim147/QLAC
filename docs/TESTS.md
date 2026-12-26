@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 150 methods (194 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 151 methods (196 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 106 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 18 | The full stack running | No, run it locally |
@@ -662,13 +662,13 @@ Setup: a new seeded database per test with a serialized template (`TD-0001`–`0
 
 **`Issued_stock_cannot_be_declared_again_allocated_or_recalled`**
 1. Declare all 20 serials and 25 of the 30 units.
-2. Declare a serial again, declare 6 units, allocate a serial and recall one; expect a conflict each time and stock unchanged.
+2. Declare a serial again, declare 6 units, recall a serial, and allocate one #2 has sold; expect a conflict each time and stock unchanged.
 
 **`Stock_in_transit_cannot_be_declared_and_an_open_recall_cannot_take_back_what_was_sold`**
-1. Put 1–10 in transit to #201 and declare 10; expect a conflict.
-2. Request a recall of 10, then declare 20. Return 11–20; expect a conflict. Return 11–19 with a reason; expect success.
+1. Return 1–10 for a recall, which puts them in transit, and declare 10; expect a conflict.
+2. Request another recall of 10, then declare 20. Return 11–20; expect a conflict. Return 11–19 with a reason; expect success.
 
-**`Only_the_holder_or_a_unit_above_it_can_declare`** (6 cases: direct superior, headquarters, the holder, its subordinate, another branch, an unknown unit)
+**`Only_the_holder_or_a_unit_above_it_can_declare`** (6 cases: direct superior, headquarters, the holder, a unit below the holder, another branch, an unknown unit)
 1. Expect the first three to succeed, and a conflict with nothing saved for the others.
 
 **`Invalid_lines_name_the_field_and_leave_stock_unchanged`**
@@ -717,7 +717,7 @@ Setup: a new seeded database per test. #1 receives 100 serials (`UR-0001`–`010
 3. Report on #1 and #101; expect the headquarters figures, and only #101 for the unit with nothing below it.
 
 **`Cancelled_unconfirmed_and_sent_back_vouchers_do_not_count_and_closing_matches_the_stock_held`**
-1. Cancel a declaration, leave an allocation to #201 unconfirmed, and send back a recall return; return it again and expect nothing counted until the superior confirms.
+1. Cancel a declaration, leave an allocation to #101 unconfirmed, and send back a recall return; return it again and expect nothing counted until the superior confirms.
 2. Confirm; expect the recall under #2 and the return under #101.
 3. Expect every closing figure to equal the stock the unit holds, in transit included and issued excluded.
 
@@ -804,6 +804,12 @@ Setup: a new seeded database per test. #2 holds 20 units and manages one agent u
 **`Selling_the_last_units_while_handing_them_out_gets_409`**
 1. Declare all 20 units sold just before a slip for the same units is saved.
 2. Expect 409 for the slip, no slip saved and nothing with the agent.
+
+### 1.21c Unit removal (`Custody/CustodianMigrationTests.cs`)
+
+**`Removing_the_sales_officer_keeps_the_unit_only_while_data_refers_to_it`** (2 cases)
+1. Go back to the migration before unit 201 was removed, with or without an agent under that unit, then migrate again.
+2. Expect the unit gone when nothing refers to it, and kept otherwise.
 
 ### 1.22 Paging (`Pagination/PagedListTests.cs`)
 
@@ -945,7 +951,7 @@ Setup: the axios transport is replaced by a stub that records requests and retur
 | `counts the latest return and ignores one that was sent back` | Count with no return, two returns, and one sent back; expect none, the last total, and none. |
 | `sums available stock without what is in transit or issued` | Add up two available ranges, one in transit, one issued, one with an agent and two quantity balances; expect only available stock. |
 | `cuts a suggested range to what is still owed` | Suggest from a long range and a short one; expect 20 serials, then the whole short range. |
-| `knows the direct subordinates of each unit` | Look up #1, #2, #3, #101 and #201; expect the hierarchy seeded in the database. |
+| `knows the direct subordinates of each unit` | Look up #1, #2, #3 and #101; expect the hierarchy seeded in the database. |
 
 ### 2.5 Allocation request helpers (`src/features/requests/__tests__/request-helpers.test.ts`)
 
@@ -1058,7 +1064,7 @@ The remaining tests check which custodian becomes active:
 1. Expect #1, #2 and #101 for company #2.
 
 **`manages agents of itself and everything below it`**
-1. Expect #2, #101 and #201 for company #2.
+1. Expect #2 and #101 for company #2.
 
 **`edits only the templates locked to it`**
 1. Expect company #2 to edit a template locked to #2, but not one locked to #3 or a shared one.

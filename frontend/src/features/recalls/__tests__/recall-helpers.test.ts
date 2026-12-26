@@ -96,6 +96,6 @@ describe('recall helpers', () => {
   });
 
   it('knows the direct subordinates of each unit', () => {
-    expect([1, 2, 3, 101, 201].map((id) => getSubordinates(id).map((c) => c.id))).toEqual([[2, 3, 4], [101], [102], [201], []]);
+    expect([1, 2, 3, 101].map((id) => getSubordinates(id).map((c) => c.id))).toEqual([[2, 3, 4], [101], [102], []]);
   });
 });

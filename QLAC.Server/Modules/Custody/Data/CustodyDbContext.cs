@@ -92,8 +92,7 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
             new Custodian { Id = 3, ParentId = 1 },
             new Custodian { Id = 4, ParentId = 1 },
             new Custodian { Id = 101, ParentId = 2 },
-            new Custodian { Id = 102, ParentId = 3 },
-            new Custodian { Id = 201, ParentId = 101 });
+            new Custodian { Id = 102, ParentId = 3 });
 
         var request = model.Entity<AllocationRequest>();
         request.ToTable("allocation_request", t => t.HasCheckConstraint(

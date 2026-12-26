@@ -459,7 +459,6 @@ The table has no name column. Names are fixed in `frontend/src/reference-data.ts
 | 4 | 1 | Bảo Minh Vũng Tàu |
 | 101 | 2 | Phòng Khai thác 01 (An Giang) |
 | 102 | 3 | Phòng Khai thác 02 (Bình Dương) |
-| 201 | 101 | Khai thác viên Nguyễn Văn A |
 
 ### Stock intake
 
@@ -1365,6 +1364,7 @@ Each module has its own EF Core migrations, applied when the server starts: Cata
 | `20261224173027_AddTemporaryDeclaration` | Custody | Added the two declaration tables and the issued state in stock |
 | `20261225030326_AddRetailAgent` | Custody | Added the agent and contract tables |
 | `20261226165159_AddAgentTransfer` | Custody | Added the two agent transfer tables, `agent_quantity_balance`, and `retail_agent_id` on declarations and serial stock |
+| `20261226172210_RemoveSalesOfficerCustodian` | Custody | Removed unit 201, a sales officer, from `custodian`, unless a voucher, stock or agent still refers to it |
 
 In development, or when `Seed:Enabled` is true, the server also loads `scripts/seed-catalog-refs.sql` (units, serial schemas and printers). If there are no templates yet, it adds sample templates and print batches.
 

@@ -12,7 +12,7 @@ Who may do what in QLAC, as the code enforces it today. For each endpoint's mess
 | Headquarters (#1) | `kt.tsc` | Every warehouse | Headquarters' warehouse |
 | Member company | `qldl.angiang` (#2) | Its own warehouse, not its departments' | Its own warehouse |
 | Department | `pkt01.angiang` (#101) | Its own warehouse | Its own warehouse |
-| Sales officer (#201) | — | Not a user, so has no account | — |
+| Sales officer | — | Not a user, so has no account | — |
 | Retail agent | — | Not a user. Its managing unit records what it receives, sells and returns | — |
 
 - A document between two units (allocation, allocation request, recall, temporary declaration) is visible to both sides and to everyone who views every warehouse. Each step needs a user who may act for the unit whose turn it is.

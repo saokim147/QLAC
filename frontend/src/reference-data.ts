@@ -190,13 +190,6 @@ export const CUSTODIANS: readonly CustodianRef[] = [
     shortLabel: 'PKT 02 — Bình Dương (#102)',
     tier: 'Phòng Khai thác',
   },
-  {
-    id: 201,
-    parentId: 101,
-    label: 'Khai thác viên Nguyễn Văn A',
-    shortLabel: 'KTV Nguyễn Văn A (#201)',
-    tier: 'Khai thác viên',
-  },
 ] as const;
 
 export function getPackagingUnitName(id: number | null | undefined): string {

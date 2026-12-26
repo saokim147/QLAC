@@ -83,7 +83,7 @@ public class UsageReportTests(ModuleTestHost host) : IClassFixture<ModuleTestHos
         await DeclareAsync(101, 1, 5, 12, VietnamTime(2026, 12, 5, 9, 0));
         var cancelledId = await DeclareAsync(101, 6, 6, 1, VietnamTime(2026, 12, 5, 9, 0));
         Assert.True(await InvokeAsync<bool>(new CancelTemporaryDeclaration(cancelledId, 2, "Nhầm số")));
-        await InvokeAsync<long>(Allocation(101, 201, 7, 8, 1));
+        await InvokeAsync<long>(Allocation(2, 101, 21, 22, 1));
 
         var recallId = await InvokeAsync<long>(new CreateRecallRequest(NextCode(), 2, 101, December1, "Dư tồn",
             [new RecallLineInput(_serialId, 4), new RecallLineInput(_quantityId, 3)]));

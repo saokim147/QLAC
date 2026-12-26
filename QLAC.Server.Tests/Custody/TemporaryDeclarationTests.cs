@@ -75,11 +75,12 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     public async Task Issued_stock_cannot_be_declared_again_allocated_or_recalled()
     {
         await DeclareAsync(2, 101, Range(1, 20), new(_quantityId, 25));
+        await DeclareAsync(2, 2, Range(30, 30));
 
         await AssertConflictAsync(() => DeclareAsync(2, 101, Range(5, 5)));
         await AssertConflictAsync(() => DeclareAsync(1, 101, new TemporaryDeclarationLineInput(_quantityId, 6)));
         await AssertConflictAsync(() => InvokeAsync<long>(new CreateAllocationRequest(
-            NextCode(), 101, 201, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(5), Serial(5))])));
+            NextCode(), 2, 101, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(30), Serial(30))])));
         await AssertConflictAsync(() => InvokeAsync<long>(new CreateRecallRequest(
             NextCode(), 2, 101, Day, "Dư tồn", [new RecallLineInput(_serialId, 1)])));
 
@@ -90,17 +91,19 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     [Fact]
     public async Task Stock_in_transit_cannot_be_declared_and_an_open_recall_cannot_take_back_what_was_sold()
     {
-        await InvokeAsync<long>(new CreateAllocationRequest(
-            NextCode(), 101, 201, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(1), Serial(10))]));
+        Task<long> RecallAsync() => InvokeAsync<long>(new CreateRecallRequest(
+            NextCode(), 2, 101, Day, "Dư tồn", [new RecallLineInput(_serialId, 10)]));
+        Task<bool> ReturnAsync(long recallId, int from, int to, string? shortfall) =>
+            InvokeAsync<bool>(new ReturnRecall(recallId, new ReturnRecallRequest(
+                101, Day, [new RecallReturnLineInput(_serialId, null, Serial(from), Serial(to))], null, shortfall)));
+
+        Assert.True(await ReturnAsync(await RecallAsync(), 1, 10, null));
         await AssertConflictAsync(() => DeclareAsync(2, 101, Range(10, 10)));
 
-        var recallId = await InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), 2, 101, Day, "Dư tồn", [new RecallLineInput(_serialId, 10)]));
+        var openRecallId = await RecallAsync();
         await DeclareAsync(2, 101, Range(20, 20));
-        Task<bool> ReturnAsync(int to, string? shortfall) => InvokeAsync<bool>(new ReturnRecall(recallId, new ReturnRecallRequest(
-            101, Day, [new RecallReturnLineInput(_serialId, null, Serial(11), Serial(to))], null, shortfall)));
-        await AssertConflictAsync(() => ReturnAsync(20, null));
-        Assert.True(await ReturnAsync(19, "Đã bán 1 tờ"));
+        await AssertConflictAsync(() => ReturnAsync(openRecallId, 11, 20, null));
+        Assert.True(await ReturnAsync(openRecallId, 11, 19, "Đã bán 1 tờ"));
         Assert.Equal("1-10 IN_TRANSIT,11-19 IN_TRANSIT,20-20 ISSUED", await SerialsAsync(101));
     }
 
@@ -108,18 +111,19 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     [InlineData(2, 101, true)]
     [InlineData(1, 101, true)]
     [InlineData(101, 101, true)]
-    [InlineData(201, 101, false)]
+    [InlineData(101, 2, false)]
     [InlineData(3, 101, false)]
     [InlineData(999, 101, false)]
     public async Task Only_the_holder_or_a_unit_above_it_can_declare(long declaring, long holder, bool allowed)
     {
+        var serials = holder == 2 ? Range(21, 21) : Range(1, 1);
         if (allowed)
         {
-            await DeclareAsync(declaring, holder, Range(1, 1));
+            await DeclareAsync(declaring, holder, serials);
             return;
         }
 
-        await AssertConflictAsync(() => DeclareAsync(declaring, holder, Range(1, 1)));
+        await AssertConflictAsync(() => DeclareAsync(declaring, holder, serials));
         Assert.Empty(await InvokeAsync<TemporaryDeclaration[]>(new ListTemporaryDeclarations()));
     }
 

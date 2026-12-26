@@ -459,7 +459,6 @@ Bảng không có cột tên. Tên được khai báo cố định trong `fronte
 | 4 | 1 | Bảo Minh Vũng Tàu |
 | 101 | 2 | Phòng Khai thác 01 (An Giang) |
 | 102 | 3 | Phòng Khai thác 02 (Bình Dương) |
-| 201 | 101 | Khai thác viên Nguyễn Văn A |
 
 ### Nhập kho
 
@@ -1365,6 +1364,7 @@ Mỗi module có các migration EF Core riêng, chạy khi máy chủ khởi đ�
 | `20261224173027_AddTemporaryDeclaration` | Custody | Thêm hai bảng khai báo và trạng thái đã phát hành trong tồn kho |
 | `20261225030326_AddRetailAgent` | Custody | Thêm bảng đại lý và bảng hợp đồng |
 | `20261226165159_AddAgentTransfer` | Custody | Thêm hai bảng phiếu giao đại lý, bảng `agent_quantity_balance`, và cột `retail_agent_id` ở khai báo và tồn theo seri |
+| `20261226172210_RemoveSalesOfficerCustodian` | Custody | Bỏ đơn vị 201 (khai thác viên) khỏi `custodian`, trừ khi còn phiếu, tồn kho hoặc đại lý gắn với đơn vị này |
 
 Ở môi trường phát triển, hoặc khi `Seed:Enabled` là true, máy chủ còn nạp `scripts/seed-catalog-refs.sql` (đơn vị đóng gói, quy cách seri và nhà in). Nếu chưa có mẫu nào, máy chủ thêm các mẫu và lô in ví dụ.
 

@@ -201,7 +201,7 @@ internal static class TestActors
             QlacRoles.CustodyOperator
         },
         PrimaryCustodianId: 1,
-        AllowedCustodianIds: new HashSet<long> { 1, 2, 3, 4, 101, 102, 201 },
+        AllowedCustodianIds: new HashSet<long> { 1, 2, 3, 4, 101, 102 },
         IsSystemActor: false);
 
     public static ActorContext UnonboardedUser { get; } = new(
