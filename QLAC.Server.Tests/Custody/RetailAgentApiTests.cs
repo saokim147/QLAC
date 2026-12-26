@@ -41,6 +41,8 @@ public class RetailAgentApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>,
         Assert.Equal(["DL-10"], (await SearchAsync("search=hd-77")).Select(a => a.Code).ToArray());
         Assert.Empty(await SearchAsync("search=%25"));
         Assert.Equal(["DL-10"], (await SearchAsync("managingCustodianId=2")).Select(a => a.Code).ToArray());
+        Assert.Empty(await SearchAsync("managingCustodianId=2&includeUnitsBelow=false"));
+        Assert.Equal(["DL-10"], (await SearchAsync("managingCustodianId=101&includeUnitsBelow=false")).Select(a => a.Code).ToArray());
         Assert.Equal(["DL-10"], (await SearchAsync("hasActiveContract=true")).Select(a => a.Code).ToArray());
         Assert.Equal(["DL-1"], (await SearchAsync("hasActiveContract=false")).Select(a => a.Code).ToArray());
         var secondPage = (await _hq.ListRetailAgentsAsync("page=2&pageSize=1")).Data;
@@ -75,7 +77,7 @@ public class RetailAgentApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>,
     public async Task An_agent_can_be_renamed_moved_and_given_a_new_contract_after_termination()
     {
         var id = await RegisterAsync("DL-1", "Tran Thi An", 101, "HD-1");
-        Assert.Equal(HttpStatusCode.NoContent, await _hq.UpdateRetailAgentAsync(id, new UpdateRetailAgentRequest("Trần Thị An", 201)));
+        Assert.Equal(HttpStatusCode.NoContent, await _hq.UpdateRetailAgentAsync(id, new UpdateRetailAgentRequest("Trần Thị An", 102)));
         var first = Assert.Single(Assert.Single(await SearchAsync()).Contracts);
         var terminate = new TerminateAgencyContractRequest(Today, "Nghỉ bán");
         Assert.Equal(HttpStatusCode.NoContent, (await _hq.TerminateAgencyContractAsync(id, first.Id, terminate)).Status);
@@ -83,7 +85,7 @@ public class RetailAgentApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>,
         Assert.Equal(HttpStatusCode.NoContent, (await _hq.AddAgencyContractAsync(id, new AgencyContractInput("HD-2", Today))).Status);
 
         var agent = Assert.Single(await SearchAsync());
-        Assert.Equal(("Trần Thị An", 201L, true), (agent.Name, agent.ManagingCustodianId, agent.HasActiveContract));
+        Assert.Equal(("Trần Thị An", 102L, true), (agent.Name, agent.ManagingCustodianId, agent.HasActiveContract));
         Assert.Equal(["HD-2 ACTIVE", "HD-1 TERMINATED"], agent.Contracts.Select(c => $"{c.ContractNumber} {c.Status}").ToArray());
         Assert.Equal(("kt.tsc", "Nghỉ bán"), (agent.Contracts[1].TerminatedBy, agent.Contracts[1].TerminationReason));
     }

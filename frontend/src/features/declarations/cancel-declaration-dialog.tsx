@@ -13,6 +13,7 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { describeAgent } from '@/features/agent-transfers/agent-stock';
 import { useCancelTemporaryDeclaration } from '@/hooks/custody';
 import { useTranslate } from '@/i18n/translate';
 import { getCustodianShortLabel } from '@/reference-data';
@@ -54,7 +55,11 @@ export function CancelDeclarationDialog({ declaration, custodianId, onClose }: C
         <DialogHeader>
           <DialogTitle>{tr('Hủy khai báo #{id}', { id: declaration.id })}</DialogTitle>
           <DialogDescription>
-            {tr('Ấn chỉ trong khai báo này trở lại tồn kho khả dụng của {holder}. Khai báo đã hủy không mở lại được.', {
+            {declaration.retailAgent
+              ? tr('Ấn chỉ trong khai báo này trở lại số đại lý {agent} đang giữ. Khai báo đã hủy không mở lại được.', {
+                  agent: describeAgent(declaration.retailAgent),
+                })
+              : tr('Ấn chỉ trong khai báo này trở lại tồn kho khả dụng của {holder}. Khai báo đã hủy không mở lại được.', {
               holder: getCustodianShortLabel(declaration.holderCustodianId),
             })}
           </DialogDescription>

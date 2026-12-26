@@ -216,8 +216,7 @@
           "3",
           "4",
           "101",
-          "102",
-          "201"
+          "102"
         ]
       }
     },
@@ -355,28 +354,6 @@
       "attributes": {
         "custodian_id": ["102"],
         "allowed_custodian_ids": ["102"]
-      }
-    },
-    {
-      "username": "ktv.nguyenvana",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Nguyễn Văn A",
-      "lastName": "Khai thác viên",
-      "email": "ktv.nguyenvana@qlac.local",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Qlac@123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "custody_operator"
-      ],
-      "attributes": {
-        "custodian_id": ["201"],
-        "allowed_custodian_ids": ["201"]
       }
     },
     {

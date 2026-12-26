@@ -8,6 +8,6 @@ host=$(read_param /qlac/app/APP_HOST)
 cat << INFO
 Address:     https://$host
 Admin:       admin / $(read_param /qlac/app/DEFAULT_ADMIN_PASSWORD)   (you choose a new password at first sign-in)
-Demo users:  kt.tsc, qldl.angiang, qldl.binhduong, qldl.vungtau, pkt01.angiang, pkt02.binhduong, ktv.nguyenvana
+Demo users:  kt.tsc, qldl.angiang, qldl.binhduong, qldl.vungtau, pkt01.angiang, pkt02.binhduong
              all with password $(read_param /qlac/app/DEMO_USER_PASSWORD)
 INFO

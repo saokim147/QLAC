@@ -20,6 +20,8 @@ public sealed class TemporaryDeclaration
     public long Id { get; set; }
     public long HolderCustodianId { get; set; }
     public long DeclaringCustodianId { get; set; }
+    public long? RetailAgentId { get; set; }
+    public RetailAgent? RetailAgent { get; set; }
     public DateTimeOffset IssuedAt { get; set; }
     public required string Source { get; set; }
     public required string Status { get; set; }

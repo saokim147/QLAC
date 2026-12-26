@@ -10,6 +10,7 @@ internal sealed record StockVoucher
     public Recall? Recall { get; private init; }
     public TemporaryDeclaration? Declaration { get; private init; }
     public long GiverId { get; }
+    public StockPlace Source => new(GiverId, Declaration?.RetailAgentId);
 
     public static StockVoucher Of(Allocation allocation) => new(allocation.FromCustodianId) { Allocation = allocation };
 

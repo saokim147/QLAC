@@ -4,10 +4,10 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 139 methods (178 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 102 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 153 methods (198 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 106 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 17 | The full stack running | No, run it locally |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 18 | The full stack running | No, run it locally |
 
 ```bash
 # Backend
@@ -29,6 +29,7 @@ pnpm test:e2e:report    # open the last HTML report
 - **HQ_SHARED / BRANCH_LOCKED**: a template's ownership scope. Only the owner unit can receive a branch-locked template, and its stock stays with that unit and the units below it.
 - **AVAILABLE / IN_TRANSIT**: the state of held stock. Allocating stock puts it in transit; the recipient's confirmation makes it available on their side.
 - **ISSUED**: held stock reported as sold by a temporary declaration. It stays with its holder but cannot be moved or declared again.
+- **WITH_AGENT**: stock a unit handed to a retail agent. It stays in the unit's custody, but only that agent can sell or return it.
 - **Business roles**: `catalog_editor` and `custody_operator`. A role decides what a user may do, never on which custodian.
 
 ---
@@ -661,13 +662,13 @@ Setup: a new seeded database per test with a serialized template (`TD-0001`–`0
 
 **`Issued_stock_cannot_be_declared_again_allocated_or_recalled`**
 1. Declare all 20 serials and 25 of the 30 units.
-2. Declare a serial again, declare 6 units, allocate a serial and recall one; expect a conflict each time and stock unchanged.
+2. Declare a serial again, declare 6 units, recall a serial, and allocate one #2 has sold; expect a conflict each time and stock unchanged.
 
 **`Stock_in_transit_cannot_be_declared_and_an_open_recall_cannot_take_back_what_was_sold`**
-1. Put 1–10 in transit to #201 and declare 10; expect a conflict.
-2. Request a recall of 10, then declare 20. Return 11–20; expect a conflict. Return 11–19 with a reason; expect success.
+1. Return 1–10 for a recall, which puts them in transit, and declare 10; expect a conflict.
+2. Request another recall of 10, then declare 20. Return 11–20; expect a conflict. Return 11–19 with a reason; expect success.
 
-**`Only_the_holder_or_a_unit_above_it_can_declare`** (6 cases: direct superior, headquarters, the holder, its subordinate, another branch, an unknown unit)
+**`Only_the_holder_or_a_unit_above_it_can_declare`** (6 cases: direct superior, headquarters, the holder, a unit below the holder, another branch, an unknown unit)
 1. Expect the first three to succeed, and a conflict with nothing saved for the others.
 
 **`Invalid_lines_name_the_field_and_leave_stock_unchanged`**
@@ -724,7 +725,7 @@ Setup: a new seeded database per test. #1 receives 100 serials (`UR-0001`–`010
 3. Report on #1 and #101; expect the headquarters figures, and only #101 for the unit with nothing below it.
 
 **`Cancelled_unconfirmed_and_sent_back_vouchers_do_not_count_and_closing_matches_the_stock_held`**
-1. Cancel a declaration, leave an allocation to #201 unconfirmed, and send back a recall return; return it again and expect nothing counted until the superior confirms.
+1. Cancel a declaration, leave an allocation to #101 unconfirmed, and send back a recall return; return it again and expect nothing counted until the superior confirms.
 2. Confirm; expect the recall under #2 and the return under #101.
 3. Expect every closing figure to equal the stock the unit holds, in transit included and issued excluded.
 
@@ -739,7 +740,7 @@ Setup: a new seeded database per test. `kt.tsc` acts for #1.
 **`Agents_are_found_by_code_name_or_contract_number_with_an_exact_code_first`**
 1. Register `DL-10` under #101 with a contract and ` dl-1 ` under #3 without one; expect the code trimmed and in capitals.
 2. Search by code, name and contract number; expect the exact code first and `%` to match nothing.
-3. Filter by #2; expect the agent of the unit below it. Filter by active contract; expect each agent once. Ask for page 2; expect the second agent.
+3. Filter by #2; expect the agent of the unit below it, and nothing with `includeUnitsBelow=false`. Filter by active contract; expect each agent once. Ask for page 2; expect the second agent.
 
 **`Contract_status_follows_its_dates`** (6 cases)
 1. Add a contract that is open-ended, for today only, not started, ended, ending tomorrow or ended today.
@@ -759,6 +760,64 @@ Setup: a new seeded database per test. `kt.tsc` acts for #1.
 
 **`Usage_report_query_errors_are_400`**
 1. Leave out the end date, then reverse the dates; expect 400. Send a correct query; expect the unit and dates back.
+
+### 1.21a Agent transfers (`Custody/AgentTransferTests.cs`)
+
+Setup: a new database per test. #2 holds serials 1–20 and 30 units, and manages two agents with an open-ended contract.
+
+**`Handed_out_stock_is_tracked_per_agent_and_what_is_unsold_comes_back`**
+1. Hand serials and units to both agents over three slips; expect each range and count under its agent, and the rest available.
+2. Take back serials 4–7 and all 12 units from the first agent; expect them available, the rest still with the agents, and three slips listed for that agent.
+
+**`Certificates_an_agent_sold_are_issued_and_cancelling_returns_them_to_the_agent`**
+1. Declare 2 serials and 5 units sold by the agent; expect them issued, the agent's holding reduced and the unit's available stock unchanged.
+2. Find a serial the agent still holds; expect the agent named. Cancel the declaration; expect everything back with the agent.
+
+**`Stock_with_an_agent_cannot_be_used_by_anyone_else`**
+1. Hand out 10 serials and 25 units. Hand them to, take them from or declare them for the other agent, declare them for the unit, allocate them, recall more than is left, or take back more than was given; expect a conflict each time.
+2. Expect stock unchanged.
+
+**`Handing_out_needs_a_contract_in_force_on_that_day`** (6 cases)
+1. Hand out 5 days ago to an agent whose contract is open-ended, ends that day, starts a day later, ended a day earlier, was terminated that day, or does not exist.
+2. Expect the first two to succeed and the rest to conflict.
+
+**`A_former_agent_can_still_report_sales_and_return_stock`**
+1. Hand out 10 serials, terminate the contract and retire the template.
+2. Declare 4 sold and take 6 back; expect both to succeed. Hand one out again; expect a conflict.
+
+**`An_agent_belongs_to_one_unit_and_cannot_move_while_holding_stock`**
+1. Hand #2's stock to an agent of #101; expect a conflict.
+2. Move an agent that holds units, then one that holds a serial; expect a conflict, while a rename succeeds. Once nothing is unsold, expect the move to succeed.
+
+**`The_usage_report_keeps_unsold_stock_with_agents_in_the_units_stock`**
+1. Hand out 10 of 20 serials and declare 4 sold; expect 4 issued and 16 left.
+
+**`Invalid_slips_name_the_field_and_leave_stock_unchanged`**
+1. Send a line without serials or quantity, an unknown template or agent, an unknown direction and a future date; expect the error on that field.
+2. Send overlapping lines, then one line beyond the stock; expect a conflict, stock unchanged and no slip.
+
+### 1.21b Agent transfer API (`Custody/AgentTransferApiTests.cs`)
+
+Setup: a new seeded database per test. #2 holds 20 units and manages one agent under contract.
+
+**`Each_unit_hands_out_only_its_own_stock_and_headquarters_only_views_it`**
+1. As #2's operator, hand out 5 units; expect 201 and a link to the slip.
+2. Read the slip, list slips and hand out from #2 as each user. Expect #2's `catalog_editor` and headquarters to read but get 403 on the write; #3 and #101 to get 403 and an empty list; an anonymous user to get 401.
+3. Expect the slip to name its recorder and agent, and the stock to show 14 available and 6 with the agent.
+
+**`Errors_map_to_400_404_and_409`**
+1. Send an invalid slip; expect 400 naming five fields. Read an unknown slip; expect 404.
+2. Reuse a code, then hand out more than is left; expect 409.
+
+**`Selling_the_last_units_while_handing_them_out_gets_409`**
+1. Declare all 20 units sold just before a slip for the same units is saved.
+2. Expect 409 for the slip, no slip saved and nothing with the agent.
+
+### 1.21c Unit removal (`Custody/CustodianMigrationTests.cs`)
+
+**`Removing_the_sales_officer_keeps_the_unit_only_while_data_refers_to_it`** (2 cases)
+1. Go back to the migration before unit 201 was removed, with or without an agent under that unit, then migrate again.
+2. Expect the unit gone when nothing refers to it, and kept otherwise.
 
 ### 1.22 Paging (`Pagination/PagedListTests.cs`)
 
@@ -898,9 +957,9 @@ Setup: the axios transport is replaced by a stub that records requests and retur
 | `offers each side only the steps its status allows` | List the steps for the superior, the subordinate and another unit in each status; expect only what the server allows, and none once closed. |
 | `marks only unreturned recalls past their due date as overdue` | Check the day after, the due date itself, a returned recall and one with no due date; expect only the first to be overdue. |
 | `counts the latest return and ignores one that was sent back` | Count with no return, two returns, and one sent back; expect none, the last total, and none. |
-| `sums available stock without what is in transit or issued` | Add up two available ranges, one in transit, one issued and two quantity balances; expect only available stock. |
+| `sums available stock without what is in transit or issued` | Add up two available ranges, one in transit, one issued, one with an agent and two quantity balances; expect only available stock. |
 | `cuts a suggested range to what is still owed` | Suggest from a long range and a short one; expect 20 serials, then the whole short range. |
-| `knows the direct subordinates of each unit` | Look up #1, #2, #3, #101 and #201; expect the hierarchy seeded in the database. |
+| `knows the direct subordinates of each unit` | Look up #1, #2, #3 and #101; expect the hierarchy seeded in the database. |
 
 ### 2.5 Allocation request helpers (`src/features/requests/__tests__/request-helpers.test.ts`)
 
@@ -950,6 +1009,8 @@ Setup: helpers build valid form values, and each test changes only what it check
 | Recall return | `checks return lines, totals and the shortfall reason` | Return the requested 20 serials and 5 units; expect success. Return more, less without a reason, or a wrong prefix; expect the error on that field. Return less with a reason; expect success. |
 | Temporary declaration | `checks the unit, time, source and every line` | Validate a correct declaration; expect success. Leave out the unit, time, source or lines, use a future date, a wrong prefix, a reversed range or a quantity of 0; expect the error on that field. |
 | Temporary declaration | `sends a single serial as a range of one and the local time as an instant` | Build the request from a line with no end serial; expect the start serial used for both ends, and the local date and time sent in UTC. |
+| Agent transfer | `checks the code, agent, date and every line` | Leave out the code, agent or lines, use a future date, a wrong prefix or a quantity of 1.5; expect the error on that field. |
+| Agent transfer | `sends serials or a quantity for each line` | Build a take-back slip with one line of each kind; expect only serials on the first and only a quantity on the second. |
 | Agent | `registers an agent without a contract, but not with half of one` | Parse an agent with no contract; expect success and the code trimmed. Try a blank name, no unit, a contract number without a start date, the reverse, and an end before the start; expect the error on that field. |
 | Contract | `sends a contract without an end date as open-ended` | Build the request with a blank end date; expect null. |
 | Contract termination | `ends a contract only within its period and with a reason` | End it on the first and last day; expect success. Try the day before, the day after and a blank reason; expect the error on that field. |
@@ -1011,7 +1072,7 @@ The remaining tests check which custodian becomes active:
 1. Expect #1, #2 and #101 for company #2.
 
 **`manages agents of itself and everything below it`**
-1. Expect #2, #101 and #201 for company #2.
+1. Expect #2 and #101 for company #2.
 
 **`edits only the templates locked to it`**
 1. Expect company #2 to edit a template locked to #2, but not one locked to #3 or a shared one.
@@ -1121,6 +1182,13 @@ Setup: the store is reset before each test.
 1. Hide the sidebar.
 2. Expect only that choice in the data to be persisted.
 
+### 2.17 Agent stock (`src/features/agent-transfers/__tests__/agent-stock.test.ts`)
+
+| Test | Steps and expected result |
+|---|---|
+| `separates what the unit can use from what each agent holds` | Count free stock for the unit and for each agent; expect only their own unsold stock, and nothing before the stock has loaded. |
+| `lists one row per agent and template without what was sold` | List the stock with agents; expect three rows without the sold serials, and 8 units of the quantity template in total. |
+
 ---
 
 ## 3. End-to-end tests
@@ -1133,7 +1201,7 @@ These drive the real app in a browser, against the real server, database and Key
 - **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.
 - **Unique codes**: `runTag` adds a unique suffix to codes, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
 - **Login**: tests that open a page without logging in are signed in as `qlac.system`. Seeded users share the password `Qlac@123`.
-- **Timeout**: 45 s per test; the quantity, serialized, recall, adjustment, request, review and declaration tests allow 120 s, and the validation test 90 s.
+- **Timeout**: 45 s per test; the quantity, serialized, recall, adjustment, request, review, declaration and agent stock tests allow 120 s, and the validation test 90 s.
 - **Cleanup**: templates passed to `trackTemplate` are retired after the test, even if it fails. Receipts and allocations remain.
 - **Browser errors**: a passing test fails if the page threw an uncaught exception.
 - **Page objects**: `e2e/pages/` holds the clicks and form filling for each screen.
@@ -1336,3 +1404,13 @@ When you add, rename or change a test, update its entry here and the counts in t
 **`headquarters views every warehouse read-only, while a company and a department see only their own`** (90 s timeout)
 1. As `kt.tsc`, open a new receipt; expect #1 as the only receiving unit. Switch to #2; expect no button to record a receipt, a stock page without errors, and 200 for #101's stock.
 2. As `qldl.angiang`, then `pkt01.angiang`, expect no unit switcher, 200 for their own stock and 403 for three other units, and every custody page to load without an error banner.
+
+### 3.16 Agent stock (`agent-transfer.spec.ts`)
+
+**`agent stock: hand out -> declare part of it sold -> take back the rest`**
+1. Through the API, receive serials `250000101`–`250000110` at #2 and add one agent with a contract and one without.
+2. As #2, search for the agent without a contract; expect no match and a field error on submit. Pick the other one.
+3. Hand out one serial more than the stock; expect 409. Hand out `250000101`–`250000106`; expect 201 and the range under the agent.
+4. Click "Khai báo đã bán" on that row; expect the seller and first serial filled in. Declare two serials; expect the agent to keep `250000103`–`250000106`.
+5. Take back the last two; expect 201 and `250000103`–`250000104` left with the agent.
+6. Find `250000103`; expect it with the agent. Cancel the declaration; expect 204, and `250000101`–`250000104` with the agent on the stock page.

@@ -52,7 +52,7 @@ tofu fmt -check -recursive infra && tofu -chdir=infra init -backend=false && tof
 ## Code Conventions & Common Patterns
 - `.editorconfig`: LF, 4-space indent, Allman braces, usings outside namespace, System-first sorting. `Directory.Build.props` under `QLAC.Server/` sets `net10.0`, `ImplicitUsings`, `Nullable` — applies to the Server tree only.
 - **Commands**: request `record` + `AbstractValidator<T>` + static `Handle(cmd, IRepository, ct)` method in one file (e.g. `Modules/Catalog/CreateCertificateTemplate.cs`). Queries are unmarked and go through `IMessageBus.InvokeAsync<TResult>`.
-- **Stock changes** (`SerialHolding`, `QuantityBalance`) go only through `CustodyStock` (`Modules/Custody/Stock/`): `ReceiveAsync`, `ReserveAsync`, `ReleaseAsync`, `CountAvailableAsync`. It stages changes; the handler saves them together with the voucher.
+- **Stock changes** (`SerialHolding`, `QuantityBalance`, `AgentQuantityBalance`) go only through `CustodyStock` (`Modules/Custody/Stock/`): `ReceiveAsync`, `ReserveAsync`, `ReleaseAsync`, `MoveAsync` (between a unit and its agents), `IsHeldByAgentAsync`, `CountAvailableAsync`. It stages changes; the handler saves them together with the voucher.
 - **New modules** must register a scoped `DbContext` and repository; concrete-context handlers need `options.CodeGeneration.AlwaysUseServiceLocationFor<TDbContext>()`. Cross-assembly handlers need `options.Discovery.IncludeAssembly(...)`.
 - **Database naming**: all columns snake_case (`JsonNamingPolicy.SnakeCaseLower`); IDs are plain `long`.
 - **Seed ids**: keep the ids in `scripts/seed-catalog-refs.sql` in sync with `frontend/src/reference-data.ts`, which resolves them statically.

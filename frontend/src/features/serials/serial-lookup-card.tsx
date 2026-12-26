@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { describeAgent } from '@/features/agent-transfers/agent-stock';
 import { HOLDING_STATUS_LABELS, ISSUANCE_SOURCE_LABELS } from '@/features/declarations/declaration-helpers';
 import { useSerialLookup } from '@/hooks/custody';
 import { useTranslate } from '@/i18n/translate';
@@ -67,6 +68,7 @@ export function SerialLookupCard({ templates, renderAction }: SerialLookupCardPr
               <span className="font-mono font-semibold">{match.serial}</span>
               <span>{template ? `${template.code} — ${template.name}` : `#${match.holding.templateId}`}</span>
               <span className="font-medium">{getCustodianShortLabel(match.holding.custodianId)}</span>
+              {match.agent ? <span>{describeAgent(match.agent)}</span> : null}
               <StatusBadge status={match.holding.status}>
                 {tr(HOLDING_STATUS_LABELS[match.holding.status])}
               </StatusBadge>

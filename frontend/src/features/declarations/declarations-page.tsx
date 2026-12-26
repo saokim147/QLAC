@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { describeAgent } from '@/features/agent-transfers/agent-stock';
 import { SerialLookupCard } from '@/features/serials/serial-lookup-card';
 import {
   useActiveCustodianId,
@@ -74,12 +75,17 @@ export function DeclarationsPage() {
   };
 
   const renderLookupAction = ({ holding, serial }: SerialMatch) =>
-    holding.status === 'AVAILABLE' && canDeclareFor(holding.custodianId) ? (
+    (holding.status === 'AVAILABLE' || holding.status === 'WITH_AGENT') && canDeclareFor(holding.custodianId) ? (
       <Button
         size="xs"
         onClick={() =>
           setRecording({
-            prefill: { holderCustodianId: holding.custodianId, templateId: holding.templateId, serial },
+            prefill: {
+              holderCustodianId: holding.custodianId,
+              retailAgentId: holding.retailAgentId,
+              templateId: holding.templateId,
+              serial,
+            },
           })
         }
       >
@@ -94,6 +100,7 @@ export function DeclarationsPage() {
         '#',
         tr('Thời gian phát hành'),
         tr('Đơn vị bán'),
+        tr('Đại lý'),
         tr('Nguồn tin'),
         tr('Trạng thái'),
         tr('Mã mẫu'),
@@ -112,6 +119,7 @@ export function DeclarationsPage() {
           d.id,
           formatDateTime(d.issuedAt),
           getCustodianShortLabel(d.holderCustodianId),
+          d.retailAgent ? describeAgent(d.retailAgent) : '',
           tr(ISSUANCE_SOURCE_LABELS[d.source]),
           tr(DECLARATION_STATUS_LABELS[d.status]),
           templateCode(line.templateId),
@@ -162,7 +170,12 @@ export function DeclarationsPage() {
             <TableRow key={d.id} data-testid="declaration-row">
               <TableCell className="font-mono text-xs font-semibold">{d.id}</TableCell>
               <TableCell className="text-xs">{formatDateTime(d.issuedAt)}</TableCell>
-              <TableCell className="text-xs font-medium">{getCustodianShortLabel(d.holderCustodianId)}</TableCell>
+              <TableCell className="text-xs font-medium">
+                {getCustodianShortLabel(d.holderCustodianId)}
+                {d.retailAgent ? (
+                  <p className="font-normal text-muted-foreground">{describeAgent(d.retailAgent)}</p>
+                ) : null}
+              </TableCell>
               <TableCell className="text-xs">
                 <ul className="flex flex-col gap-1">
                   {d.lines.map((line) => (

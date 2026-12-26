@@ -192,7 +192,7 @@ export function UsageReportPage() {
           {renderGrid()}
           <StatusFooter
             left={tr(
-              'Số phát hành lấy từ khai báo phát sinh tạm thời, chưa phải số quyết toán. Ấn chỉ đang giao nhận vẫn tính vào tồn của đơn vị giao.',
+              'Số phát hành lấy từ khai báo phát sinh tạm thời, chưa phải số quyết toán. Ấn chỉ đang giao nhận và ấn chỉ đại lý chưa bán vẫn tính vào tồn của đơn vị giao.',
             )}
           />
         </CardContent>

@@ -1,7 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using QLAC.Server.Modules.Catalog;
-using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Queries;
 using QLAC.Server.Modules.Custody.Data;
 
@@ -12,6 +11,7 @@ internal sealed class CustodyStock(CustodyDbContext db)
     private const string Available = "AVAILABLE";
     private const string InTransit = "IN_TRANSIT";
     private const string Issued = "ISSUED";
+    private const string WithAgent = "WITH_AGENT";
 
     public async Task ReceiveAsync(
         long custodianId,
@@ -24,7 +24,7 @@ internal sealed class CustodyStock(CustodyDbContext db)
             switch (line)
             {
                 case SerialLine serials:
-                    await AddAvailableAsync(custodianId, serials, ct);
+                    await AddFreeAsync(new StockPlace(custodianId), serials, ct);
                     break;
                 case QuantityLine units:
                     var unitId = templates[line.TemplateId].Template.ManagementUnitId;
@@ -46,25 +46,15 @@ internal sealed class CustodyStock(CustodyDbContext db)
             switch (line)
             {
                 case SerialLine serials:
-                    var schema = templates[line.TemplateId].SerialSchema
-                        ?? throw new InvalidOperationException($"Template {line.TemplateId} has no serial schema.");
-                    await TakeAvailableAsync(voucher.GiverId, serials, schema, ct);
-                    var holding = NewHolding(voucher.GiverId, serials, voucher.Declaration is null ? InTransit : Issued);
+                    await TakeFreeAsync(voucher.Source, serials, templates, ct);
+                    var holding = NewHolding(voucher.Source, serials, voucher.Declaration is null ? InTransit : Issued);
                     holding.LockedByAllocationId = voucher.Allocation is null ? null : voucherId;
                     holding.LockedByRecallId = voucher.Recall is null ? null : voucherId;
                     holding.TemporaryDeclarationId = voucher.Declaration is null ? null : voucherId;
                     db.SerialHoldings.Add(holding);
                     break;
                 case QuantityLine units:
-                    var balance = await FindBalanceAsync(line.TemplateId, voucher.GiverId, ct);
-                    var available = balance?.AvailableQuantity ?? 0;
-                    if (balance is null || available < units.Quantity)
-                    {
-                        throw new CustodyConflictException(
-                            $"Line {line.Number}: {units.Quantity} needed, but only {available} available.");
-                    }
-
-                    balance.AvailableQuantity -= units.Quantity;
+                    var balance = await TakeFreeAsync(voucher.Source, units, ct);
                     AddHeld(balance, voucher, units.Quantity);
                     break;
             }
@@ -92,10 +82,11 @@ internal sealed class CustodyStock(CustodyDbContext db)
             throw new InvalidOperationException("The voucher's serials do not match the stock it holds.");
         }
 
+        var receiver = new StockPlace(toCustodianId, voucher.Declaration?.RetailAgentId);
         db.SerialHoldings.RemoveRange(heldSerials);
         foreach (var line in serialLines)
         {
-            await AddAvailableAsync(toCustodianId, line, ct);
+            await AddFreeAsync(receiver, line, ct);
         }
 
         foreach (var line in lines.OfType<QuantityLine>())
@@ -108,10 +99,37 @@ internal sealed class CustodyStock(CustodyDbContext db)
             }
 
             AddHeld(giver, voucher, -line.Quantity);
-            var receiver = await GetOrAddBalanceAsync(line.TemplateId, toCustodianId, giver.ManagementUnitId, ct);
-            receiver.AvailableQuantity += line.Quantity;
+            await AddFreeAsync(receiver, line, giver.ManagementUnitId, ct);
         }
     }
+
+    public async Task MoveAsync(
+        StockPlace from,
+        StockPlace to,
+        IEnumerable<StockLine> lines,
+        IReadOnlyDictionary<long, CatalogTemplateSnapshot> templates,
+        CancellationToken ct)
+    {
+        foreach (var line in lines)
+        {
+            switch (line)
+            {
+                case SerialLine serials:
+                    await TakeFreeAsync(from, serials, templates, ct);
+                    await AddFreeAsync(to, serials, ct);
+                    break;
+                case QuantityLine units:
+                    var giver = await TakeFreeAsync(from, units, ct);
+                    await AddFreeAsync(to, units, giver.ManagementUnitId, ct);
+                    break;
+            }
+        }
+    }
+
+    public Task<bool> IsHeldByAgentAsync(long agentId, CancellationToken ct) =>
+        db.SerialHoldings.Where(h => h.RetailAgentId == agentId && h.Status == WithAgent).Select(h => h.Id)
+            .Concat(db.AgentQuantityBalances.Where(b => b.RetailAgentId == agentId && b.HeldQuantity > 0).Select(b => b.TemplateId))
+            .AnyAsync(ct);
 
     public async Task<long> CountAvailableAsync(long custodianId, long templateId, CancellationToken ct) =>
         await db.SerialHoldings
@@ -133,16 +151,64 @@ internal sealed class CustodyStock(CustodyDbContext db)
         }
     }
 
-    private async Task AddAvailableAsync(long custodianId, SerialLine line, CancellationToken ct)
+    private async Task<QuantityBalance> TakeFreeAsync(StockPlace place, QuantityLine line, CancellationToken ct)
     {
+        var balance = await FindBalanceAsync(line.TemplateId, place.CustodianId, ct);
+        var agentBalance = place.RetailAgentId is { } agentId
+            ? await FindAgentBalanceAsync(line.TemplateId, place.CustodianId, agentId, ct)
+            : null;
+        var free = (place.RetailAgentId is null ? balance?.AvailableQuantity : agentBalance?.HeldQuantity) ?? 0;
+        if (balance is null || free < line.Quantity)
+        {
+            throw new CustodyConflictException($"Line {line.Number}: {line.Quantity} needed, but only {free} available.");
+        }
+
+        if (agentBalance is null)
+        {
+            balance.AvailableQuantity -= line.Quantity;
+        }
+        else
+        {
+            agentBalance.HeldQuantity -= line.Quantity;
+        }
+
+        return balance;
+    }
+
+    private async Task AddFreeAsync(StockPlace place, QuantityLine line, long managementUnitId, CancellationToken ct)
+    {
+        if (place.RetailAgentId is not { } agentId)
+        {
+            (await GetOrAddBalanceAsync(line.TemplateId, place.CustodianId, managementUnitId, ct)).AvailableQuantity += line.Quantity;
+            return;
+        }
+
+        var balance = await FindAgentBalanceAsync(line.TemplateId, place.CustodianId, agentId, ct);
+        if (balance is null)
+        {
+            balance = new AgentQuantityBalance
+            {
+                TemplateId = line.TemplateId,
+                CustodianId = place.CustodianId,
+                RetailAgentId = agentId
+            };
+            db.AgentQuantityBalances.Add(balance);
+        }
+
+        balance.HeldQuantity += line.Quantity;
+    }
+
+    private async Task AddFreeAsync(StockPlace place, SerialLine line, CancellationToken ct)
+    {
+        var (custodianId, agentId, status) = (place.CustodianId, place.RetailAgentId, FreeStatus(place));
         var (before, after) = (line.SeqFrom - 1, line.SeqTo + 1);
         var neighbors = await LoadHoldingsAsync(
-            h => h.TemplateId == line.TemplateId && h.CustodianId == custodianId && h.Status == Available &&
+            h => h.TemplateId == line.TemplateId && h.CustodianId == custodianId && h.RetailAgentId == agentId && h.Status == status &&
                 (h.SeqTo == before || h.SeqFrom == after),
             ct);
         if (neighbors.Count == 0)
         {
-            db.SerialHoldings.Add(NewHolding(custodianId, line, Available));
+            db.SerialHoldings.Add(NewHolding(place, line, status));
             return;
         }
 
@@ -162,10 +228,17 @@ internal sealed class CustodyStock(CustodyDbContext db)
         }
     }
 
-    private async Task TakeAvailableAsync(long custodianId, SerialLine line, SerialSchema schema, CancellationToken ct)
+    private async Task TakeFreeAsync(
+        StockPlace place,
+        SerialLine line,
+        IReadOnlyDictionary<long, CatalogTemplateSnapshot> templates,
+        CancellationToken ct)
     {
+        var schema = templates[line.TemplateId].SerialSchema
+            ?? throw new InvalidOperationException($"Template {line.TemplateId} has no serial schema.");
+        var (custodianId, agentId, status) = (place.CustodianId, place.RetailAgentId, FreeStatus(place));
         var source = (await LoadHoldingsAsync(
-                h => h.TemplateId == line.TemplateId && h.CustodianId == custodianId && h.Status == Available &&
+                h => h.TemplateId == line.TemplateId && h.CustodianId == custodianId && h.RetailAgentId == agentId && h.Status == status &&
                     h.SeqFrom <= line.SeqFrom && h.SeqTo >= line.SeqTo,
                 ct))
             .SingleOrDefault()
@@ -177,14 +250,14 @@ internal sealed class CustodyStock(CustodyDbContext db)
         {
             var (seq, serial) = (line.SeqFrom - 1, SerialNumberCodec.Format(line.SeqFrom - 1, schema));
             db.SerialHoldings.Add(NewHolding(
-                custodianId, line with { SeqFrom = source.SeqFrom, SerialFrom = source.SerialFrom, SeqTo = seq, SerialTo = serial }, Available));
+                place, line with { SeqFrom = source.SeqFrom, SerialFrom = source.SerialFrom, SeqTo = seq, SerialTo = serial }, status));
         }
 
         if (line.SeqTo < source.SeqTo)
         {
             var (seq, serial) = (line.SeqTo + 1, SerialNumberCodec.Format(line.SeqTo + 1, schema));
             db.SerialHoldings.Add(NewHolding(
-                custodianId, line with { SeqFrom = seq, SerialFrom = serial, SeqTo = source.SeqTo, SerialTo = source.SerialTo }, Available));
+                place, line with { SeqFrom = seq, SerialFrom = serial, SeqTo = source.SeqTo, SerialTo = source.SerialTo }, status));
         }
     }
 
@@ -195,16 +268,23 @@ internal sealed class CustodyStock(CustodyDbContext db)
         return [.. db.SerialHoldings.Local.Where(match.Compile())];
     }
 
-    private static SerialHolding NewHolding(long custodianId, SerialLine line, string status) => new()
+    private static SerialHolding NewHolding(StockPlace place, SerialLine line, string status) => new()
     {
         TemplateId = line.TemplateId,
-        CustodianId = custodianId,
+        CustodianId = place.CustodianId,
+        RetailAgentId = place.RetailAgentId,
         SeqFrom = line.SeqFrom,
         SeqTo = line.SeqTo,
         SerialFrom = line.SerialFrom,
         SerialTo = line.SerialTo,
         Status = status
     };
+
+    private static string FreeStatus(StockPlace place) => place.RetailAgentId is null ? Available : WithAgent;
+
+    private ValueTask<AgentQuantityBalance?> FindAgentBalanceAsync(
+        long templateId, long custodianId, long agentId, CancellationToken ct) =>
+        db.AgentQuantityBalances.FindAsync([templateId, custodianId, agentId], ct);
 
     private ValueTask<QuantityBalance?> FindBalanceAsync(long templateId, long custodianId, CancellationToken ct) =>
         db.QuantityBalances.FindAsync([templateId, custodianId], ct);

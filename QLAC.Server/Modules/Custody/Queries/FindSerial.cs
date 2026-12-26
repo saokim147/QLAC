@@ -6,7 +6,7 @@ using Wolverine;
 
 namespace QLAC.Server.Modules.Custody.Queries;
 
-public sealed record SerialMatch(string Serial, SerialHolding Holding, TemporaryDeclaration? Declaration);
+public sealed record SerialMatch(string Serial, SerialHolding Holding, TemporaryDeclaration? Declaration, RetailAgent? Agent = null);
 
 public sealed record FindSerial(string Serial);
 
@@ -42,7 +42,10 @@ public static class FindSerialHandler
                     .Include(d => d.Lines)
                     .SingleAsync(d => d.Id == declarationId, ct)
                 : null;
-            matches.Add(new SerialMatch(serial, holding, declaration));
+            var agent = holding.RetailAgentId is { } agentId
+                ? await db.RetailAgents.AsNoTracking().SingleAsync(a => a.Id == agentId, ct)
+                : null;
+            matches.Add(new SerialMatch(serial, holding, declaration, agent));
         }
 
         return [.. matches];

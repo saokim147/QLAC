@@ -69,7 +69,7 @@ describe('recall helpers', () => {
   });
 
   it('sums available stock without what is in transit or issued', () => {
-    const holding = { id: 1, templateId: 6, custodianId: 2, serialFrom: '', serialTo: '', lockedByAllocationId: null, lockedByRecallId: null, temporaryDeclarationId: null };
+    const holding = { id: 1, templateId: 6, custodianId: 2, serialFrom: '', serialTo: '', lockedByAllocationId: null, lockedByRecallId: null, temporaryDeclarationId: null, retailAgentId: null };
     const totals = sumAvailableStock({
       custodianId: 2,
       serialHoldings: [
@@ -77,11 +77,14 @@ describe('recall helpers', () => {
         { ...holding, seqFrom: 21, seqTo: 25, status: 'AVAILABLE' },
         { ...holding, seqFrom: 11, seqTo: 20, status: 'IN_TRANSIT', lockedByRecallId: 1 },
         { ...holding, seqFrom: 26, seqTo: 30, status: 'ISSUED', temporaryDeclarationId: 1 },
+        { ...holding, seqFrom: 31, seqTo: 35, status: 'WITH_AGENT', retailAgentId: 5 },
       ],
       quantityBalances: [
         { templateId: 7, custodianId: 2, managementUnitId: 3, availableQuantity: 4, inTransitQuantity: 9, issuedQuantity: 3 },
         { templateId: 8, custodianId: 2, managementUnitId: 3, availableQuantity: 0, inTransitQuantity: 9, issuedQuantity: 3 },
       ],
+      agentBalances: [{ templateId: 7, custodianId: 2, retailAgentId: 5, heldQuantity: 6 }],
+      agents: [{ id: 5, code: 'DL-5', name: 'An' }],
     });
     expect([...totals]).toEqual([[6, 15], [7, 4]]);
   });
@@ -93,6 +96,6 @@ describe('recall helpers', () => {
   });
 
   it('knows the direct subordinates of each unit', () => {
-    expect([1, 2, 3, 101, 201].map((id) => getSubordinates(id).map((c) => c.id))).toEqual([[2, 3, 4], [101], [102], [201], []]);
+    expect([1, 2, 3, 101].map((id) => getSubordinates(id).map((c) => c.id))).toEqual([[2, 3, 4], [101], [102], []]);
   });
 });

@@ -51,8 +51,11 @@ QLAC dùng một cơ sở dữ liệu PostgreSQL tên là `Catalog`, mọi bản
 | [`temporary_declaration_line`](#temporary_declaration_line) | Custody | một dòng được báo là đã bán | AC06 |
 | [`retail_agent`](#retail_agent) | Custody | một đại lý bán lẻ | AC01 |
 | [`agency_contract`](#agency_contract) | Custody | một hợp đồng của đại lý | AC01 |
+| [`agent_transfer`](#agent_transfer) | Custody | một lần giao cho đại lý hoặc nhận lại | Ấn chỉ giao đại lý |
+| [`agent_transfer_line`](#agent_transfer_line) | Custody | một dòng trên phiếu giao đại lý | Ấn chỉ giao đại lý |
 | [`serial_holding`](#serial_holding) | Custody | một dải seri đang được giữ | Tồn kho hiện tại |
 | [`quantity_balance`](#quantity_balance) | Custody | số lượng đang giữ, với ấn chỉ không seri | Tồn kho hiện tại |
+| [`agent_quantity_balance`](#agent_quantity_balance) | Custody | số lượng một đại lý đang giữ | Tồn kho hiện tại |
 | [`__EFMigrationsHistory`](#migration-và-dữ-liệu-khởi-tạo) | cả hai | một migration đã chạy | |
 
 Chưa có bảng cho phát hành lại (AC02), khai báo mất (AC04), kiểm kê (AC05) và quyết toán (AC07). Mượn ấn chỉ (AC08) cũng không có bảng riêng; tài liệu đặc tả mô tả việc mượn là một lần thu hồi rồi một lần cấp phát.
@@ -106,6 +109,11 @@ erDiagram
     publication_template ||..o{ temporary_declaration_line : "đã phát hành"
     custodian ||--o{ retail_agent : "quản lý"
     retail_agent ||--o{ agency_contract : "ký"
+    custodian ||--o{ agent_transfer : "lập"
+    retail_agent ||--o{ agent_transfer : "nhận hoặc trả"
+    agent_transfer ||--o{ agent_transfer_line : "gồm"
+    publication_template ||..o{ agent_transfer_line : "được giao nhận"
+    retail_agent |o--o{ temporary_declaration : "đã bán"
     publication_template ||..o{ serial_holding : "tồn theo seri"
     custodian ||..o{ serial_holding : "giữ"
     allocation |o--o{ serial_holding : "khóa"
@@ -113,6 +121,10 @@ erDiagram
     temporary_declaration |o--o{ serial_holding : "đánh dấu đã phát hành"
     publication_template ||..o{ quantity_balance : "tồn theo số lượng"
     custodian ||..o{ quantity_balance : "giữ"
+    retail_agent |o--o{ serial_holding : "giữ hoặc đã bán"
+    publication_template ||..o{ agent_quantity_balance : "đại lý đang giữ"
+    custodian ||--o{ agent_quantity_balance : "đã giao"
+    retail_agent ||--o{ agent_quantity_balance : "giữ"
 ```
 
 ## Cách đọc tài liệu
@@ -145,7 +157,7 @@ erDiagram
 
 **Số seri được lưu hai lần.** `serial_from` và `serial_to` giữ số seri như in trên giấy. `seq_from` và `seq_to` giữ cùng số seri đó ở dạng số, để so sánh, tách và đếm các dải. Với quy cách số 2 (`OTO-`, 6 chữ số, `/25`), `OTO-000251/25` có giá trị số là 251.
 
-**Thay đổi đồng thời.** `serial_holding`, `quantity_balance`, `recall` và `temporary_declaration` dùng cột hệ thống `xmin` của PostgreSQL làm phiên bản dòng. Nếu hai người cùng sửa một dòng, lần lưu sau sẽ báo lỗi HTTP 409. Bảng PostgreSQL nào cũng có `xmin`, nên các danh sách cột không ghi cột này.
+**Thay đổi đồng thời.** `serial_holding`, `quantity_balance`, `agent_quantity_balance`, `recall` và `temporary_declaration` dùng cột hệ thống `xmin` của PostgreSQL làm phiên bản dòng. Nếu hai người cùng sửa một dòng, lần lưu sau sẽ báo lỗi HTTP 409. Bảng PostgreSQL nào cũng có `xmin`, nên các danh sách cột không ghi cột này.
 
 ## Các bảng Catalog
 
@@ -413,8 +425,8 @@ Một lô in (lần in). Bảng ghi nhận đã in gì và chi phí bao nhiêu. 
 
 Phần lớn các bảng Custody thuộc hai loại:
 
-- **Phiếu** ghi lại những gì đã xảy ra: nhập kho, đề nghị, cấp phát, thu hồi và khai báo. Phiếu được giữ lại làm lịch sử.
-- **Tồn kho hiện tại** nằm trong `serial_holding` và `quantity_balance`. Hai bảng này cho biết ai đang giữ gì, và được ghi lại mỗi khi ấn chỉ luân chuyển.
+- **Phiếu** ghi lại những gì đã xảy ra: nhập kho, đề nghị, cấp phát, thu hồi, giao đại lý và khai báo. Phiếu được giữ lại làm lịch sử.
+- **Tồn kho hiện tại** nằm trong `serial_holding`, `quantity_balance` và `agent_quantity_balance`. Ba bảng này cho biết ai đang giữ gì, và được ghi lại mỗi khi ấn chỉ luân chuyển.
 
 ### Tổ chức
 
@@ -447,7 +459,6 @@ Bảng không có cột tên. Tên được khai báo cố định trong `fronte
 | 4 | 1 | Bảo Minh Vũng Tàu |
 | 101 | 2 | Phòng Khai thác 01 (An Giang) |
 | 102 | 3 | Phòng Khai thác 02 (Bình Dương) |
-| 201 | 101 | Khai thác viên Nguyễn Văn A |
 
 ### Nhập kho
 
@@ -910,6 +921,7 @@ erDiagram
         bigint id PK
         bigint holder_custodian_id FK
         bigint declaring_custodian_id FK
+        bigint retail_agent_id FK
         timestamptz issued_at
         text source
         text status
@@ -941,6 +953,7 @@ Báo cáo sớm rằng ấn chỉ đã bán, do một cấp trên của người
 | `id` | bigint | không | PK | Khóa tự sinh. |
 | `holder_custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị đang giữ và đã bán ấn chỉ. |
 | `declaring_custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị ghi nhận việc bán. Là đơn vị giữ hoặc cấp trên của đơn vị đó, có thể cách nhiều cấp. |
+| `retail_agent_id` | bigint | có | FK → [`retail_agent`](#retail_agent) | Đại lý đã bán ấn chỉ. Null nếu đơn vị tự bán. |
 | `issued_at` | timestamptz | không |  | Thời điểm phát hành ấn chỉ. |
 | `source` | text | không |  | Nguồn thông tin: `PHONE` (điện thoại), `FAX` hoặc `QUICK_REPORT` (báo cáo nhanh). |
 | `status` | text | không |  | `RECORDED` (đã ghi nhận) hoặc `CANCELLED` (đã hủy). |
@@ -955,7 +968,7 @@ Báo cáo sớm rằng ấn chỉ đã bán, do một cấp trên của người
 - `ck_temporary_declaration_source`: `source` là một trong ba giá trị trên.
 - `ck_temporary_declaration_status`: `status` là một trong hai giá trị trên.
 
-Chỉ đơn vị đã ghi nhận khai báo mới được hủy. Khi hủy, ấn chỉ trở lại khả dụng.
+Chỉ đơn vị đã ghi nhận khai báo mới được hủy. Khi hủy, ấn chỉ trở lại khả dụng, hoặc trở về đại lý đã bán.
 
 #### temporary_declaration_line
 
@@ -1007,7 +1020,7 @@ erDiagram
 
 #### retail_agent
 
-Một đại lý bán lẻ. Trước khi cấp ấn chỉ cho đại lý mới, cấp trên tra cứu tại đây xem đại lý đã có hợp đồng chưa. Kết quả tra cứu chỉ để tham khảo, không chặn việc cấp. Các phiếu vẫn lưu `receiving_agent_code` dạng chữ tự do, không liên kết đến bảng này.
+Một đại lý bán lẻ. Trước khi cấp ấn chỉ cho đại lý mới, cấp trên tra cứu tại đây xem đại lý đã có hợp đồng chưa. Kết quả tra cứu chỉ để tham khảo, không chặn việc cấp phát, nhưng đơn vị không thể giao ấn chỉ cho đại lý qua [`agent_transfer`](#agent_transfer) khi đại lý không có hợp đồng còn hiệu lực. Đại lý đang giữ ấn chỉ không chuyển được sang đơn vị khác. Phiếu cấp phát vẫn lưu `receiving_agent_code` dạng chữ tự do, không liên kết đến bảng này.
 
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
@@ -1040,6 +1053,79 @@ Một hợp đồng của đại lý. Trạng thái không được lưu mà tí
 - `ck_agency_contract_dates`: `ends_on` để trống hoặc không trước `starts_on`.
 - `ck_agency_contract_termination`: ba cột chấm dứt cùng để trống hoặc cùng có giá trị.
 
+### Ấn chỉ giao đại lý
+
+```mermaid
+erDiagram
+    custodian ||--o{ agent_transfer : "lập"
+    retail_agent ||--o{ agent_transfer : "nhận hoặc trả"
+    agent_transfer ||--o{ agent_transfer_line : "gồm"
+    publication_template ||..o{ agent_transfer_line : "được giao nhận"
+
+    agent_transfer {
+        bigint id PK
+        text code UK
+        text direction
+        bigint custodian_id FK
+        bigint retail_agent_id FK
+        date transferred_on
+        text note
+        text recorded_by
+        timestamptz recorded_at
+    }
+
+    agent_transfer_line {
+        bigint id PK
+        bigint agent_transfer_id FK
+        bigint template_id
+        integer quantity
+        bigint seq_from
+        bigint seq_to
+        text serial_from
+        text serial_to
+    }
+```
+
+#### agent_transfer
+
+Ấn chỉ một đơn vị giao cho đại lý của mình, hoặc nhận lại từ đại lý. Đại lý không đăng nhập hệ thống, nên đơn vị ghi nhận cả hai chiều và phiếu có hiệu lực ngay. Ấn chỉ vẫn thuộc đơn vị giữ.
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| `id` | bigint | không | PK | Khóa tự sinh. |
+| `code` | text | không | UK | Mã phiếu do người dùng nhập. |
+| `direction` | text | không |  | `TO_AGENT` (giao cho đại lý) hoặc `FROM_AGENT` (nhận lại từ đại lý). |
+| `custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị có ấn chỉ được giao hoặc nhận lại. |
+| `retail_agent_id` | bigint | không | FK → [`retail_agent`](#retail_agent) | Đại lý nhận hoặc trả. |
+| `transferred_on` | date | không |  | Ngày giao nhận. |
+| `note` | text | có |  | Ghi chú. |
+| `recorded_by` | text | không |  | Tên đăng nhập của người ghi nhận. |
+| `recorded_at` | timestamptz | không |  | Thời điểm ghi nhận. |
+
+**Ràng buộc check**
+
+- `ck_agent_transfer_direction`: `direction` là một trong hai giá trị trên.
+
+Mã nguồn chỉ cho phép `TO_AGENT` khi đơn vị quản lý đại lý và đại lý có hợp đồng còn hiệu lực vào `transferred_on`. `FROM_AGENT` không cần hợp đồng, và mẫu có thể đã ngừng dùng.
+
+#### agent_transfer_line
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| `id` | bigint | không | PK | Khóa tự sinh. |
+| `agent_transfer_id` | bigint | không | FK → [`agent_transfer`](#agent_transfer) | Phiếu chứa dòng này. |
+| `template_id` | bigint | không | ref → [`publication_template`](#publication_template) | Mẫu được giao nhận. |
+| `quantity` | integer | không |  | Số lượng. Với ấn chỉ có seri, bằng số tờ trong dải. |
+| `seq_from` | bigint | có |  | Số seri đầu ở dạng số. Null nếu quản lý theo số lượng. |
+| `seq_to` | bigint | có |  | Số seri cuối ở dạng số. Null nếu quản lý theo số lượng. |
+| `serial_from` | text | có |  | Số seri đầu như in trên giấy. |
+| `serial_to` | text | có |  | Số seri cuối như in trên giấy. |
+
+**Ràng buộc check**
+
+- `ck_agent_transfer_line_quantity`: `quantity` lớn hơn 0.
+- `ck_agent_transfer_line_serials`: bốn cột seri cùng để trống hoặc cùng có giá trị. Khi có giá trị, `quantity` bằng số seri trong dải.
+
 ### Tồn kho hiện tại
 
 ```mermaid
@@ -1051,6 +1137,10 @@ erDiagram
     temporary_declaration |o--o{ serial_holding : "đánh dấu đã phát hành"
     publication_template ||..o{ quantity_balance : "tồn theo số lượng"
     custodian ||..o{ quantity_balance : "giữ"
+    retail_agent |o--o{ serial_holding : "giữ hoặc đã bán"
+    publication_template ||..o{ agent_quantity_balance : "đại lý đang giữ"
+    custodian ||--o{ agent_quantity_balance : "đã giao"
+    retail_agent ||--o{ agent_quantity_balance : "giữ"
     packaging_unit ||..o{ quantity_balance : "là đơn vị tính"
 
     serial_holding {
@@ -1065,6 +1155,7 @@ erDiagram
         bigint locked_by_allocation_id FK
         bigint locked_by_recall_id FK
         bigint temporary_declaration_id FK
+        bigint retail_agent_id FK
     }
 
     quantity_balance {
@@ -1075,9 +1166,16 @@ erDiagram
         integer in_transit_quantity
         integer issued_quantity
     }
+
+    agent_quantity_balance {
+        bigint template_id PK
+        bigint custodian_id PK, FK
+        bigint retail_agent_id PK, FK
+        integer held_quantity
+    }
 ```
 
-Chỉ lớp `CustodyStock` (`QLAC.Server/Modules/Custody/Stock/`) thay đổi hai bảng này. Tồn kho và phiếu được lưu trong cùng một lần, nên luôn khớp nhau.
+Chỉ lớp `CustodyStock` (`QLAC.Server/Modules/Custody/Stock/`) thay đổi ba bảng này. Tồn kho và phiếu được lưu trong cùng một lần, nên luôn khớp nhau.
 
 #### serial_holding
 
@@ -1092,15 +1190,16 @@ Ai đang giữ những số seri nào, với các mẫu quản lý theo seri. M�
 | `seq_to` | bigint | không |  | Số seri cuối ở dạng số. |
 | `serial_from` | text | không |  | Số seri đầu như in trên giấy. |
 | `serial_to` | text | không |  | Số seri cuối như in trên giấy. |
-| `status` | text | không |  | `AVAILABLE` (khả dụng), `IN_TRANSIT` (đang giao nhận) hoặc `ISSUED` (đã phát hành). |
+| `status` | text | không |  | `AVAILABLE` (khả dụng), `WITH_AGENT` (đại lý đang giữ), `IN_TRANSIT` (đang giao nhận) hoặc `ISSUED` (đã phát hành). |
 | `locked_by_allocation_id` | bigint | có | FK → [`allocation`](#allocation) | Phiếu cấp phát đang khóa dải này. |
 | `locked_by_recall_id` | bigint | có | FK → [`recall`](#recall) | Phiếu thu hồi đang khóa dải này. |
 | `temporary_declaration_id` | bigint | có | FK → [`temporary_declaration`](#temporary_declaration) | Khai báo đã đánh dấu dải này là đã phát hành. |
+| `retail_agent_id` | bigint | có | FK → [`retail_agent`](#retail_agent) | Đại lý đang giữ hoặc đã bán dải này. |
 
 **Ràng buộc check**
 
 - `ck_serial_holding_range`: `seq_from <= seq_to`.
-- `ck_serial_holding_status`: `AVAILABLE` không gắn với phiếu nào; `IN_TRANSIT` gắn với đúng một phiếu cấp phát hoặc thu hồi; `ISSUED` chỉ gắn với một khai báo tạm thời.
+- `ck_serial_holding_status`: `AVAILABLE` không gắn với phiếu hay đại lý nào; `WITH_AGENT` gắn với một đại lý và không gắn với phiếu nào; `IN_TRANSIT` gắn với đúng một phiếu cấp phát hoặc thu hồi; `ISSUED` gắn với một khai báo tạm thời, và với đại lý nếu đại lý đã bán.
 
 **Quy tắc**
 
@@ -1125,11 +1224,26 @@ Mỗi đơn vị đang giữ bao nhiêu của từng mẫu quản lý theo số 
 
 - `ck_quantity_balance_non_negative`: không số lượng nào âm.
 
-Tổng số ấn chỉ một đơn vị đang giữ là tổng của ba số lượng. Chỉ `available_quantity` là dùng được.
+Tổng số ấn chỉ một đơn vị đang giữ là tổng của ba số lượng, cộng với số đại lý đang giữ trong [`agent_quantity_balance`](#agent_quantity_balance). Chỉ `available_quantity` là dùng được.
+
+#### agent_quantity_balance
+
+Mỗi đại lý đang giữ bao nhiêu ấn chỉ chưa bán của một đơn vị, với các mẫu quản lý theo số lượng. Mỗi bộ mẫu, đơn vị và đại lý có một dòng. Đơn vị tính theo dòng `quantity_balance` tương ứng.
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| `template_id` | bigint | không | PK, ref → [`publication_template`](#publication_template) | Mẫu được đếm. |
+| `custodian_id` | bigint | không | PK, FK → [`custodian`](#custodian) | Đơn vị đã giao ấn chỉ. |
+| `retail_agent_id` | bigint | không | PK, FK → [`retail_agent`](#retail_agent) | Đại lý đang giữ. |
+| `held_quantity` | integer | không |  | Số đã giao, chưa bán và chưa trả lại. |
+
+**Ràng buộc check**
+
+- `ck_agent_quantity_balance_non_negative`: số lượng không âm.
 
 ## Ấn chỉ luân chuyển qua các bảng như thế nào
 
-Ba trạng thái khả dụng, đang giao nhận và đã phát hành là giá trị `status` trong `serial_holding`, và là ba cột riêng trong `quantity_balance`.
+Ba trạng thái khả dụng, đang giao nhận và đã phát hành là giá trị `status` trong `serial_holding`, và là ba cột riêng trong `quantity_balance`. Ấn chỉ đại lý đang giữ có `status` là `WITH_AGENT` trong `serial_holding`, hoặc nằm trong `agent_quantity_balance`.
 
 | Sự kiện | Phiếu | Ảnh hưởng đến tồn kho |
 |---|---|---|
@@ -1142,8 +1256,10 @@ Ba trạng thái khả dụng, đang giao nhận và đã phát hành là giá t
 | Trả ấn chỉ thu hồi | thêm `recall_return`, `recall` thành `RETURNED` | Cấp dưới: khả dụng sang đang giao nhận |
 | Cấp trên trả lại | `recall` về `REQUESTED` | Cấp dưới: đang giao nhận về khả dụng |
 | Cấp trên xác nhận nhận lại | `recall` thành `CONFIRMED` | Rời cấp dưới, thành khả dụng tại cấp trên |
-| Khai báo đã bán | thêm `temporary_declaration` | Đơn vị giữ: khả dụng sang đã phát hành |
-| Hủy khai báo | `temporary_declaration` thành `CANCELLED` | Đơn vị giữ: đã phát hành về khả dụng |
+| Khai báo đã bán | thêm `temporary_declaration` | Đơn vị giữ: khả dụng (hoặc đại lý đang giữ) sang đã phát hành |
+| Hủy khai báo | `temporary_declaration` thành `CANCELLED` | Đơn vị giữ: đã phát hành về khả dụng (hoặc về đại lý) |
+| Giao cho đại lý | thêm `agent_transfer`, `TO_AGENT` | Đơn vị: khả dụng sang đại lý đang giữ |
+| Nhận lại từ đại lý | thêm `agent_transfer`, `FROM_AGENT` | Đơn vị: đại lý đang giữ về khả dụng |
 
 **Ví dụ.** Đơn vị 1 nhập kho seri 1 đến 1000 và cấp seri 1 đến 250 cho đơn vị 2.
 
@@ -1159,14 +1275,14 @@ Các quy tắc sau chỉ do mã nguồn bảo đảm, nên một script ghi th�
 
 | Quy tắc | Áp dụng cho |
 |---|---|
-| Mọi cột đánh dấu `ref` trỏ đến một dòng có thật | Mọi dòng phiếu, hai bảng tồn kho, `stock_receipt`, `allocation`, `allocation_adjustment`, `publication_template.owner_unit_id` |
+| Mọi cột đánh dấu `ref` trỏ đến một dòng có thật | Mọi dòng phiếu, các bảng tồn kho, `stock_receipt`, `allocation`, `allocation_adjustment`, `publication_template.owner_unit_id` |
 | Mỗi số seri chỉ nằm trong một dòng tồn kho | `serial_holding` |
 | Các lô in của một mẫu không trùng dải seri | `print_batch` |
 | Lô in đã có ấn chỉ nhập kho không bị sửa hoặc xóa | `print_batch` |
 | Hai mẫu đang dùng không chung quy cách seri | `certificate_template_detail` |
 | `ownership_scope` và `print_batch.status` chỉ có giá trị hợp lệ | `publication_template`, `print_batch` |
-| Phiếu tuân theo cây tổ chức | `allocation`, `allocation_request`, `recall`, `temporary_declaration` |
-| Tồn kho khớp với các phiếu | `serial_holding`, `quantity_balance` |
+| Phiếu tuân theo cây tổ chức | `allocation`, `allocation_request`, `recall`, `temporary_declaration`, `agent_transfer` |
+| Tồn kho khớp với các phiếu | `serial_holding`, `quantity_balance`, `agent_quantity_balance` |
 
 ## Chỉ mục
 
@@ -1176,6 +1292,12 @@ Bảng này không liệt kê chỉ mục của khóa chính.
 |---|---|---|---|
 | `agency_contract` | `IX_agency_contract_contract_number` | contract_number | duy nhất |
 | `agency_contract` | `IX_agency_contract_retail_agent_id` | retail_agent_id | thường |
+| `agent_quantity_balance` | `IX_agent_quantity_balance_custodian_id` | custodian_id | thường |
+| `agent_quantity_balance` | `IX_agent_quantity_balance_retail_agent_id` | retail_agent_id | thường |
+| `agent_transfer` | `IX_agent_transfer_code` | code | duy nhất |
+| `agent_transfer` | `IX_agent_transfer_custodian_id` | custodian_id | thường |
+| `agent_transfer` | `IX_agent_transfer_retail_agent_id` | retail_agent_id | thường |
+| `agent_transfer_line` | `IX_agent_transfer_line_agent_transfer_id` | agent_transfer_id | thường |
 | `allocation` | `IX_allocation_allocation_request_id` | allocation_request_id | duy nhất |
 | `allocation` | `IX_allocation_code` | code | duy nhất |
 | `allocation_adjustment` | `IX_allocation_adjustment_allocation_id` | allocation_id | thường |
@@ -1208,6 +1330,7 @@ Bảng này không liệt kê chỉ mục của khóa chính.
 | `retail_agent` | `IX_retail_agent_managing_custodian_id` | managing_custodian_id | thường |
 | `serial_holding` | `IX_serial_holding_locked_by_allocation_id` | locked_by_allocation_id | thường |
 | `serial_holding` | `IX_serial_holding_locked_by_recall_id` | locked_by_recall_id | thường |
+| `serial_holding` | `IX_serial_holding_retail_agent_id` | retail_agent_id | thường |
 | `serial_holding` | `IX_serial_holding_template_id_custodian_id_status_seq_from` | template_id, custodian_id, status, seq_from | thường |
 | `serial_holding` | `IX_serial_holding_temporary_declaration_id` | temporary_declaration_id | thường |
 | `stock_receipt` | `IX_stock_receipt_code` | code | duy nhất |
@@ -1216,6 +1339,7 @@ Bảng này không liệt kê chỉ mục của khóa chính.
 | `stock_receipt_line` | `ex_stock_receipt_line_serials` | template_id, int8range(seq_from, seq_to) khi có seq_from | loại trừ (GiST) |
 | `temporary_declaration` | `IX_temporary_declaration_declaring_custodian_id` | declaring_custodian_id | thường |
 | `temporary_declaration` | `IX_temporary_declaration_holder_custodian_id_status` | holder_custodian_id, status | thường |
+| `temporary_declaration` | `IX_temporary_declaration_retail_agent_id` | retail_agent_id | thường |
 | `temporary_declaration_line` | `IX_temporary_declaration_line_temporary_declaration_id` | temporary_declaration_id | thường |
 
 ## Migration và dữ liệu khởi tạo
@@ -1239,6 +1363,8 @@ Mỗi module có các migration EF Core riêng, chạy khi máy chủ khởi đ�
 | `20261224102538_AddAllocationRequest` | Custody | Thêm hai bảng đề nghị và cột `allocation.allocation_request_id` |
 | `20261224173027_AddTemporaryDeclaration` | Custody | Thêm hai bảng khai báo và trạng thái đã phát hành trong tồn kho |
 | `20261225030326_AddRetailAgent` | Custody | Thêm bảng đại lý và bảng hợp đồng |
+| `20261226165159_AddAgentTransfer` | Custody | Thêm hai bảng phiếu giao đại lý, bảng `agent_quantity_balance`, và cột `retail_agent_id` ở khai báo và tồn theo seri |
+| `20261226172210_RemoveSalesOfficerCustodian` | Custody | Bỏ đơn vị 201 (khai thác viên) khỏi `custodian`, trừ khi còn phiếu, tồn kho hoặc đại lý gắn với đơn vị này |
 
 Ở môi trường phát triển, hoặc khi `Seed:Enabled` là true, máy chủ còn nạp `scripts/seed-catalog-refs.sql` (đơn vị đóng gói, quy cách seri và nhà in). Nếu chưa có mẫu nào, máy chủ thêm các mẫu và lô in ví dụ.
 

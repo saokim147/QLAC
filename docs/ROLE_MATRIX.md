@@ -11,11 +11,13 @@ Who may do what in QLAC, as the code enforces it today. For each endpoint's mess
 | `admin` | — | Every warehouse | Every warehouse, and manages every user |
 | Headquarters (#1) | `kt.tsc` | Every warehouse | Headquarters' warehouse |
 | Member company | `qldl.angiang` (#2) | Its own warehouse, not its departments' | Its own warehouse |
-| Department and below | `pkt01.angiang` (#101) | Its own warehouse | Its own warehouse |
-| Retail agent | — | Not a user. Agents are records managed by a unit | — |
+| Department | `pkt01.angiang` (#101) | Its own warehouse | Its own warehouse |
+| Sales officer | — | Not a user, so has no account | — |
+| Retail agent | — | Not a user. Its managing unit records what it receives, sells and returns | — |
 
 - A document between two units (allocation, allocation request, recall, temporary declaration) is visible to both sides and to everyone who views every warehouse. Each step needs a user who may act for the unit whose turn it is.
 - The agent register is not stock. A unit views and manages the agents of itself and of every unit below it.
+- A unit hands stock only to the agents it manages directly. That stock stays in the unit's warehouse, so whoever may view the warehouse also sees what each agent holds.
 - The usage report covers the chosen unit and the units below it, limited to those the user may view. A serial lookup finds only serials in warehouses the user may view.
 - Everyone onboarded reads the whole catalog. Shared templates and their print batches are edited by headquarters, locked ones by the unit that owns them.
 
@@ -27,7 +29,7 @@ Roles are Keycloak realm roles, defined in `QlacRoles` (`QLAC.BuildingBlocks/Aut
 |---|---|---|---|
 | `admin` | Quản trị | Manages users and has every business permission | Startup bootstrap (default admin) or directly in Keycloak; never through QLAC's user administration |
 | `catalog_editor` | Biên tập danh mục | Maintains certificate templates and print batches | An `admin`, on the "Người dùng" page |
-| `custody_operator` | Nghiệp vụ ấn chỉ | Records receipts, allocation requests, allocations, recalls, temporary declarations, agents and agency contracts | An `admin`, on the "Người dùng" page |
+| `custody_operator` | Nghiệp vụ ấn chỉ | Records receipts, allocation requests, allocations, recalls, temporary declarations, agent transfers, agents and agency contracts | An `admin`, on the "Người dùng" page |
 | *(none)* | Chưa gán vai trò | Signed in, for example after self-registration, but has no business access | — |
 
 ## Permissions
@@ -99,6 +101,8 @@ Paths are relative to `/api/v1`. ✅ allowed, — refused with 403. Anonymous re
 | Find a serial | `GET /custody/serials` | — | — | ✅ | ✅ | ✅ |
 | Record a temporary declaration | `POST /custody/temporary-declarations` | The holder, or a unit above it; the user must be allowed to act for both | — | — | ✅ | ✅ |
 | Cancel a temporary declaration | `POST /custody/temporary-declarations/{id}/cancel` | Declaring unit | — | — | ✅ | ✅ |
+| View agent transfers | `GET /custody/agent-transfers`, `/{id}` | — | — | ✅ | ✅ | ✅ |
+| Hand stock to an agent or take it back | `POST /custody/agent-transfers` | The unit whose stock it is; to hand out, it must manage the agent | — | — | ✅ | ✅ |
 | View the usage report | `GET /custody/usage-report` | — | — | ✅ | ✅ | ✅ |
 | Look up agents and contracts | `GET /custody/retail-agents` | — | — | ✅ | ✅ | ✅ |
 | Register or change an agent | `POST /custody/retail-agents`, `PUT /{id}` | — | — | — | ✅ | ✅ |
@@ -122,7 +126,7 @@ Assigning a unit sets the Keycloak attribute `custodian_id` and removes `allowed
 - `ActorContext.CanViewCustodian` guards reads and `CanActForCustodian` guards writes. Holding headquarters gives `ViewsAllCustodians`; only `admin` and the internal system actor have `ActsForAllCustodians`.
 - One user can complete both sides of a transfer only as `admin`, or when assigned several units (the development account `qlac.system`).
 - When a user may not view the subordinate's warehouse, the error for recalling too much does not state how much is left there.
-- The server stamps the signed-in username on receipts, allocation requests, allocations, adjustments, recalls, temporary declarations, agents and agency contracts, ignoring any name in the request, so the record shows who really acted.
+- The server stamps the signed-in username on receipts, allocation requests, allocations, adjustments, recalls, temporary declarations, agent transfers, agents and agency contracts, ignoring any name in the request, so the record shows who really acted.
 
 ## Frontend
 
@@ -142,6 +146,7 @@ The UI hides what a user cannot do, using the flags and units from `GET /auth/me
 | | | Return, reject, confirm, send back, cancel | `canOperateCustody`, working custodian is the side whose turn it is |
 | Khai báo phát sinh | View, find a serial | Declare certificates sold | `canOperateCustody` |
 | | | Cancel | `canOperateCustody`, working custodian made the declaration, which is not cancelled |
+| Ấn chỉ giao đại lý | View | Hand out, take back, declare an agent's sales | `canOperateCustody` |
 | Tình hình sử dụng | View, print, export | — | — |
 | Đại lý & Hợp đồng | View, search | Add and edit agents, add and terminate contracts | `canOperateCustody` |
 | Mẫu ấn chỉ | View (read-only form) | Create, edit, retire | `canEditCatalog`, and the template is one the user may edit |
@@ -169,7 +174,6 @@ The public AWS demo has the same accounts except `qlac.system`, with a generated
 | `qldl.vungtau` | ✅ | ✅ | 4 |
 | `pkt01.angiang` | — | ✅ | 101 |
 | `pkt02.binhduong` | — | ✅ | 102 |
-| `ktv.nguyenvana` | — | ✅ | 201 |
 
 ## Changing permissions
 

@@ -25,6 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { describeAgent, sumHeldByAgents } from '@/features/agent-transfers/agent-stock';
 import { translate, useTranslate } from '@/i18n/translate';
 import { useActiveCustodianId, useCanOperateCustody, useViewableCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
@@ -36,7 +37,7 @@ import {
   getPackagingUnitName,
   getSerialSchema,
 } from '@/reference-data';
-import type { SerialHolding } from '@/types/custody';
+import type { AgentRef, SerialHolding } from '@/types/custody';
 import { downloadCsv } from '@/utils/csv';
 import { formatNumber } from '@/utils/format';
 import { isSerialWithinRange } from '@/utils/serial-range';
@@ -45,7 +46,11 @@ interface CustodianStockPageProps {
   onNavigateToAllocations: () => void;
 }
 
-function describeLock(holding: SerialHolding): string {
+function describeLock(holding: SerialHolding, agents: readonly AgentRef[]): string {
+  if (holding.status === 'WITH_AGENT') {
+    const agent = agents.find((a) => a.id === holding.retailAgentId);
+    return agent ? describeAgent(agent) : '';
+  }
   if (holding.lockedByAllocationId != null) return translate('Cấp phát #{lockedByAllocationId}', {
     lockedByAllocationId: holding.lockedByAllocationId,
   });
@@ -114,6 +119,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     const balances = stock?.quantityBalances ?? [];
     let availableSerials = 0;
     let inTransitSerials = 0;
+    let withAgents = 0;
     let issuedCertificates = 0;
     const distinctTemplates = new Set<number>();
 
@@ -125,6 +131,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
       }
       distinctTemplates.add(h.templateId);
       if (h.status === 'AVAILABLE') availableSerials += count;
+      else if (h.status === 'WITH_AGENT') withAgents += count;
       else inTransitSerials += count;
     }
 
@@ -137,7 +144,13 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
       issuedCertificates += b.issuedQuantity;
     }
 
+    for (const b of stock?.agentBalances ?? []) {
+      distinctTemplates.add(b.templateId);
+      withAgents += b.heldQuantity;
+    }
+
     return {
+      withAgents,
       availableSerials,
       inTransitSerials,
       availableQuantity,
@@ -189,14 +202,14 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
             h.serialTo,
             h.seqTo - h.seqFrom + 1,
             h.status,
-            describeLock(h),
+            describeLock(h, stock?.agents ?? []),
           ];
         }),
       );
     } else {
       downloadCsv(
         `ton-kho-so-luong-don-vi-${selectedCustodianId}.csv`,
-        [tr('Đơn vị'), tr('Mã mẫu'), tr('Tên mẫu'), tr('Đơn vị quản lý'), tr('Khả dụng'), tr('Đang giao nhận'), tr('Tổng cộng'), tr('Đã phát hành')],
+        [tr('Đơn vị'), tr('Mã mẫu'), tr('Tên mẫu'), tr('Đơn vị quản lý'), tr('Khả dụng'), tr('Đang giao nhận'), tr('Đại lý đang giữ'), tr('Tổng cộng'), tr('Đã phát hành')],
         filteredBalances.map((b) => {
           const tpl = templateById.get(b.templateId);
           return [
@@ -206,7 +219,8 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
             getPackagingUnitName(b.managementUnitId),
             b.availableQuantity,
             b.inTransitQuantity,
-            b.availableQuantity + b.inTransitQuantity,
+            sumHeldByAgents(stockQuery.data, b.templateId),
+            b.availableQuantity + b.inTransitQuantity + sumHeldByAgents(stockQuery.data, b.templateId),
             b.issuedQuantity,
           ];
         }),
@@ -223,6 +237,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     { value: 'ALL', label: tr('Tất cả trạng thái') },
     { value: 'AVAILABLE', label: tr('Khả dụng (AVAILABLE)') },
     { value: 'IN_TRANSIT', label: tr('Đang giao nhận (IN_TRANSIT)') },
+    { value: 'WITH_AGENT', label: tr('Đại lý đang giữ (WITH_AGENT)') },
     { value: 'ISSUED', label: tr('Đã phát hành (ISSUED)') },
   ];
 
@@ -241,7 +256,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
 
       <ApiErrorBanner error={loadError} />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <Card size="sm">
           <CardHeader>
             <CardDescription>{tr('Tổng tờ có seri khả dụng')}</CardDescription>
@@ -272,6 +287,14 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
               className="font-mono text-2xl tabular-nums"
             >
               {formatNumber(kpi.availableQuantity)}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>{tr('Đại lý đang giữ')}</CardDescription>
+            <CardTitle data-testid="kpi-with-agents" className="font-mono text-2xl tabular-nums">
+              {formatNumber(kpi.withAgents)}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -457,7 +480,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                             <StatusBadge status={h.status} />
                           </TableCell>
                           <TableCell className="font-mono text-xs">
-                            {describeLock(h) || '—'}
+                            {describeLock(h, stock?.agents ?? []) || '—'}
                           </TableCell>
                           <TableCell className="text-right">
                             {canAllocate ? (
@@ -507,6 +530,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                       <TableHead>{tr('Đơn vị quản lý')}</TableHead>
                       <TableHead className="text-right">{tr('Khả dụng')}</TableHead>
                       <TableHead className="text-right">{tr('Đang giao nhận')}</TableHead>
+                      <TableHead className="text-right">{tr('Đại lý đang giữ')}</TableHead>
                       <TableHead className="text-right">{tr('Tổng cộng')}</TableHead>
                       <TableHead className="text-right">{tr('Đã phát hành')}</TableHead>
                     </TableRow>
@@ -514,6 +538,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                   <TableBody>
                     {filteredBalances.map((b) => {
                       const tpl = templateById.get(b.templateId);
+                      const heldByAgents = sumHeldByAgents(stockQuery.data, b.templateId);
                       return (
                         <TableRow
                           key={`${b.custodianId}-${b.templateId}`}
@@ -540,8 +565,11 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                           <TableCell className="text-right font-mono text-xs">
                             {formatNumber(b.inTransitQuantity)}
                           </TableCell>
+                          <TableCell className="text-right font-mono text-xs">
+                            {formatNumber(heldByAgents)}
+                          </TableCell>
                           <TableCell className="text-right font-mono text-xs font-medium">
-                            {formatNumber(b.availableQuantity + b.inTransitQuantity)}
+                            {formatNumber(b.availableQuantity + b.inTransitQuantity + heldByAgents)}
                           </TableCell>
                           <TableCell className="text-right font-mono text-xs">
                             {formatNumber(b.issuedQuantity)}

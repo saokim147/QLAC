@@ -13,6 +13,7 @@ internal sealed class CustodyApiClient : TypedApiClient
     private const string AllocationsUrl = "/api/v1/custody/allocations";
     private const string RequestsUrl = "/api/v1/custody/allocation-requests";
     private const string RecallsUrl = "/api/v1/custody/recalls";
+    private const string AgentTransfersUrl = "/api/v1/custody/agent-transfers";
     private const string AgentsUrl = "/api/v1/custody/retail-agents";
     private const string DeclarationsUrl = "/api/v1/custody/temporary-declarations";
 
@@ -111,6 +112,15 @@ internal sealed class CustodyApiClient : TypedApiClient
 
     public Task<ApiResult<TemporaryDeclaration>> GetTemporaryDeclarationAsync(long id) =>
         GetAsync<TemporaryDeclaration>($"{DeclarationsUrl}/{id}");
+
+    public Task<ApiResult<long>> RecordAgentTransferAsync(RecordAgentTransferRequest request) =>
+        PostAsync<long>(AgentTransfersUrl, request);
+
+    public Task<ApiResult<AgentTransfer[]>> ListAgentTransfersAsync(string query = "") =>
+        GetAsync<AgentTransfer[]>($"{AgentTransfersUrl}?{query}");
+
+    public Task<ApiResult<AgentTransfer>> GetAgentTransferAsync(long id) =>
+        GetAsync<AgentTransfer>($"{AgentTransfersUrl}/{id}");
 
     public Task<ApiResult<long>> RegisterRetailAgentAsync(RegisterRetailAgentRequest request) =>
         PostAsync<long>(AgentsUrl, request);

@@ -173,7 +173,7 @@ Where QLAC learned that a **Certificate** was issued (*Nguồn thông tin cung c
 _Avoid_: Channel, declaration type
 
 **Temporary Declaration**:
-An early notification (*Khai báo phát sinh tạm thời* — `AC06`) of a sold **Certificate** submitted via phone, fax, or rapid report for operational visibility that carries no revenue or commission settlement authority. The **Custodian** who sold it, or a unit above it, records it; the **Certificate** stays in that Custodian's custody but leaves its **Stock Balance**. The unit that recorded it can cancel it with a reason, which puts the stock back.
+An early notification (*Khai báo phát sinh tạm thời* — `AC06`) of a sold **Certificate** submitted via phone, fax, or rapid report for operational visibility that carries no revenue or commission settlement authority. The **Custodian** who sold it, or a unit above it, records it; the **Certificate** stays in that Custodian's custody but leaves its **Stock Balance**. The unit that recorded it can cancel it with a reason, which puts the stock back. It can name the **Retail Agent** who sold the Certificate; the stock then comes from, and returns to, what that agent holds.
 _Avoid_: Provisional policy, soft issuance
 
 **Usage Schedule**:
@@ -223,8 +223,12 @@ An external individual sales agent (*Đại lý bán lẻ*) authorized under an 
 _Avoid_: Agent, broker, collaborator
 
 **Agency Contract**:
-The legal agreement (*Hợp đồng đại lý*) between Bao Minh and a **Retail Agent**. Before stock is allocated to a *new* Retail Agent, the Superior checks that a contract exists [S AC01.04]; whether it is checked for other allocations is not stated. QLAC keeps its own register of agents and contracts, because the source system is not named; the check informs the Superior and does not block the **Allocation**.
+The legal agreement (*Hợp đồng đại lý*) between Bao Minh and a **Retail Agent**. Before stock is allocated to a *new* Retail Agent, the Superior checks that a contract exists [S AC01.04]; whether it is checked for other allocations is not stated. QLAC keeps its own register of agents and contracts, because the source system is not named; the check informs the Superior and does not block the **Allocation**. An **Agent Transfer** to the agent does need a contract in force on that day.
 _Avoid_: Partner agreement, mandate
+
+**Agent Transfer**:
+A slip by which a **Custodian** hands **Certificates** from its own stock to a **Retail Agent** it manages, or takes unsold ones back (*Phiếu giao đại lý / nhận lại từ đại lý*). The agent does not sign in, so the Custodian records it and it takes effect at once. The Certificates stay in the Custodian's custody but leave its **Stock Balance** while the agent holds them.
+_Avoid_: Allocation, agent allocation
 
 **Corporate Agency Partner**:
 An external institutional distribution partner (*Đối tác đại lý tổ chức*) structured as a multi-level hierarchy that attaches either beneath a **Member Company** or directly beneath **Headquarters** under configured distribution rules.

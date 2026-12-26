@@ -22,7 +22,9 @@ public static class ListTemporaryDeclarationsHandler
             throw new ForbiddenAccessException("Unit assignment is required to view temporary declarations.");
         }
 
-        IQueryable<TemporaryDeclaration> declarations = db.TemporaryDeclarations.AsNoTracking().Include(d => d.Lines);
+        IQueryable<TemporaryDeclaration> declarations = db.TemporaryDeclarations.AsNoTracking()
+            .Include(d => d.RetailAgent)
+            .Include(d => d.Lines);
         if (!actor.ViewsAllCustodians)
         {
             declarations = declarations.Where(d =>

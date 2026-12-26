@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Queries;
 using QLAC.Server.Modules.Custody.Data;
@@ -18,7 +19,8 @@ public sealed record RecordTemporaryDeclarationRequest(
     long HolderCustodianId,
     DateTimeOffset IssuedAt,
     string Source,
-    IReadOnlyList<TemporaryDeclarationLineInput> Lines);
+    IReadOnlyList<TemporaryDeclarationLineInput> Lines,
+    long? RetailAgentId = null);
 
 public sealed class RecordTemporaryDeclarationValidator : AbstractValidator<RecordTemporaryDeclarationRequest>
 {
@@ -28,6 +30,7 @@ public sealed class RecordTemporaryDeclarationValidator : AbstractValidator<Reco
     {
         RuleFor(x => x.DeclaringCustodianId).GreaterThan(0);
         RuleFor(x => x.HolderCustodianId).GreaterThan(0);
+        RuleFor(x => x.RetailAgentId).GreaterThan(0).When(x => x.RetailAgentId is not null);
         RuleFor(x => x.IssuedAt).NotEmpty();
         RuleFor(x => x.IssuedAt)
             .Must(issuedAt => issuedAt <= DateTimeOffset.UtcNow + AllowedClockDrift)
@@ -71,6 +74,11 @@ public static class RecordTemporaryDeclarationHandler
             throw new CustodyConflictException("Only the holder or a unit above it can declare its certificates as issued.");
         }
 
+        if (command.RetailAgentId is { } agentId && !await db.RetailAgents.AnyAsync(a => a.Id == agentId, ct))
+        {
+            throw VoucherLineRules.Invalid(nameof(command.RetailAgentId), "Unknown agent.");
+        }
+
         var templates = new Dictionary<long, CatalogTemplateSnapshot>();
         var lines = new List<TemporaryDeclarationLine>();
         foreach (var (index, input) in command.Lines.Index())
@@ -102,6 +110,7 @@ public static class RecordTemporaryDeclarationHandler
         {
             HolderCustodianId = command.HolderCustodianId,
             DeclaringCustodianId = command.DeclaringCustodianId,
+            RetailAgentId = command.RetailAgentId,
             IssuedAt = command.IssuedAt.ToUniversalTime(),
             Source = command.Source,
             Status = TemporaryDeclarationStatus.Recorded,

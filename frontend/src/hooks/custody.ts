@@ -11,12 +11,14 @@ import {
   findSerial,
   getCustodianStock,
   getUsageReport,
+  listAgentTransfers,
   listAllocationRequests,
   listAllocations,
   listRecalls,
   listRetailAgents,
   listStockReceipts,
   listTemporaryDeclarations,
+  recordAgentTransfer,
   recordStockReceipt,
   recordTemporaryDeclaration,
   registerRetailAgent,
@@ -29,6 +31,7 @@ import type { PagedList } from '@/types/api';
 import type {
   AdjustAllocationRequest,
   AgencyContractInput,
+  AgentTransfer,
   Allocation,
   AllocationQueryFilter,
   AllocationRequest,
@@ -44,6 +47,7 @@ import type {
   RecallDecision,
   RecallDecisionRequest,
   RecallQueryFilter,
+  RecordAgentTransferRequest,
   RecordStockReceiptRequest,
   RecordTemporaryDeclarationRequest,
   RegisterRetailAgentRequest,
@@ -68,6 +72,8 @@ export const custodyKeys = {
   usageReport: (query: UsageReportQuery) => ['custody', 'stock', 'usage-report', query] as const,
   agents: ['custody', 'retail-agents'] as const,
   agentList: (query: RetailAgentQuery) => ['custody', 'retail-agents', 'list', query] as const,
+  agentTransfers: ['custody', 'agent-transfers'] as const,
+  agentTransferList: (custodianId: number) => ['custody', 'agent-transfers', 'list', custodianId] as const,
   declarations: ['custody', 'temporary-declarations'] as const,
   declarationList: (filter: TemporaryDeclarationQueryFilter) =>
     ['custody', 'temporary-declarations', 'list', filter] as const,
@@ -257,6 +263,24 @@ export function useCancelTemporaryDeclaration() {
   return useDeclarationMutation(({ id, payload }: { id: number; payload: CancelTemporaryDeclarationRequest }) =>
     cancelTemporaryDeclaration(id, payload),
   );
+}
+
+export function useAgentTransfers(custodianId: number) {
+  return useQuery<AgentTransfer[]>({
+    queryKey: custodyKeys.agentTransferList(custodianId),
+    queryFn: () => listAgentTransfers(custodianId),
+  });
+}
+
+export function useRecordAgentTransfer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: RecordAgentTransferRequest) => recordAgentTransfer(payload),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.agentTransfers });
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
+    },
+  });
 }
 
 export function useUsageReport(query: UsageReportQuery) {
