@@ -479,11 +479,9 @@ export function TemplateFormSheet({
                 : tr('Sửa mẫu ấn chỉ #{id}', { id: editingTemplate.id })
               : tr('Thêm mới mẫu ấn chỉ')}
           </SheetTitle>
-          <SheetDescription>
-            {isRetired
-              ? tr('Mẫu ấn chỉ đã ngưng sử dụng (RETIRED) — chỉ xem thông tin.')
-              : tr('Khai báo quy cách theo dõi seri, số liên, phạm vi sử dụng và quyết định ban hành.')}
-          </SheetDescription>
+          {isRetired ? (
+            <SheetDescription>{tr('Mẫu ấn chỉ đã ngưng sử dụng (RETIRED) — chỉ xem thông tin.')}</SheetDescription>
+          ) : null}
         </SheetHeader>
 
         <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate className="flex flex-1 flex-col gap-4 px-4 pb-4">
@@ -976,7 +974,7 @@ export function TemplateFormSheet({
               <div>
                 <h3 className="text-sm font-medium">{tr('Hình ảnh mẫu ấn chỉ')}</h3>
                 <p className="text-xs text-muted-foreground">
-                  {tr('Lưu ảnh mặt trước, mặt sau, các liên hoặc mẫu đối chiếu (PNG, JPEG, WebP · tối đa 5 MB).')}
+                  {tr('PNG, JPEG, WebP · tối đa 5 MB')}
                 </p>
               </div>
               {imagesLocked ? (

@@ -300,12 +300,7 @@ export function RecallsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr('Thu hồi ấn chỉ')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tr('Cấp trên yêu cầu, cấp dưới trực tiếp trả ấn chỉ chưa phát hành, cấp trên xác nhận đã nhận.')}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Thu hồi ấn chỉ')}</h1>
         <div className="flex flex-wrap items-center gap-2">
           {canCreate ? (
             <Button onClick={() => setCreateOpen(true)}>

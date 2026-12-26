@@ -144,12 +144,7 @@ export function AgentsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr('Đại lý & Hợp đồng')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tr('Tra cứu đại lý và kiểm tra hợp đồng trước khi cấp ấn chỉ cho đại lý mới.')}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Đại lý & Hợp đồng')}</h1>
         {canOperateCustody ? (
           <Button onClick={() => setDialog({ kind: 'agent', agent: null })}>
             <Plus data-icon="inline-start" />

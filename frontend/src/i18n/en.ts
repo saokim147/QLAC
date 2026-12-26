@@ -170,8 +170,6 @@ export const en = {
   'Cấp dưới → Cấp trên': 'Subordinate → Superior',
   'Người yêu cầu / Đóng': 'Requested / Closed by',
   'Mở rộng phiếu thu hồi {code}': 'Expand recall {code}',
-  'Cấp trên yêu cầu, cấp dưới trực tiếp trả ấn chỉ chưa phát hành, cấp trên xác nhận đã nhận.':
-    'The superior requests, the direct subordinate returns unissued certificates, and the superior confirms receipt.',
   'Lập phiếu thu hồi': 'Create recall',
   'Tất cả phiếu thu hồi': 'All recalls',
   'Chờ đơn vị tôi xử lý': 'Awaiting my unit',
@@ -222,13 +220,9 @@ export const en = {
   'Thêm dải seri': 'Add serial range',
 
   'Danh mục Mẫu ấn chỉ': 'Certificate templates',
-  'Quản lý quy cách mẫu ấn chỉ, cấu hình seri, phạm vi sở hữu và phiên bản ban hành. Nhấp đúp vào một dòng để xem hoặc sửa.':
-    'Manage template specifications, serial settings, ownership scope and promulgated versions. Double-click a row to view or edit it.',
   'Thêm mới': 'Add new',
   'Ngưng sử dụng': 'Retire',
   'Ngưng sử dụng|status': 'Retired',
-  'Lọc nhanh theo mã mẫu, nghiệp vụ, cách theo dõi và trạng thái.':
-    'Filter by template code, line of business, tracking mode and status.',
   'Tìm theo mã hoặc tên mẫu': 'Search by template code or name',
   'Mã / Tên mẫu...': 'Template code / name...',
   'Lọc theo nghiệp vụ': 'Filter by line of business',
@@ -304,8 +298,6 @@ export const en = {
   'Thêm mới mẫu ấn chỉ': 'New certificate template',
   'Mẫu ấn chỉ đã ngưng sử dụng (RETIRED) — chỉ xem thông tin.':
     'This certificate template is retired (RETIRED) — view only.',
-  'Khai báo quy cách theo dõi seri, số liên, phạm vi sử dụng và quyết định ban hành.':
-    'Set the serial tracking, ply count, ownership scope and promulgation decision.',
   'Mã mẫu ấn chỉ': 'Certificate template code',
   'VD: 67/2023M': 'e.g. 67/2023M',
   'Tên mẫu ấn chỉ': 'Certificate template name',
@@ -328,8 +320,7 @@ export const en = {
   'Kiểu nội dung': 'Content mode',
   'Thay thế mẫu': 'Replaces template',
   'Hình ảnh mẫu ấn chỉ': 'Certificate template images',
-  'Lưu ảnh mặt trước, mặt sau, các liên hoặc mẫu đối chiếu (PNG, JPEG, WebP · tối đa 5 MB).':
-    'Store images of the front, back, plies or specimen (PNG, JPEG, WebP · up to 5 MB).',
+  'PNG, JPEG, WebP · tối đa 5 MB': 'PNG, JPEG, WebP · 5 MB maximum',
   'Đã ngưng sử dụng': 'Retired',
   'Đã khóa sau khi in': 'Locked after printing',
   'Chế độ chỉ xem': 'View only',
@@ -428,13 +419,9 @@ export const en = {
   'Điều chỉnh': 'Adjust',
   'Mở rộng nhóm {tplCode} của {code}': 'Expand group {tplCode} of {code}',
   'Cấp phát & Xác nhận giao nhận': 'Allocations & Receipt Confirmation',
-  'Quy trình cấp phát 2 bước: lập phiếu khóa tồn kho đang giao nhận, sau đó đơn vị nhận xác nhận để cộng vào tồn kho khả dụng.':
-    'Allocation takes two steps: creating the voucher holds the stock in transit, then the receiving unit confirms and it is added to their available stock.',
   'Tất cả phiếu cấp phát': 'All allocations',
   'Chờ đơn vị tôi xác nhận': 'Awaiting my unit’s confirmation',
   'Bộ lọc phiếu cấp phát': 'Allocation filters',
-  'Lọc theo đơn vị cấp, đơn vị nhận, trạng thái, mã đại lý và ngày cấp.':
-    'Filter by giving unit, receiving unit, status, agent code and allocation date.',
   'Lọc đơn vị cấp': 'Filter by giving unit',
   'Lọc đơn vị nhận cấp phát': 'Filter by allocation receiving unit',
   'Lọc trạng thái cấp phát': 'Filter by allocation status',
@@ -443,8 +430,6 @@ export const en = {
   'Cấp đến ngày': 'Allocated until',
   'Hiển thị {count} phiếu cấp phát': { one: 'Showing {count} allocation', other: 'Showing {count} allocations' },
   'Phiếu chờ {custodian} xác nhận': 'Allocations awaiting confirmation by {custodian}',
-  'Kiểm tra dải seri bàn giao và nhấn "Xác nhận nhận" để hoàn tất tiếp nhận.':
-    'Check the serial ranges handed over and click "Confirm receipt" to complete the handover.',
   '{count} phiếu đang chờ xác nhận': {
     one: '{count} voucher awaiting confirmation',
     other: '{count} vouchers awaiting confirmation',
@@ -461,8 +446,6 @@ export const en = {
 
   'Người dùng {username}': 'User {username}',
   'Chi tiết người dùng': 'User details',
-  'Thông tin tài khoản trên Keycloak, vai trò và đơn vị làm việc mặc định.':
-    'Keycloak account information, roles and default working unit.',
   'Tên đăng nhập': 'Username',
   'Họ tên': 'Full name',
   'Đã xác minh': 'Verified',
@@ -486,8 +469,6 @@ export const en = {
   'Nhập kho, cấp phát và xác nhận ấn chỉ.': 'Receive, allocate and confirm certificates.',
   'Đã cập nhật vai trò cho {username}.': 'Roles updated for {username}.',
   'Gán vai trò': 'Assign roles',
-  'Chọn vai trò nghiệp vụ cho tài khoản. Vai trò quản trị không thể gán tại đây.':
-    'Choose the account’s business roles. The admin role cannot be assigned here.',
   'Vai trò nghiệp vụ': 'Business roles',
   'Tài khoản đang giữ vai trò Quản trị; vai trò này được giữ nguyên khi lưu.':
     'This account has the Admin role, which is kept when you save.',
@@ -497,10 +478,6 @@ export const en = {
   'Chỉ tài khoản quản trị hệ thống mới xem được danh sách người dùng.':
     'Only administrators can view the user list.',
   'Quản lý người dùng': 'User management',
-  'Danh sách tài khoản trên Keycloak, vai trò và đơn vị mặc định. Nhấp vào một dòng để xem chi tiết.':
-    'Keycloak accounts with their roles and default units. Click a row to see the details.',
-  'Tìm theo tên đăng nhập, email hoặc họ tên; lọc theo vai trò và trạng thái.':
-    'Search by username, email or full name; filter by role and status.',
   'Tìm người dùng': 'Search users',
   'Tên đăng nhập / Email / Họ tên...': 'Username / Email / Full name...',
   'Lọc vai trò': 'Filter by role',
@@ -535,12 +512,8 @@ export const en = {
   'Lô in': 'Print batch',
   'Thành tiền': 'Amount',
   'Tất cả đơn vị nhận': 'All receiving units',
-  'Ghi nhận chứng từ nhập kho bất biến và tra cứu chi tiết 3 cấp (Phiếu → Mẫu ấn chỉ → Dải seri).':
-    'Record permanent stock receipts and browse them at three levels (Voucher → Certificate template → Serial range).',
   'Nhập kho mới': 'New receipt',
   'Bộ lọc chứng từ nhập kho': 'Stock receipt filters',
-  'Lọc theo mã phiếu, đơn vị nhận, mẫu ấn chỉ và ngày nhận.':
-    'Filter by voucher code, receiving unit, certificate template and received date.',
   'Tìm theo mã phiếu nhập': 'Search by receipt code',
   'Mã phiếu (VD: PN250001)': 'Voucher code (e.g. PN250001)',
   'Lọc đơn vị nhận': 'Filter by receiving unit',
@@ -568,10 +541,7 @@ export const en = {
   'Đã xóa lô in #{id}.': 'Print batch #{id} deleted.',
   'Tất cả nhà in': 'All printers',
   'Danh mục Lô in ấn chỉ': 'Certificate print batches',
-  'Theo dõi các lô in hoàn thành từ nhà in và dải seri nguồn để liên kết khi nhập kho.':
-    'Track completed print batches and their source serial ranges, ready to link to stock receipts.',
   'Thêm lô in': 'Add print batch',
-  'Lọc theo mẫu ấn chỉ, nhà in và khoảng ngày in.': 'Filter by certificate template, printer and print date range.',
   'Lọc theo mẫu ấn chỉ': 'Filter by certificate template',
   'Lọc theo nhà in': 'Filter by printer',
   'In từ ngày': 'Printed from',
@@ -595,8 +565,6 @@ export const en = {
   'Chi tiết lô in #{id}': 'Print batch #{id} details',
   'Sửa lô in #{id}': 'Edit print batch #{id}',
   'Thêm lô in ấn chỉ': 'Add certificate print batch',
-  'Ghi nhận lô in đã hoàn thành từ nhà in để làm nguồn cho phiếu nhập kho.':
-    'Record a batch completed by the printer as the source for stock receipts.',
   'Đơn giá in': 'Unit print cost',
   'Tiền tệ (3 ký tự)': 'Currency (3 characters)',
   'Định dạng seri mẫu': 'Template serial format',
@@ -614,14 +582,11 @@ export const en = {
   'Đang giao nhận (IN_TRANSIT)': 'In transit (IN_TRANSIT)',
   'Đã phát hành (ISSUED)': 'Issued (ISSUED)',
   'Đã phát hành': 'Issued',
-  'Tra cứu số dư ấn chỉ theo dải seri và theo số lượng của từng đơn vị, tìm nhanh vị trí một số seri cụ thể.':
-    'Look up each unit’s certificate balance by serial range and by quantity, and locate a specific serial number.',
   'Tổng tờ có seri khả dụng': 'Available serialized sheets',
   'Tổng tờ đang vận chuyển': 'Sheets in transit',
   'Ấn chỉ không số khả dụng': 'Available unserialized certificates',
   'Số mẫu đang nắm giữ': 'Templates held',
   'Bộ lọc tra cứu tồn kho': 'Stock filters',
-  'Nhập một số seri bất kỳ để tìm dải seri đang chứa số đó.': 'Enter any serial number to find the range that contains it.',
   'Chọn đơn vị xem tồn kho': 'Select a unit to view its stock',
   'Lọc mẫu ấn chỉ tồn kho': 'Filter stock by certificate template',
   'Lọc trạng thái nắm giữ': 'Filter by holding status',
@@ -671,8 +636,6 @@ export const en = {
   'Đơn vị đề nghị → Cấp trên': 'Requesting unit → Superior',
   'Người đề nghị / Xử lý': 'Requested / Handled by',
   'Mở rộng đề nghị {code}': 'Expand request {code}',
-  'Cấp dưới gửi đề nghị, cấp trên trực tiếp cấp phát theo đề nghị hoặc từ chối.':
-    'A subordinate sends a request, and its direct superior allocates against it or rejects it.',
   'Lập đề nghị': 'Create request',
   'Tất cả đề nghị': 'All requests',
   'Chờ đơn vị tôi duyệt': 'Awaiting my unit’s approval',
@@ -689,8 +652,6 @@ export const en = {
   'Fax': 'Fax',
   'Báo cáo nhanh': 'Quick report',
   'Đã khai báo': 'Declared',
-  'Ghi nhận ấn chỉ cấp dưới báo đã bán qua điện thoại, fax hoặc báo cáo nhanh. Chưa có giá trị quyết toán.':
-    'Record certificates that lower units report as sold by phone, fax or quick report. This does not count for settlement.',
   'Lập khai báo': 'New declaration',
   'Danh sách khai báo': 'Declarations',
   'Lọc đơn vị bán': 'Filter by selling unit',
@@ -723,8 +684,6 @@ export const en = {
   'Để trống nếu chỉ một tờ': 'Leave empty for a single sheet',
   'Đã khai báo ấn chỉ do {holder} bán.': 'Certificates sold by {holder} declared.',
   'Tra cứu ấn chỉ': 'Find a certificate',
-  'Nhập số seri để xem đơn vị đang giữ và trạng thái, trên tất cả đơn vị.':
-    'Enter a serial number to see which unit holds it and its status, across all units.',
   'Số seri cần tra cứu': 'Serial number to find',
   'Tra cứu': 'Find',
   'Không tìm thấy số seri {serial} ở đơn vị nào.': 'Serial {serial} was not found in any unit.',
@@ -824,8 +783,6 @@ export const en = {
   'Dải "{token}" không khớp định dạng {pattern}.': 'Range "{token}" does not match the format {pattern}.',
 
   'Báo cáo tình hình sử dụng ấn chỉ': 'Certificate usage report',
-  'Số đầu kỳ, nhập, xuất, đã phát hành và còn lại của đơn vị và các cấp dưới, theo từng mẫu.':
-    'Opening stock, stock in, stock out, issued and remaining for a unit and the units below it, by template.',
   'Kỳ báo cáo: {from} đến {to}': 'Period: {from} to {to}',
   'Xem tình hình sử dụng của {custodian}': 'View usage of {custodian}',
   'In báo cáo': 'Print report',
@@ -846,8 +803,6 @@ export const en = {
   'Số phát hành lấy từ khai báo phát sinh tạm thời, chưa phải số quyết toán. Ấn chỉ đang giao nhận vẫn tính vào tồn của đơn vị giao.':
     'Issued figures come from temporary declarations and are not settled. Certificates in transit still count as stock of the unit sending them.',
 
-  'Tra cứu đại lý và kiểm tra hợp đồng trước khi cấp ấn chỉ cho đại lý mới.':
-    'Look up an agent and check their contract before allocating certificates to a new agent.',
   'Thêm đại lý': 'Add agent',
   'Sửa đại lý {code}': 'Edit agent {code}',
   'Tìm đại lý': 'Search agents',

@@ -5,7 +5,6 @@ import { Badge } from '@/components/ui/badge';
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
@@ -42,9 +41,6 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
           <SheetTitle>{user ? tr('Người dùng {username}', {
             username: user.username,
           }) : tr('Chi tiết người dùng')}</SheetTitle>
-          <SheetDescription>
-            {tr('Thông tin tài khoản trên Keycloak, vai trò và đơn vị làm việc mặc định.')}
-          </SheetDescription>
         </SheetHeader>
 
         <div className="flex flex-col gap-4 px-4 pb-4">

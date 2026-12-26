@@ -5,7 +5,7 @@ import { ListPager } from '@/components/shared/list-pager';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import {
@@ -95,19 +95,13 @@ export function UsersPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">{tr('Quản lý người dùng')}</h1>
-        <p className="text-sm text-muted-foreground">
-          {tr('Danh sách tài khoản trên Keycloak, vai trò và đơn vị mặc định. Nhấp vào một dòng để xem chi tiết.')}
-        </p>
-      </div>
+      <h1 className="text-xl font-semibold tracking-tight">{tr('Quản lý người dùng')}</h1>
 
       <ApiErrorBanner error={usersQuery.error} />
 
       <Card>
         <CardHeader>
           <CardTitle>{tr('Bộ lọc tìm kiếm')}</CardTitle>
-          <CardDescription>{tr('Tìm theo tên đăng nhập, email hoặc họ tên; lọc theo vai trò và trạng thái.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-4">

@@ -3,7 +3,7 @@ import { Search } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { HOLDING_STATUS_LABELS, ISSUANCE_SOURCE_LABELS } from '@/features/declarations/declaration-helpers';
@@ -36,9 +36,6 @@ export function SerialLookupCard({ templates, renderAction }: SerialLookupCardPr
     <Card>
       <CardHeader>
         <CardTitle>{tr('Tra cứu ấn chỉ')}</CardTitle>
-        <CardDescription>
-          {tr('Nhập số seri để xem đơn vị đang giữ và trạng thái, trên tất cả đơn vị.')}
-        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <form onSubmit={handleSubmit} className="flex max-w-md gap-2">

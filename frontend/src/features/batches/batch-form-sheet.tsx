@@ -24,7 +24,6 @@ import {
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
@@ -181,9 +180,6 @@ export function BatchFormSheet({
                 : tr('Sửa lô in #{id}', { id: editingBatch.id })
               : tr('Thêm lô in ấn chỉ')}
           </SheetTitle>
-          <SheetDescription>
-            {tr('Ghi nhận lô in đã hoàn thành từ nhà in để làm nguồn cho phiếu nhập kho.')}
-          </SheetDescription>
         </SheetHeader>
 
         <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate className="flex flex-1 flex-col gap-4 px-4 pb-4">

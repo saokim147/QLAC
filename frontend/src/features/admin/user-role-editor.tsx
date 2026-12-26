@@ -43,12 +43,7 @@ export function UserRoleEditor({ user }: { user: UserDetail }) {
 
   return (
     <section className="flex flex-col gap-3 rounded-md border p-3" data-testid="user-role-editor">
-      <div>
-        <h3 className="text-sm font-medium">{tr('Gán vai trò')}</h3>
-        <p className="text-xs text-muted-foreground">
-          {tr('Chọn vai trò nghiệp vụ cho tài khoản. Vai trò quản trị không thể gán tại đây.')}
-        </p>
-      </div>
+      <h3 className="text-sm font-medium">{tr('Gán vai trò')}</h3>
 
       <ApiErrorBanner error={assign.error} />
 
