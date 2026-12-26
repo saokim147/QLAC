@@ -231,12 +231,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr('Tồn kho đơn vị')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tr('Tra cứu số dư ấn chỉ theo dải seri và theo số lượng của từng đơn vị, tìm nhanh vị trí một số seri cụ thể.')}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Tồn kho đơn vị')}</h1>
 
         <Button variant="outline" onClick={handleExportCsv}>
           <Download data-icon="inline-start" />
@@ -304,9 +299,6 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
       <Card>
         <CardHeader>
           <CardTitle>{tr('Bộ lọc tra cứu tồn kho')}</CardTitle>
-          <CardDescription>
-            {tr('Nhập một số seri bất kỳ để tìm dải seri đang chứa số đó.')}
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-5">

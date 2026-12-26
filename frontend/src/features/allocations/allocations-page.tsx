@@ -14,7 +14,7 @@ import { DatePicker } from '@/components/shared/date-picker';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import {
@@ -483,12 +483,7 @@ export function AllocationsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr('Cấp phát & Xác nhận giao nhận')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tr('Quy trình cấp phát 2 bước: lập phiếu khóa tồn kho đang giao nhận, sau đó đơn vị nhận xác nhận để cộng vào tồn kho khả dụng.')}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Cấp phát & Xác nhận giao nhận')}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           {canCreate ? (
@@ -528,9 +523,6 @@ export function AllocationsPage() {
           <Card>
             <CardHeader>
               <CardTitle>{tr('Bộ lọc phiếu cấp phát')}</CardTitle>
-              <CardDescription>
-                {tr('Lọc theo đơn vị cấp, đơn vị nhận, trạng thái, mã đại lý và ngày cấp.')}
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-7">
@@ -631,9 +623,6 @@ export function AllocationsPage() {
               <CardTitle>{tr('Phiếu chờ {custodian} xác nhận', {
                 custodian: getCustodianShortLabel(activeCustodianId),
               })}</CardTitle>
-              <CardDescription>
-                {tr('Kiểm tra dải seri bàn giao và nhấn "Xác nhận nhận" để hoàn tất tiếp nhận.')}
-              </CardDescription>
             </CardHeader>
             <CardContent>
               {renderGrid()}

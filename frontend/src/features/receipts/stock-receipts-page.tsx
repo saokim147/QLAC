@@ -5,7 +5,7 @@ import { DatePicker } from '@/components/shared/date-picker';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import {
@@ -201,12 +201,7 @@ export function StockReceiptsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr('Nhận ấn chỉ (Nhập kho)')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tr('Ghi nhận chứng từ nhập kho bất biến và tra cứu chi tiết 3 cấp (Phiếu → Mẫu ấn chỉ → Dải seri).')}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Nhận ấn chỉ (Nhập kho)')}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           {canOperateCustody ? (
@@ -227,7 +222,6 @@ export function StockReceiptsPage() {
       <Card>
         <CardHeader>
           <CardTitle>{tr('Bộ lọc chứng từ nhập kho')}</CardTitle>
-          <CardDescription>{tr('Lọc theo mã phiếu, đơn vị nhận, mẫu ấn chỉ và ngày nhận.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-6">

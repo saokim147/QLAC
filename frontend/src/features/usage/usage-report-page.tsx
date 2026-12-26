@@ -145,12 +145,7 @@ export function UsageReportPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr('Báo cáo tình hình sử dụng ấn chỉ')}</h1>
-          <p className="text-sm text-muted-foreground print:hidden">
-            {tr('Số đầu kỳ, nhập, xuất, đã phát hành và còn lại của đơn vị và các cấp dưới, theo từng mẫu.')}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Báo cáo tình hình sử dụng ấn chỉ')}</h1>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <Button variant="outline" disabled={!isReady} onClick={() => window.print()}>
             <Printer data-icon="inline-start" />

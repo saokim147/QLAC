@@ -198,12 +198,7 @@ export function DeclarationsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr('Khai báo phát sinh')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tr('Ghi nhận ấn chỉ cấp dưới báo đã bán qua điện thoại, fax hoặc báo cáo nhanh. Chưa có giá trị quyết toán.')}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Khai báo phát sinh')}</h1>
         <div className="flex flex-wrap items-center gap-2">
           {canOperateCustody && unitsBelow.length > 0 ? (
             <Button onClick={() => setRecording({ prefill: null })}>

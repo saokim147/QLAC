@@ -5,7 +5,7 @@ import { ApiClientError } from '@/api/client';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { FilterSelect } from '@/components/shared/filter-select';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
@@ -80,9 +80,6 @@ export function AgentDialog({ agent, defaultCustodianId, onClose }: AgentDialogP
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{agent ? tr('Sửa đại lý {code}', { code: agent.code }) : tr('Thêm đại lý')}</DialogTitle>
-          <DialogDescription>
-            {tr('Tra cứu đại lý và kiểm tra hợp đồng trước khi cấp ấn chỉ cho đại lý mới.')}
-          </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate className="flex flex-col gap-4">
           <ApiErrorBanner error={mutation.error} />

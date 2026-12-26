@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import {
   Select,
@@ -201,12 +201,7 @@ export function PrintBatchesPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr('Danh mục Lô in ấn chỉ')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tr('Theo dõi các lô in hoàn thành từ nhà in và dải seri nguồn để liên kết khi nhập kho.')}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Danh mục Lô in ấn chỉ')}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           {canEditCatalog ? (
@@ -256,7 +251,6 @@ export function PrintBatchesPage() {
       <Card>
         <CardHeader>
           <CardTitle>{tr('Bộ lọc tìm kiếm')}</CardTitle>
-          <CardDescription>{tr('Lọc theo mẫu ấn chỉ, nhà in và khoảng ngày in.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-5">

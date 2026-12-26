@@ -221,12 +221,7 @@ export function RequestsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr('Đề nghị cấp ấn chỉ')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tr('Cấp dưới gửi đề nghị, cấp trên trực tiếp cấp phát theo đề nghị hoặc từ chối.')}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Đề nghị cấp ấn chỉ')}</h1>
         {canOperateCustody && superiorId !== null ? (
           <Button onClick={() => setSubmitOpen(true)}>
             <Plus data-icon="inline-start" />

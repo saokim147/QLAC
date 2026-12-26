@@ -26,7 +26,7 @@ import {
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import {
@@ -264,12 +264,7 @@ export function CertificateTemplatesPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{tr('Danh mục Mẫu ấn chỉ')}</h1>
-          <p className="text-sm text-muted-foreground">
-            {tr('Quản lý quy cách mẫu ấn chỉ, cấu hình seri, phạm vi sở hữu và phiên bản ban hành. Nhấp đúp vào một dòng để xem hoặc sửa.')}
-          </p>
-        </div>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Danh mục Mẫu ấn chỉ')}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           {canEditCatalog ? (
@@ -319,7 +314,6 @@ export function CertificateTemplatesPage() {
       <Card>
         <CardHeader>
           <CardTitle>{tr('Bộ lọc tìm kiếm')}</CardTitle>
-          <CardDescription>{tr('Lọc nhanh theo mã mẫu, nghiệp vụ, cách theo dõi và trạng thái.')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-6">
