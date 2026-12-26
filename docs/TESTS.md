@@ -1121,7 +1121,7 @@ These drive the real app in a browser, against the real server, database and Key
 1. Through the API, give #1 serials `250000001`–`250000100` and allocate the first 40 to #2 for agent `DL-CU`.
 2. As #1, open the adjustment; expect the sender to be locked and the serials filled in. Change them to `250000011`–`250000030` and the agent to `DL-MOI`.
 3. Save without a reason; expect a field error. Give one; expect 204.
-4. Expect the row to show the new agent and one adjustment, and its history to hold the old agent and serials.
+4. Expect the row to show the new agent and one adjustment, and the side panel to hold the old agent and serials.
 5. On the stock page, expect three ranges: available, in transit, available.
 6. As #2, expect no adjust button. Open the confirm dialog; expect the reason and the new serials.
 7. While it is open, adjust again through the API to `250000011`–`250000025`. Confirm; expect 409.
@@ -1136,7 +1136,7 @@ These drive the real app in a browser, against the real server, database and Key
 3. As #1, expect the badge to match the waiting requests. Reject one without a reason; expect a field error. Give one; expect 204 and the row gone.
 4. Allocate against the other; expect both units locked and the agent filled in. Pick the whole available range; expect it cut to 40 serials.
 5. Change it to 41; expect a field error. Change it to 30; expect 201.
-6. As #2, expect the rejection reason on one request, and the allocation code with 40 asked and 30 given on the other.
+6. As #2, open each request; expect the rejection reason on one, and the allocation code with 40 asked and 30 given on the other.
 7. Confirm the allocation; expect #2 to hold `250000001`–`250000030`.
 
 ### 3.4 Print batch list paging (`batch-pagination.spec.ts`)
@@ -1150,11 +1150,11 @@ These drive the real app in a browser, against the real server, database and Key
 
 ### 3.5 Inquiry, roles and export (`inquiry-roles-and-export.spec.ts`)
 
-**`expands 3-level receipt rollups, matches serial containment, enforces capability gating, and exports BOM CSV`**
+**`opens receipt details, matches serial containment, enforces capability gating, and exports BOM CSV`**
 1. Log in as `qldl.binhduong` (#3) and note the current stock totals.
 2. Through the API, create a serialized template locked to #3 and a receipt with two lines of 50 serials at different prices.
-3. On the receipts page, expect a total of 15.000 VND. Expand the receipt; expect the template group to show 10 units, 100 sheets and 2 lines.
-4. Expand the group; expect two lines, 5.000 and 10.000 VND.
+3. On the receipts page, expect a total of 15.000 VND. Double-click the receipt; expect the side panel to show the template group with 10 units, 100 sheets and 2 lines.
+4. In the same panel, expect two lines, 5.000 and 10.000 VND.
 5. On the stock page, expect 100 more available serials and no change in transit.
 6. Search `BM-00025`; expect the range containing it. Search `BM-00999`; expect no rows.
 7. Export CSV; expect the right file name, a UTF-8 BOM (so Excel shows Vietnamese correctly), and the template and serials in the content.
@@ -1188,7 +1188,7 @@ These drive the real app in a browser, against the real server, database and Key
 4. Pick the suggested range; expect `250000001`–`250000030`. Reduce it to 20; expect a reason to be required. Give one and submit; expect 204.
 5. On the stock page, expect that range in transit and the recall named as its lock.
 6. As #1, send the return back with a reason. As #2, expect to see that reason, then return all 30.
-7. As #1, confirm; expect the recall closed, both attempts listed and the CSV row to hold the final figures.
+7. As #1, confirm; expect the recall closed, both attempts listed in its side panel and the CSV row to hold the final figures.
 8. Expect #1 to hold two available ranges, `250000001`–`250000030` and `250000041`–`250000100`.
 
 ### 3.8 Routing and reload (`routing-and-persistence.spec.ts`)
@@ -1209,10 +1209,10 @@ These drive the real app in a browser, against the real server, database and Key
 1. Create a serialized template using schema #1.
 2. Record a print batch of 200 books, serials `250000001`–`250002000`.
 3. Start a receipt and pick that batch; expect the serials and quantity to fill in. Submit; expect 201.
-4. On the stock page, expect one available range. Note the totals.
+4. On the stock page, expect one available range. Open its side panel with a double click, then with Enter; expect the template in it. Note the totals.
 5. Click "Cấp phát dải này" on the range; expect the allocation form with the range filled in.
 6. Reduce it to 20 books, `250000101`–`250000300`, for #2, and submit; expect 201.
-7. Expect status `PENDING_CONFIRMATION` and no confirm button for the sender. Expand the rows to see the line.
+7. Expect status `PENDING_CONFIRMATION` and no confirm button for the sender. Double-click it to see the line in the side panel.
 8. On the stock page, expect three ranges: available, in transit, available. Expect 200 serials to have moved to in transit.
 9. Switch to `qldl.angiang` (#2), confirm the allocation, and expect the badge to match.
 10. Expect the allocation to show `CONFIRMED` and who confirmed it, and #2 to hold the range.

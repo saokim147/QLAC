@@ -22,9 +22,9 @@ export class AllocationsPage extends BasePage {
   readonly createButton = this.page.getByRole('button', { name: 'Lập phiếu cấp phát' });
   readonly statusFilterSelect = this.page.getByLabel('Lọc trạng thái cấp phát');
   readonly sheetHeading = this.page.getByRole('heading', { name: 'Lập phiếu cấp phát ấn chỉ' });
-  readonly allocationRows = this.page.getByTestId('allocation-level1-row');
-  readonly level2Rows = this.page.getByTestId('allocation-level2-row');
-  readonly level3Rows = this.page.getByTestId('allocation-level3-row');
+  readonly allocationRows = this.page.getByTestId('allocation-row');
+  readonly detailGroups = this.page.getByTestId('allocation-detail-group');
+  readonly detailLines = this.page.getByTestId('allocation-detail-line');
   readonly adjustments = this.page.getByTestId('allocation-adjustment');
   readonly addLineButton = this.dialog.getByRole('button', { name: 'Thêm dòng' });
   readonly confirmAckButton = this.page.getByRole('button', { name: 'Xác nhận đã nhận' });
@@ -124,15 +124,5 @@ export class AllocationsPage extends BasePage {
     ]);
     expect(response.status()).toBe(204);
     await expect(this.confirmSheetHeading(code)).toBeHidden();
-  }
-
-  async expandAllocation(code: string): Promise<void> {
-    await this.page.getByRole('button', { name: `Mở rộng phiếu cấp ${code}` }).click();
-  }
-
-  async expandTemplateGroup(allocationCode: string, templateCode: string): Promise<void> {
-    await this.page
-      .getByRole('button', { name: `Mở rộng nhóm ${templateCode} của ${allocationCode}` })
-      .click();
   }
 }

@@ -74,11 +74,12 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   const row = allocationsPage.allocationRow(code);
   await expect(row).toContainText('DL-MOI');
   await expect(row).toContainText('Đã điều chỉnh 1 lần');
-  await allocationsPage.expandAllocation(code);
+  await allocationsPage.openDetail(row);
   await expect(allocationsPage.adjustments).toHaveCount(1);
   await expect(allocationsPage.adjustments).toContainText('Đại lý chỉ nhận 20 tờ');
   await expect(allocationsPage.adjustments).toContainText('đại lý DL-CU');
   await expect(allocationsPage.adjustments).toContainText('250000001 → 250000040');
+  await allocationsPage.closeDetail();
 
   await shell.navigateViaSidebar('stock');
   await stockPage.filterByTemplate(tplCode);

@@ -1,9 +1,9 @@
-import { Fragment, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Download, PackageCheck, Plus, RotateCcw } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Download, PackageCheck, Plus, RotateCcw } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { DatePicker } from '@/components/shared/date-picker';
+import { DetailTableRow } from '@/components/shared/detail-table-row';
 import { StatusFooter } from '@/components/shared/status-footer';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -30,37 +30,10 @@ import { useCanOperateCustody } from '@/hooks/auth';
 import { useAllCertificateTemplates, useAllPrintBatches } from '@/hooks/catalog';
 import { useStockReceipts } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
-import type { StockReceiptLine } from '@/types/custody';
 import { downloadCsv } from '@/utils/csv';
-import { formatCurrency, formatNumber } from '@/utils/format';
+import { formatCurrency } from '@/utils/format';
 import { CreateReceiptSheet } from './create-receipt-sheet';
-
-interface TemplateRollup {
-  templateId: number;
-  lines: StockReceiptLine[];
-  totalQuantity: number;
-  totalSerialCount: number | null;
-  totalAmount: number;
-}
-
-function groupReceiptLinesByTemplate(lines: StockReceiptLine[]): TemplateRollup[] {
-  const byTemplate = new Map<number, StockReceiptLine[]>();
-  for (const line of lines) {
-    const bucket = byTemplate.get(line.templateId);
-    if (bucket) bucket.push(line);
-    else byTemplate.set(line.templateId, [line]);
-  }
-
-  return Array.from(byTemplate.entries()).map(([templateId, groupLines]) => {
-    const totalQuantity = groupLines.reduce((sum, l) => sum + l.quantity, 0);
-    const hasSerials = groupLines.some((l) => l.serialCount != null);
-    const totalSerialCount = hasSerials
-      ? groupLines.reduce((sum, l) => sum + (l.serialCount ?? 0), 0)
-      : null;
-    const totalAmount = groupLines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
-    return { templateId, lines: groupLines, totalQuantity, totalSerialCount, totalAmount };
-  });
-}
+import { ReceiptDetailSheet } from './receipt-detail-sheet';
 
 export function StockReceiptsPage() {
   const tr = useTranslate();
@@ -81,9 +54,7 @@ export function StockReceiptsPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
-  const [expandedReceipts, setExpandedReceipts] = useState<Set<number>>(new Set());
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
-
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const templateById = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
@@ -107,6 +78,8 @@ export function StockReceiptsPage() {
     });
   }, [receipts, codeFilter, custodianFilter, templateFilter, dateFrom, dateTo]);
 
+  const detail = receipts.find((r) => r.id === detailId);
+
   const grandTotalAmount = useMemo(
     () =>
       filteredReceipts.reduce(
@@ -115,24 +88,6 @@ export function StockReceiptsPage() {
       ),
     [filteredReceipts],
   );
-
-  const toggleReceipt = (id: number) => {
-    setExpandedReceipts((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleGroup = (key: string) => {
-    setExpandedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
 
   const handleReset = () => {
     setCodeFilter('');
@@ -204,7 +159,8 @@ export function StockReceiptsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{tr('Nhận ấn chỉ (Nhập kho)')}</h1>
           <p className="text-sm text-muted-foreground">
-            {tr('Ghi nhận chứng từ nhập kho bất biến và tra cứu chi tiết 3 cấp (Phiếu → Mẫu ấn chỉ → Dải seri).')}
+            {tr('Ghi nhận chứng từ nhập kho bất biến và tra cứu chi tiết 3 cấp (Phiếu → Mẫu ấn chỉ → Dải seri).')}{' '}
+            {tr('Nhấp đúp vào một dòng để xem chi tiết.')}
           </p>
         </div>
 
@@ -312,7 +268,6 @@ export function StockReceiptsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-10" />
                   <TableHead>{tr('Mã phiếu')}</TableHead>
                   <TableHead>{tr('Ngày nhận')}</TableHead>
                   <TableHead>{tr('Đơn vị nhận')}</TableHead>
@@ -324,142 +279,33 @@ export function StockReceiptsPage() {
               </TableHeader>
               <TableBody>
                 {filteredReceipts.map((receipt) => {
-                  const isOpen = expandedReceipts.has(receipt.id);
                   const totalAmount = receipt.lines.reduce(
                     (sum, l) => sum + l.quantity * l.unitPrice,
                     0,
                   );
-                  const groups = isOpen ? groupReceiptLinesByTemplate(receipt.lines) : [];
 
                   return (
-                    <Fragment key={receipt.id}>
-                      <TableRow data-testid="receipt-level1-row">
-                        <TableCell>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={tr('Mở rộng phiếu {code}', { code: receipt.code })}
-                            aria-expanded={isOpen}
-                            onClick={() => toggleReceipt(receipt.id)}
-                          >
-                            {isOpen ? <ChevronDown /> : <ChevronRight />}
-                          </Button>
-                        </TableCell>
-                        <TableCell className="font-mono font-semibold">
-                          {receipt.code}
-                        </TableCell>
-                        <TableCell>{receipt.receivedOn}</TableCell>
-                        <TableCell>
-                          {getCustodianShortLabel(receipt.receivingCustodianId)}
-                        </TableCell>
-                        <TableCell>{receipt.recordedBy}</TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {receipt.attachmentRef || '—'}
-                        </TableCell>
-                        <TableCell className="text-right">{receipt.lines.length}</TableCell>
-                        <TableCell className="text-right font-medium">
-                          {formatCurrency(totalAmount)}
-                        </TableCell>
-                      </TableRow>
-
-                      {isOpen
-                        ? groups.map((group) => {
-                            const groupKey = `${receipt.id}-${group.templateId}`;
-                            const groupOpen = expandedGroups.has(groupKey);
-                            const tpl = templateById.get(group.templateId);
-                            const tplCode = tpl?.code ?? `#${group.templateId}`;
-
-                            return (
-                              <Fragment key={groupKey}>
-                                <TableRow
-                                  data-testid="receipt-level2-row"
-                                  className="bg-muted/40"
-                                >
-                                  <TableCell className="pl-6">
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon-xs"
-                                      aria-label={tr('Mở rộng nhóm {tplCode} của {code}', {
-                                        tplCode,
-                                        code: receipt.code,
-                                      })}
-                                      aria-expanded={groupOpen}
-                                      onClick={() => toggleGroup(groupKey)}
-                                    >
-                                      {groupOpen ? <ChevronDown /> : <ChevronRight />}
-                                    </Button>
-                                  </TableCell>
-                                  <TableCell colSpan={3} className="whitespace-normal">
-                                    <span className="font-semibold">{tplCode}</span>
-                                    {tpl ? ` — ${tpl.name}` : ''}{' '}
-                                    {tpl?.certificateDetail ? (
-                                      <Badge variant="outline" className="ml-1.5 text-xs">
-                                        {tpl.certificateDetail.trackingMode}
-                                      </Badge>
-                                    ) : null}
-                                  </TableCell>
-                                  <TableCell>
-                                    {tr('SL ĐV')}: <strong>{formatNumber(group.totalQuantity)}</strong>
-                                  </TableCell>
-                                  <TableCell>
-                                    {tr('Số tờ')}:{' '}
-                                    <strong>
-                                      {group.totalSerialCount != null
-                                        ? formatNumber(group.totalSerialCount)
-                                        : '—'}
-                                    </strong>
-                                  </TableCell>
-                                  <TableCell className="text-right">
-                                    {tr('{count} dòng', { count: group.lines.length })}
-                                  </TableCell>
-                                  <TableCell className="text-right font-semibold">
-                                    {formatCurrency(group.totalAmount)}
-                                  </TableCell>
-                                </TableRow>
-
-                                {groupOpen
-                                  ? group.lines.map((line) => (
-                                      <TableRow
-                                        key={line.id}
-                                        data-testid="receipt-level3-row"
-                                        className="bg-muted/15"
-                                      >
-                                        <TableCell />
-                                        <TableCell className="pl-10 text-muted-foreground">
-                                          {line.printBatchId != null
-                                            ? tr('Lô #{printBatchId}', { printBatchId: line.printBatchId })
-                                            : tr('Không gắn lô')}
-                                        </TableCell>
-                                        <TableCell>
-                                          {formatNumber(line.quantity)}{' '}
-                                          {getPackagingUnitName(line.packagingUnitId)}
-                                        </TableCell>
-                                        <TableCell colSpan={2} className={line.serialFrom ? 'font-mono' : undefined}>
-                                          {line.serialFrom && line.serialTo
-                                            ? `${line.serialFrom} → ${line.serialTo}`
-                                            : tr('Không quản lý seri')}
-                                        </TableCell>
-                                        <TableCell>
-                                          {line.serialCount != null
-                                            ? tr('{count} tờ', { count: formatNumber(line.serialCount) })
-                                            : '—'}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                          {formatCurrency(line.unitPrice)}
-                                        </TableCell>
-                                        <TableCell className="text-right font-medium">
-                                          {formatCurrency(line.quantity * line.unitPrice)}
-                                        </TableCell>
-                                      </TableRow>
-                                    ))
-                                  : null}
-                              </Fragment>
-                            );
-                          })
-                        : null}
-                    </Fragment>
+                    <DetailTableRow
+                      key={receipt.id}
+                      data-testid="receipt-row"
+                      onOpenDetail={() => setDetailId(receipt.id)}
+                    >
+                      <TableCell className="font-mono font-semibold">
+                        {receipt.code}
+                      </TableCell>
+                      <TableCell>{receipt.receivedOn}</TableCell>
+                      <TableCell>
+                        {getCustodianShortLabel(receipt.receivingCustodianId)}
+                      </TableCell>
+                      <TableCell>{receipt.recordedBy}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {receipt.attachmentRef || '—'}
+                      </TableCell>
+                      <TableCell className="text-right">{receipt.lines.length}</TableCell>
+                      <TableCell className="text-right font-medium">
+                        {formatCurrency(totalAmount)}
+                      </TableCell>
+                    </DetailTableRow>
                   );
                 })}
               </TableBody>
@@ -475,6 +321,10 @@ export function StockReceiptsPage() {
           />
         </CardContent>
       </Card>
+
+      {detail ? (
+        <ReceiptDetailSheet receipt={detail} templateById={templateById} onClose={() => setDetailId(null)} />
+      ) : null}
 
       <CreateReceiptSheet
         open={sheetOpen}

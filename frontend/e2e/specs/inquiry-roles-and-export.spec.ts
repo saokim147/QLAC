@@ -5,7 +5,7 @@ const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
 const parse = (text: string) => Number(text.replaceAll('.', ''));
 
 test.describe('3-level grid rollup, serial containment, capability gating & UTF-8 BOM CSV export', () => {
-  test('expands 3-level receipt rollups, matches serial containment, enforces capability gating, and exports BOM CSV', async ({
+  test('opens receipt details, matches serial containment, enforces capability gating, and exports BOM CSV', async ({
     shell,
     receiptsPage,
     allocationsPage,
@@ -68,19 +68,19 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
 
     await shell.gotoRoute('receipts');
     await expect(receiptsPage.receiptRow(receiptCode)).toContainText('15.000 VND');
-    await receiptsPage.expandReceipt(receiptCode);
-    const level2 = receiptsPage.level2Rows.filter({ hasText: tplCode }).first();
-    await expect(level2).toContainText('SL ĐV: 10');
-    await expect(level2).toContainText('Số tờ: 100');
-    await expect(level2).toContainText('2 dòng');
-    await expect(level2).toContainText('15.000 VND');
+    await receiptsPage.openDetail(receiptsPage.receiptRow(receiptCode));
+    const group = receiptsPage.detailGroups.filter({ hasText: tplCode });
+    await expect(group).toContainText('SL ĐV: 10');
+    await expect(group).toContainText('Số tờ: 100');
+    await expect(group).toContainText('2 dòng');
+    await expect(group).toContainText('15.000 VND');
 
-    await receiptsPage.expandTemplateGroup(receiptCode, tplCode);
-    const line1 = receiptsPage.level3Rows.filter({ hasText: 'BM-00001' });
-    const line2 = receiptsPage.level3Rows.filter({ hasText: 'BM-00051' });
+    const line1 = receiptsPage.detailLines.filter({ hasText: 'BM-00001' });
+    const line2 = receiptsPage.detailLines.filter({ hasText: 'BM-00051' });
     await expect(line1).toContainText('5.000 VND');
     await expect(line2).toContainText('10.000 VND');
-    await expect(receiptsPage.level3Rows).toHaveCount(2);
+    await expect(receiptsPage.detailLines).toHaveCount(2);
+    await receiptsPage.closeDetail();
 
     await shell.navigateViaSidebar('stock');
     await expect(stockPage.kpi('available-serials')).toHaveText(fmt(baseAvailable + 100));

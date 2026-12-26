@@ -23,9 +23,9 @@ export class StockReceiptsPage extends BasePage {
   readonly sheetHeading = this.page.getByRole('heading', {
     name: 'Ghi nhận phiếu nhập kho ấn chỉ',
   });
-  readonly receiptRows = this.page.getByTestId('receipt-level1-row');
-  readonly level2Rows = this.page.getByTestId('receipt-level2-row');
-  readonly level3Rows = this.page.getByTestId('receipt-level3-row');
+  readonly receiptRows = this.page.getByTestId('receipt-row');
+  readonly detailGroups = this.page.getByTestId('receipt-detail-group');
+  readonly detailLines = this.page.getByTestId('receipt-detail-line');
   readonly addLineButton = this.dialog.getByRole('button', { name: 'Thêm dòng' });
 
   receiptRow(code: string): Locator {
@@ -80,15 +80,5 @@ export class StockReceiptsPage extends BasePage {
 
   submit(): Promise<Response> {
     return this.clickForResponse('Ghi nhận nhập kho', 'POST', `${API_BASE}/custody/stock-receipts`);
-  }
-
-  async expandReceipt(code: string): Promise<void> {
-    await this.page.getByRole('button', { name: `Mở rộng phiếu ${code}` }).click();
-  }
-
-  async expandTemplateGroup(receiptCode: string, templateCode: string): Promise<void> {
-    await this.page
-      .getByRole('button', { name: `Mở rộng nhóm ${templateCode} của ${receiptCode}` })
-      .click();
   }
 }

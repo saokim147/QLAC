@@ -1,7 +1,7 @@
-import { Fragment, useMemo, useState } from 'react';
-import { Link } from '@tanstack/react-router';
-import { ChevronDown, ChevronRight, ClipboardList, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ClipboardList, Plus } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DetailTableRow } from '@/components/shared/detail-table-row';
 import { FilterSelect } from '@/components/shared/filter-select';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { StatusFooter } from '@/components/shared/status-footer';
@@ -11,21 +11,19 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { AgentCodeHint } from '@/features/agents/agent-code-hint';
 import { CreateAllocationSheet } from '@/features/allocations/create-allocation-sheet';
 import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useAllocationRequests, usePendingRequests } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
 import type { AllocationRequest, AllocationRequestStatus } from '@/types/custody';
-import { formatNumber } from '@/utils/format';
 import { CloseRequestDialog } from './close-request-dialog';
 import {
-  getAllocatedQuantity,
   getRequestActions,
   REQUEST_STATUS_LABELS,
   type RequestAction,
 } from './request-helpers';
+import { RequestDetailSheet } from './request-detail-sheet';
 import { SubmitRequestSheet } from './submit-request-sheet';
 import { useTranslate, type PlainMessageKey } from '@/i18n/translate';
 
@@ -50,7 +48,7 @@ export function RequestsPage() {
   const [tab, setTab] = useState<'all' | 'pending'>('all');
   const [status, setStatus] = useState('ALL');
   const [requester, setRequester] = useState('ALL');
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [step, setStep] = useState<{ request: AllocationRequest; action: RequestAction } | null>(null);
 
@@ -65,6 +63,7 @@ export function RequestsPage() {
 
   const activeQuery = tab === 'pending' ? pendingQuery : listQuery;
   const requests = activeQuery.data ?? [];
+  const detail = requests.find((r) => r.id === detailId);
   const superiorId = CUSTODIANS.find((c) => c.id === activeCustodianId)?.parentId ?? null;
 
   const unitName = (id: number) => {
@@ -73,56 +72,6 @@ export function RequestsPage() {
       ? tr('seri')
       : getPackagingUnitName(template?.managementUnitId);
   };
-
-  const toggle = (id: number) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-
-  const renderDetail = (request: AllocationRequest) => (
-    <TableRow data-testid="request-detail-row" className="bg-muted/30 hover:bg-muted/30">
-      <TableCell />
-      <TableCell colSpan={7} className="whitespace-normal">
-        <div className="flex flex-col gap-2 py-1">
-          {request.note ? <p>{tr('Ghi chú')}: {request.note}</p> : null}
-          {request.closeReason ? (
-            <p>
-              {tr(REQUEST_STATUS_LABELS[request.status])}: <strong>{request.closeReason}</strong>
-            </p>
-          ) : null}
-          {request.allocation ? (
-            <p>
-              {tr('Phiếu cấp phát')}: <strong className="font-mono">{request.allocation.code}</strong>
-            </p>
-          ) : null}
-          <ul className="flex flex-col gap-1">
-            {request.lines.map((line) => {
-              const allocated = getAllocatedQuantity(request, line.templateId);
-              return (
-                <li key={line.id}>
-                  <strong>{templateById.get(line.templateId)?.code ?? `#${line.templateId}`}</strong>: {tr('đề nghị')}{' '}
-                  {formatNumber(line.quantity)} {unitName(line.templateId)}
-                  {allocated !== null ? tr(', cấp {allocated}', { allocated: formatNumber(allocated) }) : ''}
-                </li>
-              );
-            })}
-          </ul>
-          {request.receivingAgentCode ? <AgentCodeHint code={request.receivingAgentCode} /> : null}
-          <Link
-            to="/usage-report"
-            search={{ custodianId: request.requestingCustodianId }}
-            className="w-fit font-medium text-primary underline underline-offset-4"
-          >
-            {tr('Xem tình hình sử dụng của {custodian}', {
-              custodian: getCustodianShortLabel(request.requestingCustodianId),
-            })}
-          </Link>
-        </div>
-      </TableCell>
-    </TableRow>
-  );
 
   const renderGrid = () => {
     if (activeQuery.isPending || templatesQuery.isPending) return <Skeleton className="h-20 w-full" />;
@@ -150,7 +99,6 @@ export function RequestsPage() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-10" />
             <TableHead>{tr('Mã đề nghị')}</TableHead>
             <TableHead>{tr('Ngày đề nghị')}</TableHead>
             <TableHead>{tr('Đơn vị đề nghị → Cấp trên')}</TableHead>
@@ -162,55 +110,43 @@ export function RequestsPage() {
         </TableHeader>
         <TableBody>
           {requests.map((request) => {
-            const isOpen = expanded.has(request.id);
             const actions = canOperateCustody ? getRequestActions(request, activeCustodianId) : [];
             return (
-              <Fragment key={request.id}>
-                <TableRow data-testid="request-row">
-                  <TableCell>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={tr('Mở rộng đề nghị {code}', { code: request.code })}
-                      aria-expanded={isOpen}
-                      onClick={() => toggle(request.id)}
-                    >
-                      {isOpen ? <ChevronDown /> : <ChevronRight />}
-                    </Button>
-                  </TableCell>
-                  <TableCell className="font-mono font-semibold">{request.code}</TableCell>
-                  <TableCell>{request.requestedOn}</TableCell>
-                  <TableCell className="font-medium">
-                    {getCustodianShortLabel(request.requestingCustodianId)} →{' '}
-                    {getCustodianShortLabel(request.superiorCustodianId)}
-                  </TableCell>
-                  <TableCell>{request.receivingAgentCode ?? '—'}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={request.status}>{tr(REQUEST_STATUS_LABELS[request.status])}</StatusBadge>
-                  </TableCell>
-                  <TableCell>
-                    {request.requestedBy}
-                    {request.closedBy ? ` / ${request.closedBy}` : ''}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1.5">
-                      {actions.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : null}
-                      {actions.map((action) => (
-                        <Button
-                          key={action}
-                          size="xs"
-                          variant={action === 'allocate' ? 'default' : 'outline'}
-                          onClick={() => setStep({ request, action })}
-                        >
-                          {tr(ACTION_LABELS[action])}
-                        </Button>
-                      ))}
-                    </div>
-                  </TableCell>
-                </TableRow>
-                {isOpen ? renderDetail(request) : null}
-              </Fragment>
+              <DetailTableRow
+                key={request.id}
+                data-testid="request-row"
+                onOpenDetail={() => setDetailId(request.id)}
+              >
+                <TableCell className="font-mono font-semibold">{request.code}</TableCell>
+                <TableCell>{request.requestedOn}</TableCell>
+                <TableCell className="font-medium">
+                  {getCustodianShortLabel(request.requestingCustodianId)} →{' '}
+                  {getCustodianShortLabel(request.superiorCustodianId)}
+                </TableCell>
+                <TableCell>{request.receivingAgentCode ?? '—'}</TableCell>
+                <TableCell>
+                  <StatusBadge status={request.status}>{tr(REQUEST_STATUS_LABELS[request.status])}</StatusBadge>
+                </TableCell>
+                <TableCell>
+                  {request.requestedBy}
+                  {request.closedBy ? ` / ${request.closedBy}` : ''}
+                </TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-1.5">
+                    {actions.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : null}
+                    {actions.map((action) => (
+                      <Button
+                        key={action}
+                        size="xs"
+                        variant={action === 'allocate' ? 'default' : 'outline'}
+                        onClick={() => setStep({ request, action })}
+                      >
+                        {tr(ACTION_LABELS[action])}
+                      </Button>
+                    ))}
+                  </div>
+                </TableCell>
+              </DetailTableRow>
             );
           })}
         </TableBody>
@@ -224,7 +160,8 @@ export function RequestsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{tr('Đề nghị cấp ấn chỉ')}</h1>
           <p className="text-sm text-muted-foreground">
-            {tr('Cấp dưới gửi đề nghị, cấp trên trực tiếp cấp phát theo đề nghị hoặc từ chối.')}
+            {tr('Cấp dưới gửi đề nghị, cấp trên trực tiếp cấp phát theo đề nghị hoặc từ chối.')}{' '}
+            {tr('Nhấp đúp vào một dòng để xem chi tiết.')}
           </p>
         </div>
         {canOperateCustody && superiorId !== null ? (
@@ -264,6 +201,14 @@ export function RequestsPage() {
         </CardContent>
       </Card>
 
+      {detail ? (
+        <RequestDetailSheet
+          request={detail}
+          templateById={templateById}
+          unitName={unitName}
+          onClose={() => setDetailId(null)}
+        />
+      ) : null}
       {superiorId !== null ? (
         <SubmitRequestSheet
           open={submitOpen}

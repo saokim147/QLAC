@@ -6,7 +6,7 @@ export class RequestsPage extends BasePage {
   readonly allTab = this.page.getByRole('tab', { name: 'Tất cả đề nghị' });
   readonly submitButton = this.page.getByRole('button', { name: 'Lập đề nghị' });
   readonly rows = this.page.getByTestId('request-row');
-  readonly details = this.page.getByTestId('request-detail-row');
+  readonly details = this.dialog;
   readonly answeredRequest = this.page.getByTestId('answered-request');
 
   row(code: string): Locator {
@@ -30,9 +30,5 @@ export class RequestsPage extends BasePage {
   async close(buttonName: 'Từ chối' | 'Rút đề nghị', reason: string): Promise<Response> {
     await this.input('Lý do *').fill(reason);
     return this.clickForResponse(buttonName, 'POST', buttonName === 'Từ chối' ? '/reject' : '/withdraw');
-  }
-
-  async expand(code: string): Promise<void> {
-    await this.page.getByRole('button', { name: `Mở rộng đề nghị ${code}` }).click();
   }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Download, RotateCcw, Warehouse } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DetailTableRow } from '@/components/shared/detail-table-row';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,7 @@ import type { SerialHolding } from '@/types/custody';
 import { downloadCsv } from '@/utils/csv';
 import { formatNumber } from '@/utils/format';
 import { isSerialWithinRange } from '@/utils/serial-range';
+import { BalanceDetailSheet, HoldingDetailSheet } from './stock-detail-sheet';
 
 interface CustodianStockPageProps {
   onNavigateToAllocations: () => void;
@@ -70,6 +72,8 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
   const [templateFilter, setTemplateFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [serialQuery, setSerialQuery] = useState('');
+  const [detailHoldingId, setDetailHoldingId] = useState<number | null>(null);
+  const [detailBalanceTemplateId, setDetailBalanceTemplateId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<'serial' | 'quantity'>('serial');
 
   useEffect(() => {
@@ -226,6 +230,8 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     { value: 'ISSUED', label: tr('Đã phát hành (ISSUED)') },
   ];
 
+  const detailHolding = stock?.serialHoldings.find((h) => h.id === detailHoldingId);
+  const detailBalance = stock?.quantityBalances.find((b) => b.templateId === detailBalanceTemplateId);
   const filteredSerialTotal = filteredHoldings.reduce((s, h) => s + (h.seqTo - h.seqFrom + 1), 0);
 
   return (
@@ -234,7 +240,8 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{tr('Tồn kho đơn vị')}</h1>
           <p className="text-sm text-muted-foreground">
-            {tr('Tra cứu số dư ấn chỉ theo dải seri và theo số lượng của từng đơn vị, tìm nhanh vị trí một số seri cụ thể.')}
+            {tr('Tra cứu số dư ấn chỉ theo dải seri và theo số lượng của từng đơn vị, tìm nhanh vị trí một số seri cụ thể.')}{' '}
+            {tr('Nhấp đúp vào một dòng để xem chi tiết.')}
           </p>
         </div>
 
@@ -436,7 +443,11 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                         getSubordinates(activeCustodianId).length > 0;
 
                       return (
-                        <TableRow key={h.id} data-testid="serial-holding-row">
+                        <DetailTableRow
+                          key={h.id}
+                          data-testid="serial-holding-row"
+                          onOpenDetail={() => setDetailHoldingId(h.id)}
+                        >
                           <TableCell>
                             <div className="flex flex-col">
                               <span className="font-medium">
@@ -475,7 +486,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                               <span className="text-xs text-muted-foreground">—</span>
                             )}
                           </TableCell>
-                        </TableRow>
+                        </DetailTableRow>
                       );
                     })}
                   </TableBody>
@@ -517,9 +528,10 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                     {filteredBalances.map((b) => {
                       const tpl = templateById.get(b.templateId);
                       return (
-                        <TableRow
+                        <DetailTableRow
                           key={`${b.custodianId}-${b.templateId}`}
                           data-testid="quantity-balance-row"
+                          onOpenDetail={() => setDetailBalanceTemplateId(b.templateId)}
                         >
                           <TableCell>
                             <div className="flex flex-col">
@@ -548,7 +560,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                           <TableCell className="text-right">
                             {formatNumber(b.issuedQuantity)}
                           </TableCell>
-                        </TableRow>
+                        </DetailTableRow>
                       );
                     })}
                   </TableBody>
@@ -567,6 +579,22 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
           />
         </CardContent>
       </Card>
+
+      {detailHolding ? (
+        <HoldingDetailSheet
+          holding={detailHolding}
+          template={templateById.get(detailHolding.templateId)}
+          lock={describeLock(detailHolding)}
+          onClose={() => setDetailHoldingId(null)}
+        />
+      ) : null}
+      {detailBalance ? (
+        <BalanceDetailSheet
+          balance={detailBalance}
+          template={templateById.get(detailBalance.templateId)}
+          onClose={() => setDetailBalanceTemplateId(null)}
+        />
+      ) : null}
     </div>
   );
 }

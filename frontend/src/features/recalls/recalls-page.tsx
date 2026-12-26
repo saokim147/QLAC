@@ -1,6 +1,7 @@
-import { Fragment, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Download, Plus, Undo2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Download, Plus, Undo2 } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DetailTableRow } from '@/components/shared/detail-table-row';
 import { FilterSelect } from '@/components/shared/filter-select';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { StatusBadge } from '@/components/shared/status-badge';
@@ -17,7 +18,6 @@ import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName, getSubordinat
 import type { Recall, RecallStatus } from '@/types/custody';
 import { downloadCsv } from '@/utils/csv';
 import { todayIsoDate } from '@/utils/date';
-import { formatNumber } from '@/utils/format';
 import { CreateRecallSheet } from './create-recall-sheet';
 import { RecallDecisionDialog } from './recall-decision-dialog';
 import {
@@ -28,6 +28,7 @@ import {
   RECALL_STATUS_LABELS,
   type RecallAction,
 } from './recall-helpers';
+import { RecallDetailSheet } from './recall-detail-sheet';
 import { ReturnRecallSheet } from './return-recall-sheet';
 import { useTranslate, type PlainMessageKey } from '@/i18n/translate';
 
@@ -55,7 +56,7 @@ export function RecallsPage() {
   const [tab, setTab] = useState<'all' | 'pending'>('all');
   const [status, setStatus] = useState('ALL');
   const [subordinate, setSubordinate] = useState('ALL');
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [step, setStep] = useState<{ recall: Recall; action: RecallAction } | null>(null);
 
@@ -70,6 +71,7 @@ export function RecallsPage() {
 
   const activeQuery = tab === 'pending' ? pendingQuery : listQuery;
   const recalls = activeQuery.data ?? [];
+  const detail = recalls.find((r) => r.id === detailId);
   const loading = activeQuery.isPending || templatesQuery.isPending;
   const canCreate = canOperateCustody && getSubordinates(activeCustodianId).length > 0;
   const today = todayIsoDate();
@@ -81,13 +83,6 @@ export function RecallsPage() {
       ? tr('seri')
       : getPackagingUnitName(template?.managementUnitId);
   };
-
-  const toggle = (id: number) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
 
   const handleExportCsv = () =>
     downloadCsv(
@@ -139,65 +134,6 @@ export function RecallsPage() {
       ),
     );
 
-  const renderDetail = (recall: Recall) => (
-    <TableRow data-testid="recall-detail-row" className="bg-muted/30 hover:bg-muted/30">
-      <TableCell />
-      <TableCell colSpan={6} className="whitespace-normal">
-        <div className="flex flex-col gap-3 py-1">
-          <p>
-            {tr('Lý do thu hồi')}: <strong>{recall.reason}</strong>
-            {recall.closeReason ? (
-              <>
-                {' '}
-                · {tr(RECALL_STATUS_LABELS[recall.status])}: <strong>{recall.closeReason}</strong>
-              </>
-            ) : null}
-          </p>
-          <ul className="flex flex-col gap-1">
-            {recall.lines.map((line) => {
-              const returned = getReturnedQuantity(recall, line.templateId);
-              return (
-                <li key={line.id}>
-                  <strong>{templateCode(line.templateId)}</strong>: {tr('yêu cầu')} {formatNumber(line.quantity)}{' '}
-                  {unitName(line.templateId)}
-                  {returned != null ? tr(', trả {returned}', { returned: formatNumber(returned) }) : ''}
-                  {returned != null && returned < line.quantity
-                    ? tr(', thiếu {missing}', { missing: formatNumber(line.quantity - returned) })
-                    : ''}
-                </li>
-              );
-            })}
-          </ul>
-          {recall.returns.map((attempt, index) => (
-            <div key={attempt.id} data-testid="recall-return-attempt" className="border-l-2 pl-3">
-              <p>
-                {tr('Lần trả')} {index + 1} — {attempt.returnedOn}, {attempt.returnedBy}
-                {attempt.scheduleRef ? tr(', bảng kê {scheduleRef}', { scheduleRef: attempt.scheduleRef }) : ''}
-              </p>
-              <ul>
-                {attempt.lines.map((line) => (
-                  <li key={line.id}>
-                    {templateCode(line.templateId)}: {formatNumber(line.quantity)}
-                    {line.serialFrom ? <span className="font-mono"> ({line.serialFrom} → {line.serialTo})</span> : null}
-                  </li>
-                ))}
-              </ul>
-              {attempt.shortfallReason ? <p>{tr('Lý do trả thiếu')}: {attempt.shortfallReason}</p> : null}
-              {attempt.sentBackBy ? (
-                <p className="text-destructive">
-                  {tr('{sentBackBy} trả lại phiếu: {sentBackReason}', {
-                    sentBackBy: attempt.sentBackBy,
-                    sentBackReason: attempt.sentBackReason ?? '—',
-                  })}
-                </p>
-              ) : null}
-            </div>
-          ))}
-        </div>
-      </TableCell>
-    </TableRow>
-  );
-
   const renderGrid = () => {
     if (loading) return <Skeleton className="h-20 w-full" />;
     if (recalls.length === 0) {
@@ -224,7 +160,6 @@ export function RecallsPage() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-10" />
             <TableHead>{tr('Mã phiếu')}</TableHead>
             <TableHead>{tr('Ngày yêu cầu / Hạn trả')}</TableHead>
             <TableHead>{tr('Cấp dưới → Cấp trên')}</TableHead>
@@ -235,61 +170,49 @@ export function RecallsPage() {
         </TableHeader>
         <TableBody>
           {recalls.map((recall) => {
-            const isOpen = expanded.has(recall.id);
             const actions = canOperateCustody ? getRecallActions(recall, activeCustodianId) : [];
             return (
-              <Fragment key={recall.id}>
-                <TableRow data-testid="recall-row">
-                  <TableCell>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={tr('Mở rộng phiếu thu hồi {code}', { code: recall.code })}
-                      aria-expanded={isOpen}
-                      onClick={() => toggle(recall.id)}
-                    >
-                      {isOpen ? <ChevronDown /> : <ChevronRight />}
-                    </Button>
-                  </TableCell>
-                  <TableCell className="font-mono font-semibold">{recall.code}</TableCell>
-                  <TableCell>
-                    {recall.requestedOn} / {recall.dueOn ?? '—'}
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    {getCustodianShortLabel(recall.subordinateCustodianId)} →{' '}
-                    {getCustodianShortLabel(recall.superiorCustodianId)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      <StatusBadge status={recall.status}>
-                        {tr(RECALL_STATUS_LABELS[recall.status])}
-                      </StatusBadge>
-                      {isRecallOverdue(recall, today) ? <StatusBadge status="OVERDUE">{tr('Quá hạn')}</StatusBadge> : null}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {recall.requestedBy}
-                    {recall.closedBy ? ` / ${recall.closedBy}` : ''}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1.5">
-                      {actions.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : null}
-                      {actions.map((action) => (
-                        <Button
-                          key={action}
-                          size="xs"
-                          variant={action === 'return' || action === 'confirm' ? 'default' : 'outline'}
-                          onClick={() => setStep({ recall, action })}
-                        >
-                          {tr(ACTION_LABELS[action])}
-                        </Button>
-                      ))}
-                    </div>
-                  </TableCell>
-                </TableRow>
-                {isOpen ? renderDetail(recall) : null}
-              </Fragment>
+              <DetailTableRow
+                key={recall.id}
+                data-testid="recall-row"
+                onOpenDetail={() => setDetailId(recall.id)}
+              >
+                <TableCell className="font-mono font-semibold">{recall.code}</TableCell>
+                <TableCell>
+                  {recall.requestedOn} / {recall.dueOn ?? '—'}
+                </TableCell>
+                <TableCell className="font-medium">
+                  {getCustodianShortLabel(recall.subordinateCustodianId)} →{' '}
+                  {getCustodianShortLabel(recall.superiorCustodianId)}
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-1">
+                    <StatusBadge status={recall.status}>
+                      {tr(RECALL_STATUS_LABELS[recall.status])}
+                    </StatusBadge>
+                    {isRecallOverdue(recall, today) ? <StatusBadge status="OVERDUE">{tr('Quá hạn')}</StatusBadge> : null}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  {recall.requestedBy}
+                  {recall.closedBy ? ` / ${recall.closedBy}` : ''}
+                </TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-1.5">
+                    {actions.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : null}
+                    {actions.map((action) => (
+                      <Button
+                        key={action}
+                        size="xs"
+                        variant={action === 'return' || action === 'confirm' ? 'default' : 'outline'}
+                        onClick={() => setStep({ recall, action })}
+                      >
+                        {tr(ACTION_LABELS[action])}
+                      </Button>
+                    ))}
+                  </div>
+                </TableCell>
+              </DetailTableRow>
             );
           })}
         </TableBody>
@@ -303,7 +226,8 @@ export function RecallsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{tr('Thu hồi ấn chỉ')}</h1>
           <p className="text-sm text-muted-foreground">
-            {tr('Cấp trên yêu cầu, cấp dưới trực tiếp trả ấn chỉ chưa phát hành, cấp trên xác nhận đã nhận.')}
+            {tr('Cấp trên yêu cầu, cấp dưới trực tiếp trả ấn chỉ chưa phát hành, cấp trên xác nhận đã nhận.')}{' '}
+            {tr('Nhấp đúp vào một dòng để xem chi tiết.')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -349,6 +273,14 @@ export function RecallsPage() {
         </CardContent>
       </Card>
 
+      {detail ? (
+        <RecallDetailSheet
+          recall={detail}
+          templateById={templateById}
+          unitName={unitName}
+          onClose={() => setDetailId(null)}
+        />
+      ) : null}
       <CreateRecallSheet open={createOpen} onOpenChange={setCreateOpen} templates={templates} />
       {step?.action === 'return' ? (
         <ReturnRecallSheet recall={step.recall} templates={templates} onClose={() => setStep(null)} />

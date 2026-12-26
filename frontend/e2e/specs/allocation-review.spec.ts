@@ -100,7 +100,7 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
 
   await shell.switchCustodian(HQ);
   await shell.navigateViaSidebar('allocation-requests');
-  await requestsPage.expand(requestCode);
+  await requestsPage.openDetail(requestsPage.row(requestCode));
   await expect(agentsPage.hint).toContainText(`Hợp đồng ${contractNumber} còn hiệu lực`);
   await requestsPage.page.getByRole('link', { name: 'Xem tình hình sử dụng của BM An Giang (#2)' }).click();
 

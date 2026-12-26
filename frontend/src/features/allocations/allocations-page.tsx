@@ -1,9 +1,7 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   Download,
   Pencil,
   Plus,
@@ -11,6 +9,7 @@ import {
 } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { DatePicker } from '@/components/shared/date-picker';
+import { DetailTableRow } from '@/components/shared/detail-table-row';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
@@ -43,38 +42,13 @@ import { useWorkspaceStore, type AllocateDraftPrefill } from '@/stores/workspace
 import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName, getSubordinates } from '@/reference-data';
 import type {
   Allocation,
-  AllocationLine,
   AllocationStatus,
   AllocationQueryFilter,
 } from '@/types/custody';
 import { downloadCsv } from '@/utils/csv';
-import { formatDateTime, formatNumber } from '@/utils/format';
+import { AllocationDetailSheet } from './allocation-detail-sheet';
 import { ConfirmAllocationDialog } from './confirm-allocation-dialog';
 import { CreateAllocationSheet } from './create-allocation-sheet';
-
-interface AllocationTemplateRollup {
-  templateId: number;
-  lines: AllocationLine[];
-  totalQuantity: number;
-  totalSerialCount: number | null;
-}
-
-function groupAllocationLines(lines: AllocationLine[]): AllocationTemplateRollup[] {
-  const byTemplate = new Map<number, AllocationLine[]>();
-  for (const line of lines) {
-    const bucket = byTemplate.get(line.templateId);
-    if (bucket) bucket.push(line);
-    else byTemplate.set(line.templateId, [line]);
-  }
-  return Array.from(byTemplate.entries()).map(([templateId, groupLines]) => {
-    const totalQuantity = groupLines.reduce((sum, l) => sum + l.quantity, 0);
-    const hasSerials = groupLines.some((l) => l.serialCount != null);
-    const totalSerialCount = hasSerials
-      ? groupLines.reduce((sum, l) => sum + (l.serialCount ?? 0), 0)
-      : null;
-    return { templateId, lines: groupLines, totalQuantity, totalSerialCount };
-  });
-}
 
 export function AllocationsPage() {
   const tr = useTranslate();
@@ -97,9 +71,7 @@ export function AllocationsPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
-  const [expandedAllocs, setExpandedAllocs] = useState<Set<number>>(new Set());
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
-
+  const [detailId, setDetailId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [activePrefill, setActivePrefill] = useState<AllocateDraftPrefill | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<Allocation | null>(null);
@@ -151,23 +123,7 @@ export function AllocationsPage() {
     });
   }, [allocations, modeTab, agentFilter, dateFrom, dateTo]);
 
-  const toggleAlloc = (id: number) => {
-    setExpandedAllocs((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleGroup = (key: string) => {
-    setExpandedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
+  const detail = allocations.find((a) => a.id === detailId);
 
   const handleResetFilters = () => {
     setFromFilter('ALL');
@@ -237,41 +193,6 @@ export function AllocationsPage() {
     { value: 'CONFIRMED', label: tr('Đã xác nhận (CONFIRMED)') },
   ];
 
-  const renderAdjustments = (alloc: Allocation) => (
-    <TableRow className="bg-muted/15">
-      <TableCell />
-      <TableCell colSpan={7} className="whitespace-normal">
-        <div className="flex flex-col gap-2">
-          {alloc.adjustments.map((adjustment, index) => (
-            <div key={adjustment.id} data-testid="allocation-adjustment" className="border-l-2 pl-3">
-              <p>
-                {tr('Điều chỉnh lần')} {index + 1} — {formatDateTime(adjustment.adjustedAt)},{' '}
-                {adjustment.adjustedBy}: {adjustment.reason}
-              </p>
-              <p className="text-muted-foreground">
-                {tr('Trước đó: cấp cho')} {getCustodianShortLabel(adjustment.previousToCustodianId)}
-                {adjustment.previousReceivingAgentCode
-                  ? tr(', đại lý {previousReceivingAgentCode}', {
-                    previousReceivingAgentCode: adjustment.previousReceivingAgentCode,
-                  })
-                  : ''}
-              </p>
-              <ul className="text-muted-foreground">
-                {adjustment.previousLines.map((line) => (
-                  <li key={line.id}>
-                    {templateById.get(line.templateId)?.code ?? `#${line.templateId}`}:{' '}
-                    {formatNumber(line.quantity)} {getPackagingUnitName(line.packagingUnitId)}
-                    {line.serialFrom ? <span className="font-mono"> ({line.serialFrom} → {line.serialTo})</span> : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </TableCell>
-    </TableRow>
-  );
-
   const renderGrid = () => {
     if (loading) {
       return (
@@ -312,7 +233,6 @@ export function AllocationsPage() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-10" />
             <TableHead>{tr('Mã phiếu')}</TableHead>
             <TableHead>{tr('Ngày cấp')}</TableHead>
             <TableHead>{tr('Đơn vị cấp → Cấp cho')}</TableHead>
@@ -324,8 +244,6 @@ export function AllocationsPage() {
         </TableHeader>
         <TableBody>
           {visibleAllocations.map((alloc) => {
-            const isOpen = expandedAllocs.has(alloc.id);
-            const groups = isOpen ? groupAllocationLines(alloc.lines) : [];
             const canConfirm =
               canOperateCustody &&
               alloc.status === 'PENDING_CONFIRMATION' &&
@@ -336,143 +254,60 @@ export function AllocationsPage() {
               alloc.fromCustodianId === activeCustodianId;
 
             return (
-              <Fragment key={alloc.id}>
-                <TableRow data-testid="allocation-level1-row">
-                  <TableCell>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={tr('Mở rộng phiếu cấp {code}', { code: alloc.code })}
-                      aria-expanded={isOpen}
-                      onClick={() => toggleAlloc(alloc.id)}
-                    >
-                      {isOpen ? <ChevronDown /> : <ChevronRight />}
+              <DetailTableRow
+                key={alloc.id}
+                data-testid="allocation-row"
+                onOpenDetail={() => setDetailId(alloc.id)}
+              >
+                <TableCell className="font-mono font-semibold">{alloc.code}</TableCell>
+                <TableCell>{alloc.allocatedOn}</TableCell>
+                <TableCell>
+                  <span className="font-medium">
+                    {getCustodianShortLabel(alloc.fromCustodianId)}
+                  </span>{' '}
+                  →{' '}
+                  <span className="font-medium">
+                    {getCustodianShortLabel(alloc.toCustodianId)}
+                  </span>
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {alloc.receivingAgentCode || '—'}
+                </TableCell>
+                <TableCell>
+                  <StatusBadge status={alloc.status} />
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-col">
+                    <span>{tr('Lập')}: {alloc.recordedBy}</span>
+                    {alloc.confirmedBy ? (
+                      <span className="text-muted-foreground">
+                        {tr('Xác nhận')}: {alloc.confirmedBy}
+                      </span>
+                    ) : null}
+                    {alloc.allocationRequestId !== null ? <span>{tr('Theo đề nghị của cấp dưới')}</span> : null}
+                    {alloc.adjustments.length > 0 ? (
+                      <span className="text-muted-foreground">
+                        {tr('Đã điều chỉnh {count} lần', { count: alloc.adjustments.length })}
+                      </span>
+                    ) : null}
+                  </div>
+                </TableCell>
+                <TableCell className="text-right">
+                  {canConfirm ? (
+                    <Button size="xs" onClick={() => setConfirmTarget(alloc)}>
+                      <CheckCircle2 data-icon="inline-start" />
+                      {tr('Xác nhận nhận')}
                     </Button>
-                  </TableCell>
-                  <TableCell className="font-mono font-semibold">{alloc.code}</TableCell>
-                  <TableCell>{alloc.allocatedOn}</TableCell>
-                  <TableCell>
-                    <span className="font-medium">
-                      {getCustodianShortLabel(alloc.fromCustodianId)}
-                    </span>{' '}
-                    →{' '}
-                    <span className="font-medium">
-                      {getCustodianShortLabel(alloc.toCustodianId)}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {alloc.receivingAgentCode || '—'}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={alloc.status} />
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span>{tr('Lập')}: {alloc.recordedBy}</span>
-                      {alloc.confirmedBy ? (
-                        <span className="text-muted-foreground">
-                          {tr('Xác nhận')}: {alloc.confirmedBy}
-                        </span>
-                      ) : null}
-                      {alloc.allocationRequestId !== null ? <span>{tr('Theo đề nghị của cấp dưới')}</span> : null}
-                      {alloc.adjustments.length > 0 ? (
-                        <span className="text-muted-foreground">
-                          {tr('Đã điều chỉnh {count} lần', { count: alloc.adjustments.length })}
-                        </span>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {canConfirm ? (
-                      <Button size="xs" onClick={() => setConfirmTarget(alloc)}>
-                        <CheckCircle2 data-icon="inline-start" />
-                        {tr('Xác nhận nhận')}
-                      </Button>
-                    ) : canAdjust ? (
-                      <Button size="xs" variant="outline" onClick={() => setAdjustTarget(alloc)}>
-                        <Pencil data-icon="inline-start" />
-                        {tr('Điều chỉnh')}
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                </TableRow>
-
-                {isOpen
-                  ? groups.map((group) => {
-                      const groupKey = `${alloc.id}-${group.templateId}`;
-                      const groupOpen = expandedGroups.has(groupKey);
-                      const tpl = templateById.get(group.templateId);
-                      const tplCode = tpl?.code ?? `#${group.templateId}`;
-
-                      return (
-                        <Fragment key={groupKey}>
-                          <TableRow data-testid="allocation-level2-row" className="bg-muted/40">
-                            <TableCell className="pl-6">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label={tr('Mở rộng nhóm {tplCode} của {code}', { tplCode, code: alloc.code })}
-                                aria-expanded={groupOpen}
-                                onClick={() => toggleGroup(groupKey)}
-                              >
-                                {groupOpen ? <ChevronDown /> : <ChevronRight />}
-                              </Button>
-                            </TableCell>
-                            <TableCell colSpan={3} className="whitespace-normal">
-                              <span className="font-semibold">{tplCode}</span>
-                              {tpl ? ` — ${tpl.name}` : ''}
-                            </TableCell>
-                            <TableCell>
-                              {tr('Tổng SL')}: <strong>{formatNumber(group.totalQuantity)}</strong>
-                            </TableCell>
-                            <TableCell>
-                              {tr('Tổng seri')}:{' '}
-                              <strong>
-                                {group.totalSerialCount != null
-                                  ? formatNumber(group.totalSerialCount)
-                                  : '—'}
-                              </strong>
-                            </TableCell>
-                            <TableCell colSpan={2} className="text-right">
-                              {tr('{count} dòng', { count: group.lines.length })}
-                            </TableCell>
-                          </TableRow>
-
-                          {groupOpen
-                            ? group.lines.map((line) => (
-                                <TableRow
-                                  key={line.id}
-                                  data-testid="allocation-level3-row"
-                                  className="bg-muted/15"
-                                >
-                                  <TableCell />
-                                  <TableCell colSpan={2} className="pl-10">
-                                    {formatNumber(line.quantity)}{' '}
-                                    {getPackagingUnitName(line.packagingUnitId)}
-                                  </TableCell>
-                                  <TableCell colSpan={3} className={line.serialFrom ? 'font-mono' : undefined}>
-                                    {line.serialFrom && line.serialTo
-                                      ? `${line.serialFrom} → ${line.serialTo}`
-                                      : tr('Không quản lý seri')}
-                                  </TableCell>
-                                  <TableCell colSpan={2} className="text-right">
-                                    {line.serialCount != null
-                                      ? tr('{count} tờ', { count: formatNumber(line.serialCount) })
-                                      : '—'}
-                                  </TableCell>
-                                </TableRow>
-                              ))
-                            : null}
-                        </Fragment>
-                      );
-                    })
-                  : null}
-                {isOpen && alloc.adjustments.length > 0 ? renderAdjustments(alloc) : null}
-              </Fragment>
+                  ) : canAdjust ? (
+                    <Button size="xs" variant="outline" onClick={() => setAdjustTarget(alloc)}>
+                      <Pencil data-icon="inline-start" />
+                      {tr('Điều chỉnh')}
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+              </DetailTableRow>
             );
           })}
         </TableBody>
@@ -486,7 +321,8 @@ export function AllocationsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{tr('Cấp phát & Xác nhận giao nhận')}</h1>
           <p className="text-sm text-muted-foreground">
-            {tr('Quy trình cấp phát 2 bước: lập phiếu khóa tồn kho đang giao nhận, sau đó đơn vị nhận xác nhận để cộng vào tồn kho khả dụng.')}
+            {tr('Quy trình cấp phát 2 bước: lập phiếu khóa tồn kho đang giao nhận, sau đó đơn vị nhận xác nhận để cộng vào tồn kho khả dụng.')}{' '}
+            {tr('Nhấp đúp vào một dòng để xem chi tiết.')}
           </p>
         </div>
 
@@ -636,6 +472,10 @@ export function AllocationsPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {detail ? (
+        <AllocationDetailSheet allocation={detail} templateById={templateById} onClose={() => setDetailId(null)} />
+      ) : null}
 
       <CreateAllocationSheet
         open={createOpen || adjustTarget !== null}

@@ -45,6 +45,16 @@ export class BasePage {
     return this.fieldByLabel(label).locator('[data-slot="field-error"]');
   }
 
+  async openDetail(row: Locator): Promise<void> {
+    await row.getByRole('cell').first().dblclick();
+    await expect(this.dialog).toBeVisible();
+  }
+
+  async closeDetail(): Promise<void> {
+    await this.page.keyboard.press('Escape');
+    await expect(this.page.getByRole('dialog')).toHaveCount(0);
+  }
+
   async waitForApi(method: string, urlPart: string, action: () => Promise<void>): Promise<Response> {
     const [response] = await Promise.all([
       this.page.waitForResponse(

@@ -38,10 +38,6 @@ export class RecallsPage extends BasePage {
     return this.clickForResponse('Trả ấn chỉ', 'POST', '/return');
   }
 
-  async expand(code: string): Promise<void> {
-    await this.page.getByRole('button', { name: `Mở rộng phiếu thu hồi ${code}` }).click();
-  }
-
   exportCsv(): Promise<CsvDownloadResult> {
     return this.triggerCsvDownload(this.exportCsvButton);
   }

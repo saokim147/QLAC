@@ -112,8 +112,9 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
   await recallsPage.openStep(code, 'Xác nhận nhận');
   expect((await recallsPage.clickForResponse('Xác nhận đã nhận', 'POST', '/confirm')).status()).toBe(204);
   await expect(recallsPage.row(code)).toContainText('Hoàn tất');
-  await recallsPage.expand(code);
+  await recallsPage.openDetail(recallsPage.row(code));
   await expect(recallsPage.returnAttempts).toHaveCount(2);
+  await recallsPage.closeDetail();
   const csv = await recallsPage.exportCsv();
   expect(csv.hasUtf8Bom).toBe(true);
   expect(csv.text.split('\r\n').find((row) => row.startsWith(`${code},`))).toContain(

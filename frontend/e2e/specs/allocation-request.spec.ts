@@ -95,13 +95,14 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
   await shell.switchCustodian(BRANCH);
   await requestsPage.allTab.click();
   await expect(requestsPage.row(refusedCode)).toContainText('Từ chối');
-  await requestsPage.expand(refusedCode);
+  await requestsPage.openDetail(requestsPage.row(refusedCode));
   await expect(requestsPage.details).toContainText('Chưa quyết toán kỳ trước');
-  await requestsPage.expand(refusedCode);
+  await requestsPage.closeDetail();
   await expect(requestsPage.row(code)).toContainText('Đã cấp phát');
-  await requestsPage.expand(code);
+  await requestsPage.openDetail(requestsPage.row(code));
   await expect(requestsPage.details).toContainText(allocationCode);
   await expect(requestsPage.details).toContainText('đề nghị 40 seri, cấp 30');
+  await requestsPage.closeDetail();
 
   await shell.navigateViaSidebar('allocations');
   await allocationsPage.selectTab('pending');

@@ -47,7 +47,7 @@ export class AppShellPage extends BasePage {
   readonly registerSubmitButton = this.page.getByTestId('register-submit-button');
   readonly pendingOnboardingCard = this.page.getByTestId('auth-pending-onboarding-card');
   readonly pendingOnboardingRoles = this.page.getByTestId('pending-onboarding-roles');
-  readonly pendingAllocationRows = this.page.getByTestId('allocation-level1-row');
+  readonly pendingAllocationRows = this.page.getByTestId('allocation-row');
 
   async gotoRoute(route: ShellRoute): Promise<void> {
     await this.page.goto(`/#/${route}`);

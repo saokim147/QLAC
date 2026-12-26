@@ -68,7 +68,15 @@ test.describe('Serialized certificate full lifecycle', () => {
     await shell.navigateViaSidebar('stock');
     await stockPage.filterByTemplate(tplCode);
     await expect(stockPage.holdingRows).toHaveCount(1);
-    await expect(stockPage.holdingRow('250000001', '250002000')).toContainText('AVAILABLE');
+    const fullRange = stockPage.holdingRow('250000001', '250002000');
+    await expect(fullRange).toContainText('AVAILABLE');
+    await stockPage.openDetail(fullRange);
+    await expect(stockPage.dialog).toContainText('250000001 → 250002000');
+    await expect(stockPage.dialog).toContainText(tplCode);
+    await stockPage.closeDetail();
+    await fullRange.press('Enter');
+    await expect(stockPage.dialog).toContainText(tplCode);
+    await stockPage.closeDetail();
     const baseAvailable = parse(await stockPage.kpi('available-serials').innerText());
     const baseInTransit = parse(await stockPage.kpi('intransit-serials').innerText());
 
@@ -89,11 +97,11 @@ test.describe('Serialized certificate full lifecycle', () => {
     const alloc1 = allocationsPage.allocationRow(alloc1Code);
     await expect(alloc1).toContainText('PENDING_CONFIRMATION');
     await expect(alloc1.getByRole('button', { name: 'Xác nhận nhận' })).toHaveCount(0);
-    await allocationsPage.expandAllocation(alloc1Code);
-    const group = allocationsPage.level2Rows.filter({ hasText: tplCode }).first();
+    await allocationsPage.openDetail(alloc1);
+    const group = allocationsPage.detailGroups.filter({ hasText: tplCode });
     await expect(group).toContainText('20');
-    await allocationsPage.expandTemplateGroup(alloc1Code, tplCode);
-    await expect(allocationsPage.level3Rows.filter({ hasText: '250000101' })).toBeVisible();
+    await expect(allocationsPage.detailLines.filter({ hasText: '250000101' })).toBeVisible();
+    await allocationsPage.closeDetail();
 
     await shell.navigateViaSidebar('stock');
     await stockPage.filterByTemplate(tplCode);

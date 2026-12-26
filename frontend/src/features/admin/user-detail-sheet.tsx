@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
+import { DetailField } from '@/components/shared/detail-sheet';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -20,15 +20,6 @@ import { formatDateTime } from '@/utils/format';
 interface UserDetailSheetProps {
   userId: string | null;
   onOpenChange: (open: boolean) => void;
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-3 gap-3 border-b py-2 text-sm last:border-b-0">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="col-span-2 break-words">{children}</dd>
-    </div>
-  );
 }
 
 export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) {
@@ -58,24 +49,24 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
           ) : user ? (
             <>
               <dl data-testid="user-detail">
-                <Row label={tr('Tên đăng nhập')}>
+                <DetailField label={tr('Tên đăng nhập')}>
                   <span className="font-medium">{user.username}</span>
-                </Row>
-                <Row label={tr('Họ tên')}>{formatFullName(user)}</Row>
-                <Row label="Email">
+                </DetailField>
+                <DetailField label={tr('Họ tên')}>{formatFullName(user)}</DetailField>
+                <DetailField label="Email">
                   {user.email ?? '—'}{' '}
                   {user.email ? (
                     <StatusBadge status={user.emailVerified ? 'EMAIL_VERIFIED' : 'EMAIL_UNVERIFIED'}>
                       {user.emailVerified ? tr('Đã xác minh') : tr('Chưa xác minh')}
                     </StatusBadge>
                   ) : null}
-                </Row>
-                <Row label={tr('Trạng thái')}>
+                </DetailField>
+                <DetailField label={tr('Trạng thái')}>
                   <StatusBadge status={user.enabled ? 'ENABLED' : 'LOCKED'}>
                     {user.enabled ? tr('Đang hoạt động') : tr('Đã khóa')}
                   </StatusBadge>
-                </Row>
-                <Row label={tr('Vai trò')}>
+                </DetailField>
+                <DetailField label={tr('Vai trò')}>
                   {user.roles.length > 0 ? (
                     <span className="flex flex-wrap gap-1">
                       {user.roles.map((role) => (
@@ -87,23 +78,23 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                   ) : (
                     <span className="text-muted-foreground">{tr(NO_ROLE_LABEL)}</span>
                   )}
-                </Row>
-                <Row label={tr('Kích hoạt nghiệp vụ')}>
+                </DetailField>
+                <DetailField label={tr('Kích hoạt nghiệp vụ')}>
                   <StatusBadge status={user.isOnboarded ? 'ONBOARDED' : 'NOT_ONBOARDED'}>
                     {user.isOnboarded ? tr('Đã phân quyền') : tr('Chưa phân quyền')}
                   </StatusBadge>
-                </Row>
-                <Row label={tr('Đơn vị mặc định')}>{getCustodianShortLabel(user.primaryCustodianId)}</Row>
-                <Row label={tr('Phạm vi đơn vị')}>{user.isOnboarded ? tr('Tất cả đơn vị') : '—'}</Row>
-                <Row label={tr('Yêu cầu cần thực hiện')}>
+                </DetailField>
+                <DetailField label={tr('Đơn vị mặc định')}>{getCustodianShortLabel(user.primaryCustodianId)}</DetailField>
+                <DetailField label={tr('Phạm vi đơn vị')}>{user.isOnboarded ? tr('Tất cả đơn vị') : '—'}</DetailField>
+                <DetailField label={tr('Yêu cầu cần thực hiện')}>
                   {user.requiredActions.length > 0 ? user.requiredActions.join(', ') : '—'}
-                </Row>
-                <Row label={tr('Ngày tạo')}>
+                </DetailField>
+                <DetailField label={tr('Ngày tạo')}>
                   {formatDateTime(user.createdAt)}
-                </Row>
-                <Row label={tr('Mã Keycloak')}>
+                </DetailField>
+                <DetailField label={tr('Mã Keycloak')}>
                   <span className="text-xs">{user.id}</span>
-                </Row>
+                </DetailField>
               </dl>
               <UserRoleEditor key={user.id} user={user} />
             </>
