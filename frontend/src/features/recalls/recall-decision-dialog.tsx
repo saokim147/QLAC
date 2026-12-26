@@ -112,7 +112,7 @@ export function RecallDecisionDialog({
                     {templates.find((t) => t.id === line.templateId)?.code ?? `#${line.templateId}`}:{' '}
                     {formatNumber(line.quantity)}
                   </span>
-                  <span className="font-mono">
+                  <span className={line.serialFrom ? 'font-mono' : undefined}>
                     {line.serialFrom ? `${line.serialFrom} → ${line.serialTo}` : tr('Không seri')}
                   </span>
                 </li>

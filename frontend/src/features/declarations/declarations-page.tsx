@@ -155,10 +155,10 @@ export function DeclarationsPage() {
         <TableBody>
           {declarations.map((d) => (
             <TableRow key={d.id} data-testid="declaration-row">
-              <TableCell className="font-mono text-xs font-semibold">{d.id}</TableCell>
-              <TableCell className="text-xs">{formatDateTime(d.issuedAt)}</TableCell>
-              <TableCell className="text-xs font-medium">{getCustodianShortLabel(d.holderCustodianId)}</TableCell>
-              <TableCell className="text-xs">
+              <TableCell className="font-mono font-semibold">{d.id}</TableCell>
+              <TableCell>{formatDateTime(d.issuedAt)}</TableCell>
+              <TableCell className="font-medium">{getCustodianShortLabel(d.holderCustodianId)}</TableCell>
+              <TableCell>
                 <ul className="flex flex-col gap-1">
                   {d.lines.map((line) => (
                     <li key={line.id}>
@@ -169,8 +169,8 @@ export function DeclarationsPage() {
                   ))}
                 </ul>
               </TableCell>
-              <TableCell className="text-xs">{tr(ISSUANCE_SOURCE_LABELS[d.source])}</TableCell>
-              <TableCell className="text-xs whitespace-normal">
+              <TableCell>{tr(ISSUANCE_SOURCE_LABELS[d.source])}</TableCell>
+              <TableCell className="whitespace-normal">
                 <StatusBadge status={d.status}>{tr(DECLARATION_STATUS_LABELS[d.status])}</StatusBadge>
                 {d.cancelReason ? (
                   <p className="mt-1 text-muted-foreground">
@@ -178,7 +178,7 @@ export function DeclarationsPage() {
                   </p>
                 ) : null}
               </TableCell>
-              <TableCell className="text-xs">{d.recordedBy}</TableCell>
+              <TableCell>{d.recordedBy}</TableCell>
               <TableCell className="text-right">
                 {canOperateCustody && canCancelDeclaration(d, activeCustodianId) ? (
                   <Button size="xs" variant="outline" onClick={() => setCancelling(d)}>

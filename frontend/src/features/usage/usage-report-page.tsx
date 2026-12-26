@@ -122,16 +122,16 @@ export function UsageReportPage() {
         <TableBody>
           {rows.map((row, index) => (
             <TableRow key={`${row.custodianId}-${row.templateId}`} data-testid="usage-row">
-              <TableCell className="text-xs font-medium">
+              <TableCell className="font-medium">
                 {rows[index - 1]?.custodianId === row.custodianId ? null : getCustodianShortLabel(row.custodianId)}
               </TableCell>
-              <TableCell className="text-xs whitespace-normal">
+              <TableCell className="whitespace-normal">
                 <strong>{templateLabel(row.templateId)}</strong>
-                <p className="text-muted-foreground">{templateById.get(row.templateId)?.name}</p>
+                <p className="text-xs text-muted-foreground">{templateById.get(row.templateId)?.name}</p>
               </TableCell>
-              <TableCell className="text-xs">{unitName(row.templateId)}</TableCell>
+              <TableCell>{unitName(row.templateId)}</TableCell>
               {FIGURES.map((figure) => (
-                <TableCell key={figure.key} className="text-right font-mono text-xs tabular-nums">
+                <TableCell key={figure.key} className="text-right">
                   {formatNumber(row[figure.key])}
                 </TableCell>
               ))}

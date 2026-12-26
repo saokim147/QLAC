@@ -238,7 +238,7 @@ export function AllocationsPage() {
   ];
 
   const renderAdjustments = (alloc: Allocation) => (
-    <TableRow className="bg-muted/15 text-xs">
+    <TableRow className="bg-muted/15">
       <TableCell />
       <TableCell colSpan={7} className="whitespace-normal">
         <div className="flex flex-col gap-2">
@@ -256,12 +256,12 @@ export function AllocationsPage() {
                   })
                   : ''}
               </p>
-              <ul className="font-mono text-muted-foreground">
+              <ul className="text-muted-foreground">
                 {adjustment.previousLines.map((line) => (
                   <li key={line.id}>
                     {templateById.get(line.templateId)?.code ?? `#${line.templateId}`}:{' '}
                     {formatNumber(line.quantity)} {getPackagingUnitName(line.packagingUnitId)}
-                    {line.serialFrom ? ` (${line.serialFrom} → ${line.serialTo})` : ''}
+                    {line.serialFrom ? <span className="font-mono"> ({line.serialFrom} → {line.serialTo})</span> : null}
                   </li>
                 ))}
               </ul>
@@ -350,9 +350,9 @@ export function AllocationsPage() {
                       {isOpen ? <ChevronDown /> : <ChevronRight />}
                     </Button>
                   </TableCell>
-                  <TableCell className="font-mono text-xs font-semibold">{alloc.code}</TableCell>
-                  <TableCell className="text-xs">{alloc.allocatedOn}</TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell className="font-mono font-semibold">{alloc.code}</TableCell>
+                  <TableCell>{alloc.allocatedOn}</TableCell>
+                  <TableCell>
                     <span className="font-medium">
                       {getCustodianShortLabel(alloc.fromCustodianId)}
                     </span>{' '}
@@ -361,13 +361,13 @@ export function AllocationsPage() {
                       {getCustodianShortLabel(alloc.toCustodianId)}
                     </span>
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
+                  <TableCell className="text-muted-foreground">
                     {alloc.receivingAgentCode || '—'}
                   </TableCell>
                   <TableCell>
                     <StatusBadge status={alloc.status} />
                   </TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell>
                     <div className="flex flex-col">
                       <span>{tr('Lập')}: {alloc.recordedBy}</span>
                       {alloc.confirmedBy ? (
@@ -422,14 +422,14 @@ export function AllocationsPage() {
                                 {groupOpen ? <ChevronDown /> : <ChevronRight />}
                               </Button>
                             </TableCell>
-                            <TableCell colSpan={3} className="text-xs">
+                            <TableCell colSpan={3} className="whitespace-normal">
                               <span className="font-semibold">{tplCode}</span>
                               {tpl ? ` — ${tpl.name}` : ''}
                             </TableCell>
-                            <TableCell className="text-xs">
+                            <TableCell>
                               {tr('Tổng SL')}: <strong>{formatNumber(group.totalQuantity)}</strong>
                             </TableCell>
-                            <TableCell className="text-xs">
+                            <TableCell>
                               {tr('Tổng seri')}:{' '}
                               <strong>
                                 {group.totalSerialCount != null
@@ -437,7 +437,7 @@ export function AllocationsPage() {
                                   : '—'}
                               </strong>
                             </TableCell>
-                            <TableCell colSpan={2} className="text-right text-xs">
+                            <TableCell colSpan={2} className="text-right">
                               {tr('{count} dòng', { count: group.lines.length })}
                             </TableCell>
                           </TableRow>
@@ -447,14 +447,14 @@ export function AllocationsPage() {
                                 <TableRow
                                   key={line.id}
                                   data-testid="allocation-level3-row"
-                                  className="bg-muted/15 text-xs"
+                                  className="bg-muted/15"
                                 >
                                   <TableCell />
                                   <TableCell colSpan={2} className="pl-10">
                                     {formatNumber(line.quantity)}{' '}
                                     {getPackagingUnitName(line.packagingUnitId)}
                                   </TableCell>
-                                  <TableCell colSpan={3} className="font-mono">
+                                  <TableCell colSpan={3} className={line.serialFrom ? 'font-mono' : undefined}>
                                     {line.serialFrom && line.serialTo
                                       ? `${line.serialFrom} → ${line.serialTo}`
                                       : tr('Không quản lý seri')}
@@ -526,12 +526,6 @@ export function AllocationsPage() {
 
         <TabsContent value="all" className="flex flex-col gap-4 pt-3">
           <Card>
-            <CardHeader>
-              <CardTitle>{tr('Bộ lọc phiếu cấp phát')}</CardTitle>
-              <CardDescription>
-                {tr('Lọc theo đơn vị cấp, đơn vị nhận, trạng thái, mã đại lý và ngày cấp.')}
-              </CardDescription>
-            </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-7">
                 <Select

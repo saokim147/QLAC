@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import {
   Select,
@@ -254,10 +254,6 @@ export function PrintBatchesPage() {
       <ApiErrorBanner error={loadError} />
 
       <Card>
-        <CardHeader>
-          <CardTitle>{tr('Bộ lọc tìm kiếm')}</CardTitle>
-          <CardDescription>{tr('Lọc theo mẫu ấn chỉ, nhà in và khoảng ngày in.')}</CardDescription>
-        </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
             <Select
@@ -371,14 +367,14 @@ export function PrintBatchesPage() {
                       }}
                       className={cn('cursor-pointer', selected && 'bg-muted/70')}
                     >
-                      <TableCell className="font-mono text-xs font-medium">#{batch.id}</TableCell>
+                      <TableCell className="font-medium">#{batch.id}</TableCell>
                       <TableCell>
                         {tpl ? (
                           <div className="flex flex-col">
                             <span className="font-medium">
                               {tpl.code} v{tpl.version}
                             </span>
-                            <span className="max-w-56 truncate text-xs text-muted-foreground">
+                            <span className="max-w-80 min-w-40 whitespace-normal text-xs text-muted-foreground">
                               {tpl.name}
                             </span>
                           </div>
@@ -386,22 +382,22 @@ export function PrintBatchesPage() {
                           '—'
                         )}
                       </TableCell>
-                      <TableCell className="max-w-48 truncate text-xs">
+                      <TableCell className="max-w-48 min-w-28 whitespace-normal">
                         {getPrinterName(batch.printerId)}
                       </TableCell>
-                      <TableCell className="text-xs">{batch.printedOn}</TableCell>
-                      <TableCell className="text-right text-xs">
+                      <TableCell>{batch.printedOn}</TableCell>
+                      <TableCell className="text-right">
                         {formatNumber(batch.quantity)} {getPackagingUnitName(batch.quantityUnitId)}
                       </TableCell>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className="font-mono">
                         {batch.serialFrom && batch.serialTo
                           ? `${batch.serialFrom} → ${batch.serialTo}`
                           : '—'}
                       </TableCell>
-                      <TableCell className="text-right text-xs">
+                      <TableCell className="text-right">
                         {formatCurrency(batch.unitCost, batch.currency)}
                       </TableCell>
-                      <TableCell className="text-right text-xs font-medium">
+                      <TableCell className="text-right font-medium">
                         {formatCurrency(batch.quantity * batch.unitCost, batch.currency)}
                       </TableCell>
                       <TableCell>

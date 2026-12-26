@@ -84,7 +84,7 @@ export function RequestsPage() {
   const renderDetail = (request: AllocationRequest) => (
     <TableRow data-testid="request-detail-row" className="bg-muted/30 hover:bg-muted/30">
       <TableCell />
-      <TableCell colSpan={7} className="text-xs whitespace-normal">
+      <TableCell colSpan={7} className="whitespace-normal">
         <div className="flex flex-col gap-2 py-1">
           {request.note ? <p>{tr('Ghi chú')}: {request.note}</p> : null}
           {request.closeReason ? (
@@ -179,17 +179,17 @@ export function RequestsPage() {
                       {isOpen ? <ChevronDown /> : <ChevronRight />}
                     </Button>
                   </TableCell>
-                  <TableCell className="font-mono text-xs font-semibold">{request.code}</TableCell>
-                  <TableCell className="text-xs">{request.requestedOn}</TableCell>
-                  <TableCell className="text-xs font-medium">
+                  <TableCell className="font-mono font-semibold">{request.code}</TableCell>
+                  <TableCell>{request.requestedOn}</TableCell>
+                  <TableCell className="font-medium">
                     {getCustodianShortLabel(request.requestingCustodianId)} →{' '}
                     {getCustodianShortLabel(request.superiorCustodianId)}
                   </TableCell>
-                  <TableCell className="text-xs">{request.receivingAgentCode ?? '—'}</TableCell>
+                  <TableCell>{request.receivingAgentCode ?? '—'}</TableCell>
                   <TableCell>
                     <StatusBadge status={request.status}>{tr(REQUEST_STATUS_LABELS[request.status])}</StatusBadge>
                   </TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell>
                     {request.requestedBy}
                     {request.closedBy ? ` / ${request.closedBy}` : ''}
                   </TableCell>

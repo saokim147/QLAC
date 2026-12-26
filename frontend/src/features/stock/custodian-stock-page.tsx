@@ -252,7 +252,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
             <CardDescription>{tr('Tổng tờ có seri khả dụng')}</CardDescription>
             <CardTitle
               data-testid="kpi-available-serials"
-              className="font-mono text-2xl tabular-nums"
+              className="text-2xl tabular-nums"
             >
               {formatNumber(kpi.availableSerials)}
             </CardTitle>
@@ -263,7 +263,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
             <CardDescription>{tr('Tổng tờ đang vận chuyển')}</CardDescription>
             <CardTitle
               data-testid="kpi-intransit-serials"
-              className="font-mono text-2xl tabular-nums"
+              className="text-2xl tabular-nums"
             >
               {formatNumber(kpi.inTransitSerials)}
             </CardTitle>
@@ -274,7 +274,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
             <CardDescription>{tr('Ấn chỉ không số khả dụng')}</CardDescription>
             <CardTitle
               data-testid="kpi-available-quantity"
-              className="font-mono text-2xl tabular-nums"
+              className="text-2xl tabular-nums"
             >
               {formatNumber(kpi.availableQuantity)}
             </CardTitle>
@@ -283,7 +283,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
         <Card size="sm">
           <CardHeader>
             <CardDescription>{tr('Đã phát hành')}</CardDescription>
-            <CardTitle data-testid="kpi-issued" className="font-mono text-2xl tabular-nums">
+            <CardTitle data-testid="kpi-issued" className="text-2xl tabular-nums">
               {formatNumber(kpi.issuedCertificates)}
             </CardTitle>
           </CardHeader>
@@ -293,7 +293,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
             <CardDescription>{tr('Số mẫu đang nắm giữ')}</CardDescription>
             <CardTitle
               data-testid="kpi-held-templates"
-              className="font-mono text-2xl tabular-nums"
+              className="text-2xl tabular-nums"
             >
               {formatNumber(kpi.heldTemplateCount)}
             </CardTitle>
@@ -302,12 +302,6 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>{tr('Bộ lọc tra cứu tồn kho')}</CardTitle>
-          <CardDescription>
-            {tr('Nhập một số seri bất kỳ để tìm dải seri đang chứa số đó.')}
-          </CardDescription>
-        </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
             <Select
@@ -449,22 +443,22 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                                 {tpl ? `${tpl.code} v${tpl.version}` : `#${h.templateId}`}
                               </span>
                               {tpl ? (
-                                <span className="max-w-64 truncate text-xs text-muted-foreground">
+                                <span className="max-w-80 min-w-48 whitespace-normal text-xs text-muted-foreground">
                                   {tpl.name}
                                 </span>
                               ) : null}
                             </div>
                           </TableCell>
-                          <TableCell className="text-xs">{tpl?.lineOfBusiness || '—'}</TableCell>
-                          <TableCell className="font-mono text-xs">{h.serialFrom}</TableCell>
-                          <TableCell className="font-mono text-xs">{h.serialTo}</TableCell>
-                          <TableCell className="text-right font-mono text-xs font-medium">
+                          <TableCell>{tpl?.lineOfBusiness || '—'}</TableCell>
+                          <TableCell className="font-mono">{h.serialFrom}</TableCell>
+                          <TableCell className="font-mono">{h.serialTo}</TableCell>
+                          <TableCell className="text-right font-medium">
                             {formatNumber(count)}
                           </TableCell>
                           <TableCell>
                             <StatusBadge status={h.status} />
                           </TableCell>
-                          <TableCell className="font-mono text-xs">
+                          <TableCell>
                             {describeLock(h) || '—'}
                           </TableCell>
                           <TableCell className="text-right">
@@ -533,25 +527,25 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                                 {tpl ? `${tpl.code} v${tpl.version}` : `#${b.templateId}`}
                               </span>
                               {tpl ? (
-                                <span className="max-w-72 truncate text-xs text-muted-foreground">
+                                <span className="max-w-80 min-w-48 whitespace-normal text-xs text-muted-foreground">
                                   {tpl.name}
                                 </span>
                               ) : null}
                             </div>
                           </TableCell>
-                          <TableCell className="text-xs">
+                          <TableCell>
                             {getPackagingUnitName(b.managementUnitId)}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs font-semibold">
+                          <TableCell className="text-right font-semibold">
                             {formatNumber(b.availableQuantity)}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs">
+                          <TableCell className="text-right">
                             {formatNumber(b.inTransitQuantity)}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs font-medium">
+                          <TableCell className="text-right font-medium">
                             {formatNumber(b.availableQuantity + b.inTransitQuantity)}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs">
+                          <TableCell className="text-right">
                             {formatNumber(b.issuedQuantity)}
                           </TableCell>
                         </TableRow>

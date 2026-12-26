@@ -127,12 +127,12 @@ export function ConfirmAllocationDialog({
                 {allocation.lines.map((line) => {
                   const tpl = templateById.get(line.templateId);
                   return (
-                    <div key={line.id} className="flex flex-wrap justify-between gap-1 font-mono">
+                    <div key={line.id} className="flex flex-wrap justify-between gap-1">
                       <span>
                         {tpl?.code ?? `#${line.templateId}`} · {formatNumber(line.quantity)}{' '}
                         {getPackagingUnitName(line.packagingUnitId)}
                       </span>
-                      <span>
+                      <span className={line.serialFrom ? 'font-mono' : undefined}>
                         {line.serialFrom && line.serialTo
                           ? `${line.serialFrom} → ${line.serialTo}`
                           : tr('Không seri')}

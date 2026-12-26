@@ -26,7 +26,7 @@ import {
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import {
@@ -317,10 +317,6 @@ export function CertificateTemplatesPage() {
       <ApiErrorBanner error={loadError} />
 
       <Card>
-        <CardHeader>
-          <CardTitle>{tr('Bộ lọc tìm kiếm')}</CardTitle>
-          <CardDescription>{tr('Lọc nhanh theo mã mẫu, nghiệp vụ, cách theo dõi và trạng thái.')}</CardDescription>
-        </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-6">
             <Input
@@ -486,10 +482,10 @@ export function CertificateTemplatesPage() {
                         }}
                         className={cn('cursor-pointer', selected && 'bg-muted/70')}
                       >
-                        <TableCell className="font-mono text-xs">#{tpl.id}</TableCell>
+                        <TableCell>#{tpl.id}</TableCell>
                         <TableCell className="font-medium">{tpl.code}</TableCell>
                         <TableCell>v{tpl.version}</TableCell>
-                        <TableCell className="max-w-64 truncate font-medium">{tpl.name}</TableCell>
+                        <TableCell className="max-w-80 min-w-56 font-medium whitespace-normal">{tpl.name}</TableCell>
                         <TableCell>
                           {tpl.images && tpl.images.length > 0 ? (
                             <button
@@ -523,9 +519,9 @@ export function CertificateTemplatesPage() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <div className="flex flex-col text-xs">
+                          <div className="flex flex-col">
                             <span>{tpl.lineOfBusiness || '—'}</span>
-                            <span className="text-muted-foreground">{tpl.insuredObject || ''}</span>
+                            <span className="text-xs text-muted-foreground">{tpl.insuredObject || ''}</span>
                           </div>
                         </TableCell>
                         <TableCell>
@@ -540,7 +536,7 @@ export function CertificateTemplatesPage() {
                             ) : null}
                           </div>
                         </TableCell>
-                        <TableCell className="text-xs">
+                        <TableCell>
                           {tpl.certificateDetail
                             ? tr('{count} liên · {contentMode}', {
                               count: tpl.certificateDetail.plyCount,
@@ -548,20 +544,20 @@ export function CertificateTemplatesPage() {
                             })
                             : '—'}
                         </TableCell>
-                        <TableCell className="text-xs">
+                        <TableCell>
                           <div className="flex flex-col">
                             <span>{tpl.ownershipScope}</span>
                             {tpl.ownerUnitId != null ? (
-                              <span className="text-muted-foreground">
+                              <span className="text-xs text-muted-foreground">
                                 {getCustodianShortLabel(tpl.ownerUnitId)}
                               </span>
                             ) : null}
                           </div>
                         </TableCell>
-                        <TableCell className="text-xs">
+                        <TableCell>
                           <div className="flex flex-col">
                             <span>{tpl.promulgationDecision ?? '—'}</span>
-                            <span className="text-muted-foreground">{tpl.approvedAt ?? ''}</span>
+                            <span className="text-xs text-muted-foreground">{tpl.approvedAt ?? ''}</span>
                           </div>
                         </TableCell>
                         <TableCell>

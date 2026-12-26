@@ -66,7 +66,7 @@ export function AgentsPage() {
 
   const renderContract = (agent: RetailAgent, contract: AgencyContract) => (
     <li key={contract.id} className="flex flex-wrap items-center gap-2">
-      <strong className="font-mono">{contract.contractNumber}</strong>
+      <strong>{contract.contractNumber}</strong>
       <span>{describePeriod(contract)}</span>
       <StatusBadge status={contract.status}>{tr(CONTRACT_STATUS_LABELS[contract.status])}</StatusBadge>
       {contract.terminatedOn ? (
@@ -112,10 +112,10 @@ export function AgentsPage() {
         <TableBody>
           {result.items.map((agent) => (
             <TableRow key={agent.id} data-testid="agent-row">
-              <TableCell className="font-mono text-xs font-semibold">{agent.code}</TableCell>
-              <TableCell className="text-xs font-medium">{agent.name}</TableCell>
-              <TableCell className="text-xs">{getCustodianShortLabel(agent.managingCustodianId)}</TableCell>
-              <TableCell className="text-xs whitespace-normal">
+              <TableCell className="font-semibold">{agent.code}</TableCell>
+              <TableCell className="font-medium">{agent.name}</TableCell>
+              <TableCell>{getCustodianShortLabel(agent.managingCustodianId)}</TableCell>
+              <TableCell className="whitespace-normal">
                 {agent.contracts.length > 0 ? (
                   <ul className="flex flex-col gap-1">{agent.contracts.map((c) => renderContract(agent, c))}</ul>
                 ) : (

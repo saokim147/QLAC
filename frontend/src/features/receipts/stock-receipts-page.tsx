@@ -5,7 +5,7 @@ import { DatePicker } from '@/components/shared/date-picker';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import {
@@ -225,10 +225,6 @@ export function StockReceiptsPage() {
       <ApiErrorBanner error={loadError} />
 
       <Card>
-        <CardHeader>
-          <CardTitle>{tr('Bộ lọc chứng từ nhập kho')}</CardTitle>
-          <CardDescription>{tr('Lọc theo mã phiếu, đơn vị nhận, mẫu ấn chỉ và ngày nhận.')}</CardDescription>
-        </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-6">
             <Input
@@ -350,19 +346,19 @@ export function StockReceiptsPage() {
                             {isOpen ? <ChevronDown /> : <ChevronRight />}
                           </Button>
                         </TableCell>
-                        <TableCell className="font-mono text-xs font-semibold">
+                        <TableCell className="font-mono font-semibold">
                           {receipt.code}
                         </TableCell>
-                        <TableCell className="text-xs">{receipt.receivedOn}</TableCell>
-                        <TableCell className="text-xs">
+                        <TableCell>{receipt.receivedOn}</TableCell>
+                        <TableCell>
                           {getCustodianShortLabel(receipt.receivingCustodianId)}
                         </TableCell>
-                        <TableCell className="text-xs">{receipt.recordedBy}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell>{receipt.recordedBy}</TableCell>
+                        <TableCell className="text-muted-foreground">
                           {receipt.attachmentRef || '—'}
                         </TableCell>
-                        <TableCell className="text-right text-xs">{receipt.lines.length}</TableCell>
-                        <TableCell className="text-right text-xs font-medium">
+                        <TableCell className="text-right">{receipt.lines.length}</TableCell>
+                        <TableCell className="text-right font-medium">
                           {formatCurrency(totalAmount)}
                         </TableCell>
                       </TableRow>
@@ -395,7 +391,7 @@ export function StockReceiptsPage() {
                                       {groupOpen ? <ChevronDown /> : <ChevronRight />}
                                     </Button>
                                   </TableCell>
-                                  <TableCell colSpan={3} className="text-xs">
+                                  <TableCell colSpan={3} className="whitespace-normal">
                                     <span className="font-semibold">{tplCode}</span>
                                     {tpl ? ` — ${tpl.name}` : ''}{' '}
                                     {tpl?.certificateDetail ? (
@@ -404,10 +400,10 @@ export function StockReceiptsPage() {
                                       </Badge>
                                     ) : null}
                                   </TableCell>
-                                  <TableCell className="text-xs">
+                                  <TableCell>
                                     {tr('SL ĐV')}: <strong>{formatNumber(group.totalQuantity)}</strong>
                                   </TableCell>
-                                  <TableCell className="text-xs">
+                                  <TableCell>
                                     {tr('Số tờ')}:{' '}
                                     <strong>
                                       {group.totalSerialCount != null
@@ -415,10 +411,10 @@ export function StockReceiptsPage() {
                                         : '—'}
                                     </strong>
                                   </TableCell>
-                                  <TableCell className="text-right text-xs">
+                                  <TableCell className="text-right">
                                     {tr('{count} dòng', { count: group.lines.length })}
                                   </TableCell>
-                                  <TableCell className="text-right text-xs font-semibold">
+                                  <TableCell className="text-right font-semibold">
                                     {formatCurrency(group.totalAmount)}
                                   </TableCell>
                                 </TableRow>
@@ -428,7 +424,7 @@ export function StockReceiptsPage() {
                                       <TableRow
                                         key={line.id}
                                         data-testid="receipt-level3-row"
-                                        className="bg-muted/15 text-xs"
+                                        className="bg-muted/15"
                                       >
                                         <TableCell />
                                         <TableCell className="pl-10 text-muted-foreground">
@@ -440,7 +436,7 @@ export function StockReceiptsPage() {
                                           {formatNumber(line.quantity)}{' '}
                                           {getPackagingUnitName(line.packagingUnitId)}
                                         </TableCell>
-                                        <TableCell colSpan={2} className="font-mono">
+                                        <TableCell colSpan={2} className={line.serialFrom ? 'font-mono' : undefined}>
                                           {line.serialFrom && line.serialTo
                                             ? `${line.serialFrom} → ${line.serialTo}`
                                             : tr('Không quản lý seri')}

@@ -142,7 +142,7 @@ export function RecallsPage() {
   const renderDetail = (recall: Recall) => (
     <TableRow data-testid="recall-detail-row" className="bg-muted/30 hover:bg-muted/30">
       <TableCell />
-      <TableCell colSpan={6} className="text-xs whitespace-normal">
+      <TableCell colSpan={6} className="whitespace-normal">
         <div className="flex flex-col gap-3 py-1">
           <p>
             {tr('Lý do thu hồi')}: <strong>{recall.reason}</strong>
@@ -174,11 +174,11 @@ export function RecallsPage() {
                 {tr('Lần trả')} {index + 1} — {attempt.returnedOn}, {attempt.returnedBy}
                 {attempt.scheduleRef ? tr(', bảng kê {scheduleRef}', { scheduleRef: attempt.scheduleRef }) : ''}
               </p>
-              <ul className="font-mono">
+              <ul>
                 {attempt.lines.map((line) => (
                   <li key={line.id}>
                     {templateCode(line.templateId)}: {formatNumber(line.quantity)}
-                    {line.serialFrom ? ` (${line.serialFrom} → ${line.serialTo})` : ''}
+                    {line.serialFrom ? <span className="font-mono"> ({line.serialFrom} → {line.serialTo})</span> : null}
                   </li>
                 ))}
               </ul>
@@ -252,11 +252,11 @@ export function RecallsPage() {
                       {isOpen ? <ChevronDown /> : <ChevronRight />}
                     </Button>
                   </TableCell>
-                  <TableCell className="font-mono text-xs font-semibold">{recall.code}</TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell className="font-mono font-semibold">{recall.code}</TableCell>
+                  <TableCell>
                     {recall.requestedOn} / {recall.dueOn ?? '—'}
                   </TableCell>
-                  <TableCell className="text-xs font-medium">
+                  <TableCell className="font-medium">
                     {getCustodianShortLabel(recall.subordinateCustodianId)} →{' '}
                     {getCustodianShortLabel(recall.superiorCustodianId)}
                   </TableCell>
@@ -268,7 +268,7 @@ export function RecallsPage() {
                       {isRecallOverdue(recall, today) ? <StatusBadge status="OVERDUE">{tr('Quá hạn')}</StatusBadge> : null}
                     </div>
                   </TableCell>
-                  <TableCell className="text-xs">
+                  <TableCell>
                     {recall.requestedBy}
                     {recall.closedBy ? ` / ${recall.closedBy}` : ''}
                   </TableCell>

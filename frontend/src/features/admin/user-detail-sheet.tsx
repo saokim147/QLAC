@@ -102,7 +102,7 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                   {formatDateTime(user.createdAt)}
                 </Row>
                 <Row label={tr('Mã Keycloak')}>
-                  <span className="font-mono text-xs">{user.id}</span>
+                  <span className="text-xs">{user.id}</span>
                 </Row>
               </dl>
               <UserRoleEditor key={user.id} user={user} />

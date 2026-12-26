@@ -49,7 +49,6 @@ export const en = {
   'Thao tác': 'Actions',
   'Trạng thái': 'Status',
   'Tìm mới': 'Clear filters',
-  'Bộ lọc tìm kiếm': 'Search filters',
   'Tùy chọn': 'Optional',
   'Tùy chọn (VD: DL-AG-01)': 'Optional (e.g. DL-AG-01)',
   'Chọn ngày': 'Pick a date',
@@ -227,8 +226,6 @@ export const en = {
   'Thêm mới': 'Add new',
   'Ngưng sử dụng': 'Retire',
   'Ngưng sử dụng|status': 'Retired',
-  'Lọc nhanh theo mã mẫu, nghiệp vụ, cách theo dõi và trạng thái.':
-    'Filter by template code, line of business, tracking mode and status.',
   'Tìm theo mã hoặc tên mẫu': 'Search by template code or name',
   'Mã / Tên mẫu...': 'Template code / name...',
   'Lọc theo nghiệp vụ': 'Filter by line of business',
@@ -432,9 +429,6 @@ export const en = {
     'Allocation takes two steps: creating the voucher holds the stock in transit, then the receiving unit confirms and it is added to their available stock.',
   'Tất cả phiếu cấp phát': 'All allocations',
   'Chờ đơn vị tôi xác nhận': 'Awaiting my unit’s confirmation',
-  'Bộ lọc phiếu cấp phát': 'Allocation filters',
-  'Lọc theo đơn vị cấp, đơn vị nhận, trạng thái, mã đại lý và ngày cấp.':
-    'Filter by giving unit, receiving unit, status, agent code and allocation date.',
   'Lọc đơn vị cấp': 'Filter by giving unit',
   'Lọc đơn vị nhận cấp phát': 'Filter by allocation receiving unit',
   'Lọc trạng thái cấp phát': 'Filter by allocation status',
@@ -499,8 +493,6 @@ export const en = {
   'Quản lý người dùng': 'User management',
   'Danh sách tài khoản trên Keycloak, vai trò và đơn vị mặc định. Nhấp vào một dòng để xem chi tiết.':
     'Keycloak accounts with their roles and default units. Click a row to see the details.',
-  'Tìm theo tên đăng nhập, email hoặc họ tên; lọc theo vai trò và trạng thái.':
-    'Search by username, email or full name; filter by role and status.',
   'Tìm người dùng': 'Search users',
   'Tên đăng nhập / Email / Họ tên...': 'Username / Email / Full name...',
   'Lọc vai trò': 'Filter by role',
@@ -538,9 +530,6 @@ export const en = {
   'Ghi nhận chứng từ nhập kho bất biến và tra cứu chi tiết 3 cấp (Phiếu → Mẫu ấn chỉ → Dải seri).':
     'Record permanent stock receipts and browse them at three levels (Voucher → Certificate template → Serial range).',
   'Nhập kho mới': 'New receipt',
-  'Bộ lọc chứng từ nhập kho': 'Stock receipt filters',
-  'Lọc theo mã phiếu, đơn vị nhận, mẫu ấn chỉ và ngày nhận.':
-    'Filter by voucher code, receiving unit, certificate template and received date.',
   'Tìm theo mã phiếu nhập': 'Search by receipt code',
   'Mã phiếu (VD: PN250001)': 'Voucher code (e.g. PN250001)',
   'Lọc đơn vị nhận': 'Filter by receiving unit',
@@ -571,7 +560,6 @@ export const en = {
   'Theo dõi các lô in hoàn thành từ nhà in và dải seri nguồn để liên kết khi nhập kho.':
     'Track completed print batches and their source serial ranges, ready to link to stock receipts.',
   'Thêm lô in': 'Add print batch',
-  'Lọc theo mẫu ấn chỉ, nhà in và khoảng ngày in.': 'Filter by certificate template, printer and print date range.',
   'Lọc theo mẫu ấn chỉ': 'Filter by certificate template',
   'Lọc theo nhà in': 'Filter by printer',
   'In từ ngày': 'Printed from',
@@ -620,8 +608,6 @@ export const en = {
   'Tổng tờ đang vận chuyển': 'Sheets in transit',
   'Ấn chỉ không số khả dụng': 'Available unserialized certificates',
   'Số mẫu đang nắm giữ': 'Templates held',
-  'Bộ lọc tra cứu tồn kho': 'Stock filters',
-  'Nhập một số seri bất kỳ để tìm dải seri đang chứa số đó.': 'Enter any serial number to find the range that contains it.',
   'Chọn đơn vị xem tồn kho': 'Select a unit to view its stock',
   'Lọc mẫu ấn chỉ tồn kho': 'Filter stock by certificate template',
   'Lọc trạng thái nắm giữ': 'Filter by holding status',
