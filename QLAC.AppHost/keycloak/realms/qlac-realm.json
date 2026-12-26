@@ -358,28 +358,6 @@
       }
     },
     {
-      "username": "ktv.nguyenvana",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Nguyễn Văn A",
-      "lastName": "Khai thác viên",
-      "email": "ktv.nguyenvana@qlac.local",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Qlac@123",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "custody_operator"
-      ],
-      "attributes": {
-        "custodian_id": ["201"],
-        "allowed_custodian_ids": ["201"]
-      }
-    },
-    {
       "username": "service-account-qlac-admin-api",
       "enabled": true,
       "serviceAccountClientId": "qlac-admin-api",

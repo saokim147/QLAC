@@ -31,7 +31,6 @@ export interface CustodianRef {
   label: string;
   shortLabel: string;
   tier: string;
-  defaultUser: string;
 }
 
 export const PACKAGING_UNITS: readonly PackagingUnitRef[] = [
@@ -155,7 +154,6 @@ export const CUSTODIANS: readonly CustodianRef[] = [
     label: 'Tổng Công ty — Kho Trụ sở chính (TSC)',
     shortLabel: 'Kho TSC (#1)',
     tier: 'Kho Trụ sở chính',
-    defaultUser: 'kt.tsc',
   },
   {
     id: 2,
@@ -163,7 +161,6 @@ export const CUSTODIANS: readonly CustodianRef[] = [
     label: 'Bảo Minh An Giang — Kho Đơn vị',
     shortLabel: 'BM An Giang (#2)',
     tier: 'Kho Công ty thành viên',
-    defaultUser: 'qldl.angiang',
   },
   {
     id: 3,
@@ -171,7 +168,6 @@ export const CUSTODIANS: readonly CustodianRef[] = [
     label: 'Bảo Minh Bình Dương — Kho Đơn vị',
     shortLabel: 'BM Bình Dương (#3)',
     tier: 'Kho Công ty thành viên',
-    defaultUser: 'qldl.binhduong',
   },
   {
     id: 4,
@@ -179,7 +175,6 @@ export const CUSTODIANS: readonly CustodianRef[] = [
     label: 'Bảo Minh Vũng Tàu — Kho Đơn vị',
     shortLabel: 'BM Vũng Tàu (#4)',
     tier: 'Kho Công ty thành viên',
-    defaultUser: 'qldl.vungtau',
   },
   {
     id: 101,
@@ -187,7 +182,6 @@ export const CUSTODIANS: readonly CustodianRef[] = [
     label: 'Phòng Khai thác 01 (BM An Giang)',
     shortLabel: 'PKT 01 — An Giang (#101)',
     tier: 'Phòng Khai thác',
-    defaultUser: 'pkt01.angiang',
   },
   {
     id: 102,
@@ -195,7 +189,6 @@ export const CUSTODIANS: readonly CustodianRef[] = [
     label: 'Phòng Khai thác 02 (BM Bình Dương)',
     shortLabel: 'PKT 02 — Bình Dương (#102)',
     tier: 'Phòng Khai thác',
-    defaultUser: 'pkt02.binhduong',
   },
   {
     id: 201,
@@ -203,7 +196,6 @@ export const CUSTODIANS: readonly CustodianRef[] = [
     label: 'Khai thác viên Nguyễn Văn A',
     shortLabel: 'KTV Nguyễn Văn A (#201)',
     tier: 'Khai thác viên',
-    defaultUser: 'ktv.nguyenvana',
   },
 ] as const;
 
