@@ -36,7 +36,7 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslate } from '@/i18n/translate';
-import { useActiveCustodianId, useCanOperateCustody, useCounterpartCustodians } from '@/hooks/auth';
+import { useActiveCustodianId, useCan, useCounterpartCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useAllocations, usePendingAllocationCount } from '@/hooks/custody';
 import { useWorkspaceStore, type AllocateDraftPrefill } from '@/stores/workspace-store';
@@ -80,14 +80,15 @@ export function AllocationsPage() {
   const tr = useTranslate();
   const counterparts = useCounterpartCustodians();
   const activeCustodianId = useActiveCustodianId();
-  const canOperateCustody = useCanOperateCustody();
+  const mayAllocate = useCan('stock.allocate');
+  const mayConfirm = useCan('stock.confirm');
   const allocatePrefill = useWorkspaceStore((s) => s.allocatePrefill);
   const consumeAllocatePrefill = useWorkspaceStore((s) => s.consumeAllocatePrefill);
 
   const { data: pendingCount } = usePendingAllocationCount(activeCustodianId);
   const pendingConfirmCount = pendingCount ?? 0;
 
-  const canCreate = canOperateCustody && getSubordinates(activeCustodianId).length > 0;
+  const canCreate = mayAllocate && getSubordinates(activeCustodianId).length > 0;
 
   const [modeTab, setModeTab] = useState<'all' | 'pending'>('all');
 
@@ -328,11 +329,11 @@ export function AllocationsPage() {
             const isOpen = expandedAllocs.has(alloc.id);
             const groups = isOpen ? groupAllocationLines(alloc.lines) : [];
             const canConfirm =
-              canOperateCustody &&
+              mayConfirm &&
               alloc.status === 'PENDING_CONFIRMATION' &&
               alloc.toCustodianId === activeCustodianId;
             const canAdjust =
-              canOperateCustody &&
+              mayAllocate &&
               alloc.status === 'PENDING_CONFIRMATION' &&
               alloc.fromCustodianId === activeCustodianId;
 

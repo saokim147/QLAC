@@ -48,7 +48,7 @@ public static class ReturnRecallHandler
         CancellationToken ct)
     {
         var request = command.Request;
-        var returnedBy = RecallRules.RequireOperatorOf(actorAccessor.Current, request.ActingCustodianId);
+        var returnedBy = actorAccessor.Current.Require(Permissions.StockRecall, request.ActingCustodianId);
 
         try
         {

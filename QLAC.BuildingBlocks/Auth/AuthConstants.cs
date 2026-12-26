@@ -14,8 +14,6 @@ public static class AuthSchemes
 public static class AuthPolicies
 {
     public const string OnboardedUser = "OnboardedUser";
-    public const string CatalogWrite = Permissions.CatalogWrite;
-    public const string CustodyWrite = Permissions.CustodyWrite;
     public const string UserAdmin = "UserAdmin";
 }
 

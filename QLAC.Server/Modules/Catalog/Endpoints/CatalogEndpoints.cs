@@ -22,7 +22,7 @@ public class CatalogEndpoints : IEndpoint
 
         var templates = catalog.MapGroup("/certificate-templates");
         templates.MapPost("", CreateCertificateTemplate)
-            .RequireAuthorization(AuthPolicies.CatalogWrite)
+            .RequireAuthorization(Permissions.CatalogWrite)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         templates.MapGet("", GetCertificateTemplatesPage)
             .Produces<ApiResponse<PagedList<PublicationTemplate>>>();
@@ -30,20 +30,20 @@ public class CatalogEndpoints : IEndpoint
             .Produces<ApiResponse<PublicationTemplate[]>>();
         templates.MapGet("/{id:long}", GetCertificateTemplate);
         templates.MapPut("/{id:long}", UpdateCertificateTemplate)
-            .RequireAuthorization(AuthPolicies.CatalogWrite);
+            .RequireAuthorization(Permissions.CatalogWrite);
         templates.MapDelete("/{id:long}", RetireCertificateTemplate)
-            .RequireAuthorization(AuthPolicies.CatalogWrite);
+            .RequireAuthorization(Permissions.CatalogWrite);
         templates.MapPost("/{id:long}/images", UploadCertificateTemplateImage)
-            .RequireAuthorization(AuthPolicies.CatalogWrite)
+            .RequireAuthorization(Permissions.CatalogWrite)
             .DisableAntiforgery()
             .Produces<ApiResponse<PublicationTemplateImage>>(StatusCodes.Status201Created);
         templates.MapGet("/{id:long}/images/{imageId:long}/content", GetCertificateTemplateImageContent);
         templates.MapDelete("/{id:long}/images/{imageId:long}", DeleteCertificateTemplateImage)
-            .RequireAuthorization(AuthPolicies.CatalogWrite);
+            .RequireAuthorization(Permissions.CatalogWrite);
 
         var batches = catalog.MapGroup("/print-batches");
         batches.MapPost("", RecordPrintBatch)
-            .RequireAuthorization(AuthPolicies.CatalogWrite)
+            .RequireAuthorization(Permissions.CatalogWrite)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         batches.MapGet("", GetPrintBatchesPage)
             .Produces<ApiResponse<PrintBatchPage>>();
@@ -51,9 +51,9 @@ public class CatalogEndpoints : IEndpoint
             .Produces<ApiResponse<PrintBatch[]>>();
         batches.MapGet("/{id:long}", GetPrintBatch);
         batches.MapPut("/{id:long}", UpdatePrintBatch)
-            .RequireAuthorization(AuthPolicies.CatalogWrite);
+            .RequireAuthorization(Permissions.CatalogWrite);
         batches.MapDelete("/{id:long}", DeletePrintBatch)
-            .RequireAuthorization(AuthPolicies.CatalogWrite);
+            .RequireAuthorization(Permissions.CatalogWrite);
     }
 
     private static async Task<IResult> CreateCertificateTemplate(

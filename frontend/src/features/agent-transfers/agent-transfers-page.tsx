@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { describeSerials } from '@/features/declarations/declaration-helpers';
 import { RecordDeclarationSheet } from '@/features/declarations/record-declaration-sheet';
-import { useActiveCustodianId, useCanOperateCustody } from '@/hooks/auth';
+import { useActiveCustodianId, useCan } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useAgentTransfers, useCustodianStock } from '@/hooks/custody';
 import { useTranslate } from '@/i18n/translate';
@@ -27,7 +27,8 @@ type OpenSheet =
 export function AgentTransfersPage() {
   const tr = useTranslate();
   const custodianId = useActiveCustodianId();
-  const canOperateCustody = useCanOperateCustody();
+  const mayTransfer = useCan('agent_stock.transfer');
+  const mayDeclare = useCan('sales.declare');
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const closeSheet = () => setSheet(null);
 
@@ -84,11 +85,13 @@ export function AgentTransfersPage() {
                 {row.holdings.map(describeSerials).join(', ') || '—'}
               </TableCell>
               <TableCell>
-                {canOperateCustody ? (
-                  <div className="flex justify-end gap-1.5">
+                <div className="flex justify-end gap-1.5">
+                  {mayDeclare ? (
                     <Button size="xs" onClick={() => setSheet({ kind: 'declaration', row })}>
                       {tr('Khai báo đã bán')}
                     </Button>
+                  ) : null}
+                  {mayTransfer ? (
                     <Button
                       size="xs"
                       variant="outline"
@@ -96,8 +99,8 @@ export function AgentTransfersPage() {
                     >
                       {tr('Nhận lại')}
                     </Button>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
               </TableCell>
             </TableRow>
           ))}
@@ -157,7 +160,7 @@ export function AgentTransfersPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold tracking-tight">{tr('Ấn chỉ giao đại lý')}</h1>
-        {canOperateCustody ? (
+        {mayTransfer ? (
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setSheet({ kind: 'transfer', direction: 'TO_AGENT', agent: null })}>
               <Plus data-icon="inline-start" />

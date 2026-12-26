@@ -89,18 +89,15 @@ public static class CreateAllocationHandler
     {
         ArgumentNullException.ThrowIfNull(command);
         var actor = actorAccessor.Current;
-        if (!actor.CanOperateCustody)
-        {
-            throw new ForbiddenAccessException("Custody operator permission is required.");
-        }
+        var recordedBy = actor.Require(Permissions.StockAllocate);
 
-        if (!actor.CanActForCustodian(command.FromCustodianId))
+        if (!actor.Can(Permissions.StockAllocate, command.FromCustodianId))
         {
             throw new ForbiddenAccessException("You can only allocate stock from your assigned custodian.");
         }
 
         var allocation = command.ToAllocation();
-        allocation.RecordedBy = actor.RequireUsername();
+        allocation.RecordedBy = recordedBy;
 
         if (allocation.FromCustodianId == allocation.ToCustodianId)
         {

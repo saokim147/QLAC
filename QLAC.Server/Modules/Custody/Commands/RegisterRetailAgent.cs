@@ -45,7 +45,7 @@ public static class RegisterRetailAgentHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        var recordedBy = RecallRules.RequireOperator(actor);
+        var recordedBy = actor.Require(Permissions.AgentsManage);
         await RetailAgentRules.EnsureManageableAsync(db, actor, ct, command.ManagingCustodianId);
 
         var code = command.Code.Trim().ToUpperInvariant();

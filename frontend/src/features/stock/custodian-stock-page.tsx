@@ -27,7 +27,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { describeAgent, sumHeldByAgents } from '@/features/agent-transfers/agent-stock';
 import { translate, useTranslate } from '@/i18n/translate';
-import { useActiveCustodianId, useCanOperateCustody, useViewableCustodians } from '@/hooks/auth';
+import { useActiveCustodianId, useCan, useViewableCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useCustodianStock } from '@/hooks/custody';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -66,7 +66,7 @@ function describeLock(holding: SerialHolding, agents: readonly AgentRef[]): stri
 export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPageProps) {
   const tr = useTranslate();
   const activeCustodianId = useActiveCustodianId();
-  const canOperateCustody = useCanOperateCustody();
+  const mayAllocate = useCan('stock.allocate');
   const viewableCustodians = useViewableCustodians();
   const setAllocatePrefill = useWorkspaceStore((s) => s.setAllocatePrefill);
 
@@ -451,7 +451,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                       const tpl = templateById.get(h.templateId);
                       const count = h.seqTo - h.seqFrom + 1;
                       const canAllocate =
-                        canOperateCustody &&
+                        mayAllocate &&
                         h.status === 'AVAILABLE' &&
                         h.custodianId === activeCustodianId &&
                         getSubordinates(activeCustodianId).length > 0;

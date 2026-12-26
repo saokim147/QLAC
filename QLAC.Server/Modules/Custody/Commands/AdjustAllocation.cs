@@ -40,12 +40,7 @@ public static class AdjustAllocationHandler
     {
         var request = command.Request;
         var actor = actorAccessor.Current;
-        if (!actor.CanOperateCustody)
-        {
-            throw new ForbiddenAccessException("Custody operator permission is required.");
-        }
-
-        var adjustedBy = actor.RequireUsername();
+        var adjustedBy = actor.Require(Permissions.StockAllocate);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
@@ -56,7 +51,7 @@ public static class AdjustAllocationHandler
                 return false;
             }
 
-            if (!actor.CanActForCustodian(allocation.FromCustodianId))
+            if (!actor.Can(Permissions.StockAllocate, allocation.FromCustodianId))
             {
                 throw new ForbiddenAccessException("You can only adjust allocations from your assigned custodian.");
             }
