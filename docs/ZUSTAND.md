@@ -8,13 +8,13 @@ Place every piece of state in its owning layer before reaching for Zustand:
 
 | State kind | Owner | Examples |
 |---|---|---|
-| Server / API data & auth identity | **TanStack Query** (`src/hooks/`) | Templates, batches, stock, `useCurrentUser()`, `permissions`, `allowedCustodianIds` |
+| Server / API data & auth identity | **TanStack Query** (`src/hooks/`) | Templates, batches, stock, `useCurrentUser()`, `permissions`, `viewableCustodianIds` |
 | Shareable / reload-safe view state | **TanStack Router** (`validateSearch`) | Page, search query, status filters, active tab, sort |
 | Form inputs & validation | **React Hook Form + Zod** (`src/schema/`) | Create/edit sheets, dialogs |
 | Global or cross-route client state | **Zustand** (`src/stores/` or `src/features/<feature>/stores/`) | `selectedCustodianId`, cross-page workflow drafts (`allocatePrefill`), bulk-selection carts, layout/table preferences |
 | Single-component ephemeral UI | React `useState` | Dialog/popover open state, local hover/expand toggles |
 
-Keep TanStack Query as the single source of truth for server entities and auth claims; compose Query hooks with Zustand selectors in thin hooks (e.g., resolving `selectedCustodianId` against `allowedCustodianIds`) rather than copying query results into stores.
+Keep TanStack Query as the single source of truth for server entities and auth claims; compose Query hooks with Zustand selectors in thin hooks (e.g., resolving `selectedCustodianId` against `viewableCustodianIds`) rather than copying query results into stores.
 
 ## Store Placement & Granularity
 

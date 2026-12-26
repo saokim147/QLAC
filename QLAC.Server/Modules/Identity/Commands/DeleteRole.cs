@@ -35,7 +35,7 @@ public static class DeleteRoleHandler
             Subject = role.Name,
             ChangedBy = changedBy,
             LabelBefore = role.Label,
-            EntriesBefore = role.PermissionNames(),
+            EntriesBefore = role.DescribeGrants(),
         });
         db.Roles.Remove(role);
         await db.SaveChangesAsync(ct);

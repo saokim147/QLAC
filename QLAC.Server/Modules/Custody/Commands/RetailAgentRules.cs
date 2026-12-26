@@ -19,10 +19,9 @@ internal static class RetailAgentRules
             throw VoucherLineRules.Invalid(nameof(RetailAgent.ManagingCustodianId), "Unknown custodian.");
         }
 
-        if (!actor.ActsForAllCustodians &&
-            !managingCustodianIds.All(id => hierarchy.IsWithinAny(id, actor.AllowedCustodianIds)))
+        foreach (var id in managingCustodianIds)
         {
-            throw new ForbiddenAccessException("You can only manage agents of your assigned custodian and the units below it.");
+            actor.Require(Permissions.AgentsManage, id);
         }
     }
 

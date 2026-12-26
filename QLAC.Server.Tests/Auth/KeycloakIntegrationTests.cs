@@ -119,8 +119,8 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.True(me.IsOnboarded);
         Assert.Equal("kt.tsc", me.Username);
         Assert.Equal(1, me.PrimaryCustodianId);
-        Assert.Contains(Permissions.CatalogWrite, me.Permissions);
-        Assert.Contains(Permissions.StockReceive, me.Permissions);
+        Assert.Contains(Permissions.CatalogWrite, me.Permissions.Keys);
+        Assert.Contains(Permissions.StockReceive, me.Permissions.Keys);
         Assert.NotNull(me.CsrfToken);
         Assert.NotNull(me.AccessTokenExpiresAt);
         Assert.NotNull(me.RefreshTokenExpiresAt);
@@ -262,9 +262,9 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         _timeProvider.Advance(TimeSpan.FromMinutes(5));
         var onboardedMe = await GetMeAsync(appClient);
         Assert.True(onboardedMe.IsOnboarded);
-        Assert.Contains(Permissions.StockReceive, onboardedMe.Permissions);
-        Assert.DoesNotContain(Permissions.CatalogWrite, onboardedMe.Permissions);
-        Assert.False(onboardedMe.ViewsAllCustodians);
+        Assert.Contains(Permissions.StockReceive, onboardedMe.Permissions.Keys);
+        Assert.DoesNotContain(Permissions.CatalogWrite, onboardedMe.Permissions.Keys);
+        Assert.Equal([2], onboardedMe.ViewableCustodianIds);
         Assert.Equal([2L], onboardedMe.AllowedCustodianIds);
         Assert.Equal(2, onboardedMe.PrimaryCustodianId);
 
@@ -496,19 +496,19 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         var userRolesUrl = $"/api/v1/admin/users/{userId}/roles";
 
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/v1/admin/roles",
-            new { name = "offline_access", label = "Offline", permissions = Permissions.All })).StatusCode);
+            new { name = "offline_access", label = "Offline", permissions = Array.Empty<PermissionGrant>() })).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/v1/admin/roles",
-            new { name = role, label = "Thủ kho", permissions = new[] { Permissions.StockReceive } })).StatusCode);
+            new { name = role, label = "Thủ kho", permissions = new[] { new PermissionGrant(Permissions.StockReceive, Reach.Own) } })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync(userRolesUrl, new { roles = new[] { role } })).StatusCode);
 
         using var clerk = _factory.CreateClient();
         clerk.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("kt.tsc"));
-        Assert.Equal([Permissions.StockReceive], (await GetMeAsync(clerk)).Permissions);
+        Assert.Equal([Permissions.StockReceive], (await GetMeAsync(clerk)).Permissions.Keys);
 
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/v1/admin/roles/{role}",
-            new { label = "Thủ kho", permissions = new[] { Permissions.StockRecall }, version = 1 })).StatusCode);
-        Assert.Equal([Permissions.StockRecall], (await GetMeAsync(clerk)).Permissions);
+            new { label = "Thủ kho", permissions = new[] { new PermissionGrant(Permissions.StockRecall, Reach.Below) }, version = 1 })).StatusCode);
+        Assert.Equal([1, 2, 3, 4, 101, 102], Assert.Single((await GetMeAsync(clerk)).Permissions).Value);
 
         var inUse = await admin.DeleteAsync($"/api/v1/admin/roles/{role}?expectedVersion=2");
         Assert.Equal(HttpStatusCode.Conflict, inUse.StatusCode);

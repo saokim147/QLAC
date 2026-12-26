@@ -54,7 +54,8 @@ using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<CustodyDbContext>().Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
-    await app.Services.GetRequiredService<DatabaseRoleMatrixSource>().ReloadAsync();
+    await app.Services.GetRequiredService<DatabaseRoleMatrixSource>().LoadAsync(
+        await CustodianHierarchy.LoadAsync(scope.ServiceProvider.GetRequiredService<CustodyDbContext>(), CancellationToken.None));
 
     if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Seed:Enabled"))
     {

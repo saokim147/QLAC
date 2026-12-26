@@ -1,8 +1,8 @@
-import type { Permission } from './permissions';
+import type { PermissionGrant, UnitsByPermission } from './permissions';
 
 export interface RoleDetails {
   label: string;
-  permissions: Permission[];
+  permissions: PermissionGrant[];
 }
 
 export interface NewRole extends RoleDetails {
@@ -43,6 +43,8 @@ export interface UserDetail extends UserSummary {
   emailVerified: boolean;
   createdAt: string | null;
   allowedCustodianIds: number[];
+  viewableCustodianIds: number[];
+  permissions: UnitsByPermission;
   requiredActions: string[];
 }
 

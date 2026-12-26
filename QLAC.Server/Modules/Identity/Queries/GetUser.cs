@@ -36,6 +36,8 @@ public static class GetUserHandler
             roles,
             actor.PrimaryCustodianId,
             [.. actor.AllowedCustodianIds.Order()],
+            actor.ViewableCustodianIds,
+            actor.CustodianIdsByPermission(),
             actor.IsOnboarded,
             user.RequiredActions ?? []);
     }

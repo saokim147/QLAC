@@ -25,7 +25,8 @@ public static class ListAgentTransfersHandler
             .Include(t => t.Lines.OrderBy(l => l.Id));
         if (!actor.ViewsAllCustodians)
         {
-            transfers = transfers.Where(t => actor.AllowedCustodianIds.Contains(t.CustodianId));
+            var visibleIds = actor.ViewableCustodianIds;
+            transfers = transfers.Where(t => visibleIds.Contains(t.CustodianId));
         }
 
         if (query.CustodianId is { } custodianId)

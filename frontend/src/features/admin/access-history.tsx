@@ -7,7 +7,7 @@ import { useAccessChanges } from '@/hooks/admin';
 import { translateIfKnown, useTranslate, type PlainMessageKey } from '@/i18n/translate';
 import type { AccessChange, AccessChangeKind, Role } from '@/types/admin';
 import { formatDateTime } from '@/utils/format';
-import { getPermissionLabel } from './permission-labels';
+import { describeRecordedGrant } from './permission-labels';
 import { getRoleLabel } from './user-labels';
 
 const KIND_LABELS: Record<AccessChangeKind, PlainMessageKey> = {
@@ -26,11 +26,11 @@ interface ChangeSideProps {
 function ChangeSide({ change, side, roles }: ChangeSideProps) {
   const label = side === 'before' ? change.labelBefore : change.labelAfter;
   const entries = side === 'before' ? change.entriesBefore : change.entriesAfter;
-  const describe = change.kind === 'USER_ROLES_SET' ? (name: string) => getRoleLabel(name, roles) : getPermissionLabel;
+  const describe = change.kind === 'USER_ROLES_SET' ? (name: string) => getRoleLabel(name, roles) : describeRecordedGrant;
   return (
     <TableCell className="align-top whitespace-normal">
       {label ? <div className="font-medium">{translateIfKnown(label)}</div> : null}
-      <div>{entries.map(describe).join(', ') || '—'}</div>
+      {entries.length > 0 ? entries.map((entry) => <div key={entry}>{describe(entry)}</div>) : '—'}
     </TableCell>
   );
 }

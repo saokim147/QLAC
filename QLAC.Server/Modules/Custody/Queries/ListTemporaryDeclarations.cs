@@ -27,9 +27,10 @@ public static class ListTemporaryDeclarationsHandler
             .Include(d => d.Lines);
         if (!actor.ViewsAllCustodians)
         {
+            var visibleIds = actor.ViewableCustodianIds;
             declarations = declarations.Where(d =>
-                actor.AllowedCustodianIds.Contains(d.HolderCustodianId) ||
-                actor.AllowedCustodianIds.Contains(d.DeclaringCustodianId));
+                visibleIds.Contains(d.HolderCustodianId) ||
+                visibleIds.Contains(d.DeclaringCustodianId));
         }
 
         if (query.HolderCustodianId is { } holderId)

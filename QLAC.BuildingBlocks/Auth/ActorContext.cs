@@ -72,21 +72,42 @@ public sealed record ActorContext(
 
     public bool ActsForAllCustodians => IsSystemActor || IsAdmin;
 
-    public bool ViewsAllCustodians => ActsForAllCustodians || AllowedCustodianIds.Contains(HeadquartersCustodianId);
-
     public bool IsOnboarded => ActsForAllCustodians || (HasBusinessRole && AllowedCustodianIds.Count > 0);
 
-    public bool Can(string permission) =>
-        ActsForAllCustodians || (IsAuthenticated && RoleMatrix.Grants(Roles, permission));
+    public bool ViewsAllCustodians => ViewReach == Reach.All;
+
+    public IReadOnlyList<long> ViewableCustodianIds =>
+        [.. RoleMatrix.Units.Ids.Union(AllowedCustodianIds).Where(CanViewCustodian).Order()];
+
+    private Reach ViewReach =>
+        AllowedCustodianIds.Contains(HeadquartersCustodianId)
+            ? Reach.All
+            : Permissions.GivingStockView.Max(ReachOf) ?? Reach.Own;
+
+    public bool Can(string permission) => ReachOf(permission) is not null;
 
     public bool Can(string permission, long custodianId) =>
-        Can(permission) && CanActForCustodian(custodianId);
+        ReachOf(permission) is { } reach && Covers(reach, custodianId);
 
-    public bool CanViewCustodian(long custodianId) =>
-        ViewsAllCustodians || AllowedCustodianIds.Contains(custodianId);
+    public bool CanViewCustodian(long custodianId) => Covers(ViewReach, custodianId);
 
-    public bool CanActForCustodian(long custodianId) =>
-        ActsForAllCustodians || AllowedCustodianIds.Contains(custodianId);
+    public IReadOnlyList<long> CustodianIdsFor(string permission) =>
+        [.. RoleMatrix.Units.Ids.Union(AllowedCustodianIds).Where(id => Can(permission, id)).Order()];
+
+    public IReadOnlyDictionary<string, IReadOnlyList<long>> CustodianIdsByPermission() =>
+        Permissions.All.Where(permission => Can(permission)).ToDictionary(permission => permission, CustodianIdsFor);
+
+    private Reach? ReachOf(string permission) =>
+        ActsForAllCustodians ? Reach.All
+        : IsAuthenticated ? RoleMatrix.ReachOf(Roles, permission)
+        : null;
+
+    private bool Covers(Reach reach, long custodianId) => reach switch
+    {
+        Reach.All => true,
+        Reach.Below => AllowedCustodianIds.Any(own => RoleMatrix.Units.IsWithin(custodianId, own)),
+        _ => AllowedCustodianIds.Contains(custodianId),
+    };
 
     public string Require(string permission) =>
         Can(permission)
@@ -98,7 +119,7 @@ public sealed record ActorContext(
         var username = Require(permission);
         return Can(permission, custodianId)
             ? username
-            : throw new ForbiddenAccessException("You can only act for your assigned custodian.");
+            : throw new ForbiddenAccessException($"Your {permission} permission does not cover this unit.");
     }
 
     public string RequireAdmin() =>

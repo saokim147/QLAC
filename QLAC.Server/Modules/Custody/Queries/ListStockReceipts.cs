@@ -23,7 +23,8 @@ public static class ListStockReceiptsHandler
         IQueryable<StockReceipt> receipts = db.StockReceipts.AsNoTracking().Include(r => r.Lines);
         if (!actor.ViewsAllCustodians)
         {
-            receipts = receipts.Where(r => actor.AllowedCustodianIds.Contains(r.ReceivingCustodianId));
+            var visibleIds = actor.ViewableCustodianIds;
+            receipts = receipts.Where(r => visibleIds.Contains(r.ReceivingCustodianId));
         }
 
         return receipts.OrderBy(r => r.Id).ToArrayAsync(ct);

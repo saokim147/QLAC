@@ -58,7 +58,7 @@ export function UserRoleEditor({ user, roles }: { user: UserDetail; roles: reado
             <span>
               <span className="font-medium">{getRoleLabel(role.name, roles)}</span>
               <span className="block text-xs text-muted-foreground">
-                {role.permissions.map(getPermissionLabel).join(', ')}
+                {role.permissions.map((grant) => getPermissionLabel(grant.permission)).join(', ')}
               </span>
             </span>
           </label>

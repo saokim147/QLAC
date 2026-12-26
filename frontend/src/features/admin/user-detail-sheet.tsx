@@ -12,8 +12,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslate } from '@/i18n/translate';
 import { useRoles, useUser } from '@/hooks/admin';
 import { getCustodianShortLabel } from '@/reference-data';
+import { PERMISSIONS } from '@/types/permissions';
+import { PERMISSION_LABELS } from './permission-labels';
 import { UserCustodianEditor } from './user-custodian-editor';
-import { describeCustodianScope, formatFullName, getAssignedCustodianId, NO_ROLE_LABEL, getRoleLabel } from './user-labels';
+import { describeUnits, formatFullName, getAssignedCustodianId, NO_ROLE_LABEL, getRoleLabel } from './user-labels';
 import { UserRoleEditor } from './user-role-editor';
 import { formatDateTime } from '@/utils/format';
 
@@ -92,8 +94,14 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                   </StatusBadge>
                 </Row>
                 <Row label={tr('Đơn vị')}>{getCustodianShortLabel(getAssignedCustodianId(user))}</Row>
-                <Row label={tr('Kho được xem')}>{describeCustodianScope(user).view}</Row>
-                <Row label={tr('Kho được xử lý')}>{describeCustodianScope(user).act}</Row>
+                <Row label={tr('Kho được xem')}>{describeUnits(user.isOnboarded ? user.viewableCustodianIds : [])}</Row>
+                <Row label={tr('Quyền')}>
+                  {PERMISSIONS.filter((permission) => user.isOnboarded && user.permissions[permission]).map((permission) => (
+                    <div key={permission}>
+                      {tr(PERMISSION_LABELS[permission])}: {describeUnits(user.permissions[permission] ?? [])}
+                    </div>
+                  ))}
+                </Row>
                 <Row label={tr('Yêu cầu cần thực hiện')}>
                   {user.requiredActions.length > 0 ? user.requiredActions.join(', ') : '—'}
                 </Row>

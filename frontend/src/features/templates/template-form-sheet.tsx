@@ -155,7 +155,7 @@ export function TemplateFormSheet({
   const uploadImageMutation = useUploadCertificateTemplateImage();
   const deleteImageMutation = useDeleteCertificateTemplateImage();
 
-  const actionableIds = useActionableCustodians().map((c) => c.id);
+  const actionableIds = useActionableCustodians('catalog.write').map((c) => c.id);
   const form = useForm<TemplateFormValues>({
     resolver: zodResolver(templateFormSchema),
     defaultValues: buildInitialValues(editingTemplate, actionableIds),

@@ -29,9 +29,10 @@ public static class ListRecallsHandler
             .AsSplitQuery();
         if (!actor.ViewsAllCustodians)
         {
+            var visibleIds = actor.ViewableCustodianIds;
             recalls = recalls.Where(r =>
-                actor.AllowedCustodianIds.Contains(r.SuperiorCustodianId) ||
-                actor.AllowedCustodianIds.Contains(r.SubordinateCustodianId));
+                visibleIds.Contains(r.SuperiorCustodianId) ||
+                visibleIds.Contains(r.SubordinateCustodianId));
         }
 
         if (query.SuperiorCustodianId is { } superiorId)

@@ -11,7 +11,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useActiveCustodianId, useAgentCustodians, useCan } from '@/hooks/auth';
+import { useActionableCustodians, useActiveCustodianId, useAgentCustodians } from '@/hooks/auth';
 import { useRetailAgents } from '@/hooks/custody';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useTranslate } from '@/i18n/translate';
@@ -33,7 +33,9 @@ const ALL = 'ALL';
 export function AgentsPage() {
   const tr = useTranslate();
   const activeCustodianId = useActiveCustodianId();
-  const mayManageAgents = useCan('agents.manage');
+  const manageableIds = useActionableCustodians('agents.manage').map((c) => c.id);
+  const mayManageAgents = manageableIds.length > 0;
+  const mayManage = (agent: RetailAgent) => manageableIds.includes(agent.managingCustodianId);
   const [searchInput, setSearchInput] = useState('');
   const [custodian, setCustodian] = useState(ALL);
   const [contractFilter, setContractFilter] = useState(ALL);
@@ -74,7 +76,7 @@ export function AgentsPage() {
           {contract.terminatedOn}, {contract.terminatedBy}: {contract.terminationReason}
         </span>
       ) : null}
-      {mayManageAgents && !contract.terminatedOn && contract.status !== 'EXPIRED' ? (
+      {mayManage(agent) && !contract.terminatedOn && contract.status !== 'EXPIRED' ? (
         <Button size="xs" variant="ghost" onClick={() => setDialog({ kind: 'terminate', agent, contract })}>
           {tr('Chấm dứt')}
         </Button>
@@ -123,7 +125,7 @@ export function AgentsPage() {
                 )}
               </TableCell>
               <TableCell>
-                {mayManageAgents ? (
+                {mayManage(agent) ? (
                   <div className="flex justify-end gap-1.5">
                     <Button size="xs" variant="outline" onClick={() => setDialog({ kind: 'contract', agent })}>
                       {tr('Thêm hợp đồng')}
@@ -187,7 +189,11 @@ export function AgentsPage() {
       </Card>
 
       {dialog?.kind === 'agent' ? (
-        <AgentDialog agent={dialog.agent} defaultCustodianId={activeCustodianId} onClose={closeDialog} />
+        <AgentDialog
+          agent={dialog.agent}
+          defaultCustodianId={manageableIds.includes(activeCustodianId) ? activeCustodianId : manageableIds[0]}
+          onClose={closeDialog}
+        />
       ) : null}
       {dialog?.kind === 'contract' ? <ContractDialog agent={dialog.agent} onClose={closeDialog} /> : null}
       {dialog?.kind === 'terminate' ? (

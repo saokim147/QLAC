@@ -42,6 +42,7 @@ import { usePendingAllocationCount, usePendingRecalls, usePendingRequests } from
 import { CUSTODIANS, getCustodianShortLabel, HEADQUARTERS_ID } from '@/reference-data';
 import { useLayoutStore } from '@/stores/layout-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
+import { PERMISSIONS } from '@/types/permissions';
 import { cn } from '@/utils/cn';
 import { LanguageSwitch } from '@/components/shared/language-switch';
 import { formatTime } from '@/utils/format';
@@ -138,8 +139,11 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
 
   const selectableCustodianIds = getSelectableCustodianIds(user);
   const activeUser = user?.username ?? '';
-  const canEditCatalog = user?.permissions.includes('catalog.write') ?? false;
-  const canOperateCustody = user?.permissions.some((permission) => permission !== 'catalog.write') ?? false;
+  const canEditCatalog = user?.permissions['catalog.write'] !== undefined;
+  const canOperateCustody = PERMISSIONS.some(
+    (permission) =>
+      permission !== 'catalog.write' && permission !== 'stock.view' && user?.permissions[permission] !== undefined,
+  );
   const isAdmin = user?.isAdmin ?? false;
   const accessTokenExpiresAt = user?.accessTokenExpiresAt ?? null;
   const refreshTokenExpiresAt = user?.refreshTokenExpiresAt ?? null;

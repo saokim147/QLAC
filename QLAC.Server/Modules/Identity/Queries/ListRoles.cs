@@ -6,7 +6,7 @@ namespace QLAC.Server.Modules.Identity.Queries;
 
 public sealed record ListRoles;
 
-public sealed record RoleView(string Name, string Label, IReadOnlyList<string> Permissions, int Version);
+public sealed record RoleView(string Name, string Label, IReadOnlyList<PermissionGrant> Permissions, int Version);
 
 public static class ListRolesHandler
 {
@@ -15,6 +15,6 @@ public static class ListRolesHandler
     {
         actorAccessor.Current.RequireAdmin();
         var roles = await db.Roles.AsNoTracking().Include(r => r.Permissions).OrderBy(r => r.Id).ToListAsync(ct);
-        return [.. roles.Select(r => new RoleView(r.Name, r.Label, r.PermissionNames(), r.Version))];
+        return [.. roles.Select(r => new RoleView(r.Name, r.Label, r.Grants(), r.Version))];
     }
 }

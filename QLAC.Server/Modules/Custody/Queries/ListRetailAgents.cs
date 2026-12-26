@@ -81,7 +81,10 @@ public static class ListRetailAgentsHandler
         var hierarchy = await CustodianHierarchy.LoadAsync(db, ct);
         if (!actor.ViewsAllCustodians)
         {
-            var visibleIds = actor.AllowedCustodianIds.SelectMany(hierarchy.GetSubtree).ToArray();
+            var visibleIds = actor.AllowedCustodianIds.SelectMany(hierarchy.GetSubtree)
+                .Union(actor.CustodianIdsFor(Permissions.AgentsManage))
+                .Union(actor.ViewableCustodianIds)
+                .ToArray();
             agents = agents.Where(a => visibleIds.Contains(a.ManagingCustodianId));
         }
 

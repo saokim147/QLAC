@@ -4,8 +4,8 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 168 methods (213 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 106 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 174 methods (221 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 107 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 19 | The full stack running | No, run it locally |
 
@@ -122,6 +122,9 @@ Setup: headquarters receives serials 1–100, sends 1–50 to company #2, which 
 | `Usage_report_covers_the_tree_for_headquarters_and_one_unit_for_a_company` | HQ's report has #1, #2 and #101; #2's has only #2 |
 | `Agents_are_managed_by_their_unit_and_the_units_above_it` | #2 and #101 manage #101's agent; #3 cannot see or change it, and #2 cannot move it to #3 |
 | `A_business_role_without_a_unit_opens_nothing` | 403 for reads and writes |
+| `A_view_permission_for_every_unit_opens_every_list_and_nothing_to_write` | A user of #3 with only `stock.view` for every unit sees documents of the other units in all seven lists, and gets 403 receiving at #3 |
+| `A_permission_for_units_below_acts_on_them_shows_them_and_stops_at_other_companies` | A user of #2 with `stock.receive` for units below receives at #101 and sees its stock, gets 403 for #1 and #3, and cannot declare for #101 because `sales.declare` covers only #2 |
+| `Agents_and_templates_follow_the_reach_of_their_own_permission` | With `OWN`, a user of #2 gets 403 for an agent of #101 and a shared template; with `ALL` both work, and #3's stock stays closed |
 
 ### 1.2b Role matrix (`Auth/RoleMatrixTests.cs`)
 
@@ -131,6 +134,9 @@ No database. Each test builds an actor and a matrix in memory.
 - **`Admin_holds_every_permission_everywhere_even_with_an_empty_matrix`**: an empty matrix cannot lock an admin out.
 - **`A_role_missing_from_the_matrix_opens_nothing`**: the user is not onboarded and has no permission.
 - **`A_role_without_permissions_is_onboarded_to_read_only`**: the user is onboarded and has no permission.
+- **`Reach_decides_which_units_a_permission_covers`** (3 cases): for a user of #2, `OWN` covers #2, `BELOW` also #101 and `ALL` every unit. The same units become viewable.
+- **`The_wide_reach_of_one_role_never_widens_a_permission_of_another`**: with three roles, each permission keeps its own widest reach.
+- **`Managing_agents_or_templates_of_other_units_does_not_open_their_warehouses`**: `agents.manage` and `catalog.write` for every unit leave only #2 viewable.
 - **`The_matrix_cannot_redefine_admin_or_grant_unknown_permissions`**: entries for `admin` and unknown permissions are dropped.
 
 ### 1.2c Custody permissions (`Custody/CustodyPermissionTests.cs`)
@@ -146,10 +152,10 @@ One table lists the 20 custody write endpoints with their permission. Each test 
 
 Setup: a new migrated database per test, called as an admin unless stated otherwise.
 
-- **`Migration_fills_the_table_with_the_roles_that_were_fixed_in_code`**: `catalog_editor` and `custody_operator` exist with exactly the permissions they had before.
+- **`Migration_fills_the_table_with_the_roles_that_were_fixed_in_code`**: `catalog_editor` and `custody_operator` exist with exactly the permissions and reach they had before.
 - **`Saving_a_role_applies_at_once_records_the_change_and_refuses_a_second_save_of_the_same_version`**: the first save returns 204, the same save again 409. The matrix in memory follows, and one history row holds who, before and after.
 - **`Two_saves_at_the_same_moment_let_only_one_through`**: of four saves of the same version sent together, one returns 204 and three 409.
-- **`Invalid_roles_are_refused_and_admin_cannot_be_edited_or_recreated`**: a bad code, an unknown or repeated permission give 400; creating `admin` or an existing role gives 409; changing or deleting `admin` gives 404. Nothing is saved.
+- **`Invalid_roles_are_refused_and_admin_cannot_be_edited_or_recreated`**: a bad code, an unknown or repeated permission, or `stock.view` with reach `OWN`, give 400; creating `admin` or an existing role gives 409; changing or deleting `admin` gives 404. Nothing is saved.
 - **`Only_an_administrator_reaches_the_role_screen`**: a headquarters officer gets 403 from all five endpoints.
 
 ### 1.3 Keycloak integration (`Auth/KeycloakIntegrationTests.cs`)
@@ -213,7 +219,7 @@ Setup: a real Keycloak container, a seeded database, and a fake clock so tests c
 **`Admin_creates_edits_assigns_and_deletes_a_role_that_applies_from_the_next_request`**
 1. As an admin, create a role called `offline_access`; expect 409, because Keycloak gives that role to everyone.
 2. Create `stock_clerk` with `stock.receive` and make it the only role of `kt.tsc`. Expect `kt.tsc` to have only that permission.
-3. Change the role to `stock.recall`; expect the same access token to have only that permission on its next request.
+3. Change the role to `stock.recall` for units below; expect the same access token to have only that permission on its next request, for headquarters and the five units below it.
 4. Delete the role; expect 409 because it has a user. Give `kt.tsc` the old roles back and delete again; expect 204. Assigning it now gives 400.
 5. Expect five history rows by that admin, newest first, with the old and new roles of `kt.tsc`.
 
@@ -1092,14 +1098,9 @@ The remaining tests check which custodian becomes active:
 1. Resolve for a user allowed 4 and 101 with no primary; expect 4.
 2. Resolve for a user with no custodians, then with no user; expect 1.
 
-**`lets an admin select any known custodian, not only assigned ones`**
-1. Resolve selection 3 for an admin with none assigned; expect 3. Resolve 99; expect 1.
-2. List the admin's choices; expect every known custodian.
-3. List choices for a non-admin assigned only #2; expect only #2.
-
-**`lets headquarters staff view every custodian but act only for headquarters`**
-1. List choices for a user assigned #1 with `viewsAllCustodians`; expect every known custodian. Resolve selection 4; expect 4.
-2. Expect the user to be able to act only for #1.
+**`lets a user select every custodian they view but act only where the permission reaches`**
+1. For a user who views every custodian, expect all of them as choices. Resolve selection 4; expect 4. Resolve 99; expect the primary, 1.
+2. Give `stock.receive` for #1 and `stock.recall` for #1 and #2. Expect only the recall to be allowed at #2, and nothing for `stock.allocate`.
 
 **`keeps a member company and a department on their own custodian`**
 1. For users assigned #2 and #101, expect only that custodian, and selection 1 to resolve to it.
@@ -1107,8 +1108,8 @@ The remaining tests check which custodian becomes active:
 **`filters documents by itself, its superior and its direct subordinates`**
 1. Expect #1, #2 and #101 for company #2.
 
-**`manages agents of itself and everything below it`**
-1. Expect #2 and #101 for company #2.
+**`sees agents of itself and everything below it, and of any unit it may manage`**
+1. Expect #2 and #101 for company #2, and also #3 once `agents.manage` covers it.
 
 **`edits only the templates locked to it`**
 1. Expect company #2 to edit a template locked to #2, but not one locked to #3 or a shared one.
@@ -1226,6 +1227,11 @@ Setup: the store is reset before each test.
 | `lists one row per agent and template without what was sold` | List the stock with agents; expect three rows without the sold serials, and 8 units of the quantity template in total. |
 
 ---
+
+### 2.18 Role form (`src/schema/__tests__/roleFormSchema.test.ts`)
+
+- **`keeps the reach of every permission a role holds and leaves out the rest`**: two permissions go into the form and come back unchanged; the others show as not granted.
+- **`refuses a role code Keycloak or the server would not accept`**: codes that are too short, or have capitals, accents, a leading digit or a dash, fail on the code field.
 
 ## 3. End-to-end tests
 
@@ -1408,10 +1414,10 @@ Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password 
 
 **`an admin creates a role, gives it to a user, changes what it may do, and deletes it once nobody holds it`** (90 s timeout)
 1. Register a user. As `e2e.admin`, open the role page; expect the starting matrix.
-2. Create a role with "Nhập kho"; expect 201, the tick in the matrix and a history row naming the admin.
+2. Create a role with "Nhập kho" for the own unit; expect 201, the reach in the matrix and a history row naming the admin.
 3. Give the user unit #4 and the role; expect 204 twice and the role's name on the user.
-4. Replace "Nhập kho" with "Lập đề nghị cấp"; expect 204 and the matrix to follow. Delete the role; expect 409 and a message that it still has users.
-5. Log in as the user; expect only `stock.request`, no link to the role page and 403 from its API.
+4. Replace "Nhập kho" with "Lập đề nghị cấp", and allow viewing every warehouse; expect 204 and the matrix to follow. Delete the role; expect 409 and a message that it still has users.
+5. Log in as the user; expect `stock.request` for #4 only, #1's stock readable, a unit switcher, no link to the role page and 403 from its API.
 6. Delete the user from Keycloak, then delete the role as the admin; expect 204, the column gone and the deletion in the history.
 
 ### 3.13 Validation and conflicts (`validation-and-conflicts.spec.ts`)
