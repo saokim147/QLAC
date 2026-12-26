@@ -17,10 +17,7 @@ public static class DeletePrintBatchHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        if (!actor.CanEditCatalog)
-        {
-            throw new ForbiddenAccessException("Catalog editing permission is required.");
-        }
+        actor.Require(Permissions.CatalogWrite);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await PrintBatchLock.ForChangeAsync(db.Database, command.Id, ct);

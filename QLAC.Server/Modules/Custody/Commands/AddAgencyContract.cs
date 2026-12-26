@@ -31,7 +31,7 @@ public static class AddAgencyContractHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        var recordedBy = RecallRules.RequireOperator(actor);
+        var recordedBy = actor.Require(Permissions.AgentsManage);
         var agent = await db.RetailAgents.AsNoTracking().SingleOrDefaultAsync(a => a.Id == command.AgentId, ct);
         if (agent is null)
         {

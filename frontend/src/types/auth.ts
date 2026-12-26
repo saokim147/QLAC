@@ -1,3 +1,5 @@
+import type { Permission } from './permissions';
+
 export interface CurrentUser {
   isAuthenticated: boolean;
   userId: string | null;
@@ -9,8 +11,7 @@ export interface CurrentUser {
   allowedCustodianIds: number[];
   viewsAllCustodians: boolean;
   isOnboarded: boolean;
-  canEditCatalog: boolean;
-  canOperateCustody: boolean;
+  permissions: Permission[];
   isAdmin: boolean;
   accessTokenExpiresAt: string | null;
   refreshTokenExpiresAt: string | null;

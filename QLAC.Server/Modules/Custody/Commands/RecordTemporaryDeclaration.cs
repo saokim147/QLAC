@@ -57,8 +57,8 @@ public static class RecordTemporaryDeclarationHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        var recordedBy = RecallRules.RequireOperatorOf(actor, command.DeclaringCustodianId);
-        if (!actor.CanActForCustodian(command.HolderCustodianId))
+        var recordedBy = actor.Require(Permissions.SalesDeclare, command.DeclaringCustodianId);
+        if (!actor.Can(Permissions.SalesDeclare, command.HolderCustodianId))
         {
             throw new ForbiddenAccessException("You can only declare certificates held by your assigned custodian.");
         }

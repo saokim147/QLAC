@@ -118,8 +118,8 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         Assert.True(me.IsOnboarded);
         Assert.Equal("kt.tsc", me.Username);
         Assert.Equal(1, me.PrimaryCustodianId);
-        Assert.True(me.CanEditCatalog);
-        Assert.True(me.CanOperateCustody);
+        Assert.Contains(Permissions.CatalogWrite, me.Permissions);
+        Assert.Contains(Permissions.StockReceive, me.Permissions);
         Assert.NotNull(me.CsrfToken);
         Assert.NotNull(me.AccessTokenExpiresAt);
         Assert.NotNull(me.RefreshTokenExpiresAt);
@@ -261,8 +261,8 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         _timeProvider.Advance(TimeSpan.FromMinutes(5));
         var onboardedMe = await GetMeAsync(appClient);
         Assert.True(onboardedMe.IsOnboarded);
-        Assert.True(onboardedMe.CanOperateCustody);
-        Assert.False(onboardedMe.CanEditCatalog);
+        Assert.Contains(Permissions.StockReceive, onboardedMe.Permissions);
+        Assert.DoesNotContain(Permissions.CatalogWrite, onboardedMe.Permissions);
         Assert.False(onboardedMe.ViewsAllCustodians);
         Assert.Equal([2L], onboardedMe.AllowedCustodianIds);
         Assert.Equal(2, onboardedMe.PrimaryCustodianId);

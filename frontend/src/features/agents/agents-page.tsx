@@ -11,7 +11,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useActiveCustodianId, useAgentCustodians, useCanOperateCustody } from '@/hooks/auth';
+import { useActiveCustodianId, useAgentCustodians, useCan } from '@/hooks/auth';
 import { useRetailAgents } from '@/hooks/custody';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useTranslate } from '@/i18n/translate';
@@ -33,7 +33,7 @@ const ALL = 'ALL';
 export function AgentsPage() {
   const tr = useTranslate();
   const activeCustodianId = useActiveCustodianId();
-  const canOperateCustody = useCanOperateCustody();
+  const mayManageAgents = useCan('agents.manage');
   const [searchInput, setSearchInput] = useState('');
   const [custodian, setCustodian] = useState(ALL);
   const [contractFilter, setContractFilter] = useState(ALL);
@@ -74,7 +74,7 @@ export function AgentsPage() {
           {contract.terminatedOn}, {contract.terminatedBy}: {contract.terminationReason}
         </span>
       ) : null}
-      {canOperateCustody && !contract.terminatedOn && contract.status !== 'EXPIRED' ? (
+      {mayManageAgents && !contract.terminatedOn && contract.status !== 'EXPIRED' ? (
         <Button size="xs" variant="ghost" onClick={() => setDialog({ kind: 'terminate', agent, contract })}>
           {tr('Chấm dứt')}
         </Button>
@@ -123,7 +123,7 @@ export function AgentsPage() {
                 )}
               </TableCell>
               <TableCell>
-                {canOperateCustody ? (
+                {mayManageAgents ? (
                   <div className="flex justify-end gap-1.5">
                     <Button size="xs" variant="outline" onClick={() => setDialog({ kind: 'contract', agent })}>
                       {tr('Thêm hợp đồng')}
@@ -145,7 +145,7 @@ export function AgentsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold tracking-tight">{tr('Đại lý & Hợp đồng')}</h1>
-        {canOperateCustody ? (
+        {mayManageAgents ? (
           <Button onClick={() => setDialog({ kind: 'agent', agent: null })}>
             <Plus data-icon="inline-start" />
             {tr('Thêm đại lý')}

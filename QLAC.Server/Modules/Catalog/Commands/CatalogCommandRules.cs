@@ -15,10 +15,7 @@ internal static class CatalogCommandRules
         string ownershipScope,
         long? ownerUnitId)
     {
-        if (!actor.CanEditCatalog)
-        {
-            throw new ForbiddenAccessException("Catalog editing permission is required.");
-        }
+        actor.Require(Permissions.CatalogWrite);
 
         if (actor.ActsForAllCustodians)
         {
@@ -77,10 +74,7 @@ internal static class CatalogCommandRules
         ActorContext actor,
         CancellationToken ct)
     {
-        if (!actor.CanEditCatalog)
-        {
-            throw new ForbiddenAccessException("Catalog editing permission is required.");
-        }
+        actor.Require(Permissions.CatalogWrite);
 
         if (existing?.TemplateId is { } existingTemplateId && existingTemplateId != batch.TemplateId)
         {

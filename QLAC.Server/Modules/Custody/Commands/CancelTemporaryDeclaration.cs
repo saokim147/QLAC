@@ -27,7 +27,7 @@ public static class CancelTemporaryDeclarationHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        var username = RecallRules.RequireOperatorOf(actorAccessor.Current, command.ActingCustodianId);
+        var username = actorAccessor.Current.Require(Permissions.SalesDeclare, command.ActingCustodianId);
         try
         {
             var declaration = await db.TemporaryDeclarations

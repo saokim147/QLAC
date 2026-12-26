@@ -34,12 +34,7 @@ public static class ConfirmAllocationReceiptHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        if (!actor.CanOperateCustody)
-        {
-            throw new ForbiddenAccessException("Custody operator permission is required.");
-        }
-
-        var confirmedBy = actor.RequireUsername();
+        var confirmedBy = actor.Require(Permissions.StockConfirm);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
@@ -55,7 +50,7 @@ public static class ConfirmAllocationReceiptHandler
                 throw new CustodyConflictException("Allocation receipt has already been confirmed.");
             }
 
-            if (!actor.CanActForCustodian(allocation.ToCustodianId))
+            if (!actor.Can(Permissions.StockConfirm, allocation.ToCustodianId))
             {
                 throw new ForbiddenAccessException("You can only confirm allocations addressed to your assigned custodian.");
             }
