@@ -8,8 +8,6 @@ public static class QlacRoles
     public const string CatalogEditor = "catalog_editor";
     public const string CustodyOperator = "custody_operator";
     public const string Admin = "admin";
-
-    public static IReadOnlyList<string> All { get; } = [Admin, CatalogEditor, CustodyOperator];
 }
 
 public static class QlacClaimTypes
@@ -34,6 +32,7 @@ public sealed record ActorContext(
     IReadOnlySet<string> Roles,
     long? PrimaryCustodianId,
     IReadOnlySet<long> AllowedCustodianIds,
+    RoleMatrix RoleMatrix,
     DateTimeOffset? AccessTokenExpiresAt = null,
     DateTimeOffset? RefreshTokenExpiresAt = null,
     bool IsSystemActor = false)
@@ -48,7 +47,8 @@ public sealed record ActorContext(
         Email: null,
         Roles: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
         PrimaryCustodianId: null,
-        AllowedCustodianIds: new HashSet<long>());
+        AllowedCustodianIds: new HashSet<long>(),
+        RoleMatrix: RoleMatrix.BuiltIn);
 
     public static ActorContext System { get; } = new(
         IsAuthenticated: true,
@@ -63,12 +63,12 @@ public sealed record ActorContext(
         },
         PrimaryCustodianId: HeadquartersCustodianId,
         AllowedCustodianIds: new HashSet<long> { HeadquartersCustodianId },
+        RoleMatrix: RoleMatrix.BuiltIn,
         IsSystemActor: true);
 
     public bool IsAdmin => IsAuthenticated && Roles.Contains(QlacRoles.Admin);
 
-    public bool HasBusinessRole =>
-        IsAuthenticated && (Roles.Contains(QlacRoles.CatalogEditor) || Roles.Contains(QlacRoles.CustodyOperator));
+    public bool HasBusinessRole => IsAuthenticated && Roles.Any(RoleMatrix.IsBusinessRole);
 
     public bool ActsForAllCustodians => IsSystemActor || IsAdmin;
 
@@ -76,9 +76,15 @@ public sealed record ActorContext(
 
     public bool IsOnboarded => ActsForAllCustodians || (HasBusinessRole && AllowedCustodianIds.Count > 0);
 
-    public bool CanEditCatalog => IsSystemActor || IsAdmin || (IsAuthenticated && Roles.Contains(QlacRoles.CatalogEditor));
+    public bool CanEditCatalog => Can(Permissions.CatalogWrite);
 
-    public bool CanOperateCustody => IsSystemActor || IsAdmin || (IsAuthenticated && Roles.Contains(QlacRoles.CustodyOperator));
+    public bool CanOperateCustody => Can(Permissions.CustodyWrite);
+
+    public bool Can(string permission) =>
+        ActsForAllCustodians || (IsAuthenticated && RoleMatrix.Grants(Roles, permission));
+
+    public bool Can(string permission, long custodianId) =>
+        Can(permission) && CanActForCustodian(custodianId);
 
     public bool CanViewCustodian(long custodianId) =>
         ViewsAllCustodians || AllowedCustodianIds.Contains(custodianId);
@@ -112,6 +118,7 @@ public static class ActorContextFactory
 {
     public static ActorContext FromPrincipal(
         ClaimsPrincipal? principal,
+        RoleMatrix roleMatrix,
         DateTimeOffset? accessTokenExpiresAt = null,
         DateTimeOffset? refreshTokenExpiresAt = null)
     {
@@ -126,12 +133,12 @@ public static class ActorContextFactory
         var email = FindFirstValue(principal, QlacClaimTypes.Email, ClaimTypes.Email);
 
         var roles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        
+
         foreach (var claim in principal.Claims)
         {
             if ((string.Equals(claim.Type, QlacClaimTypes.Role, StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(claim.Type, ClaimTypes.Role, StringComparison.OrdinalIgnoreCase)) &&
-                QlacRoles.All.Contains(claim.Value.Trim(), StringComparer.OrdinalIgnoreCase))
+                roleMatrix.IsKnownRole(claim.Value.Trim()))
             {
                 roles.Add(claim.Value.Trim().ToLowerInvariant());
             }
@@ -177,6 +184,7 @@ public static class ActorContextFactory
             Roles: roles,
             PrimaryCustodianId: primaryCustodianId,
             AllowedCustodianIds: allowedCustodianIds,
+            RoleMatrix: roleMatrix,
             AccessTokenExpiresAt: accessTokenExpiresAt,
             RefreshTokenExpiresAt: refreshTokenExpiresAt);
     }
