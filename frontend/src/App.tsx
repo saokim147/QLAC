@@ -14,6 +14,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthGate } from '@/features/auth/auth-gate';
 import { UsersPage } from '@/features/admin/users-page';
+import { AgentTransfersPage } from '@/features/agent-transfers/agent-transfers-page';
 import { AgentsPage } from '@/features/agents/agents-page';
 import { AllocationsPage } from '@/features/allocations/allocations-page';
 import { parseBatchListSearch } from '@/features/batches/batch-list-search';
@@ -35,6 +36,7 @@ const VALID_ROUTES: Record<AppRoute, true> = {
   'allocation-requests': true,
   allocations: true,
   recalls: true,
+  'agent-transfers': true,
   'temporary-declarations': true,
   'usage-report': true,
   agents: true,
@@ -98,6 +100,12 @@ const recallsRoute = createRoute({
   component: RecallsPage,
 });
 
+const agentTransfersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/agent-transfers',
+  component: AgentTransfersPage,
+});
+
 const temporaryDeclarationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/temporary-declarations',
@@ -142,6 +150,7 @@ const routeTree = rootRoute.addChildren([
   allocationRequestsRoute,
   allocationsRoute,
   recallsRoute,
+  agentTransfersRoute,
   temporaryDeclarationsRoute,
   usageReportRoute,
   agentsRoute,

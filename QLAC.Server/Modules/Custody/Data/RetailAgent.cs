@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace QLAC.Server.Modules.Custody.Data;
 
 public sealed class RetailAgent
@@ -9,6 +11,7 @@ public sealed class RetailAgent
     public required string RecordedBy { get; set; }
     public DateTimeOffset RecordedAt { get; set; }
 
+    [JsonIgnore]
     public List<AgencyContract> Contracts { get; set; } = [];
 }
 

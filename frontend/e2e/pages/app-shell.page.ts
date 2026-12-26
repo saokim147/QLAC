@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { API_BASE, BasePage } from './base.page';
 
-export type ShellRoute = 'stock' | 'receipts' | 'allocation-requests' | 'allocations' | 'recalls' | 'temporary-declarations' | 'usage-report' | 'agents' | 'templates' | 'print-batches' | 'admin-users';
+export type ShellRoute = 'stock' | 'receipts' | 'allocation-requests' | 'allocations' | 'recalls' | 'agent-transfers' | 'temporary-declarations' | 'usage-report' | 'agents' | 'templates' | 'print-batches' | 'admin-users';
 
 const ROUTE_LABELS: Record<ShellRoute, string | RegExp> = {
   stock: 'Tồn kho đơn vị',
@@ -9,6 +9,7 @@ const ROUTE_LABELS: Record<ShellRoute, string | RegExp> = {
   'allocation-requests': /Đề nghị cấp ấn chỉ|Duyệt đề nghị cấp/,
   allocations: 'Cấp phát & Xác nhận',
   recalls: 'Thu hồi ấn chỉ',
+  'agent-transfers': 'Ấn chỉ giao đại lý',
   'temporary-declarations': 'Khai báo phát sinh',
   'usage-report': 'Tình hình sử dụng',
   agents: 'Đại lý & Hợp đồng',

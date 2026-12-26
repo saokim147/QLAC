@@ -6,6 +6,10 @@ namespace QLAC.Server.Modules.Custody.Commands;
 
 internal static class RetailAgentRules
 {
+    public static async Task<RetailAgent?> LoadLockedAsync(CustodyDbContext db, long id, CancellationToken ct) =>
+        (await db.RetailAgents.FromSql($"SELECT * FROM retail_agent WHERE id = {id} FOR UPDATE").ToListAsync(ct))
+        .SingleOrDefault();
+
     public static async Task EnsureManageableAsync(
         CustodyDbContext db, ActorContext actor, CancellationToken ct, params long[] managingCustodianIds)
     {

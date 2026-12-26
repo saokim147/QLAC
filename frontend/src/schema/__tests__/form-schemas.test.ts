@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildAgentTransferFormSchema,
+  toAgentTransferPayload,
+  type AgentTransferFormValues,
+} from '@/schema/agentTransferFormSchema';
+import {
   templateFormSchema,
   type TemplateFormValues,
 } from '@/schema/templateFormSchema';
@@ -452,6 +457,7 @@ describe('temporary declaration schema', () => {
   ]);
   const values: DeclarationFormValues = {
     holderCustodianId: '101',
+    retailAgentId: 'UNIT',
     issuedOn: '2026-01-10',
     issuedTime: '14:00',
     source: 'FAX',
@@ -482,10 +488,58 @@ describe('temporary declaration schema', () => {
     expect(toDeclarationPayload(values, 2, templateById)).toEqual({
       declaringCustodianId: 2,
       holderCustodianId: 101,
+      retailAgentId: null,
       issuedAt: new Date(2026, 0, 10, 14, 0).toISOString(),
       source: 'FAX',
       lines: [
         { templateId: 6, quantity: null, serialFrom: 'AC-00005', serialTo: 'AC-00005' },
+        { templateId: 7, quantity: 3, serialFrom: null, serialTo: null },
+      ],
+    });
+  });
+});
+
+describe('agent transfer schema', () => {
+  const templateById = new Map([
+    ['6', serializedTemplate],
+    ['7', quantityTemplate],
+  ]);
+  const values: AgentTransferFormValues = {
+    code: ' GDL-1 ',
+    retailAgentId: '5',
+    transferredOn: '2026-01-10',
+    note: '',
+    lines: [
+      { templateId: '6', quantity: '', serialFrom: ' AC-00005 ', serialTo: 'AC-00009' },
+      { templateId: '7', quantity: '3', serialFrom: '', serialTo: '' },
+    ],
+  };
+  const parse = (overrides: Partial<AgentTransferFormValues>) =>
+    buildAgentTransferFormSchema(templateById).safeParse({ ...values, ...overrides });
+  const errorPaths = (overrides: Partial<AgentTransferFormValues>) =>
+    parse(overrides).error?.issues.map((i) => i.path.join('.'));
+
+  it('checks the code, agent, date and every line', () => {
+    const [serialLine, quantityLine] = values.lines;
+    expect(errorPaths({ code: ' ' })).toEqual(['code']);
+    expect(errorPaths({ retailAgentId: '' })).toEqual(['retailAgentId']);
+    expect(errorPaths({ transferredOn: '2999-01-01' })).toEqual(['transferredOn']);
+    expect(errorPaths({ lines: [] })).toEqual(['lines']);
+    expect(errorPaths({ lines: [{ ...serialLine, serialFrom: 'XX-1' }] })).toEqual(['lines.0.serialFrom']);
+    expect(errorPaths({ lines: [{ ...quantityLine, quantity: '1.5' }] })).toEqual(['lines.0.quantity']);
+  });
+
+  it('sends serials or a quantity for each line', () => {
+    const parsed = parse({});
+    expect(parsed.success && toAgentTransferPayload(parsed.data, 'FROM_AGENT', 2, templateById)).toEqual({
+      code: 'GDL-1',
+      direction: 'FROM_AGENT',
+      custodianId: 2,
+      retailAgentId: 5,
+      transferredOn: '2026-01-10',
+      note: '',
+      lines: [
+        { templateId: 6, quantity: null, serialFrom: 'AC-00005', serialTo: 'AC-00009' },
         { templateId: 7, quantity: 3, serialFrom: null, serialTo: null },
       ],
     });

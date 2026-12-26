@@ -3,6 +3,7 @@ import type { PagedList } from '@/types/api';
 import type {
   AdjustAllocationRequest,
   AgencyContractInput,
+  AgentTransfer,
   Allocation,
   AllocationLineInput,
   AllocationQueryFilter,
@@ -19,6 +20,7 @@ import type {
   RecallDecision,
   RecallDecisionRequest,
   RecallQueryFilter,
+  RecordAgentTransferRequest,
   RecordStockReceiptRequest,
   RecordTemporaryDeclarationRequest,
   RegisterRetailAgentRequest,
@@ -212,6 +214,18 @@ export function recordTemporaryDeclaration(payload: RecordTemporaryDeclarationRe
 
 export function cancelTemporaryDeclaration(id: number, payload: CancelTemporaryDeclarationRequest) {
   return request<void>({ url: `/custody/temporary-declarations/${id}/cancel`, method: 'POST', data: payload });
+}
+
+export function listAgentTransfers(custodianId: number) {
+  return request<AgentTransfer[]>({ url: '/custody/agent-transfers', params: { custodianId } });
+}
+
+export function recordAgentTransfer(payload: RecordAgentTransferRequest) {
+  return request<number>({
+    url: '/custody/agent-transfers',
+    method: 'POST',
+    data: { ...payload, note: normalizeOptionalString(payload.note) },
+  });
 }
 
 export function findSerial(serial: string) {

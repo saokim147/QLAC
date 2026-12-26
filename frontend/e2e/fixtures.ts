@@ -1,5 +1,6 @@
 import { expect, test as base, type APIResponse, type Page, type TestInfo } from '@playwright/test';
 import { AdminUsersPage } from './pages/admin-users.page';
+import { AgentTransfersPage } from './pages/agent-transfers.page';
 import { AgentsPage } from './pages/agents.page';
 import { AllocationsPage } from './pages/allocations.page';
 import { API_BASE, idFromEnvelope } from './pages/base.page';
@@ -24,6 +25,7 @@ interface AppFixtures {
   recallsPage: RecallsPage;
   declarationsPage: DeclarationsPage;
   agentsPage: AgentsPage;
+  agentTransfersPage: AgentTransfersPage;
   usageReportPage: UsageReportPage;
   adminUsersPage: AdminUsersPage;
   runTag: string;
@@ -83,6 +85,9 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
   },
   declarationsPage: async ({ page }, use) => {
     await use(new DeclarationsPage(page));
+  },
+  agentTransfersPage: async ({ page }, use) => {
+    await use(new AgentTransfersPage(page));
   },
   agentsPage: async ({ page }, use) => {
     await use(new AgentsPage(page));

@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Custody.Data;
+using QLAC.Server.Modules.Custody.Stock;
 
 namespace QLAC.Server.Modules.Custody.Commands;
 
@@ -29,7 +30,8 @@ public static class UpdateRetailAgentHandler
         var actor = actorAccessor.Current;
         RecallRules.RequireOperator(actor);
 
-        var agent = await db.RetailAgents.SingleOrDefaultAsync(a => a.Id == command.AgentId, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var agent = await RetailAgentRules.LoadLockedAsync(db, command.AgentId, ct);
         if (agent is null)
         {
             return false;
@@ -37,9 +39,16 @@ public static class UpdateRetailAgentHandler
 
         await RetailAgentRules.EnsureManageableAsync(
             db, actor, ct, agent.ManagingCustodianId, command.ManagingCustodianId);
+        if (agent.ManagingCustodianId != command.ManagingCustodianId &&
+            await new CustodyStock(db).IsHeldByAgentAsync(agent.Id, ct))
+        {
+            throw new CustodyConflictException("Take back the certificates this agent holds before moving it to another unit.");
+        }
+
         agent.Name = command.Name.Trim();
         agent.ManagingCustodianId = command.ManagingCustodianId;
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return true;
     }
 }

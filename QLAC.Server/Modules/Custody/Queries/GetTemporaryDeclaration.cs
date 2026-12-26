@@ -21,6 +21,7 @@ public static class GetTemporaryDeclarationHandler
         }
 
         var declaration = await db.TemporaryDeclarations.AsNoTracking()
+            .Include(d => d.RetailAgent)
             .Include(d => d.Lines)
             .SingleOrDefaultAsync(d => d.Id == query.Id, ct);
 

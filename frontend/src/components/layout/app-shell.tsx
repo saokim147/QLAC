@@ -6,6 +6,7 @@ import {
   Building2,
   ClipboardList,
   FileSpreadsheet,
+  Handshake,
   IdCard,
   LogOut,
   PackageCheck,
@@ -50,6 +51,7 @@ export type AppRoute =
   | 'allocation-requests'
   | 'allocations'
   | 'recalls'
+  | 'agent-transfers'
   | 'temporary-declarations'
   | 'usage-report'
   | 'agents'
@@ -173,6 +175,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
       badgeCount: pendingRecalls.length,
       badgeTestId: 'pending-recall-badge',
     },
+    { route: 'agent-transfers', label: tr('Ấn chỉ giao đại lý'), icon: Handshake },
     { route: 'temporary-declarations', label: tr('Khai báo phát sinh'), icon: BadgeCheck },
     { route: 'usage-report', label: tr('Tình hình sử dụng'), icon: ChartColumn },
     { route: 'agents', label: tr('Đại lý & Hợp đồng'), icon: IdCard },

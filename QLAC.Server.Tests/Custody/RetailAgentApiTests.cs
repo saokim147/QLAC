@@ -41,6 +41,8 @@ public class RetailAgentApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>,
         Assert.Equal(["DL-10"], (await SearchAsync("search=hd-77")).Select(a => a.Code).ToArray());
         Assert.Empty(await SearchAsync("search=%25"));
         Assert.Equal(["DL-10"], (await SearchAsync("managingCustodianId=2")).Select(a => a.Code).ToArray());
+        Assert.Empty(await SearchAsync("managingCustodianId=2&includeUnitsBelow=false"));
+        Assert.Equal(["DL-10"], (await SearchAsync("managingCustodianId=101&includeUnitsBelow=false")).Select(a => a.Code).ToArray());
         Assert.Equal(["DL-10"], (await SearchAsync("hasActiveContract=true")).Select(a => a.Code).ToArray());
         Assert.Equal(["DL-1"], (await SearchAsync("hasActiveContract=false")).Select(a => a.Code).ToArray());
         var secondPage = (await _hq.ListRetailAgentsAsync("page=2&pageSize=1")).Data;

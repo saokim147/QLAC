@@ -1,6 +1,7 @@
 import type { TemplateStatus } from '@/types/catalog';
 import type {
   AgencyContractStatus,
+  AgentTransferDirection,
   AllocationRequestStatus,
   AllocationStatus,
   HoldingStatus,
@@ -12,6 +13,7 @@ type UserStatus = 'ENABLED' | 'LOCKED' | 'ONBOARDED' | 'NOT_ONBOARDED' | 'EMAIL_
 
 export type Status =
   | AgencyContractStatus
+  | AgentTransferDirection
   | AllocationStatus
   | AllocationRequestStatus
   | HoldingStatus
@@ -33,7 +35,11 @@ const SOLID_ORANGE = 'bg-orange-700 text-white';
 const STATUS_TONES = new Map<string, string>(Object.entries({
   AVAILABLE: GREEN,
   IN_TRANSIT: BLUE,
+  WITH_AGENT: AMBER,
   ISSUED: TEAL,
+
+  TO_AGENT: AMBER,
+  FROM_AGENT: GREEN,
 
   RECORDED: TEAL,
 

@@ -1,5 +1,5 @@
 export type AllocationStatus = 'PENDING_CONFIRMATION' | 'CONFIRMED';
-export type HoldingStatus = 'AVAILABLE' | 'IN_TRANSIT' | 'ISSUED';
+export type HoldingStatus = 'AVAILABLE' | 'IN_TRANSIT' | 'WITH_AGENT' | 'ISSUED';
 
 export interface StockReceiptLine {
   id: number;
@@ -271,6 +271,8 @@ export interface TemporaryDeclaration {
   id: number;
   holderCustodianId: number;
   declaringCustodianId: number;
+  retailAgentId: number | null;
+  retailAgent: AgentRef | null;
   issuedAt: string;
   source: IssuanceSource;
   status: TemporaryDeclarationStatus;
@@ -285,6 +287,7 @@ export interface TemporaryDeclaration {
 export interface RecordTemporaryDeclarationRequest {
   declaringCustodianId: number;
   holderCustodianId: number;
+  retailAgentId: number | null;
   issuedAt: string;
   source: IssuanceSource;
   lines: Array<{
@@ -305,10 +308,37 @@ export interface TemporaryDeclarationQueryFilter {
   status?: TemporaryDeclarationStatus | null;
 }
 
+export type AgentTransferDirection = 'TO_AGENT' | 'FROM_AGENT';
+
+export interface AgentTransfer {
+  id: number;
+  code: string;
+  direction: AgentTransferDirection;
+  custodianId: number;
+  retailAgentId: number;
+  retailAgent: AgentRef;
+  transferredOn: string;
+  note: string | null;
+  recordedBy: string;
+  recordedAt: string;
+  lines: TemporaryDeclarationLine[];
+}
+
+export interface RecordAgentTransferRequest {
+  code: string;
+  direction: AgentTransferDirection;
+  custodianId: number;
+  retailAgentId: number;
+  transferredOn: string;
+  note: string | null;
+  lines: RecordTemporaryDeclarationRequest['lines'];
+}
+
 export interface SerialMatch {
   serial: string;
   holding: SerialHolding;
   declaration: TemporaryDeclaration | null;
+  agent: AgentRef | null;
 }
 
 export interface SerialHolding {
@@ -323,6 +353,14 @@ export interface SerialHolding {
   lockedByAllocationId: number | null;
   lockedByRecallId: number | null;
   temporaryDeclarationId: number | null;
+  retailAgentId: number | null;
+}
+
+export interface AgentQuantityBalance {
+  templateId: number;
+  custodianId: number;
+  retailAgentId: number;
+  heldQuantity: number;
 }
 
 export interface QuantityBalance {
@@ -338,6 +376,8 @@ export interface CustodianStock {
   custodianId: number;
   serialHoldings: SerialHolding[];
   quantityBalances: QuantityBalance[];
+  agentBalances: AgentQuantityBalance[];
+  agents: AgentRef[];
 }
 
 export type AgencyContractStatus = 'UPCOMING' | 'ACTIVE' | 'EXPIRED' | 'TERMINATED';
@@ -351,6 +391,12 @@ export interface AgencyContract {
   terminatedBy: string | null;
   terminationReason: string | null;
   status: AgencyContractStatus;
+}
+
+export interface AgentRef {
+  id: number;
+  code: string;
+  name: string;
 }
 
 export interface RetailAgent {
@@ -368,6 +414,7 @@ export interface RetailAgentQuery {
   search?: string;
   managingCustodianId?: number;
   hasActiveContract?: boolean;
+  includeUnitsBelow?: boolean;
 }
 
 export interface AgencyContractInput {

@@ -20,11 +20,13 @@ export const DECLARATION_STATUS_LABELS: Record<TemporaryDeclarationStatus, Plain
 export const HOLDING_STATUS_LABELS: Record<HoldingStatus, PlainMessageKey> = {
   AVAILABLE: 'Khả dụng',
   IN_TRANSIT: 'Đang giao nhận',
+  WITH_AGENT: 'Đại lý đang giữ',
   ISSUED: 'Đã phát hành',
 };
 
 export interface DeclarationPrefill {
   holderCustodianId: number;
+  retailAgentId: number | null;
   templateId: number;
   serial: string;
 }

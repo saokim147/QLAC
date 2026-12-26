@@ -86,6 +86,13 @@ public sealed class CustodyEndpoints : IEndpoint
             .RequireAuthorization(AuthPolicies.CustodyWrite)
             .Produces(StatusCodes.Status204NoContent);
 
+        var transfers = custody.MapGroup("/agent-transfers");
+        transfers.MapPost("", RecordAgentTransfer)
+            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
+        transfers.MapGet("", ListAgentTransfers);
+        transfers.MapGet("/{id:long}", GetAgentTransfer);
+
         var agents = custody.MapGroup("/retail-agents");
         agents.MapPost("", RegisterRetailAgent)
             .RequireAuthorization(AuthPolicies.CustodyWrite)
@@ -343,6 +350,33 @@ public sealed class CustodyEndpoints : IEndpoint
         return ApiResponses.Changed(found, "Temporary declaration");
     }
 
+    private static async Task<IResult> RecordAgentTransfer(
+        RecordAgentTransferRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var id = await bus.InvokeAsync<long>(request, ct);
+        return ApiResponses.Created($"/api/v1/custody/agent-transfers/{id}", id, "Agent transfer recorded.");
+    }
+
+    private static async Task<IResult> ListAgentTransfers(
+        [AsParameters] ListAgentTransfers query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var transfers = await bus.InvokeAsync<AgentTransfer[]>(query, ct);
+        return ApiResponses.Ok(transfers);
+    }
+
+    private static async Task<IResult> GetAgentTransfer(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var transfer = await bus.InvokeAsync<AgentTransfer?>(new GetAgentTransfer(id), ct);
+        return ApiResponses.Found(transfer, "Agent transfer");
+    }
+
     private static async Task<IResult> RegisterRetailAgent(
         RegisterRetailAgentRequest request,
         IMessageBus bus,
@@ -446,7 +480,7 @@ public sealed class CustodyEndpoints : IEndpoint
             ex.InnerException is PostgresException
             {
                 SqlState: PostgresErrorCodes.UniqueViolation,
-                ConstraintName: CustodyDbContext.QuantityBalanceKey
+                ConstraintName: CustodyDbContext.QuantityBalanceKey or CustodyDbContext.AgentQuantityBalanceKey
             })
         {
             return ApiResponses.Error(StatusCodes.Status409Conflict, StockChangedMessage);

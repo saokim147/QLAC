@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
-import { Plus, Trash2 } from 'lucide-react';
-import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { Controller, FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { ApiClientError } from '@/api/client';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { DatePicker } from '@/components/shared/date-picker';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -27,22 +26,22 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
-import { sumAvailableStock } from '@/features/recalls/recall-helpers';
+import { describeAgent, getFreeStock } from '@/features/agent-transfers/agent-stock';
+import { StockLinesEditor } from '@/features/agent-transfers/stock-lines-editor';
 import { useDeclarableCustodians } from '@/hooks/auth';
 import { useCustodianStock, useRecordTemporaryDeclaration } from '@/hooks/custody';
 import { useTranslate } from '@/i18n/translate';
-import { getCustodianShortLabel, getPackagingUnitName, getSerialSchema } from '@/reference-data';
+import { getCustodianShortLabel } from '@/reference-data';
 import {
   buildDeclarationFormSchema,
+  SOLD_BY_UNIT,
   toDeclarationPayload,
   type DeclarationFormValues,
 } from '@/schema/declarationFormSchema';
 import type { PublicationTemplate } from '@/types/catalog';
 import { todayIsoDate } from '@/utils/date';
 import { applyServerFieldErrors } from '@/utils/form-errors';
-import { formatNumber } from '@/utils/format';
-import { describeSerialPattern } from '@/utils/serial-range';
-import { describeSerials, ISSUANCE_SOURCE_LABELS, type DeclarationPrefill } from './declaration-helpers';
+import { ISSUANCE_SOURCE_LABELS, type DeclarationPrefill } from './declaration-helpers';
 
 interface RecordDeclarationSheetProps {
   custodianId: number;
@@ -68,6 +67,7 @@ export function RecordDeclarationSheet({ custodianId, templates, prefill, onClos
         : holderItems.length === 1
           ? holderItems[0].value
           : '',
+      retailAgentId: prefill?.retailAgentId ? String(prefill.retailAgentId) : SOLD_BY_UNIT,
       issuedOn: todayIsoDate(),
       issuedTime: format(new Date(), 'HH:mm'),
       source: 'PHONE',
@@ -79,22 +79,29 @@ export function RecordDeclarationSheet({ custodianId, templates, prefill, onClos
     },
   });
   const errors = form.formState.errors;
-  const { fields, append, remove } = useFieldArray({ control: form.control, name: 'lines' });
-  const lines = form.watch('lines');
   const holderId = Number(form.watch('holderCustodianId')) || null;
 
   const stockQuery = useCustodianStock(holderId);
-  const available = useMemo(() => sumAvailableStock(stockQuery.data), [stockQuery.data]);
+  const seller = form.watch('retailAgentId');
+  const agentId = seller === SOLD_BY_UNIT ? null : Number(seller);
+  const free = useMemo(() => getFreeStock(stockQuery.data, agentId), [stockQuery.data, agentId]);
+  const agents = stockQuery.data?.agents ?? [];
+  const agent = agents.find((a) => a.id === agentId);
+  const sellerItems = [
+    { value: SOLD_BY_UNIT, label: tr('Đơn vị tự bán') },
+    ...agents
+      .filter((a) => a.id === agentId || getFreeStock(stockQuery.data, a.id).totals.size > 0)
+      .map((a) => ({ value: String(a.id), label: describeAgent(a) })),
+  ];
   const sourceItems = Object.entries(ISSUANCE_SOURCE_LABELS).map(([value, label]) => ({ value, label: tr(label) }));
-  const templateItems = templates
-    .filter((t) => available.has(t.id))
-    .map((t) => ({ value: String(t.id), label: `${t.code} v${t.version} — ${t.name}` }));
 
   const handleValidSubmit = async (values: DeclarationFormValues) => {
     setSubmitError(null);
     try {
       await recordMutation.mutateAsync(toDeclarationPayload(values, custodianId, templateById));
-      toast.success(tr('Đã khai báo ấn chỉ do {holder} bán.', { holder: getCustodianShortLabel(holderId) }));
+      toast.success(tr('Đã khai báo ấn chỉ do {holder} bán.', {
+        holder: agent ? describeAgent(agent) : getCustodianShortLabel(holderId),
+      }));
       onClose();
     } catch (err) {
       setSubmitError(err);
@@ -133,6 +140,7 @@ export function RecordDeclarationSheet({ custodianId, templates, prefill, onClos
                       onValueChange={(v) => {
                         if (!v || v === field.value) return;
                         field.onChange(v);
+                        form.setValue('retailAgentId', SOLD_BY_UNIT);
                         form.setValue('lines', [EMPTY_LINE]);
                       }}
                     >
@@ -152,6 +160,39 @@ export function RecordDeclarationSheet({ custodianId, templates, prefill, onClos
                   )}
                 />
                 {errors.holderCustodianId ? <FieldError>{errors.holderCustodianId.message}</FieldError> : null}
+              </Field>
+
+              <Field data-invalid={Boolean(errors.retailAgentId) || undefined}>
+                <FieldLabel>{tr('Người bán')} *</FieldLabel>
+                <Controller
+                  control={form.control}
+                  name="retailAgentId"
+                  render={({ field }) => (
+                    <Select
+                      items={sellerItems}
+                      value={field.value}
+                      onValueChange={(v) => {
+                        if (!v || v === field.value) return;
+                        field.onChange(v);
+                        form.setValue('lines', [EMPTY_LINE]);
+                      }}
+                    >
+                      <SelectTrigger aria-label={tr('Người bán')} className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {sellerItems.map((i) => (
+                            <SelectItem key={i.value} value={i.value}>
+                              {i.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                {errors.retailAgentId ? <FieldError>{errors.retailAgentId.message}</FieldError> : null}
               </Field>
 
               <Field data-invalid={Boolean(errors.source) || undefined}>
@@ -204,137 +245,14 @@ export function RecordDeclarationSheet({ custodianId, templates, prefill, onClos
             </div>
           </FieldGroup>
 
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">{tr('Ấn chỉ đã bán')} ({fields.length})</h2>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={templateItems.length === 0}
-              onClick={() => append(EMPTY_LINE)}
-            >
-              <Plus data-icon="inline-start" />
-              {tr('Thêm dòng')}
-            </Button>
-          </div>
-
-          {stockQuery.data && templateItems.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{tr('Đơn vị bán không còn ấn chỉ khả dụng.')}</p>
-          ) : null}
-
-          {fields.map((field, index) => {
-            const lineErrors = errors.lines?.[index];
-            const template = templateById.get(lines[index]?.templateId ?? '');
-            const serialized = template?.certificateDetail?.trackingMode === 'SERIALIZED';
-            const serialSchema = getSerialSchema(template?.certificateDetail?.serialSchemaId);
-            const holdings = (stockQuery.data?.serialHoldings ?? []).filter(
-              (h) => h.templateId === template?.id && h.status === 'AVAILABLE',
-            );
-
-            return (
-              <div key={field.id} className="flex flex-col gap-3 rounded-lg border bg-card p-3">
-                <div className="flex items-start gap-3">
-                  <Field className="flex-1" data-invalid={Boolean(lineErrors?.templateId) || undefined}>
-                    <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
-                    <Controller
-                      control={form.control}
-                      name={`lines.${index}.templateId`}
-                      render={({ field: lineField }) => (
-                        <Select
-                          items={templateItems}
-                          value={lineField.value}
-                          onValueChange={(v) => v && lineField.onChange(v)}
-                          disabled={templateItems.length === 0}
-                        >
-                          <SelectTrigger
-                            aria-label={tr('Mẫu ấn chỉ dòng {line}', { line: index + 1 })}
-                            className="w-full"
-                          >
-                            <SelectValue placeholder={tr('Chọn mẫu ấn chỉ')} />
-                          </SelectTrigger>
-                          <SelectContent alignItemWithTrigger={false}>
-                            <SelectGroup>
-                              {templateItems.map((i) => (
-                                <SelectItem key={i.value} value={i.value}>
-                                  {i.label}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                    {lineErrors?.templateId ? <FieldError>{lineErrors.templateId.message}</FieldError> : null}
-                  </Field>
-                  {fields.length > 1 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="mt-6"
-                      aria-label={tr('Xóa dòng {line}', { line: index + 1 })}
-                      onClick={() => remove(index)}
-                    >
-                      <Trash2 />
-                    </Button>
-                  ) : null}
-                </div>
-
-                {template && serialized ? (
-                  <>
-                    <div className="flex items-start gap-3">
-                      <Field data-invalid={Boolean(lineErrors?.serialFrom) || undefined}>
-                        <FieldLabel htmlFor={`declaration-from-${field.id}`}>{tr('Từ seri')} *</FieldLabel>
-                        <Input
-                          id={`declaration-from-${field.id}`}
-                          aria-label={tr('Từ seri dòng {line}', { line: index + 1 })}
-                          placeholder={serialSchema ? describeSerialPattern(serialSchema) : undefined}
-                          {...form.register(`lines.${index}.serialFrom`)}
-                          aria-invalid={Boolean(lineErrors?.serialFrom) || undefined}
-                        />
-                        {lineErrors?.serialFrom ? <FieldError>{lineErrors.serialFrom.message}</FieldError> : null}
-                      </Field>
-                      <Field>
-                        <FieldLabel htmlFor={`declaration-to-${field.id}`}>{tr('Đến seri')}</FieldLabel>
-                        <Input
-                          id={`declaration-to-${field.id}`}
-                          aria-label={tr('Đến seri dòng {line}', { line: index + 1 })}
-                          placeholder={tr('Để trống nếu chỉ một tờ')}
-                          {...form.register(`lines.${index}.serialTo`)}
-                        />
-                      </Field>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {holdings.length === 0
-                        ? tr('Không còn dải seri khả dụng.')
-                        : `${tr('Dải khả dụng')}: ${holdings.map(describeSerials).join(', ')}`}
-                    </p>
-                  </>
-                ) : template ? (
-                  <Field data-invalid={Boolean(lineErrors?.quantity) || undefined}>
-                    <FieldLabel htmlFor={`declaration-qty-${field.id}`}>
-                      {tr('Số lượng')} ({getPackagingUnitName(template.managementUnitId)}) *
-                    </FieldLabel>
-                    <Input
-                      id={`declaration-qty-${field.id}`}
-                      aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
-                      type="number"
-                      min={1}
-                      {...form.register(`lines.${index}.quantity`)}
-                      aria-invalid={Boolean(lineErrors?.quantity) || undefined}
-                    />
-                    <FieldDescription>
-                      {tr('Khả dụng: {availableQuantity} {unit}', {
-                        availableQuantity: formatNumber(available.get(template.id) ?? 0),
-                        unit: getPackagingUnitName(template.managementUnitId),
-                      })}
-                    </FieldDescription>
-                    {lineErrors?.quantity ? <FieldError>{lineErrors.quantity.message}</FieldError> : null}
-                  </Field>
-                ) : null}
-              </div>
-            );
-          })}
+          <FormProvider {...form}>
+            <StockLinesEditor
+              title={tr('Ấn chỉ đã bán')}
+              emptyText={agentId ? tr('Đại lý này không còn giữ ấn chỉ.') : tr('Đơn vị bán không còn ấn chỉ khả dụng.')}
+              templates={templates}
+              stock={stockQuery.data ? free : null}
+            />
+          </FormProvider>
 
           <SheetFooter className="mt-auto px-0">
             <Button type="button" variant="outline" onClick={onClose}>

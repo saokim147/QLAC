@@ -51,8 +51,11 @@ QLAC uses one PostgreSQL database, named `Catalog`, with all tables in the `publ
 | [`temporary_declaration_line`](#temporary_declaration_line) | Custody | an item reported as sold | AC06 |
 | [`retail_agent`](#retail_agent) | Custody | a sales agent | AC01 |
 | [`agency_contract`](#agency_contract) | Custody | a contract of an agent | AC01 |
+| [`agent_transfer`](#agent_transfer) | Custody | a hand-over to, or return from, an agent | Agent stock |
+| [`agent_transfer_line`](#agent_transfer_line) | Custody | an item on an agent transfer | Agent stock |
 | [`serial_holding`](#serial_holding) | Custody | a range of serials held now | Current stock |
 | [`quantity_balance`](#quantity_balance) | Custody | a count held now, for stock without serials | Current stock |
+| [`agent_quantity_balance`](#agent_quantity_balance) | Custody | a count held now by an agent | Current stock |
 | [`__EFMigrationsHistory`](#migrations-and-seed-data) | both | an applied migration | |
 
 There are no tables yet for reissuance (AC02), loss reports (AC04), audits (AC05) or settlement (AC07). Loans (AC08) also have no table of their own; the specification describes a loan as a recall followed by an allocation.
@@ -106,6 +109,11 @@ erDiagram
     publication_template ||..o{ temporary_declaration_line : "issued as"
     custodian ||--o{ retail_agent : "manages"
     retail_agent ||--o{ agency_contract : "signs"
+    custodian ||--o{ agent_transfer : "records"
+    retail_agent ||--o{ agent_transfer : "hands over or returns"
+    agent_transfer ||--o{ agent_transfer_line : "contains"
+    publication_template ||..o{ agent_transfer_line : "moved as"
+    retail_agent |o--o{ temporary_declaration : "sold"
     publication_template ||..o{ serial_holding : "held as serials"
     custodian ||..o{ serial_holding : "holds"
     allocation |o--o{ serial_holding : "locks"
@@ -113,6 +121,10 @@ erDiagram
     temporary_declaration |o--o{ serial_holding : "marks issued"
     publication_template ||..o{ quantity_balance : "held as counts"
     custodian ||..o{ quantity_balance : "holds"
+    retail_agent |o--o{ serial_holding : "keeps or sold"
+    publication_template ||..o{ agent_quantity_balance : "held by agents"
+    custodian ||--o{ agent_quantity_balance : "handed out"
+    retail_agent ||--o{ agent_quantity_balance : "keeps"
 ```
 
 ## How to read this document
@@ -145,7 +157,7 @@ erDiagram
 
 **Serials are stored twice.** `serial_from` and `serial_to` hold the text printed on the paper. `seq_from` and `seq_to` hold the same serials as numbers, which makes it possible to compare, split and count ranges. With schema 2 (`OTO-`, 6 digits, `/25`), `OTO-000251/25` has sequence 251.
 
-**Concurrent changes.** `serial_holding`, `quantity_balance`, `recall` and `temporary_declaration` use PostgreSQL's built-in `xmin` system column as a row version. If two people change the same row at once, the second save fails with HTTP 409. `xmin` exists on every PostgreSQL table, so the column lists leave it out.
+**Concurrent changes.** `serial_holding`, `quantity_balance`, `agent_quantity_balance`, `recall` and `temporary_declaration` use PostgreSQL's built-in `xmin` system column as a row version. If two people change the same row at once, the second save fails with HTTP 409. `xmin` exists on every PostgreSQL table, so the column lists leave it out.
 
 ## Catalog tables
 
@@ -413,8 +425,8 @@ One production run (*lần in*). It records what was printed and what it cost. I
 
 Most Custody tables are of two kinds:
 
-- **Vouchers** record what happened: receipts, requests, allocations, recalls and declarations. They stay as history.
-- **Current stock** is in `serial_holding` and `quantity_balance`. These say who holds what now, and are rewritten as stock moves.
+- **Vouchers** record what happened: receipts, requests, allocations, recalls, agent transfers and declarations. They stay as history.
+- **Current stock** is in `serial_holding`, `quantity_balance` and `agent_quantity_balance`. These say who holds what now, and are rewritten as stock moves.
 
 ### Organization
 
@@ -910,6 +922,7 @@ erDiagram
         bigint id PK
         bigint holder_custodian_id FK
         bigint declaring_custodian_id FK
+        bigint retail_agent_id FK
         timestamptz issued_at
         text source
         text status
@@ -941,6 +954,7 @@ An early report that certificates were sold (*khai báo phát sinh tạm thời*
 | `id` | bigint | no | PK | Surrogate key. |
 | `holder_custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit that holds the certificates and sold them. |
 | `declaring_custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit that recorded the sale. The holder, or a unit above it at any distance. |
+| `retail_agent_id` | bigint | yes | FK → [`retail_agent`](#retail_agent) | Agent who sold the stock. Null when the unit sold it itself. |
 | `issued_at` | timestamptz | no |  | When the certificates were issued. |
 | `source` | text | no |  | How the news arrived: `PHONE`, `FAX` or `QUICK_REPORT`. |
 | `status` | text | no |  | `RECORDED` or `CANCELLED`. |
@@ -955,7 +969,7 @@ An early report that certificates were sold (*khai báo phát sinh tạm thời*
 - `ck_temporary_declaration_source`: `source` is one of the three values.
 - `ck_temporary_declaration_status`: `status` is one of the two values.
 
-Only the unit that recorded the declaration can cancel it. Cancelling makes the stock available again.
+Only the unit that recorded the declaration can cancel it. Cancelling makes the stock available again, or returns it to the agent who sold it.
 
 #### temporary_declaration_line
 
@@ -1007,7 +1021,7 @@ erDiagram
 
 #### retail_agent
 
-A sales agent. Before stock is allocated for a new agent, the superior looks the agent up here to see whether a contract exists. The lookup informs and does not block. Vouchers keep `receiving_agent_code` as free text, with no link to this table.
+A sales agent. Before stock is allocated for a new agent, the superior looks the agent up here to see whether a contract exists. The lookup informs and does not block an allocation, but a unit cannot hand stock to an agent through [`agent_transfer`](#agent_transfer) without a contract in force. An agent cannot move to another unit while holding stock. Allocations keep `receiving_agent_code` as free text, with no link to this table.
 
 | Column | Type | Null | Key | Description |
 |---|---|---|---|---|
@@ -1040,6 +1054,79 @@ A contract of an agent. The status is worked out from the dates and today in Vie
 - `ck_agency_contract_dates`: `ends_on` is empty or not before `starts_on`.
 - `ck_agency_contract_termination`: the three termination columns are all empty or all filled.
 
+### Agent stock
+
+```mermaid
+erDiagram
+    custodian ||--o{ agent_transfer : "records"
+    retail_agent ||--o{ agent_transfer : "hands over or returns"
+    agent_transfer ||--o{ agent_transfer_line : "contains"
+    publication_template ||..o{ agent_transfer_line : "moved as"
+
+    agent_transfer {
+        bigint id PK
+        text code UK
+        text direction
+        bigint custodian_id FK
+        bigint retail_agent_id FK
+        date transferred_on
+        text note
+        text recorded_by
+        timestamptz recorded_at
+    }
+
+    agent_transfer_line {
+        bigint id PK
+        bigint agent_transfer_id FK
+        bigint template_id
+        integer quantity
+        bigint seq_from
+        bigint seq_to
+        text serial_from
+        text serial_to
+    }
+```
+
+#### agent_transfer
+
+Certificates a unit handed to one of its agents, or took back from it. Agents do not sign in, so the unit records both directions and the transfer takes effect at once. The certificates stay in the unit's custody.
+
+| Column | Type | Null | Key | Description |
+|---|---|---|---|---|
+| `id` | bigint | no | PK | Surrogate key. |
+| `code` | text | no | UK | Voucher code typed by the user. |
+| `direction` | text | no |  | `TO_AGENT` or `FROM_AGENT`. |
+| `custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit whose stock moves. |
+| `retail_agent_id` | bigint | no | FK → [`retail_agent`](#retail_agent) | Agent on the other side. |
+| `transferred_on` | date | no |  | Date the certificates changed hands. |
+| `note` | text | yes |  | Free text. |
+| `recorded_by` | text | no |  | Username of the person who recorded it. |
+| `recorded_at` | timestamptz | no |  | Time it was recorded. |
+
+**Checks**
+
+- `ck_agent_transfer_direction`: `direction` is one of the two values.
+
+The code allows `TO_AGENT` only when the unit manages the agent and the agent has a contract in force on `transferred_on`. `FROM_AGENT` needs neither a contract nor an active template.
+
+#### agent_transfer_line
+
+| Column | Type | Null | Key | Description |
+|---|---|---|---|---|
+| `id` | bigint | no | PK | Surrogate key. |
+| `agent_transfer_id` | bigint | no | FK → [`agent_transfer`](#agent_transfer) | Parent transfer. |
+| `template_id` | bigint | no | ref → [`publication_template`](#publication_template) | Template moved. |
+| `quantity` | integer | no |  | Amount moved. For serials it equals the size of the range. |
+| `seq_from` | bigint | yes |  | First serial as a number. Null for quantity-tracked stock. |
+| `seq_to` | bigint | yes |  | Last serial as a number. Null for quantity-tracked stock. |
+| `serial_from` | text | yes |  | First serial as printed. |
+| `serial_to` | text | yes |  | Last serial as printed. |
+
+**Checks**
+
+- `ck_agent_transfer_line_quantity`: `quantity` is above zero.
+- `ck_agent_transfer_line_serials`: the four serial columns are all empty or all filled, and when filled `quantity` equals the size of the range.
+
 ### Current stock
 
 ```mermaid
@@ -1051,6 +1138,10 @@ erDiagram
     temporary_declaration |o--o{ serial_holding : "marks issued"
     publication_template ||..o{ quantity_balance : "held as counts"
     custodian ||..o{ quantity_balance : "holds"
+    retail_agent |o--o{ serial_holding : "keeps or sold"
+    publication_template ||..o{ agent_quantity_balance : "held by agents"
+    custodian ||--o{ agent_quantity_balance : "handed out"
+    retail_agent ||--o{ agent_quantity_balance : "keeps"
     packaging_unit ||..o{ quantity_balance : "measures"
 
     serial_holding {
@@ -1065,6 +1156,7 @@ erDiagram
         bigint locked_by_allocation_id FK
         bigint locked_by_recall_id FK
         bigint temporary_declaration_id FK
+        bigint retail_agent_id FK
     }
 
     quantity_balance {
@@ -1075,9 +1167,16 @@ erDiagram
         integer in_transit_quantity
         integer issued_quantity
     }
+
+    agent_quantity_balance {
+        bigint template_id PK
+        bigint custodian_id PK, FK
+        bigint retail_agent_id PK, FK
+        integer held_quantity
+    }
 ```
 
-Only the `CustodyStock` class (`QLAC.Server/Modules/Custody/Stock/`) changes these two tables. It does so in the same save as the voucher, so stock and vouchers stay in step.
+Only the `CustodyStock` class (`QLAC.Server/Modules/Custody/Stock/`) changes these three tables. It does so in the same save as the voucher, so stock and vouchers stay in step.
 
 #### serial_holding
 
@@ -1092,15 +1191,16 @@ Who holds which serials now, for serialized templates. One row is a continuous r
 | `seq_to` | bigint | no |  | Last serial as a number. |
 | `serial_from` | text | no |  | First serial as printed. |
 | `serial_to` | text | no |  | Last serial as printed. |
-| `status` | text | no |  | `AVAILABLE`, `IN_TRANSIT` or `ISSUED`. |
+| `status` | text | no |  | `AVAILABLE`, `WITH_AGENT`, `IN_TRANSIT` or `ISSUED`. |
 | `locked_by_allocation_id` | bigint | yes | FK → [`allocation`](#allocation) | Allocation holding this range in transit. |
 | `locked_by_recall_id` | bigint | yes | FK → [`recall`](#recall) | Recall holding this range in transit. |
 | `temporary_declaration_id` | bigint | yes | FK → [`temporary_declaration`](#temporary_declaration) | Declaration that marked this range as issued. |
+| `retail_agent_id` | bigint | yes | FK → [`retail_agent`](#retail_agent) | Agent who keeps this range, or who sold it. |
 
 **Checks**
 
 - `ck_serial_holding_range`: `seq_from <= seq_to`.
-- `ck_serial_holding_status`: `AVAILABLE` has no voucher; `IN_TRANSIT` has exactly one allocation or recall; `ISSUED` has a temporary declaration and nothing else.
+- `ck_serial_holding_status`: `AVAILABLE` has no voucher and no agent; `WITH_AGENT` has an agent and no voucher; `IN_TRANSIT` has exactly one allocation or recall; `ISSUED` has a temporary declaration, and an agent if one sold it.
 
 **Rules**
 
@@ -1125,11 +1225,26 @@ How much each unit holds of each quantity-tracked template. One row per template
 
 - `ck_quantity_balance_non_negative`: no count goes below zero.
 
-The stock in a unit's custody is the sum of the three counts. Only `available_quantity` can be used.
+The stock in a unit's custody is the sum of the three counts, plus what its agents hold in [`agent_quantity_balance`](#agent_quantity_balance). Only `available_quantity` can be used.
+
+#### agent_quantity_balance
+
+How much of a unit's quantity-tracked stock each agent holds unsold. One row per template, unit and agent. The unit of measure is that of the matching `quantity_balance` row.
+
+| Column | Type | Null | Key | Description |
+|---|---|---|---|---|
+| `template_id` | bigint | no | PK, ref → [`publication_template`](#publication_template) | Template counted. |
+| `custodian_id` | bigint | no | PK, FK → [`custodian`](#custodian) | Unit that handed the stock out. |
+| `retail_agent_id` | bigint | no | PK, FK → [`retail_agent`](#retail_agent) | Agent who holds it. |
+| `held_quantity` | integer | no |  | Handed out, not yet sold or returned. |
+
+**Checks**
+
+- `ck_agent_quantity_balance_non_negative`: the count does not go below zero.
 
 ## How stock moves through the tables
 
-The "available", "in transit" and "issued" states are a `status` in `serial_holding` and a separate column in `quantity_balance`.
+The "available", "in transit" and "issued" states are a `status` in `serial_holding` and a separate column in `quantity_balance`. Stock with an agent is `WITH_AGENT` in `serial_holding` and a row in `agent_quantity_balance`.
 
 | Event | Voucher | Effect on stock |
 |---|---|---|
@@ -1142,8 +1257,10 @@ The "available", "in transit" and "issued" states are a `status` in `serial_hold
 | Recall returned | new `recall_return`, recall `RETURNED` | Subordinate: available to in transit |
 | Return sent back | recall goes back to `REQUESTED` | Subordinate: in transit to available |
 | Return confirmed | recall becomes `CONFIRMED` | Leaves the subordinate, becomes available at the superior |
-| Sale declared | new `temporary_declaration` | Holder: available to issued |
-| Declaration cancelled | declaration becomes `CANCELLED` | Holder: issued to available |
+| Sale declared | new `temporary_declaration` | Holder: available, or with the agent who sold it, to issued |
+| Declaration cancelled | declaration becomes `CANCELLED` | Holder: issued back to available, or to the agent |
+| Handed to an agent | new `agent_transfer`, `TO_AGENT` | Unit: available to with agent |
+| Taken back from an agent | new `agent_transfer`, `FROM_AGENT` | Unit: with agent to available |
 
 **Example.** Unit 1 receives serials 1 to 1000 and allocates 1 to 250 to unit 2.
 
@@ -1159,14 +1276,14 @@ These rules depend on the code, so a script that writes to the database directly
 
 | Rule | Where it matters |
 |---|---|
-| Every column marked `ref` points to an existing row | All voucher lines, both stock tables, `stock_receipt`, `allocation`, `allocation_adjustment`, `publication_template.owner_unit_id` |
+| Every column marked `ref` points to an existing row | All voucher lines, the stock tables, `stock_receipt`, `allocation`, `allocation_adjustment`, `publication_template.owner_unit_id` |
 | A serial is in only one stock row | `serial_holding` |
 | Print batches of a template do not overlap | `print_batch` |
 | A print batch with received stock is not edited or deleted | `print_batch` |
 | Two active templates do not share a serial schema | `certificate_template_detail` |
 | `ownership_scope` and `print_batch.status` hold known values | `publication_template`, `print_batch` |
-| Vouchers follow the custodian tree | `allocation`, `allocation_request`, `recall`, `temporary_declaration` |
-| Stock counts match the vouchers | `serial_holding`, `quantity_balance` |
+| Vouchers follow the custodian tree | `allocation`, `allocation_request`, `recall`, `temporary_declaration`, `agent_transfer` |
+| Stock counts match the vouchers | `serial_holding`, `quantity_balance`, `agent_quantity_balance` |
 
 ## Indexes
 
@@ -1176,6 +1293,12 @@ Primary key indexes are left out.
 |---|---|---|---|
 | `agency_contract` | `IX_agency_contract_contract_number` | contract_number | unique |
 | `agency_contract` | `IX_agency_contract_retail_agent_id` | retail_agent_id | index |
+| `agent_quantity_balance` | `IX_agent_quantity_balance_custodian_id` | custodian_id | index |
+| `agent_quantity_balance` | `IX_agent_quantity_balance_retail_agent_id` | retail_agent_id | index |
+| `agent_transfer` | `IX_agent_transfer_code` | code | unique |
+| `agent_transfer` | `IX_agent_transfer_custodian_id` | custodian_id | index |
+| `agent_transfer` | `IX_agent_transfer_retail_agent_id` | retail_agent_id | index |
+| `agent_transfer_line` | `IX_agent_transfer_line_agent_transfer_id` | agent_transfer_id | index |
 | `allocation` | `IX_allocation_allocation_request_id` | allocation_request_id | unique |
 | `allocation` | `IX_allocation_code` | code | unique |
 | `allocation_adjustment` | `IX_allocation_adjustment_allocation_id` | allocation_id | index |
@@ -1208,6 +1331,7 @@ Primary key indexes are left out.
 | `retail_agent` | `IX_retail_agent_managing_custodian_id` | managing_custodian_id | index |
 | `serial_holding` | `IX_serial_holding_locked_by_allocation_id` | locked_by_allocation_id | index |
 | `serial_holding` | `IX_serial_holding_locked_by_recall_id` | locked_by_recall_id | index |
+| `serial_holding` | `IX_serial_holding_retail_agent_id` | retail_agent_id | index |
 | `serial_holding` | `IX_serial_holding_template_id_custodian_id_status_seq_from` | template_id, custodian_id, status, seq_from | index |
 | `serial_holding` | `IX_serial_holding_temporary_declaration_id` | temporary_declaration_id | index |
 | `stock_receipt` | `IX_stock_receipt_code` | code | unique |
@@ -1216,6 +1340,7 @@ Primary key indexes are left out.
 | `stock_receipt_line` | `ex_stock_receipt_line_serials` | template_id, int8range(seq_from, seq_to) where seq_from is set | exclusion (GiST) |
 | `temporary_declaration` | `IX_temporary_declaration_declaring_custodian_id` | declaring_custodian_id | index |
 | `temporary_declaration` | `IX_temporary_declaration_holder_custodian_id_status` | holder_custodian_id, status | index |
+| `temporary_declaration` | `IX_temporary_declaration_retail_agent_id` | retail_agent_id | index |
 | `temporary_declaration_line` | `IX_temporary_declaration_line_temporary_declaration_id` | temporary_declaration_id | index |
 
 ## Migrations and seed data
@@ -1239,6 +1364,7 @@ Each module has its own EF Core migrations, applied when the server starts: Cata
 | `20261224102538_AddAllocationRequest` | Custody | Added the two request tables and `allocation.allocation_request_id` |
 | `20261224173027_AddTemporaryDeclaration` | Custody | Added the two declaration tables and the issued state in stock |
 | `20261225030326_AddRetailAgent` | Custody | Added the agent and contract tables |
+| `20261226165159_AddAgentTransfer` | Custody | Added the two agent transfer tables, `agent_quantity_balance`, and `retail_agent_id` on declarations and serial stock |
 
 In development, or when `Seed:Enabled` is true, the server also loads `scripts/seed-catalog-refs.sql` (units, serial schemas and printers). If there are no templates yet, it adds sample templates and print batches.
 

@@ -46,7 +46,8 @@ public sealed record ListRetailAgents(
     int? PageSize = null,
     string? Search = null,
     long? ManagingCustodianId = null,
-    bool? HasActiveContract = null);
+    bool? HasActiveContract = null,
+    bool? IncludeUnitsBelow = null);
 
 public static class ListRetailAgentsHandler
 {
@@ -86,7 +87,7 @@ public static class ListRetailAgentsHandler
 
         if (query.ManagingCustodianId is { } custodianId)
         {
-            var unitIds = hierarchy.GetSubtree(custodianId);
+            var unitIds = query.IncludeUnitsBelow == false ? [custodianId] : hierarchy.GetSubtree(custodianId);
             agents = agents.Where(a => unitIds.Contains(a.ManagingCustodianId));
         }
 

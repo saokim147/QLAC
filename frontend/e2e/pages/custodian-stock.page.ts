@@ -28,7 +28,7 @@ export class CustodianStockPage extends BasePage {
 
   quantityCells(templateCode: string): Locator[] {
     const cells = this.quantityRow(templateCode).getByRole('cell');
-    return [cells.nth(2), cells.nth(3), cells.nth(4)];
+    return [cells.nth(2), cells.nth(3), cells.nth(5)];
   }
 
   async selectTab(tab: 'serial' | 'quantity'): Promise<void> {
