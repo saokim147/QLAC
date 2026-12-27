@@ -47,7 +47,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useTranslate } from '@/i18n/translate';
-import { useCanEditCatalog, useCanEditTemplate } from '@/hooks/auth';
+import { useCanEditTemplate, useHasPermission } from '@/hooks/auth';
 import {
   useAllCertificateTemplates,
   useAllPrintBatches,
@@ -83,7 +83,7 @@ const FILTER_DEBOUNCE_MS = 300;
 
 export function CertificateTemplatesPage() {
   const tr = useTranslate();
-  const canEditCatalog = useCanEditCatalog();
+  const canEditCatalog = useHasPermission('catalog.write');
   const canEditTemplate = useCanEditTemplate();
 
   const [filters, setFilters] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);

@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Queries;
 using QLAC.Server.Modules.Custody.Data;
 using Wolverine;
@@ -8,19 +7,6 @@ namespace QLAC.Server.Modules.Custody.Commands;
 
 internal static class RecallRules
 {
-    public static string RequireOperator(ActorContext actor) =>
-        actor.CanOperateCustody
-            ? actor.RequireUsername()
-            : throw new ForbiddenAccessException("Custody operator permission is required.");
-
-    public static string RequireOperatorOf(ActorContext actor, long custodianId)
-    {
-        var username = RequireOperator(actor);
-        return actor.CanActForCustodian(custodianId)
-            ? username
-            : throw new ForbiddenAccessException("You can only act for your assigned custodian.");
-    }
-
     public static Task<Recall?> LoadAsync(CustodyDbContext db, long id, CancellationToken ct) =>
         db.Recalls
             .Include(r => r.Lines)

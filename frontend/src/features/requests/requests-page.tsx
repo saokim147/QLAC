@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AgentCodeHint } from '@/features/agents/agent-code-hint';
 import { CreateAllocationSheet } from '@/features/allocations/create-allocation-sheet';
-import { useActiveCustodianId, useCanOperateCustody, useCounterpartCustodians } from '@/hooks/auth';
+import { useActiveCustodianId, useCan, useCounterpartCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useAllocationRequests, usePendingRequests } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
@@ -47,7 +47,8 @@ export function RequestsPage() {
     ...counterparts.filter((c) => c.parentId !== null).map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const activeCustodianId = useActiveCustodianId();
-  const canOperateCustody = useCanOperateCustody();
+  const mayRequest = useCan('stock.request');
+  const mayAllocate = useCan('stock.allocate');
   const [tab, setTab] = useState<'all' | 'pending'>('all');
   const [status, setStatus] = useState('ALL');
   const [requester, setRequester] = useState('ALL');
@@ -164,7 +165,9 @@ export function RequestsPage() {
         <TableBody>
           {requests.map((request) => {
             const isOpen = expanded.has(request.id);
-            const actions = canOperateCustody ? getRequestActions(request, activeCustodianId) : [];
+            const actions = getRequestActions(request, activeCustodianId).filter((action) =>
+              action === 'withdraw' ? mayRequest : mayAllocate,
+            );
             return (
               <Fragment key={request.id}>
                 <TableRow data-testid="request-row">
@@ -225,7 +228,7 @@ export function RequestsPage() {
         <h1 className="text-xl font-semibold tracking-tight">
           {superiorId === null ? tr('Duyệt đề nghị cấp') : tr('Đề nghị cấp ấn chỉ')}
         </h1>
-        {canOperateCustody && superiorId !== null ? (
+        {mayRequest && superiorId !== null ? (
           <Button onClick={() => setSubmitOpen(true)}>
             <Plus data-icon="inline-start" />
             {tr('Lập đề nghị')}

@@ -26,7 +26,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useTranslate } from '@/i18n/translate';
-import { useCanOperateCustody, useViewableCustodians } from '@/hooks/auth';
+import { useCan, useViewableCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates, useAllPrintBatches } from '@/hooks/catalog';
 import { useStockReceipts } from '@/hooks/custody';
 import { getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
@@ -64,7 +64,7 @@ function groupReceiptLinesByTemplate(lines: StockReceiptLine[]): TemplateRollup[
 
 export function StockReceiptsPage() {
   const tr = useTranslate();
-  const canOperateCustody = useCanOperateCustody();
+  const mayReceive = useCan('stock.receive');
   const viewableCustodians = useViewableCustodians();
 
   const receiptsQuery = useStockReceipts();
@@ -205,7 +205,7 @@ export function StockReceiptsPage() {
         <h1 className="text-xl font-semibold tracking-tight">{tr('Nhận ấn chỉ (Nhập kho)')}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
-          {canOperateCustody ? (
+          {mayReceive ? (
             <Button onClick={() => setSheetOpen(true)}>
               <Plus data-icon="inline-start" />
               {tr('Nhập kho mới')}

@@ -23,89 +23,89 @@ public sealed class CustodyEndpoints : IEndpoint
 
         var receipts = custody.MapGroup("/stock-receipts");
         receipts.MapPost("", RecordStockReceipt)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockReceive)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         receipts.MapGet("", ListStockReceipts);
         receipts.MapGet("/{id:long}", GetStockReceipt);
 
         var requests = custody.MapGroup("/allocation-requests");
         requests.MapPost("", SubmitAllocationRequest)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockRequest)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         requests.MapGet("", ListAllocationRequests);
         requests.MapGet("/{id:long}", GetAllocationRequest);
         requests.MapPost("/{id:long}/reject", RejectAllocationRequest)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockAllocate)
             .Produces(StatusCodes.Status204NoContent);
         requests.MapPost("/{id:long}/withdraw", WithdrawAllocationRequest)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockRequest)
             .Produces(StatusCodes.Status204NoContent);
 
         var allocations = custody.MapGroup("/allocations");
         allocations.MapPost("", CreateAllocation)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockAllocate)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         allocations.MapPost("/{id:long}/confirm", ConfirmAllocation)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockConfirm)
             .Produces(StatusCodes.Status204NoContent);
         allocations.MapPost("/{id:long}/adjust", AdjustAllocation)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockAllocate)
             .Produces(StatusCodes.Status204NoContent);
         allocations.MapGet("", ListAllocations);
         allocations.MapGet("/{id:long}", GetAllocation);
 
         var recalls = custody.MapGroup("/recalls");
         recalls.MapPost("", CreateRecall)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockRecall)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         recalls.MapGet("", ListRecalls);
         recalls.MapGet("/{id:long}", GetRecall);
         recalls.MapPost("/{id:long}/return", ReturnRecall)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockRecall)
             .Produces(StatusCodes.Status204NoContent);
         recalls.MapPost("/{id:long}/confirm", ConfirmRecall)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockRecall)
             .Produces(StatusCodes.Status204NoContent);
         recalls.MapPost("/{id:long}/send-back", SendBackRecall)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockRecall)
             .Produces(StatusCodes.Status204NoContent);
         recalls.MapPost("/{id:long}/cancel", CancelRecall)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockRecall)
             .Produces(StatusCodes.Status204NoContent);
         recalls.MapPost("/{id:long}/reject", RejectRecall)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.StockRecall)
             .Produces(StatusCodes.Status204NoContent);
 
         var declarations = custody.MapGroup("/temporary-declarations");
         declarations.MapPost("", RecordTemporaryDeclaration)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.SalesDeclare)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         declarations.MapGet("", ListTemporaryDeclarations);
         declarations.MapGet("/{id:long}", GetTemporaryDeclaration);
         declarations.MapPost("/{id:long}/cancel", CancelTemporaryDeclaration)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.SalesDeclare)
             .Produces(StatusCodes.Status204NoContent);
 
         var transfers = custody.MapGroup("/agent-transfers");
         transfers.MapPost("", RecordAgentTransfer)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.AgentStockTransfer)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         transfers.MapGet("", ListAgentTransfers);
         transfers.MapGet("/{id:long}", GetAgentTransfer);
 
         var agents = custody.MapGroup("/retail-agents");
         agents.MapPost("", RegisterRetailAgent)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.AgentsManage)
             .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
         agents.MapGet("", ListRetailAgents);
         agents.MapPut("/{id:long}", UpdateRetailAgent)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.AgentsManage)
             .Produces(StatusCodes.Status204NoContent);
         agents.MapPost("/{id:long}/contracts", AddAgencyContract)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.AgentsManage)
             .Produces(StatusCodes.Status204NoContent);
         agents.MapPost("/{id:long}/contracts/{contractId:long}/terminate", TerminateAgencyContract)
-            .RequireAuthorization(AuthPolicies.CustodyWrite)
+            .RequireAuthorization(Permissions.AgentsManage)
             .Produces(StatusCodes.Status204NoContent);
 
         custody.MapGet("/usage-report", GetUsageReport);

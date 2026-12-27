@@ -25,6 +25,8 @@ public sealed class ApiTestHost : IAsyncLifetime
     private IObjectStorage? _currentStorage;
     private WebApplicationFactory<Program>? _factory;
 
+    internal RoleMatrix? RoleMatrix { get; set; }
+
     internal SaveRaceInterceptor CustodySaveRace { get; } = new();
 
     public IServiceProvider Services => EnsureFactory().Services;
@@ -99,6 +101,9 @@ public sealed class ApiTestHost : IAsyncLifetime
 
                 services.ConfigureDbContext<CustodyDbContext>(options => options.AddInterceptors(CustodySaveRace));
 
+                services.RemoveAll<IRoleMatrixSource>();
+                services.AddSingleton<IRoleMatrixSource>(new SwitchableRoleMatrixSource(() => RoleMatrix ?? BuildingBlocks.Auth.RoleMatrix.BuiltIn));
+
                 services.RemoveAll<IObjectStorage>();
                 services.AddSingleton<IObjectStorage>(sp =>
                 {
@@ -109,6 +114,11 @@ public sealed class ApiTestHost : IAsyncLifetime
         });
 
         return _factory;
+    }
+
+    private sealed class SwitchableRoleMatrixSource(Func<RoleMatrix> current) : IRoleMatrixSource
+    {
+        public RoleMatrix Current => current();
     }
 
     private sealed record TestActorPayload(

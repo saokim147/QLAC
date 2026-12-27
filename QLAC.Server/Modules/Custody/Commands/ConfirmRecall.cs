@@ -25,7 +25,7 @@ public static class ConfirmRecallHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        var username = RecallRules.RequireOperatorOf(actorAccessor.Current, command.ActingCustodianId);
+        var username = actorAccessor.Current.Require(Permissions.StockRecall, command.ActingCustodianId);
         try
         {
             var recall = await RecallRules.LoadAsync(db, command.RecallId, ct);

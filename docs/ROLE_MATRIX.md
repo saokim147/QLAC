@@ -36,12 +36,19 @@ Roles are Keycloak realm roles, defined in `QlacRoles` (`QLAC.BuildingBlocks/Aut
 
 These columns assume the user has a unit; `admin` needs none. `RoleMatrix` maps each role to its permissions, and code asks `ActorContext.Can(permission)`, or `Can(permission, custodianId)` to check the unit too. `ActorServiceExtensions` exposes every permission as an authorization policy of the same name. A business role without permissions can only read. `admin` holds every permission whatever the matrix says.
 
-| Policy | `ActorContext` property | No role | `catalog_editor` | `custody_operator` | `admin` |
+| Policy | Allows | No role | `catalog_editor` | `custody_operator` | `admin` |
 |---|---|:---:|:---:|:---:|:---:|
-| `OnboardedUser` | `IsOnboarded` | — | ✅ | ✅ | ✅ |
-| `catalog.write` | `CanEditCatalog` | — | ✅ | — | ✅ |
-| `custody.write` | `CanOperateCustody` | — | — | ✅ | ✅ |
-| `UserAdmin` | `IsAdmin` | — | — | — | ✅ |
+| `OnboardedUser` | Reading | — | ✅ | ✅ | ✅ |
+| `UserAdmin` | User administration | — | — | — | ✅ |
+| `catalog.write` | Templates and print batches | — | ✅ | — | ✅ |
+| `stock.receive` | Recording stock receipts | — | — | ✅ | ✅ |
+| `stock.request` | Sending and withdrawing allocation requests | — | — | ✅ | ✅ |
+| `stock.allocate` | Creating and adjusting allocations, rejecting requests | — | — | ✅ | ✅ |
+| `stock.confirm` | Confirming a received allocation | — | — | ✅ | ✅ |
+| `stock.recall` | Every recall step, on either side | — | — | ✅ | ✅ |
+| `sales.declare` | Recording and cancelling temporary declarations | — | — | ✅ | ✅ |
+| `agents.manage` | Agents and agency contracts | — | — | ✅ | ✅ |
+| `agent_stock.transfer` | Handing stock to agents and taking it back | — | — | ✅ | ✅ |
 
 `ActorContext.System` is the internal actor used at startup. It has both business permissions but is not an admin, and nobody can sign in as it.
 
@@ -130,27 +137,27 @@ Assigning a unit sets the Keycloak attribute `custodian_id` and removes `allowed
 
 ## Frontend
 
-The UI hides what a user cannot do, using the flags and units from `GET /auth/me`. The working custodian can be any warehouse the user views; `canOperateCustody` below also needs the user to be allowed to act for it, so headquarters staff see other warehouses read-only. The server is what enforces permissions.
+The UI hides what a user cannot do, using `permissions` and the units from `GET /auth/me`. The working custodian can be any warehouse the user views; a custody permission below also needs the user to be allowed to act for it, so headquarters staff see other warehouses read-only. The server is what enforces permissions.
 
 | Screen | Any role | Extra controls | Needs |
 |---|---|---|---|
-| Tồn kho đơn vị | View | Allocate from a holding | `canOperateCustody`, holding available at the working custodian |
-| Nhận ấn chỉ (Nhập kho) | View | Record a receipt | `canOperateCustody` |
-| Đề nghị cấp ấn chỉ ("Duyệt đề nghị cấp" for headquarters, which only answers requests) | View | Send a request | `canOperateCustody`, working custodian has a superior |
-| | | Withdraw | `canOperateCustody`, working custodian made the request, which is still open |
-| | | Allocate, reject | `canOperateCustody`, working custodian is the superior and the request is still open |
-| Cấp phát & Xác nhận | View | Create an allocation | `canOperateCustody`, working custodian has subordinates |
-| | | Adjust | `canOperateCustody`, working custodian is the sender and receipt is not confirmed |
-| | | Confirm receipt | `canOperateCustody`, working custodian is the recipient |
-| Thu hồi ấn chỉ | View | Request a recall | `canOperateCustody`, working custodian has subordinates |
-| | | Return, reject, confirm, send back, cancel | `canOperateCustody`, working custodian is the side whose turn it is |
-| Khai báo phát sinh | View, find a serial | Declare certificates sold | `canOperateCustody` |
-| | | Cancel | `canOperateCustody`, working custodian made the declaration, which is not cancelled |
-| Ấn chỉ giao đại lý | View | Hand out, take back, declare an agent's sales | `canOperateCustody` |
+| Tồn kho đơn vị | View | Allocate from a holding | `stock.allocate`, holding available at the working custodian |
+| Nhận ấn chỉ (Nhập kho) | View | Record a receipt | `stock.receive` |
+| Đề nghị cấp ấn chỉ ("Duyệt đề nghị cấp" for headquarters, which only answers requests) | View | Send a request | `stock.request`, working custodian has a superior |
+| | | Withdraw | `stock.request`, working custodian made the request, which is still open |
+| | | Allocate, reject | `stock.allocate`, working custodian is the superior and the request is still open |
+| Cấp phát & Xác nhận | View | Create an allocation | `stock.allocate`, working custodian has subordinates |
+| | | Adjust | `stock.allocate`, working custodian is the sender and receipt is not confirmed |
+| | | Confirm receipt | `stock.confirm`, working custodian is the recipient |
+| Thu hồi ấn chỉ | View | Request a recall | `stock.recall`, working custodian has subordinates |
+| | | Return, reject, confirm, send back, cancel | `stock.recall`, working custodian is the side whose turn it is |
+| Khai báo phát sinh | View, find a serial | Declare certificates sold | `sales.declare` |
+| | | Cancel | `sales.declare`, working custodian made the declaration, which is not cancelled |
+| Ấn chỉ giao đại lý | View | Hand out, take back, declare an agent's sales | `agent_stock.transfer`; `sales.declare` |
 | Tình hình sử dụng | View, print, export | — | — |
-| Đại lý & Hợp đồng | View, search | Add and edit agents, add and terminate contracts | `canOperateCustody` |
-| Mẫu ấn chỉ | View (read-only form) | Create, edit, retire | `canEditCatalog`, and the template is one the user may edit |
-| Lô in ấn chỉ | View (read-only form) | Create, edit, delete | `canEditCatalog`, and its template is one the user may edit |
+| Đại lý & Hợp đồng | View, search | Add and edit agents, add and terminate contracts | `agents.manage` |
+| Mẫu ấn chỉ | View (read-only form) | Create, edit, retire | `catalog.write`, and the template is one the user may edit |
+| Lô in ấn chỉ | View (read-only form) | Create, edit, delete | `catalog.write`, and its template is one the user may edit |
 | Người dùng | Hidden | View users, set business roles, assign a unit | `isAdmin` |
 
 A signed-in user without a role or without a unit sees only the "Tài khoản chưa được phân quyền" card.
@@ -179,6 +186,6 @@ The public AWS demo has the same accounts except `qlac.system`, with a generated
 
 1. Add a permission to `Permissions`, or change which roles hold it in `RoleMatrix.BuiltIn`.
 2. Apply the permission to the endpoint with `RequireAuthorization(...)`, and repeat the check in the command handler.
-3. Update the UI flags in `frontend/src/hooks/auth.ts`.
+3. For a new permission, add it to `frontend/src/types/permissions.ts` and check it with `useCan` or `useHasPermission`.
 4. For a new role, also update `QlacRoles`, `qlac-realm.json` and `frontend/src/features/admin/user-labels.ts`.
-5. Extend `QLAC.Server.Tests/Auth/EndpointAuthorizationTests.cs`, then update this file and [TESTS.md](TESTS.md).
+5. Extend `QLAC.Server.Tests/Custody/CustodyPermissionTests.cs`, then update this file and [TESTS.md](TESTS.md).

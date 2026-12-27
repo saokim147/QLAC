@@ -21,7 +21,7 @@ public sealed class RoleMatrix
     public static RoleMatrix BuiltIn { get; } = new(new Dictionary<string, IReadOnlyCollection<string>>
     {
         [QlacRoles.CatalogEditor] = [Permissions.CatalogWrite],
-        [QlacRoles.CustodyOperator] = [Permissions.CustodyWrite],
+        [QlacRoles.CustodyOperator] = [.. Permissions.All.Except([Permissions.CatalogWrite])],
     });
 
     public IReadOnlyList<string> BusinessRoles { get; }

@@ -56,7 +56,7 @@ public static class RecordAgentTransferHandler
         ICurrentActorAccessor actorAccessor,
         CancellationToken ct)
     {
-        var recordedBy = RecallRules.RequireOperatorOf(actorAccessor.Current, command.CustodianId);
+        var recordedBy = actorAccessor.Current.Require(Permissions.AgentStockTransfer, command.CustodianId);
         var isToAgent = command.Direction == AgentTransferDirection.ToAgent;
 
         var templates = new Dictionary<long, CatalogTemplateSnapshot>();

@@ -4,6 +4,7 @@ import { CUSTODIANS, getSubordinates, getUnitsBelow, HEADQUARTERS_ID, type Custo
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import type { CurrentUser } from '@/types/auth';
 import type { PublicationTemplate } from '@/types/catalog';
+import type { Permission } from '@/types/permissions';
 
 export const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const;
 
@@ -26,10 +27,10 @@ export function useActiveUsername(): string {
   return data ?? '';
 }
 
-export function useCanEditCatalog(): boolean {
+export function useHasPermission(permission: Permission): boolean {
   const { data } = useQuery({
     ...currentUserQueryOptions,
-    select: (user) => user.canEditCatalog,
+    select: (user) => user.permissions.includes(permission),
   });
   return data ?? false;
 }
@@ -39,10 +40,10 @@ export function useCanEditTemplate(): (template: TemplateOwnership | undefined) 
   return (template) => canEditTemplate(user, template);
 }
 
-export function useCanOperateCustody(): boolean {
+export function useCan(permission: Permission): boolean {
   const activeCustodianId = useActiveCustodianId();
   const { data: user } = useCurrentUser();
-  return (user?.canOperateCustody ?? false) && canActForCustodian(user, activeCustodianId);
+  return (user?.permissions.includes(permission) ?? false) && canActForCustodian(user, activeCustodianId);
 }
 
 export function useIsAdmin(): boolean {
@@ -67,10 +68,10 @@ export function canViewCustodian(user: CustodianScope | undefined, custodianId: 
 }
 
 export function canEditTemplate(
-  user: (CustodianScope & Pick<CurrentUser, 'canEditCatalog'>) | undefined,
+  user: (CustodianScope & Pick<CurrentUser, 'permissions'>) | undefined,
   template: TemplateOwnership | undefined,
 ): boolean {
-  if (!user?.canEditCatalog) return false;
+  if (!user?.permissions.includes('catalog.write')) return false;
   if (!template) return true;
   const ownerId = template.ownershipScope === 'HQ_SHARED' ? HEADQUARTERS_ID : template.ownerUnitId;
   return ownerId !== null && canActForCustodian(user, ownerId);

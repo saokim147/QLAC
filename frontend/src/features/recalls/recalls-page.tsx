@@ -10,7 +10,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useActiveCustodianId, useCanOperateCustody, useCounterpartCustodians } from '@/hooks/auth';
+import { useActiveCustodianId, useCan, useCounterpartCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { usePendingRecalls, useRecalls } from '@/hooks/custody';
 import { getCustodianShortLabel, getPackagingUnitName, getSubordinates } from '@/reference-data';
@@ -52,7 +52,7 @@ export function RecallsPage() {
     ...counterparts.map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const activeCustodianId = useActiveCustodianId();
-  const canOperateCustody = useCanOperateCustody();
+  const mayRecall = useCan('stock.recall');
   const [tab, setTab] = useState<'all' | 'pending'>('all');
   const [status, setStatus] = useState('ALL');
   const [subordinate, setSubordinate] = useState('ALL');
@@ -72,7 +72,7 @@ export function RecallsPage() {
   const activeQuery = tab === 'pending' ? pendingQuery : listQuery;
   const recalls = activeQuery.data ?? [];
   const loading = activeQuery.isPending || templatesQuery.isPending;
-  const canCreate = canOperateCustody && getSubordinates(activeCustodianId).length > 0;
+  const canCreate = mayRecall && getSubordinates(activeCustodianId).length > 0;
   const today = todayIsoDate();
 
   const templateCode = (id: number) => templateById.get(id)?.code ?? `#${id}`;
@@ -237,7 +237,7 @@ export function RecallsPage() {
         <TableBody>
           {recalls.map((recall) => {
             const isOpen = expanded.has(recall.id);
-            const actions = canOperateCustody ? getRecallActions(recall, activeCustodianId) : [];
+            const actions = mayRecall ? getRecallActions(recall, activeCustodianId) : [];
             return (
               <Fragment key={recall.id}>
                 <TableRow data-testid="recall-row">

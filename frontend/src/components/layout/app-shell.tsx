@@ -136,8 +136,8 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
 
   const selectableCustodianIds = getSelectableCustodianIds(user);
   const activeUser = user?.username ?? '';
-  const canEditCatalog = user?.canEditCatalog ?? false;
-  const canOperateCustody = user?.canOperateCustody ?? false;
+  const canEditCatalog = user?.permissions.includes('catalog.write') ?? false;
+  const canOperateCustody = user?.permissions.some((permission) => permission !== 'catalog.write') ?? false;
   const isAdmin = user?.isAdmin ?? false;
   const accessTokenExpiresAt = user?.accessTokenExpiresAt ?? null;
   const refreshTokenExpiresAt = user?.refreshTokenExpiresAt ?? null;

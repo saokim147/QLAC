@@ -8,7 +8,7 @@ Place every piece of state in its owning layer before reaching for Zustand:
 
 | State kind | Owner | Examples |
 |---|---|---|
-| Server / API data & auth identity | **TanStack Query** (`src/hooks/`) | Templates, batches, stock, `useCurrentUser()`, permissions (`canEditCatalog`, `canOperateCustody`, `allowedCustodianIds`) |
+| Server / API data & auth identity | **TanStack Query** (`src/hooks/`) | Templates, batches, stock, `useCurrentUser()`, `permissions`, `allowedCustodianIds` |
 | Shareable / reload-safe view state | **TanStack Router** (`validateSearch`) | Page, search query, status filters, active tab, sort |
 | Form inputs & validation | **React Hook Form + Zod** (`src/schema/`) | Create/edit sheets, dialogs |
 | Global or cross-route client state | **Zustand** (`src/stores/` or `src/features/<feature>/stores/`) | `selectedCustodianId`, cross-page workflow drafts (`allocatePrefill`), bulk-selection carts, layout/table preferences |

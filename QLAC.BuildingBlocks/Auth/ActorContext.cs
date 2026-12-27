@@ -76,10 +76,6 @@ public sealed record ActorContext(
 
     public bool IsOnboarded => ActsForAllCustodians || (HasBusinessRole && AllowedCustodianIds.Count > 0);
 
-    public bool CanEditCatalog => Can(Permissions.CatalogWrite);
-
-    public bool CanOperateCustody => Can(Permissions.CustodyWrite);
-
     public bool Can(string permission) =>
         ActsForAllCustodians || (IsAuthenticated && RoleMatrix.Grants(Roles, permission));
 
@@ -91,6 +87,19 @@ public sealed record ActorContext(
 
     public bool CanActForCustodian(long custodianId) =>
         ActsForAllCustodians || AllowedCustodianIds.Contains(custodianId);
+
+    public string Require(string permission) =>
+        Can(permission)
+            ? RequireUsername()
+            : throw new ForbiddenAccessException($"The {permission} permission is required.");
+
+    public string Require(string permission, long custodianId)
+    {
+        var username = Require(permission);
+        return Can(permission, custodianId)
+            ? username
+            : throw new ForbiddenAccessException("You can only act for your assigned custodian.");
+    }
 
     public string RequireUsername() =>
         !string.IsNullOrWhiteSpace(Username)

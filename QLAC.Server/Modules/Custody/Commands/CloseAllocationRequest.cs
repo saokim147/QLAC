@@ -32,7 +32,8 @@ public static class CloseAllocationRequestHandler
 {
     public static Task<bool> Handle(
         RejectAllocationRequest command, CustodyDbContext db, ICurrentActorAccessor actorAccessor, CancellationToken ct) =>
-        CloseAsync(command.RequestId, command.ActingCustodianId, AllocationRequestStatus.Rejected, command.Reason, db, actorAccessor.Current, request =>
+        CloseAsync(command.RequestId, AllocationRequestStatus.Rejected, command.Reason, db,
+            actorAccessor.Current.Require(Permissions.StockAllocate, command.ActingCustodianId), request =>
         {
             if (request.SuperiorCustodianId != command.ActingCustodianId)
             {
@@ -42,7 +43,8 @@ public static class CloseAllocationRequestHandler
 
     public static Task<bool> Handle(
         WithdrawAllocationRequest command, CustodyDbContext db, ICurrentActorAccessor actorAccessor, CancellationToken ct) =>
-        CloseAsync(command.RequestId, command.ActingCustodianId, AllocationRequestStatus.Withdrawn, command.Reason, db, actorAccessor.Current, request =>
+        CloseAsync(command.RequestId, AllocationRequestStatus.Withdrawn, command.Reason, db,
+            actorAccessor.Current.Require(Permissions.StockRequest, command.ActingCustodianId), request =>
         {
             if (request.RequestingCustodianId != command.ActingCustodianId)
             {
@@ -52,15 +54,13 @@ public static class CloseAllocationRequestHandler
 
     private static async Task<bool> CloseAsync(
         long requestId,
-        long actingCustodianId,
         string status,
         string reason,
         CustodyDbContext db,
-        ActorContext actor,
+        string closedBy,
         Action<AllocationRequest> ensureActor,
         CancellationToken ct)
     {
-        var closedBy = RecallRules.RequireOperatorOf(actor, actingCustodianId);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {

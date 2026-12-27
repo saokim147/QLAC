@@ -28,7 +28,7 @@ public static class UpdateRetailAgentHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        RecallRules.RequireOperator(actor);
+        actor.Require(Permissions.AgentsManage);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var agent = await RetailAgentRules.LoadLockedAsync(db, command.AgentId, ct);

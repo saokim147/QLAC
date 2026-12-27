@@ -6,12 +6,12 @@ namespace QLAC.Server.Tests.Auth;
 public sealed class RoleMatrixTests
 {
     [Fact]
-    public void Built_in_roles_hold_only_their_own_permission()
+    public void Built_in_roles_hold_only_their_own_permissions()
     {
         foreach (var (role, granted) in new (string, string[])[]
         {
             (QlacRoles.CatalogEditor, [Permissions.CatalogWrite]),
-            (QlacRoles.CustodyOperator, [Permissions.CustodyWrite]),
+            (QlacRoles.CustodyOperator, [.. Permissions.All.Except([Permissions.CatalogWrite])]),
         })
         {
             var actor = TestActors.HqOfficer with { Roles = new HashSet<string> { role } };

@@ -13,7 +13,7 @@ import { describeAgent } from '@/features/agent-transfers/agent-stock';
 import { SerialLookupCard } from '@/features/serials/serial-lookup-card';
 import {
   useActiveCustodianId,
-  useCanOperateCustody,
+  useCan,
   useCounterpartCustodians,
   useDeclarableCustodians,
 } from '@/hooks/auth';
@@ -38,7 +38,7 @@ export function DeclarationsPage() {
   const tr = useTranslate();
   const counterparts = useCounterpartCustodians();
   const activeCustodianId = useActiveCustodianId();
-  const canOperateCustody = useCanOperateCustody();
+  const mayDeclare = useCan('sales.declare');
   const [status, setStatus] = useState('ALL');
   const [holder, setHolder] = useState('ALL');
   const [recording, setRecording] = useState<{ prefill: DeclarationPrefill | null } | null>(null);
@@ -55,7 +55,7 @@ export function DeclarationsPage() {
 
   const holders = useDeclarableCustodians();
   const canDeclareFor = (custodianId: number) =>
-    canOperateCustody && holders.some((unit) => unit.id === custodianId);
+    mayDeclare && holders.some((unit) => unit.id === custodianId);
 
   const statusItems = [
     { value: 'ALL', label: tr('Tất cả trạng thái') },
@@ -198,7 +198,7 @@ export function DeclarationsPage() {
               </TableCell>
               <TableCell className="text-xs">{d.recordedBy}</TableCell>
               <TableCell className="text-right">
-                {canOperateCustody && canCancelDeclaration(d, activeCustodianId) ? (
+                {mayDeclare && canCancelDeclaration(d, activeCustodianId) ? (
                   <Button size="xs" variant="outline" onClick={() => setCancelling(d)}>
                     {tr('Hủy khai báo')}
                   </Button>
@@ -218,7 +218,7 @@ export function DeclarationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold tracking-tight">{tr('Khai báo phát sinh')}</h1>
         <div className="flex flex-wrap items-center gap-2">
-          {canOperateCustody ? (
+          {mayDeclare ? (
             <Button onClick={() => setRecording({ prefill: null })}>
               <Plus data-icon="inline-start" />
               {tr('Lập khai báo')}

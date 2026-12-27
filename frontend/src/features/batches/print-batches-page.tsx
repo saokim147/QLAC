@@ -40,7 +40,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useTranslate } from '@/i18n/translate';
-import { useCanEditCatalog, useCanEditTemplate } from '@/hooks/auth';
+import { useCanEditTemplate, useHasPermission } from '@/hooks/auth';
 import {
   useAllCertificateTemplates,
   useDeletePrintBatch,
@@ -67,7 +67,7 @@ function toIdFilter(value: string | null): number | undefined {
 export function PrintBatchesPage() {
   const tr = useTranslate();
   const pageSizeItems = PAGE_SIZES.map((size) => ({ value: String(size), label: tr('{size} dòng / trang', { size }) }));
-  const canEditCatalog = useCanEditCatalog();
+  const canEditCatalog = useHasPermission('catalog.write');
   const canEditTemplate = useCanEditTemplate();
 
   const search = route.useSearch();

@@ -47,17 +47,13 @@ public static class SubmitAllocationRequestHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        if (!actor.CanOperateCustody)
-        {
-            throw new ForbiddenAccessException("Custody operator permission is required.");
-        }
+        var requestedBy = actor.Require(Permissions.StockRequest);
 
-        if (!actor.CanActForCustodian(command.RequestingCustodianId))
+        if (!actor.Can(Permissions.StockRequest, command.RequestingCustodianId))
         {
             throw new ForbiddenAccessException("You can only request stock for your assigned custodian.");
         }
 
-        var requestedBy = actor.RequireUsername();
         var requester = await db.Custodians.AsNoTracking().SingleOrDefaultAsync(c => c.Id == command.RequestingCustodianId, ct)
             ?? throw VoucherLineRules.Invalid(nameof(command.RequestingCustodianId), "Unknown custodian.");
         if (requester.ParentId is not { } superiorId)

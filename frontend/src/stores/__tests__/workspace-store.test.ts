@@ -131,7 +131,7 @@ describe('resolveActiveCustodianId', () => {
 });
 
 describe('units a member company deals with', () => {
-  const company = { allowedCustodianIds: [2], primaryCustodianId: 2, canEditCatalog: true };
+  const company = { allowedCustodianIds: [2], primaryCustodianId: 2, permissions: ['catalog.write' as const] };
 
   it('filters documents by itself, its superior and its direct subordinates', () => {
     expect(getCounterpartCustodians(company).map((c) => c.id)).toEqual([1, 2, 101]);

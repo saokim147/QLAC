@@ -27,7 +27,7 @@ public static class TerminateAgencyContractHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        var terminatedBy = RecallRules.RequireOperator(actor);
+        var terminatedBy = actor.Require(Permissions.AgentsManage);
         var contract = await db.AgencyContracts.SingleOrDefaultAsync(
             c => c.Id == command.ContractId && c.RetailAgentId == command.AgentId, ct);
         if (contract is null)

@@ -54,7 +54,7 @@ public static class CreateRecallHandler
         CancellationToken ct)
     {
         var actor = actorAccessor.Current;
-        var requestedBy = RecallRules.RequireOperatorOf(actor, command.SuperiorCustodianId);
+        var requestedBy = actor.Require(Permissions.StockRecall, command.SuperiorCustodianId);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
