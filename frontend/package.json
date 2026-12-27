@@ -16,7 +16,10 @@
     "test:logic": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:trace": "playwright test --trace on",
-    "test:e2e:report": "playwright show-report"
+    "test:e2e:report": "playwright show-report",
+    "e2e:build": "pnpm build && dotnet publish ../QLAC.Server/QLAC.Server.csproj --configuration Release --output dist_e2e && rm -rf dist_e2e/wwwroot && cp -r dist dist_e2e/wwwroot",
+    "e2e:up": "docker compose -f e2e/stack/compose.yml up --detach --wait",
+    "e2e:down": "docker compose -f e2e/stack/compose.yml down --volumes"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

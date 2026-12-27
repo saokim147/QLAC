@@ -7,7 +7,7 @@ What every automated test in QLAC does, step by step.
 | [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 174 methods (221 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 107 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 19 | The full stack running | No, run it locally |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 19 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
 
 ```bash
 # Backend
@@ -20,6 +20,11 @@ pnpm test:logic
 # End-to-end (from frontend/, with `aspire run` already up)
 pnpm test:e2e
 pnpm test:e2e:report    # open the last HTML report
+
+# End-to-end on the stack CI uses (from frontend/, without `aspire run`)
+pnpm e2e:build && pnpm e2e:up
+pnpm test:e2e
+pnpm e2e:down           # removes the containers and their data
 ```
 
 ## Terms used below
@@ -1259,6 +1264,8 @@ These drive the real app in a browser, against the real server, database and Key
 ### Shared setup
 
 - **Address**: `http://localhost:5173`, or set `PLAYWRIGHT_BASE_URL`. Keycloak is expected at `http://localhost:8180`, or set `E2E_KEYCLOAK_URL`.
+- **CI stack**: `e2e/stack/compose.yml` starts PostgreSQL, MinIO, Keycloak and the published server, which also serves the built web app, on the default addresses above. Its data is thrown away with the containers. It uses host networking, so Docker Desktop needs that setting turned on.
+- **In CI**: two parallel jobs run half of the tests each, on their own stack (`--shard`). When one fails, its `browser-test-report-<n>` artifact holds the Playwright report, traces, videos and container logs for 7 days.
 - **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.
 - **Ids**: ids of created records come from the API response. Units, packaging units, printers and serial schemas are found by name in `support/reference.ts`.
 - **Unique codes**: `runTag` adds a random suffix to codes and to the names of registered users and new roles, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
