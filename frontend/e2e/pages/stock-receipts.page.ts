@@ -19,6 +19,29 @@ export interface CreateReceiptInput {
 }
 
 export class StockReceiptsPage extends BasePage {
+  readonly codeInput = this.input('Mã phiếu nhập *');
+  readonly custodianSelect = this.input('Đơn vị nhận kho');
+  readonly templateSelect = this.input('Mẫu ấn chỉ dòng 1');
+  readonly quantityInput = this.input('Số lượng dòng 1');
+  readonly serialFromInput = this.input('Từ seri dòng 1');
+  readonly serialToInput = this.input('Đến seri dòng 1');
+
+  level2Row(templateCode: string): Locator {
+    return this.level2Rows.filter({ hasText: templateCode }).first();
+  }
+
+  level3Row(serialFrom: string): Locator {
+    return this.level3Rows.filter({ hasText: serialFrom });
+  }
+
+  lineUnit(index: number): Locator {
+    return this.page.getByTestId(`receipt-unit-${index}`);
+  }
+
+  branchLockWarning(index: number): Locator {
+    return this.page.getByTestId(`branch-lock-warning-${index}`);
+  }
+
   readonly createButton = this.page.getByRole('button', { name: 'Nhập kho mới' });
   readonly sheetHeading = this.page.getByRole('heading', {
     name: 'Ghi nhận phiếu nhập kho ấn chỉ',

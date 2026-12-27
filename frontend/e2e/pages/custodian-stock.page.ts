@@ -2,6 +2,10 @@ import type { Locator } from '@playwright/test';
 import { BasePage, type CsvDownloadResult } from './base.page';
 
 export class CustodianStockPage extends BasePage {
+  readonly heading = this.page.getByRole('heading', { name: 'Tồn kho đơn vị' });
+  readonly availableSerials = this.kpi('available-serials');
+  readonly inTransitSerials = this.kpi('intransit-serials');
+  readonly availableQuantity = this.kpi('available-quantity');
   readonly serialTab = this.page.getByRole('tab', { name: /Ấn chỉ quản lý theo Seri/ });
   readonly quantityTab = this.page.getByRole('tab', { name: /Ấn chỉ quản lý theo Số lượng/ });
   readonly serialSearchInput = this.page.getByLabel('Tìm theo số seri');
@@ -10,9 +14,7 @@ export class CustodianStockPage extends BasePage {
   readonly quantityRows = this.page.getByTestId('quantity-balance-row');
   readonly exportCsvButton = this.page.getByRole('button', { name: 'Xuất CSV' });
 
-  kpi(
-    name: 'available-serials' | 'intransit-serials' | 'available-quantity' | 'held-templates',
-  ): Locator {
+  private kpi(name: 'available-serials' | 'intransit-serials' | 'available-quantity'): Locator {
     return this.page.getByTestId(`kpi-${name}`);
   }
 

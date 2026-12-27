@@ -22,30 +22,42 @@ export class BasePage {
   readonly dialog: Locator;
   readonly cancelButton: Locator;
   readonly apiErrorBanner: Locator;
+  readonly closeButton: Locator;
+  readonly options: Locator;
 
   constructor(page: Page) {
     this.page = page;
     this.dialog = page.getByRole('dialog').last();
     this.cancelButton = this.dialog.getByRole('button', { name: 'Hủy' });
     this.apiErrorBanner = page.getByTestId('api-error-banner').last();
+    this.closeButton = page.getByRole('button', { name: 'Đóng' });
+    this.options = page.getByRole('option');
   }
 
-  input(label: string): Locator {
+  option(name: string | RegExp): Locator {
+    return this.page.getByRole('option', { name });
+  }
+
+  suggestedRange(from: string, to: string): Locator {
+    return this.dialog.getByRole('button', { name: new RegExp(`${from} → ${to}`) });
+  }
+
+  protected input(label: string): Locator {
     return this.dialog.getByLabel(label, { exact: true });
   }
 
-  fieldByLabel(label: string | RegExp): Locator {
+  protected fieldByLabel(label: string | RegExp): Locator {
     return this.page
       .locator('[data-slot="field"]')
       .filter({ has: this.page.locator('[data-slot="field-label"]', { hasText: label }) })
       .first();
   }
 
-  fieldError(label: string | RegExp): Locator {
+  protected fieldError(label: string | RegExp): Locator {
     return this.fieldByLabel(label).locator('[data-slot="field-error"]');
   }
 
-  async waitForApi(method: string, urlPart: string, action: () => Promise<void>): Promise<Response> {
+  protected async waitForApi(method: string, urlPart: string, action: () => Promise<void>): Promise<Response> {
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (res) =>
@@ -58,14 +70,10 @@ export class BasePage {
     return response;
   }
 
-  clickForResponse(buttonName: string, method: string, urlPart: string): Promise<Response> {
+  protected clickForResponse(buttonName: string, method: string, urlPart: string): Promise<Response> {
     return this.waitForApi(method, urlPart, () =>
       this.dialog.getByRole('button', { name: buttonName }).click(),
     );
-  }
-
-  async submitExpectingFieldErrors(buttonName: string | RegExp): Promise<void> {
-    await this.dialog.getByRole('button', { name: buttonName }).click();
   }
 
   async cancel(): Promise<void> {
@@ -73,7 +81,7 @@ export class BasePage {
     await expect(this.dialog).toBeHidden();
   }
 
-  async selectOption(trigger: Locator, optionText: string | RegExp): Promise<void> {
+  protected async selectOption(trigger: Locator, optionText: string | RegExp): Promise<void> {
     await trigger.scrollIntoViewIfNeeded();
     await trigger.click();
     const listbox = this.page.getByRole('listbox').last();
@@ -84,7 +92,7 @@ export class BasePage {
     await expect(listbox).toBeHidden();
   }
 
-  async triggerCsvDownload(button: Locator): Promise<CsvDownloadResult> {
+  protected async triggerCsvDownload(button: Locator): Promise<CsvDownloadResult> {
     const [download] = await Promise.all([
       this.page.waitForEvent('download'),
       button.click(),

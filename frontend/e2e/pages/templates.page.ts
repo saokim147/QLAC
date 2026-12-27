@@ -19,6 +19,17 @@ export interface CreateTemplateInput {
 }
 
 export class TemplatesPage extends BasePage {
+  readonly codeInput = this.input('Mã mẫu ấn chỉ *');
+  readonly codeField = this.fieldByLabel('Mã mẫu ấn chỉ *');
+  readonly codeError = this.fieldError('Mã mẫu ấn chỉ *');
+  readonly createSubmitButton = this.dialog.getByRole('button', { name: 'Tạo mẫu ấn chỉ' });
+  readonly saveChangesButton = this.page.getByRole('button', { name: 'Lưu thay đổi' });
+  readonly editButton = this.page.getByRole('button', { name: 'Sửa' });
+  readonly trackingModeSelect = this.page.getByTestId('tpl-tracking-mode');
+  readonly serialSchemaSelect = this.page.getByTestId('tpl-serial-schema');
+  readonly searchInput = this.page.getByLabel('Tìm theo mã hoặc tên mẫu');
+  readonly resetSearchButton = this.page.getByRole('button', { name: 'Tìm mới' });
+  readonly sortByIdButton = this.page.getByRole('button', { name: 'ID', exact: true });
   readonly createButton = this.page.getByRole('button', { name: 'Thêm mới' });
   readonly createSheetHeading = this.page.getByRole('heading', { name: 'Thêm mới mẫu ấn chỉ' });
   readonly retireButton = this.page.getByRole('button', { name: 'Ngưng sử dụng' });
@@ -35,8 +46,16 @@ export class TemplatesPage extends BasePage {
     return this.rows.filter({ hasText: code }).first();
   }
 
-  pagerButton(name: string | RegExp): Locator {
-    return this.pager.getByRole('button', { name });
+  get nextPageButton(): Locator {
+    return this.pager.getByRole('button', { name: 'Trang sau' });
+  }
+
+  get previousPageButton(): Locator {
+    return this.pager.getByRole('button', { name: 'Trang trước' });
+  }
+
+  pageButton(pageNumber: number): Locator {
+    return this.pager.getByRole('button', { name: new RegExp(`^${pageNumber}$`) });
   }
 
   async openCreate(): Promise<void> {
@@ -97,11 +116,9 @@ export class TemplatesPage extends BasePage {
     return this.clickForResponse('Tạo mẫu ấn chỉ', 'POST', `${API_BASE}/catalog/certificate-templates`);
   }
 
-  async edit(code: string, patch: Record<string, string>): Promise<Response> {
+  async rename(code: string, name: string): Promise<Response> {
     await this.doubleClickRow(code);
-    for (const [label, value] of Object.entries(patch)) {
-      await this.input(label).fill(value);
-    }
+    await this.input('Tên mẫu ấn chỉ *').fill(name);
     return this.clickForResponse('Lưu thay đổi', 'PUT', `${API_BASE}/catalog/certificate-templates/`);
   }
 

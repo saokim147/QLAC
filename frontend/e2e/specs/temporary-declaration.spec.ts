@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { API_BASE, idFromEnvelope } from '../pages/base.page';
 import { AN_GIANG, BOOK, HEADQUARTERS, SHEET, serialSchema } from '../support/reference';
 
 const HQ = HEADQUARTERS.shortLabel;
@@ -32,21 +31,9 @@ test('temporary declaration: find a serial -> declare it sold -> cancel', async 
   });
   trackTemplate(templateId);
   const line = { templateId, packagingUnitId: SHEET.id, quantity: 10, serialFrom: '250000101', serialTo: '250000110' };
-  await api.post(
-    `${API_BASE}/custody/stock-receipts`,
-    { code: `PN-${runTag}`, receivingCustodianId: HEADQUARTERS.id, receivedOn: '2026-01-15', lines: [{ ...line, unitPrice: 500 }] },
-    201,
-  );
-  const allocation = await api.post(
-    `${API_BASE}/custody/allocations`,
-    { code: `CP-${runTag}`, fromCustodianId: HEADQUARTERS.id, toCustodianId: AN_GIANG.id, allocatedOn: '2026-01-16', lines: [line] },
-    201,
-  );
-  await api.post(
-    `${API_BASE}/custody/allocations/${idFromEnvelope(await allocation.json())}/confirm`,
-    { confirmedByCustodianId: AN_GIANG.id },
-    204,
-  );
+  await api.receiveStock({ code: `PN-${runTag}`, receivingCustodianId: HEADQUARTERS.id, receivedOn: '2026-01-15', lines: [{ ...line, unitPrice: 500 }] });
+  const allocationId = await api.allocateStock({ code: `CP-${runTag}`, fromCustodianId: HEADQUARTERS.id, toCustodianId: AN_GIANG.id, allocatedOn: '2026-01-16', lines: [line] });
+  await api.confirmAllocation(allocationId, AN_GIANG.id);
 
   await shell.gotoRoute('temporary-declarations');
   await shell.switchCustodian(BRANCH);
@@ -54,19 +41,19 @@ test('temporary declaration: find a serial -> declare it sold -> cancel', async 
   const match = declarationsPage.match(tplCode);
   await expect(match).toContainText(AN_GIANG.shortLabel);
   await expect(match).toContainText('Khả dụng');
-  await expect(match.getByRole('button', { name: 'Khai báo đã bán' })).toBeVisible();
+  await expect(declarationsPage.declareButton(tplCode)).toBeVisible();
 
   await shell.switchCustodian(HQ);
-  await match.getByRole('button', { name: 'Khai báo đã bán' }).click();
-  await expect(declarationsPage.input('Từ seri dòng 1')).toHaveValue('250000105');
-  await declarationsPage.input('Đến seri dòng 1').fill('250000111');
+  await declarationsPage.declareButton(tplCode).click();
+  await expect(declarationsPage.serialFromInput).toHaveValue('250000105');
+  await declarationsPage.serialToInput.fill('250000111');
   expect((await declarationsPage.submit()).status()).toBe(409);
   await expect(declarationsPage.apiErrorBanner).toBeVisible();
-  await declarationsPage.input('Đến seri dòng 1').fill('');
-  await declarationsPage.input('Giờ phát hành *').fill('');
-  await declarationsPage.submitExpectingFieldErrors('Khai báo đã bán');
-  await expect(declarationsPage.fieldError('Giờ phát hành')).toBeVisible();
-  await declarationsPage.input('Giờ phát hành *').fill('00:00');
+  await declarationsPage.serialToInput.fill('');
+  await declarationsPage.issuedTimeInput.fill('');
+  await declarationsPage.submitButton.click();
+  await expect(declarationsPage.issuedTimeError).toBeVisible();
+  await declarationsPage.issuedTimeInput.fill('00:00');
   expect((await declarationsPage.submit()).status()).toBe(201);
   await expect(declarationsPage.dialog).toBeHidden();
   await expect(match).toContainText('Đã phát hành');
@@ -80,11 +67,11 @@ test('temporary declaration: find a serial -> declare it sold -> cancel', async 
   await expect(stockPage.holdingRow('250000101', '250000104', tplCode)).toContainText('AVAILABLE');
 
   await shell.navigateViaSidebar('temporary-declarations');
-  await expect(declarationsPage.row(tplCode).getByRole('button', { name: 'Hủy khai báo' })).toHaveCount(0);
+  await expect(declarationsPage.cancelDeclarationButton(tplCode)).toHaveCount(0);
   await shell.switchCustodian(HQ);
-  await declarationsPage.row(tplCode).getByRole('button', { name: 'Hủy khai báo' }).click();
-  await declarationsPage.input('Lý do *').fill('Nhầm số seri');
-  expect((await declarationsPage.clickForResponse('Hủy khai báo', 'POST', '/cancel')).status()).toBe(204);
+  await declarationsPage.cancelDeclarationButton(tplCode).click();
+  await declarationsPage.reasonInput.fill('Nhầm số seri');
+  expect((await declarationsPage.submitCancellation()).status()).toBe(204);
   await expect(declarationsPage.row(tplCode)).toContainText('Đã hủy');
   await expect(declarationsPage.row(tplCode)).toContainText('Nhầm số seri');
   await declarationsPage.findSerial('250000105');

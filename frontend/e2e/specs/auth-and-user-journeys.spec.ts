@@ -1,11 +1,11 @@
 import { expect, test } from '../fixtures';
-import { API_BASE } from '../pages/base.page';
 import { AN_GIANG, BOOK, HEADQUARTERS, SHEET } from '../support/reference';
 
 test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self-Registration, Multi-User Custody & Logout', () => {
   test('Keycloakify React login/register theme redirects via OIDC PKCE, lands on pending-onboarding screen, and blocks business APIs with 403 until logged out', async ({
     shell,
     page,
+    api,
     runTag,
   }) => {
     const username = `e2euser.${runTag.toLowerCase()}`;
@@ -22,7 +22,7 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     await shell.loginUsernameInput.fill('kt.tsc');
     await shell.loginPasswordInput.fill('WrongPassword!');
     await shell.loginSubmitButton.click();
-    await expect(page.getByTestId('api-error-banner')).toBeVisible();
+    await expect(shell.apiErrorBanner).toBeVisible();
 
     await shell.authTabRegister.click();
     await expect(shell.registerForm).toBeVisible();
@@ -34,29 +34,19 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     await shell.registerConfirmPasswordInput.fill('Qlac@1234');
     await shell.registerSubmitButton.click();
 
-    await expect(page.getByTestId('auth-pending-onboarding-card')).toBeVisible();
+    await expect(shell.pendingOnboardingCard).toBeVisible();
     expect(new URL(page.url()).origin).toBe(appOrigin);
-    await expect(page.getByTestId('auth-pending-onboarding-card')).toContainText(username);
+    await expect(shell.pendingOnboardingCard).toContainText(username);
 
-    const meRes = await page.request.get(`${API_BASE}/auth/me`);
-    expect(meRes.ok()).toBe(true);
-    const meJson = (await meRes.json()) as {
-      data: {
-        isAuthenticated: boolean;
-        isOnboarded: boolean;
-        accessTokenExpiresAt: string | null;
-        refreshTokenExpiresAt: string | null;
-      };
-    };
-    expect(meJson.data.isAuthenticated).toBe(true);
-    expect(meJson.data.isOnboarded).toBe(false);
-    expect(meJson.data.accessTokenExpiresAt).toBeTruthy();
-    expect(meJson.data.refreshTokenExpiresAt).toBeTruthy();
+    const me = await api.currentUser();
+    expect(me.isAuthenticated).toBe(true);
+    expect(me.isOnboarded).toBe(false);
+    expect(me.accessTokenExpiresAt).toBeTruthy();
+    expect(me.refreshTokenExpiresAt).toBeTruthy();
 
-    const blocked = await page.request.get(`${API_BASE}/catalog/certificate-templates`);
-    expect(blocked.status()).toBe(403);
+    expect(await api.templateListStatus()).toBe(403);
 
-    await page.getByTestId('logout-button').click();
+    await shell.logoutButton.click();
     await expect(shell.ssoLoginLink).toBeVisible();
   });
 
@@ -66,7 +56,6 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     runTag,
     trackTemplate,
     api,
-    page,
   }) => {
     const tplCode = `SSO-${runTag}`;
     const receiptCode = `PN-SSO-${runTag}`;
@@ -74,16 +63,9 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
 
     await shell.loginWithKeycloak('kt.tsc');
 
-    const meRes = await page.request.get(`${API_BASE}/auth/me`);
-    const me = ((await meRes.json()) as {
-      data: {
-        username: string;
-        accessTokenExpiresAt: string;
-        refreshTokenExpiresAt: string;
-      };
-    }).data;
+    const me = await api.currentUser();
     expect(me.username).toBe('kt.tsc');
-    expect(Date.parse(me.refreshTokenExpiresAt)).toBeGreaterThan(Date.parse(me.accessTokenExpiresAt));
+    expect(Date.parse(me.refreshTokenExpiresAt!)).toBeGreaterThan(Date.parse(me.accessTokenExpiresAt!));
 
     const tplId = await api.createTemplate({
       code: tplCode,
@@ -100,28 +82,20 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     });
     trackTemplate(tplId);
 
-    await api.post(
-      `${API_BASE}/custody/stock-receipts`,
-      {
-        code: receiptCode,
-        receivingCustodianId: HEADQUARTERS.id,
-        receivedOn: '2026-01-15',
-        lines: [{ templateId: tplId, quantity: 10, packagingUnitId: SHEET.id, unitPrice: 500 }],
-      },
-      201,
-    );
+    await api.receiveStock({
+      code: receiptCode,
+      receivingCustodianId: HEADQUARTERS.id,
+      receivedOn: '2026-01-15',
+      lines: [{ templateId: tplId, quantity: 10, packagingUnitId: SHEET.id, unitPrice: 500 }],
+    });
 
-    await api.post(
-      `${API_BASE}/custody/allocations`,
-      {
-        code: allocCode,
-        fromCustodianId: HEADQUARTERS.id,
-        toCustodianId: AN_GIANG.id,
-        allocatedOn: '2026-01-16',
-        lines: [{ templateId: tplId, quantity: 4, packagingUnitId: SHEET.id }],
-      },
-      201,
-    );
+    await api.allocateStock({
+      code: allocCode,
+      fromCustodianId: HEADQUARTERS.id,
+      toCustodianId: AN_GIANG.id,
+      allocatedOn: '2026-01-16',
+      lines: [{ templateId: tplId, quantity: 4, packagingUnitId: SHEET.id }],
+    });
 
     await shell.logout();
 
@@ -136,7 +110,6 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     await expect(allocationsPage.allocationRow(allocCode)).toContainText('qldl.angiang');
 
     await shell.logout();
-    const afterLogout = await page.request.get(`${API_BASE}/custody/custodians/${AN_GIANG.id}/stock`);
-    expect(afterLogout.status()).toBe(401);
+    expect(await api.custodianStockStatus(AN_GIANG.id)).toBe(401);
   });
 });
