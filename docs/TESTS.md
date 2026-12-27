@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 178 methods (225 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 174 methods (221 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 108 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on pushes to any branch except `main`, when `infra/` or the workflows changed |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 19 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
@@ -936,28 +936,6 @@ These are plain unit tests with no database.
 **`Page_past_the_end_is_empty_and_keeps_the_page_metadata`**
 1. Build page 5 of 45 rows, 20 per page.
 2. Expect no items, the metadata kept, a previous page and no next page.
-
-### 1.23 OpenBao secrets (`Secrets/OpenBaoConfigurationTests.cs`)
-
-These use an in-memory configuration. The two tests that load secrets use a stub HTTP handler, so no OpenBao server is needed.
-
-**`AddOpenBaoSecretsAsync_does_nothing_when_address_is_missing`**
-1. Configure a storage key but no OpenBao address, and load secrets.
-2. Expect the original value unchanged.
-
-**`Token_auth_loads_kv_v2_secrets_and_normalizes_double_underscores`**
-1. Configure an address, token, mount point and path, and load secrets.
-2. Expect a GET to `/v1/secret/data/qlac/server` with the bearer token.
-3. Expect both secrets in configuration, with `Storage__SecretKey` readable as `Storage:SecretKey`.
-
-**`Approle_auth_exchanges_credentials_for_token_and_loads_secrets`**
-1. Configure a role ID and secret ID, and load secrets.
-2. Expect a login POST followed by a secret GET that uses the returned token.
-3. Expect the secret in configuration.
-
-**`Missing_auth_credentials_throws_invalid_operation_exception`**
-1. Configure only the address and load secrets.
-2. Expect `InvalidOperationException`.
 
 ---
 
