@@ -3,6 +3,7 @@ using QLAC.Server.Modules.Custody;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Stock;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
@@ -13,8 +14,9 @@ public abstract class RandomStockMovementTests(int seed) : CustodyStockTestBase
     {
         var random = new Random(seed);
         var serials = new SortedDictionary<long, (long Custodian, int? Voucher)>();
-        var available = new Dictionary<long, int> { [1] = 0, [2] = 0, [3] = 0 };
-        var inTransit = new Dictionary<long, int> { [1] = 0, [2] = 0, [3] = 0 };
+        long[] custodians = [Headquarters, CompanyA, CompanyB];
+        var available = custodians.ToDictionary(id => id, _ => 0);
+        var inTransit = custodians.ToDictionary(id => id, _ => 0);
         var open = new List<(int Key, long Id, bool IsRecall, long Giver, long Receiver, StockLine[] Lines)>();
         var outcomes = new Dictionary<string, int>();
         void Count(string outcome) => outcomes[outcome] = outcomes.GetValueOrDefault(outcome) + 1;
@@ -29,7 +31,7 @@ public abstract class RandomStockMovementTests(int seed) : CustodyStockTestBase
             {
                 var from = nextSerial + (random.Next(3) == 0 ? 1 : 0);
                 var to = from + random.Next(1, 12);
-                var (custodian, units) = ((long)random.Next(1, 4), random.Next(1, 30));
+                var (custodian, units) = (custodians[random.Next(3)], random.Next(1, 30));
                 await stock.ReceiveAsync(custodian, [Serials(1, from, to), new QuantityLine(2, Quantity, units)], Templates, default);
                 await db.SaveChangesAsync();
                 for (var serial = from; serial <= to; serial++)
@@ -44,8 +46,8 @@ public abstract class RandomStockMovementTests(int seed) : CustodyStockTestBase
             else if (action < 7 || open.Count == 0)
             {
                 var isRecall = random.Next(3) == 0;
-                var giver = isRecall ? 2 : (long)random.Next(1, 4);
-                var receiver = isRecall ? 1 : giver % 3 + 1;
+                var giver = isRecall ? CompanyA : custodians[random.Next(3)];
+                var receiver = isRecall ? Headquarters : custodians[(Array.IndexOf(custodians, giver) + 1) % 3];
                 var owned = serials.Where(s => s.Value == (giver, null)).Select(s => s.Key).ToArray();
                 var from = owned.Length > 0 && random.Next(5) > 0
                     ? owned[random.Next(owned.Length)]

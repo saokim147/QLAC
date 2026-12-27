@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures';
 import { API_BASE } from '../pages/base.page';
+import { BINH_DUONG, BINH_DUONG_DEPARTMENT, BOOK, SHEET, serialSchema } from '../support/reference';
 
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
 const parse = (text: string) => Number(text.replaceAll('.', ''));
@@ -31,11 +32,11 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
       promulgationDecision: 'QĐ-INQ-01',
       approvedAt: '2026-01-10',
       ownershipScope: 'BRANCH_LOCKED',
-      ownerUnitId: 3,
-      distributionUnitId: 1,
-      managementUnitId: 3,
+      ownerUnitId: BINH_DUONG.id,
+      distributionUnitId: BOOK.id,
+      managementUnitId: SHEET.id,
       trackingMode: 'SERIALIZED',
-      serialSchemaId: 7,
+      serialSchemaId: serialSchema('BM-').id,
       plyCount: 2,
       contentMode: 'WITH_CONTENT',
       lineOfBusiness: 'BH XeCG',
@@ -44,13 +45,13 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
 
     await api.post(`${API_BASE}/custody/stock-receipts`, {
       code: receiptCode,
-      receivingCustodianId: 3,
+      receivingCustodianId: BINH_DUONG.id,
       receivedOn: '2026-01-15',
       lines: [
         {
           templateId: tplId,
           quantity: 5,
-          packagingUnitId: 1,
+          packagingUnitId: BOOK.id,
           unitPrice: 1000,
           serialFrom: 'BM-00001',
           serialTo: 'BM-00050',
@@ -58,7 +59,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
         {
           templateId: tplId,
           quantity: 5,
-          packagingUnitId: 1,
+          packagingUnitId: BOOK.id,
           unitPrice: 2000,
           serialFrom: 'BM-00051',
           serialTo: 'BM-00100',
@@ -95,7 +96,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     await stockPage.searchSerial('');
 
     const csv = await stockPage.exportCsv();
-    expect(csv.filename).toMatch(/ton-kho-seri-don-vi-3\.csv$/);
+    expect(csv.filename).toMatch(new RegExp(`ton-kho-seri-don-vi-${BINH_DUONG.id}\\.csv$`));
     expect(csv.hasUtf8Bom).toBe(true);
     expect(csv.text).toContain('Mã mẫu');
     expect(csv.text).toContain(tplCode);
@@ -103,11 +104,11 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
 
     await api.post(`${API_BASE}/custody/allocations`, {
       code: allocCode,
-      fromCustodianId: 3,
-      toCustodianId: 102,
+      fromCustodianId: BINH_DUONG.id,
+      toCustodianId: BINH_DUONG_DEPARTMENT.id,
       allocatedOn: '2026-01-15',
       lines: [
-        { templateId: tplId, quantity: 5, packagingUnitId: 1, serialFrom: 'BM-00001', serialTo: 'BM-00050' },
+        { templateId: tplId, quantity: 5, packagingUnitId: BOOK.id, serialFrom: 'BM-00001', serialTo: 'BM-00050' },
       ],
     }, 201);
 

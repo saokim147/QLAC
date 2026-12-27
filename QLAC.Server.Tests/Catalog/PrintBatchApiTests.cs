@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using QLAC.Server.Modules.Catalog.Commands;
+using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Queries;
 using QLAC.Server.Tests.TypedClient;
 using Xunit;
@@ -13,12 +14,20 @@ public class PrintBatchApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, 
     private HttpClient _http = null!;
     private CatalogApiClient _catalog = null!;
     private long _templateId;
+    private long _unitId;
+    private long _printerId;
+    private long _otherPrinterId;
 
     public async Task InitializeAsync()
     {
         _testDb = await PostgresTestDatabase.CreateSeededAsync();
         _http = host.UseDatabase(_testDb);
         _catalog = new CatalogApiClient(_http);
+        var unit = new PackagingUnit { Name = "Batch unit" };
+        var printer = new Printer { Name = "Batch printer", TaxCode = "0300111222" };
+        var otherPrinter = new Printer { Name = "Other batch printer", TaxCode = "0300111333" };
+        await _testDb.SeedCatalogAsync(unit, printer, otherPrinter);
+        (_unitId, _printerId, _otherPrinterId) = (unit.Id, printer.Id, otherPrinter.Id);
         var template = await _catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "ZZBATCH",
             Version: 1,
@@ -26,8 +35,8 @@ public class PrintBatchApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, 
             PromulgationDecision: "QD-PAGE",
             ApprovedAt: new DateOnly(2026, 12, 15),
             OwnershipScope: "HQ_SHARED",
-            DistributionUnitId: 1,
-            ManagementUnitId: 1,
+            DistributionUnitId: _unitId,
+            ManagementUnitId: _unitId,
             TrackingMode: "QUANTITY",
             PlyCount: 1,
             ContentMode: "BLANK",
@@ -80,12 +89,12 @@ public class PrintBatchApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, 
     [Fact]
     public async Task Batch_list_filters_by_printer_and_by_an_inclusive_print_date_range()
     {
-        var first = await RecordAsync(day: 1, printerId: 1);
-        var second = await RecordAsync(day: 2, printerId: 2);
-        var third = await RecordAsync(day: 3, printerId: 1);
-        await RecordAsync(day: 4, printerId: 1);
+        var first = await RecordAsync(day: 1);
+        var second = await RecordAsync(day: 2, printerId: _otherPrinterId);
+        var third = await RecordAsync(day: 3);
+        await RecordAsync(day: 4);
 
-        var byPrinter = await GetPageAsync(new PrintBatchQuery(TemplateId: _templateId, PrinterId: 2));
+        var byPrinter = await GetPageAsync(new PrintBatchQuery(TemplateId: _templateId, PrinterId: _otherPrinterId));
         var byDate = await GetPageAsync(new PrintBatchQuery(
             TemplateId: _templateId,
             PrintedFrom: new DateOnly(2026, 12, 1),
@@ -150,13 +159,13 @@ public class PrintBatchApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, 
     private async Task<PrintBatchPage> GetPageAsync(PrintBatchQuery query) =>
         (await _catalog.GetPrintBatchesPageAsync(query)).Data;
 
-    private async Task<long> RecordAsync(int day, long printerId = 1, int quantity = 10, decimal unitCost = 1)
+    private async Task<long> RecordAsync(int day, long? printerId = null, int quantity = 10, decimal unitCost = 1)
     {
         var result = await _catalog.RecordPrintBatchAsync(new WritePrintBatchRequest(
-            PrinterId: printerId,
+            PrinterId: printerId ?? _printerId,
             PrintedOn: new DateOnly(2026, 12, day),
             Quantity: quantity,
-            QuantityUnitId: 1,
+            QuantityUnitId: _unitId,
             UnitCost: unitCost,
             Currency: "VND",
             TemplateId: _templateId));

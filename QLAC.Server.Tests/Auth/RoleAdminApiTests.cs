@@ -7,6 +7,7 @@ using QLAC.BuildingBlocks.Endpoint;
 using QLAC.Server.Modules.Identity.Data;
 using QLAC.Server.Modules.Identity.Queries;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Auth;
 
@@ -64,7 +65,7 @@ public sealed class RoleAdminApiTests(ApiTestHost host) : IClassFixture<ApiTestH
         var matrix = host.Services.GetRequiredService<DatabaseRoleMatrixSource>().Current;
         Assert.Equal(Reach.Below, matrix.ReachOf([before.Name], Permissions.StockReceive));
         Assert.Null(matrix.ReachOf([before.Name], Permissions.StockRecall));
-        Assert.Equal([2, 101], matrix.Units.GetSubtree(2));
+        Assert.Equal([CompanyA, DepartmentA], matrix.Units.GetSubtree(CompanyA));
 
         await using var db = _db.CreateIdentityContext();
         var change = await db.Changes.SingleAsync();
@@ -93,6 +94,8 @@ public sealed class RoleAdminApiTests(ApiTestHost host) : IClassFixture<ApiTestH
     [Fact]
     public async Task Invalid_roles_are_refused_and_admin_cannot_be_edited_or_recreated()
     {
+        var existing = await ListRolesAsync();
+        var version = existing[0].Version;
         Assert.Equal(HttpStatusCode.BadRequest, await CreateAsync("Kho Miền Nam", []));
         Assert.Equal(HttpStatusCode.BadRequest, await CreateAsync("stock_clerk", [new("stock.everything", Reach.Own)]));
         Assert.Equal(HttpStatusCode.BadRequest,
@@ -102,11 +105,11 @@ public sealed class RoleAdminApiTests(ApiTestHost host) : IClassFixture<ApiTestH
         Assert.Equal(HttpStatusCode.Conflict, await CreateAsync(QlacRoles.CatalogEditor, []));
         Assert.Equal(HttpStatusCode.NotFound,
             (await _admin.PutAsJsonAsync($"{RolesUrl}/{QlacRoles.Admin}",
-                new { label = "Admin", permissions = Array.Empty<string>(), version = 1 })).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await _admin.DeleteAsync($"{RolesUrl}/{QlacRoles.Admin}?expectedVersion=1")).StatusCode);
+                new { label = "Admin", permissions = Array.Empty<string>(), version })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _admin.DeleteAsync($"{RolesUrl}/{QlacRoles.Admin}?expectedVersion={version}")).StatusCode);
 
         await using var db = _db.CreateIdentityContext();
-        Assert.Equal(2, await db.Roles.CountAsync());
+        Assert.Equal(existing.Length, await db.Roles.CountAsync());
         Assert.Empty(await db.Changes.ToListAsync());
     }
 
@@ -114,15 +117,16 @@ public sealed class RoleAdminApiTests(ApiTestHost host) : IClassFixture<ApiTestH
     public async Task Only_an_administrator_reaches_the_role_screen()
     {
         using var officer = host.CreateActorClient(_db, TestActors.HqOfficer);
-        var role = new { name = "stock_clerk", label = "Kho", permissions = Array.Empty<string>(), version = 1 };
+        var existing = (await ListRolesAsync())[0];
+        var role = new { name = "stock_clerk", label = "Kho", permissions = Array.Empty<string>(), version = existing.Version };
 
         HttpResponseMessage[] responses =
         [
             await officer.GetAsync(RolesUrl),
             await officer.GetAsync("/api/v1/admin/access-changes"),
             await officer.PostAsJsonAsync(RolesUrl, role),
-            await officer.PutAsJsonAsync($"{RolesUrl}/{QlacRoles.CatalogEditor}", role),
-            await officer.DeleteAsync($"{RolesUrl}/{QlacRoles.CatalogEditor}?expectedVersion=1"),
+            await officer.PutAsJsonAsync($"{RolesUrl}/{existing.Name}", role),
+            await officer.DeleteAsync($"{RolesUrl}/{existing.Name}?expectedVersion={existing.Version}"),
         ];
 
         Assert.All(responses, r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));

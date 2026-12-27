@@ -6,6 +6,7 @@ using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Queries;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
@@ -32,13 +33,13 @@ public class UsageReportTests(ModuleTestHost host) : IClassFixture<ModuleTestHos
         _serialId = await TemplateAsync("SERIALIZED", schema.Id);
         _quantityId = await TemplateAsync("QUANTITY", null);
 
-        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), 1, November1, null,
+        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), Headquarters, November1, null,
         [
             new StockReceiptLineInput(_serialId, 10, _bookId, 1000m, null, Serial(1), Serial(100)),
             new StockReceiptLineInput(_quantityId, 100, _bookId, 1000m),
         ]));
-        await TransferAsync(1, 2, 1, 40, 50, VietnamTime(2026, 11, 30, 23, 30));
-        await TransferAsync(2, 101, 1, 20, 30, VietnamTime(2026, 12, 1, 0, 30));
+        await TransferAsync(Headquarters, CompanyA, 1, 40, 50, VietnamTime(2026, 11, 30, 23, 30));
+        await TransferAsync(CompanyA, DepartmentA, 1, 20, 30, VietnamTime(2026, 12, 1, 0, 30));
     }
 
     public async Task DisposeAsync()
@@ -52,54 +53,54 @@ public class UsageReportTests(ModuleTestHost host) : IClassFixture<ModuleTestHos
     [Fact]
     public async Task Movements_count_in_the_vietnam_day_they_happened_and_carry_into_the_next_period()
     {
-        await DeclareAsync(101, 1, 5, 12, VietnamTime(2026, 12, 5, 9, 0));
+        await DeclareAsync(DepartmentA, 1, 5, 12, VietnamTime(2026, 12, 5, 9, 0));
 
         Assert.Equal(
             [
-                Row(2, _serialId, received: 40, closing: 40),
-                Row(2, _quantityId, received: 50, closing: 50),
+                Row(CompanyA, _serialId, received: 40, closing: 40),
+                Row(CompanyA, _quantityId, received: 50, closing: 50),
             ],
-            await RowsAsync(2, November1, November30));
+            await RowsAsync(CompanyA, November1, November30));
         Assert.Equal(
             [
-                Row(2, _serialId, opening: 40, allocatedDown: 20, closing: 20),
-                Row(2, _quantityId, opening: 50, allocatedDown: 30, closing: 20),
-                Row(101, _serialId, received: 20, issued: 5, closing: 15),
-                Row(101, _quantityId, received: 30, issued: 12, closing: 18),
+                Row(CompanyA, _serialId, opening: 40, allocatedDown: 20, closing: 20),
+                Row(CompanyA, _quantityId, opening: 50, allocatedDown: 30, closing: 20),
+                Row(DepartmentA, _serialId, received: 20, issued: 5, closing: 15),
+                Row(DepartmentA, _quantityId, received: 30, issued: 12, closing: 18),
             ],
-            await RowsAsync(2, December1, December31));
+            await RowsAsync(CompanyA, December1, December31));
         Assert.Equal(
             [
-                Row(1, _serialId, received: 100, allocatedDown: 40, closing: 60),
-                Row(1, _quantityId, received: 100, allocatedDown: 50, closing: 50),
+                Row(Headquarters, _serialId, received: 100, allocatedDown: 40, closing: 60),
+                Row(Headquarters, _quantityId, received: 100, allocatedDown: 50, closing: 50),
             ],
-            (await RowsAsync(1, November1, November30)).Where(r => r.CustodianId == 1).ToArray());
-        Assert.All(await RowsAsync(101, December1, December31), row => Assert.Equal(101, row.CustodianId));
+            (await RowsAsync(Headquarters, November1, November30)).Where(r => r.CustodianId == Headquarters).ToArray());
+        Assert.All(await RowsAsync(DepartmentA, December1, December31), row => Assert.Equal(DepartmentA, row.CustodianId));
     }
 
     [Fact]
     public async Task Cancelled_unconfirmed_and_sent_back_vouchers_do_not_count_and_closing_matches_the_stock_held()
     {
-        await DeclareAsync(101, 1, 5, 12, VietnamTime(2026, 12, 5, 9, 0));
-        var cancelledId = await DeclareAsync(101, 6, 6, 1, VietnamTime(2026, 12, 5, 9, 0));
-        Assert.True(await InvokeAsync<bool>(new CancelTemporaryDeclaration(cancelledId, 2, "Nhầm số")));
-        await InvokeAsync<long>(Allocation(2, 101, 21, 22, 1));
+        await DeclareAsync(DepartmentA, 1, 5, 12, VietnamTime(2026, 12, 5, 9, 0));
+        var cancelledId = await DeclareAsync(DepartmentA, 6, 6, 1, VietnamTime(2026, 12, 5, 9, 0));
+        Assert.True(await InvokeAsync<bool>(new CancelTemporaryDeclaration(cancelledId, CompanyA, "Nhầm số")));
+        await InvokeAsync<long>(Allocation(CompanyA, DepartmentA, 21, 22, 1));
 
-        var recallId = await InvokeAsync<long>(new CreateRecallRequest(NextCode(), 2, 101, December1, "Dư tồn",
+        var recallId = await InvokeAsync<long>(new CreateRecallRequest(NextCode(), CompanyA, DepartmentA, December1, "Dư tồn",
             [new RecallLineInput(_serialId, 4), new RecallLineInput(_quantityId, 3)]));
         await ReturnAsync(recallId, 17);
-        Assert.True(await InvokeAsync<bool>(new SendBackRecall(recallId, 2, "Sai seri")));
+        Assert.True(await InvokeAsync<bool>(new SendBackRecall(recallId, CompanyA, "Sai seri")));
         await ReturnAsync(recallId, 13);
-        Assert.Equal(0, (await RowsAsync(101, December1, December31)).Sum(r => r.ReturnedUp));
-        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 2)));
+        Assert.Equal(0, (await RowsAsync(DepartmentA, December1, December31)).Sum(r => r.ReturnedUp));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, CompanyA)));
 
-        var rows = await RowsAsync(1, December1, December31);
+        var rows = await RowsAsync(Headquarters, December1, December31);
         Assert.Equal(
             [
-                Row(2, _serialId, opening: 40, recalledFromBelow: 4, allocatedDown: 20, closing: 24),
-                Row(2, _quantityId, opening: 50, recalledFromBelow: 3, allocatedDown: 30, closing: 23),
-                Row(101, _serialId, received: 20, returnedUp: 4, issued: 5, closing: 11),
-                Row(101, _quantityId, received: 30, returnedUp: 3, issued: 12, closing: 15),
+                Row(CompanyA, _serialId, opening: 40, recalledFromBelow: 4, allocatedDown: 20, closing: 24),
+                Row(CompanyA, _quantityId, opening: 50, recalledFromBelow: 3, allocatedDown: 30, closing: 23),
+                Row(DepartmentA, _serialId, received: 20, returnedUp: 4, issued: 5, closing: 11),
+                Row(DepartmentA, _quantityId, received: 30, returnedUp: 3, issued: 12, closing: 15),
             ],
             rows.Where(r => r.CustodianId != 1).ToArray());
         foreach (var row in rows)
@@ -111,9 +112,9 @@ public class UsageReportTests(ModuleTestHost host) : IClassFixture<ModuleTestHos
     [Fact]
     public async Task A_period_that_ends_before_it_starts_or_an_unknown_unit_is_rejected()
     {
-        Assert.Empty(await RowsAsync(3, November1, December31));
-        await Assert.ThrowsAsync<ValidationException>(() => RowsAsync(2, December1, November30));
-        await Assert.ThrowsAsync<ValidationException>(() => RowsAsync(999, November1, December31));
+        Assert.Empty(await RowsAsync(CompanyB, November1, December31));
+        await Assert.ThrowsAsync<ValidationException>(() => RowsAsync(CompanyA, December1, November30));
+        await Assert.ThrowsAsync<ValidationException>(() => RowsAsync(TestIds.Missing, November1, December31));
     }
 
     private static UsageReportRow Row(
@@ -157,14 +158,14 @@ public class UsageReportTests(ModuleTestHost host) : IClassFixture<ModuleTestHos
     }
 
     private Task<long> DeclareAsync(long holder, int serialFrom, int serialTo, int quantity, DateTimeOffset issuedAt) =>
-        InvokeAsync<long>(new RecordTemporaryDeclarationRequest(2, holder, issuedAt, IssuanceSource.Phone,
+        InvokeAsync<long>(new RecordTemporaryDeclarationRequest(CompanyA, holder, issuedAt, IssuanceSource.Phone,
         [
             new TemporaryDeclarationLineInput(_serialId, null, Serial(serialFrom), Serial(serialTo)),
             new TemporaryDeclarationLineInput(_quantityId, quantity),
         ]));
 
     private async Task ReturnAsync(long recallId, int serialFrom) =>
-        Assert.True(await InvokeAsync<bool>(new ReturnRecall(recallId, new ReturnRecallRequest(101, December1,
+        Assert.True(await InvokeAsync<bool>(new ReturnRecall(recallId, new ReturnRecallRequest(DepartmentA, December1,
         [
             new RecallReturnLineInput(_serialId, null, Serial(serialFrom), Serial(serialFrom + 3)),
             new RecallReturnLineInput(_quantityId, 3),

@@ -1,5 +1,6 @@
 using QLAC.BuildingBlocks.Auth;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Auth;
 
@@ -16,8 +17,8 @@ public sealed class RoleMatrixTests
         {
             var actor = TestActors.HqOfficer with { Roles = new HashSet<string> { role } };
             Assert.Equal(granted, Permissions.All.Where(permission => actor.Can(permission)));
-            Assert.All(granted, permission => Assert.True(actor.Can(permission, 1)));
-            Assert.All(granted, permission => Assert.Equal(permission == Permissions.AgentsManage, actor.Can(permission, 2)));
+            Assert.All(granted, permission => Assert.True(actor.Can(permission, Headquarters)));
+            Assert.All(granted, permission => Assert.Equal(permission == Permissions.AgentsManage, actor.Can(permission, CompanyA)));
         }
     }
 
@@ -26,7 +27,7 @@ public sealed class RoleMatrixTests
     {
         var admin = TestActors.Admin with { RoleMatrix = TestRoleMatrix.Of() };
 
-        Assert.All(Permissions.All, permission => Assert.True(admin.Can(permission, 101)));
+        Assert.All(Permissions.All, permission => Assert.True(admin.Can(permission, DepartmentA)));
         Assert.True(admin.IsOnboarded);
     }
 
@@ -63,13 +64,18 @@ public sealed class RoleMatrixTests
         Assert.Null(matrix.ReachOf(["clerk"], "made.up"));
     }
 
+    public static TheoryData<Reach, long[]> UnitsWithinReach => new()
+    {
+        { Reach.Own, [CompanyA] },
+        { Reach.Below, [CompanyA, DepartmentA] },
+        { Reach.All, All },
+    };
+
     [Theory]
-    [InlineData(Reach.Own, new long[] { 2 })]
-    [InlineData(Reach.Below, new long[] { 2, 101 })]
-    [InlineData(Reach.All, new long[] { 1, 2, 3, 4, 101, 102 })]
+    [MemberData(nameof(UnitsWithinReach))]
     public void Reach_decides_which_units_a_permission_covers(Reach reach, long[] units)
     {
-        var actor = Branch2With(("clerk", [new(Permissions.StockReceive, reach)]));
+        var actor = CompanyAWith(("clerk", [new(Permissions.StockReceive, reach)]));
 
         Assert.Equal(units, actor.CustodianIdsFor(Permissions.StockReceive));
         Assert.Equal(units, actor.ViewableCustodianIds);
@@ -79,28 +85,28 @@ public sealed class RoleMatrixTests
     [Fact]
     public void The_wide_reach_of_one_role_never_widens_a_permission_of_another()
     {
-        var actor = Branch2With(
+        var actor = CompanyAWith(
             ("auditor", [new(Permissions.StockView, Reach.All)]),
             ("clerk", [new(Permissions.StockReceive, Reach.Own), new(Permissions.StockRecall, Reach.Own)]),
             ("supervisor", [new(Permissions.StockRecall, Reach.Below)]));
 
-        Assert.Equal([2], actor.CustodianIdsFor(Permissions.StockReceive));
-        Assert.Equal([2, 101], actor.CustodianIdsFor(Permissions.StockRecall));
+        Assert.Equal([CompanyA], actor.CustodianIdsFor(Permissions.StockReceive));
+        Assert.Equal([CompanyA, DepartmentA], actor.CustodianIdsFor(Permissions.StockRecall));
         Assert.True(actor.ViewsAllCustodians);
     }
 
     [Fact]
     public void Managing_agents_or_templates_of_other_units_does_not_open_their_warehouses()
     {
-        var actor = Branch2With(
+        var actor = CompanyAWith(
             ("clerk", [new(Permissions.AgentsManage, Reach.All), new(Permissions.CatalogWrite, Reach.All)]));
 
-        Assert.True(actor.Can(Permissions.AgentsManage, 3));
-        Assert.Equal([2], actor.ViewableCustodianIds);
+        Assert.True(actor.Can(Permissions.AgentsManage, CompanyB));
+        Assert.Equal([CompanyA], actor.ViewableCustodianIds);
     }
 
-    private static ActorContext Branch2With(params (string Role, PermissionGrant[] Grants)[] roles) =>
-        TestActors.Branch2Operator with
+    private static ActorContext CompanyAWith(params (string Role, PermissionGrant[] Grants)[] roles) =>
+        TestActors.CompanyAOperator with
         {
             Roles = roles.Select(r => r.Role).ToHashSet(),
             RoleMatrix = TestRoleMatrix.Of(roles),

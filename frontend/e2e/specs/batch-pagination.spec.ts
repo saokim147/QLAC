@@ -1,5 +1,6 @@
 import { API_BASE, idFromEnvelope } from '../pages/base.page';
 import { expect, test } from '../fixtures';
+import { BOOK, PRINTER, SHEET } from '../support/reference';
 
 test.describe('Print batch list pagination', () => {
   test('the server pages and filters the batch list, and the URL keeps the page', async ({
@@ -18,8 +19,8 @@ test.describe('Print batch list pagination', () => {
       promulgationDecision: 'QĐ-PB-01',
       approvedAt: '2026-12-15',
       ownershipScope: 'HQ_SHARED',
-      distributionUnitId: 1,
-      managementUnitId: 3,
+      distributionUnitId: BOOK.id,
+      managementUnitId: SHEET.id,
       trackingMode: 'QUANTITY',
       plyCount: 1,
       contentMode: 'BLANK',
@@ -33,10 +34,10 @@ test.describe('Print batch list pagination', () => {
         `${API_BASE}/catalog/print-batches`,
         {
           templateId,
-          printerId: 1,
+          printerId: PRINTER.id,
           printedOn: `2026-12-${String(day).padStart(2, '0')}`,
           quantity: 10,
-          quantityUnitId: 1,
+          quantityUnitId: BOOK.id,
           unitCost: 5,
           currency: 'VND',
         },

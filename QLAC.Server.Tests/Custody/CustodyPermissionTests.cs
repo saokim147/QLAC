@@ -7,47 +7,48 @@ using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Custody.Commands;
 using Wolverine;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
 public sealed class CustodyPermissionTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsyncLifetime
 {
     private const string Role = "narrow";
-    private const long Missing = 999_999;
+    private const long Missing = TestIds.Missing;
     private static readonly DateOnly Day = new(2026, 12, 10);
     private static readonly DateTimeOffset IssuedAt = new(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
 
     private static readonly WriteCase[] Writes =
     [
         Creates(Permissions.StockReceive, "stock-receipts",
-            new RecordStockReceiptRequest("PN", 2, Day, null, [new StockReceiptLineInput(Missing, 1, Missing, 0)])),
+            new RecordStockReceiptRequest("PN", CompanyA, Day, null, [new StockReceiptLineInput(Missing, 1, Missing, 0)])),
         Creates(Permissions.StockRequest, "allocation-requests",
-            new SubmitAllocationRequest("DN", 2, Day, [new AllocationRequestLineInput(Missing, 1)])),
+            new SubmitAllocationRequest("DN", CompanyA, Day, [new AllocationRequestLineInput(Missing, 1)])),
         Steps(Permissions.StockRequest, "allocation-requests/{0}/withdraw",
-            new CloseAllocationRequestBody(2, "x"), new WithdrawAllocationRequest(Missing, 2, "x")),
+            new CloseAllocationRequestBody(CompanyA, "x"), new WithdrawAllocationRequest(Missing, CompanyA, "x")),
         Steps(Permissions.StockAllocate, "allocation-requests/{0}/reject",
-            new CloseAllocationRequestBody(2, "x"), new RejectAllocationRequest(Missing, 2, "x")),
+            new CloseAllocationRequestBody(CompanyA, "x"), new RejectAllocationRequest(Missing, CompanyA, "x")),
         Creates(Permissions.StockAllocate, "allocations",
-            new CreateAllocationRequest("CP", 2, 101, Day, null, [new AllocationLineInput(Missing, 1, Missing)])),
+            new CreateAllocationRequest("CP", CompanyA, DepartmentA, Day, null, [new AllocationLineInput(Missing, 1, Missing)])),
         Steps(Permissions.StockAllocate, "allocations/{0}/adjust", Adjustment, new AdjustAllocation(Missing, Adjustment)),
         Steps(Permissions.StockConfirm, "allocations/{0}/confirm",
-            new ConfirmAllocationReceiptRequest(2), new ConfirmAllocationReceipt(Missing, 2)),
+            new ConfirmAllocationReceiptRequest(CompanyA), new ConfirmAllocationReceipt(Missing, CompanyA)),
         Creates(Permissions.StockRecall, "recalls",
-            new CreateRecallRequest("TH", 2, 101, Day, "x", [new RecallLineInput(Missing, 1)])),
+            new CreateRecallRequest("TH", CompanyA, DepartmentA, Day, "x", [new RecallLineInput(Missing, 1)])),
         Steps(Permissions.StockRecall, "recalls/{0}/return", Return, new ReturnRecall(Missing, Return)),
-        Steps(Permissions.StockRecall, "recalls/{0}/confirm", new ConfirmRecallRequest(2), new ConfirmRecall(Missing, 2)),
-        Steps(Permissions.StockRecall, "recalls/{0}/send-back", Reason, new SendBackRecall(Missing, 2, "x")),
-        Steps(Permissions.StockRecall, "recalls/{0}/cancel", Reason, new CancelRecall(Missing, 2, "x")),
-        Steps(Permissions.StockRecall, "recalls/{0}/reject", Reason, new RejectRecall(Missing, 2, "x")),
+        Steps(Permissions.StockRecall, "recalls/{0}/confirm", new ConfirmRecallRequest(CompanyA), new ConfirmRecall(Missing, CompanyA)),
+        Steps(Permissions.StockRecall, "recalls/{0}/send-back", Reason, new SendBackRecall(Missing, CompanyA, "x")),
+        Steps(Permissions.StockRecall, "recalls/{0}/cancel", Reason, new CancelRecall(Missing, CompanyA, "x")),
+        Steps(Permissions.StockRecall, "recalls/{0}/reject", Reason, new RejectRecall(Missing, CompanyA, "x")),
         Creates(Permissions.SalesDeclare, "temporary-declarations",
-            new RecordTemporaryDeclarationRequest(2, 2, IssuedAt, "PHONE", [new TemporaryDeclarationLineInput(Missing, 1)])),
+            new RecordTemporaryDeclarationRequest(CompanyA, CompanyA, IssuedAt, "PHONE", [new TemporaryDeclarationLineInput(Missing, 1)])),
         Steps(Permissions.SalesDeclare, "temporary-declarations/{0}/cancel",
-            new CancelTemporaryDeclarationRequest(2, "x"), new CancelTemporaryDeclaration(Missing, 2, "x")),
+            new CancelTemporaryDeclarationRequest(CompanyA, "x"), new CancelTemporaryDeclaration(Missing, CompanyA, "x")),
         Creates(Permissions.AgentStockTransfer, "agent-transfers",
-            new RecordAgentTransferRequest("GD", "TO_AGENT", 2, Missing, Day, [new AgentTransferLineInput(Missing, 1)])),
+            new RecordAgentTransferRequest("GD", "TO_AGENT", CompanyA, Missing, Day, [new AgentTransferLineInput(Missing, 1)])),
         Creates(Permissions.AgentsManage, "retail-agents", new RegisterRetailAgentRequest("DL", "An", Missing)),
         Steps(Permissions.AgentsManage, "retail-agents/{0}",
-            new UpdateRetailAgentRequest("An", 2), new UpdateRetailAgent(Missing, "An", 2), HttpMethod.Put),
+            new UpdateRetailAgentRequest("An", CompanyA), new UpdateRetailAgent(Missing, "An", CompanyA), HttpMethod.Put),
         Steps(Permissions.AgentsManage, "retail-agents/{0}/contracts",
             Contract, new AddAgencyContract(Missing, Contract)),
         Steps(Permissions.AgentsManage, "retail-agents/{0}/contracts/{0}/terminate",
@@ -60,7 +61,7 @@ public sealed class CustodyPermissionTests(ApiTestHost host) : IClassFixture<Api
 
     private static ReturnRecallRequest Return => new(2, Day, [new RecallReturnLineInput(Missing, 1)]);
 
-    private static RecallReasonRequest Reason => new(2, "x");
+    private static RecallReasonRequest Reason => new(CompanyA, "x");
 
     private static AgencyContractInput Contract => new("HD", Day);
 
@@ -119,7 +120,7 @@ public sealed class CustodyPermissionTests(ApiTestHost host) : IClassFixture<Api
     {
         using var client = ClientWith([]);
 
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/custody/custodians/2/stock")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/v1/custody/custodians/{CompanyA}/stock")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/catalog/print-batches/all")).StatusCode);
         foreach (var write in Writes)
         {
@@ -147,7 +148,7 @@ public sealed class CustodyPermissionTests(ApiTestHost host) : IClassFixture<Api
     private ActorContext ActorWith(string[] permissions)
     {
         host.RoleMatrix = TestRoleMatrix.Of((Role, [.. permissions.Select(p => new PermissionGrant(p, p == Permissions.StockView ? Reach.All : Reach.Own))]));
-        return TestActors.Branch2Operator with { Roles = new HashSet<string> { Role }, RoleMatrix = host.RoleMatrix };
+        return TestActors.CompanyAOperator with { Roles = new HashSet<string> { Role }, RoleMatrix = host.RoleMatrix };
     }
 
     private sealed record WriteCase(string Permission, HttpMethod Method, string Path, object Body, object Message);

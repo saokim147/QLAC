@@ -1,4 +1,6 @@
 import { expect, test } from '../fixtures';
+import { getSerialSchemaLabel } from '../../src/reference-data';
+import { AN_GIANG, HEADQUARTERS, serialSchema } from '../support/reference';
 
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
 const parse = (text: string) => Number(text.replaceAll('.', ''));
@@ -33,7 +35,7 @@ test.describe('Serialized certificate full lifecycle', () => {
       managementUnitLabel: 'Tờ',
       ownershipScope: 'HQ_SHARED',
       trackingMode: 'SERIALIZED',
-      serialSchemaLabel: /#1 PLAIN \(250000001\)/,
+      serialSchemaLabel: getSerialSchemaLabel(serialSchema('25')),
       plyCount: 2,
       contentMode: 'WITH_CONTENT',
     });
@@ -79,7 +81,7 @@ test.describe('Serialized certificate full lifecycle', () => {
 
     await allocationsPage.fillAllocationForm({
       code: alloc1Code,
-      toCustodianLabel: /BM An Giang \(#2\)/,
+      toCustodianLabel: AN_GIANG.shortLabel,
       lines: [
         { quantity: 20, packagingUnitLabel: 'Quyển', serialFrom: '250000101', serialTo: '250000300' },
       ],
@@ -104,7 +106,7 @@ test.describe('Serialized certificate full lifecycle', () => {
     await expect(stockPage.kpi('available-serials')).toHaveText(fmt(baseAvailable - 200));
     await expect(stockPage.kpi('intransit-serials')).toHaveText(fmt(baseInTransit + 200));
 
-    await shell.switchCustodian(/BM An Giang \(#2\)/);
+    await shell.switchCustodian(AN_GIANG.shortLabel);
     await shell.setActiveUser('qldl.angiang');
     await shell.navigateViaSidebar('allocations');
     await allocationsPage.selectTab('pending');
@@ -126,7 +128,7 @@ test.describe('Serialized certificate full lifecycle', () => {
     await expect(stockPage.holdingRow('250000101', '250000300')).toContainText('AVAILABLE');
 
     await shell.setActiveUser('kt.tsc');
-    await shell.switchCustodian(/Kho TSC \(#1\)/);
+    await shell.switchCustodian(HEADQUARTERS.shortLabel);
     await stockPage.filterByTemplate(tplCode);
     await expect(stockPage.holdingRows).toHaveCount(2);
     await expect(stockPage.holdingRows.filter({ hasText: 'IN_TRANSIT' })).toHaveCount(0);
@@ -152,7 +154,7 @@ test.describe('Serialized certificate full lifecycle', () => {
     expect((await allocationsPage.submit()).status()).toBe(201);
 
     await shell.setActiveUser('qldl.angiang');
-    await shell.switchCustodian(/BM An Giang \(#2\)/);
+    await shell.switchCustodian(AN_GIANG.shortLabel);
     await allocationsPage.selectTab('pending');
     await allocationsPage.confirmAllocation(alloc2Code);
     await expect(allocationsPage.allocationRow(alloc2Code)).toHaveCount(0);

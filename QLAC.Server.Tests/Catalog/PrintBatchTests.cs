@@ -4,6 +4,7 @@ using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Catalog.Queries;
 using QLAC.Server.Modules.Custody.Commands;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Catalog;
 
@@ -70,7 +71,7 @@ public class PrintBatchTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                "PN-01", 1, new DateOnly(2026, 12, 12), null,
+                "PN-01", Headquarters, new DateOnly(2026, 12, 12), null,
                 [new StockReceiptLineInput(_templateId, 1, _unitId, 1, _originalId, "CERT-0001", "CERT-0001")]));
         }
 
@@ -97,7 +98,7 @@ public class PrintBatchTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using var scope = _database.CreateScope();
         var receivedId = await scope.InvokeAsync<long>(Batch("CERT-0011", "CERT-0020", 10));
         await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-            "PN-01", 1, new DateOnly(2026, 12, 12), null,
+            "PN-01", Headquarters, new DateOnly(2026, 12, 12), null,
             [new StockReceiptLineInput(_templateId, 10, _unitId, 1, receivedId, "CERT-0011", "CERT-0020")]));
 
         Assert.True(await scope.InvokeAsync<bool>(

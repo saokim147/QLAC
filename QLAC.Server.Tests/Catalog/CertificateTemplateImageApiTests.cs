@@ -41,6 +41,8 @@ public class CertificateTemplateImageApiTests(ApiTestHost host) : IClassFixture<
     private MinioTestStorage _minio = null!;
     private HttpClient _http = null!;
     private CatalogApiClient _catalog = null!;
+    private long _unitId;
+    private long _printerId;
 
     public async Task InitializeAsync()
     {
@@ -48,6 +50,10 @@ public class CertificateTemplateImageApiTests(ApiTestHost host) : IClassFixture<
         _minio = await MinioTestStorage.CreateAsync();
         _http = host.UseDatabase(_testDb, _minio.Storage);
         _catalog = new CatalogApiClient(_http);
+        var unit = new PackagingUnit { Name = "Image unit" };
+        var printer = new Printer { Name = "Image printer", TaxCode = "0300111222" };
+        await _testDb.SeedCatalogAsync(unit, printer);
+        (_unitId, _printerId) = (unit.Id, printer.Id);
     }
 
     public async Task DisposeAsync()
@@ -121,10 +127,10 @@ public class CertificateTemplateImageApiTests(ApiTestHost host) : IClassFixture<
         var front = await UploadImageAsync(templateId, "FRONT", "front.png", ValidPng);
 
         var batchResponse = await _catalog.RecordPrintBatchAsync(new WritePrintBatchRequest(
-            PrinterId: 1,
+            PrinterId: _printerId,
             PrintedOn: new DateOnly(2026, 12, 16),
             Quantity: 100,
-            QuantityUnitId: 1,
+            QuantityUnitId: _unitId,
             UnitCost: 1500m,
             Currency: "VND",
             TemplateId: templateId));
@@ -165,8 +171,8 @@ public class CertificateTemplateImageApiTests(ApiTestHost host) : IClassFixture<
             PromulgationDecision: $"QD-{code}",
             ApprovedAt: new DateOnly(2026, 12, 16),
             OwnershipScope: "HQ_SHARED",
-            DistributionUnitId: 1,
-            ManagementUnitId: 1,
+            DistributionUnitId: _unitId,
+            ManagementUnitId: _unitId,
             TrackingMode: "QUANTITY",
             PlyCount: plyCount,
             ContentMode: "WITH_CONTENT"));

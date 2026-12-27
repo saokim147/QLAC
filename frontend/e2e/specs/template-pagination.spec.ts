@@ -1,4 +1,6 @@
 import { expect, test } from '../fixtures';
+import { API_BASE } from '../pages/base.page';
+import { BOOK, SHEET } from '../support/reference';
 
 test.describe('Template list pagination', () => {
   test('the server pages, filters and sorts the template list', async ({
@@ -19,8 +21,8 @@ test.describe('Template list pagination', () => {
           promulgationDecision: 'QĐ-PG-01',
           approvedAt: '2026-12-15',
           ownershipScope: 'HQ_SHARED',
-          distributionUnitId: 1,
-          managementUnitId: 3,
+          distributionUnitId: BOOK.id,
+          managementUnitId: SHEET.id,
           trackingMode: 'QUANTITY',
           plyCount: 1,
           contentMode: 'BLANK',
@@ -69,7 +71,10 @@ test.describe('Template list pagination', () => {
     await page.getByRole('button', { name: 'ID', exact: true }).click();
     await templatesPage.expectRows(1, 10, total);
     const ascendingFirstPage = await templatesPage.rowIds();
-    expect(ascendingFirstPage[0]).toBe(1);
+    const lowest = (await (
+      await page.request.get(`${API_BASE}/catalog/certificate-templates?sort=id&pageSize=1`)
+    ).json()) as { data: { items: { id: number }[] } };
+    expect(ascendingFirstPage[0]).toBe(lowest.data.items[0].id);
 
     await templatesPage.pagerButton(/^2$/).click();
     await templatesPage.expectRows(11, secondPageEnd, total);

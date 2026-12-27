@@ -1,8 +1,9 @@
 import { expect, test } from '../fixtures';
 import { API_BASE, idFromEnvelope } from '../pages/base.page';
+import { AN_GIANG, BOOK, HEADQUARTERS, SHEET } from '../support/reference';
 
-const HQ = /Kho TSC \(#1\)/;
-const BRANCH = /BM An Giang \(#2\)/;
+const HQ = HEADQUARTERS.shortLabel;
+const BRANCH = AN_GIANG.shortLabel;
 
 test('allocation review: agent contract check -> usage of the requesting unit', async ({
   shell,
@@ -26,19 +27,19 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
     promulgationDecision: 'QĐ-BC-01',
     approvedAt: '2026-01-10',
     ownershipScope: 'HQ_SHARED',
-    distributionUnitId: 1,
-    managementUnitId: 3,
+    distributionUnitId: BOOK.id,
+    managementUnitId: SHEET.id,
     trackingMode: 'QUANTITY',
     plyCount: 1,
     contentMode: 'WITH_CONTENT',
   });
   trackTemplate(templateId);
-  const line = { templateId, packagingUnitId: 3, quantity: 40 };
+  const line = { templateId, packagingUnitId: SHEET.id, quantity: 40 };
   await api.post(
     `${API_BASE}/custody/stock-receipts`,
     {
       code: `PN-${runTag}`,
-      receivingCustodianId: 1,
+      receivingCustodianId: HEADQUARTERS.id,
       receivedOn: '2026-01-15',
       lines: [{ ...line, quantity: 100, unitPrice: 500 }],
     },
@@ -46,19 +47,19 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
   );
   const allocation = await api.post(
     `${API_BASE}/custody/allocations`,
-    { code: `CP-${runTag}`, fromCustodianId: 1, toCustodianId: 2, allocatedOn: '2026-01-16', lines: [line] },
+    { code: `CP-${runTag}`, fromCustodianId: HEADQUARTERS.id, toCustodianId: AN_GIANG.id, allocatedOn: '2026-01-16', lines: [line] },
     201,
   );
   await api.post(
     `${API_BASE}/custody/allocations/${idFromEnvelope(await allocation.json())}/confirm`,
-    { confirmedByCustodianId: 2 },
+    { confirmedByCustodianId: AN_GIANG.id },
     204,
   );
   await api.post(
     `${API_BASE}/custody/temporary-declarations`,
     {
-      declaringCustodianId: 1,
-      holderCustodianId: 2,
+      declaringCustodianId: HEADQUARTERS.id,
+      holderCustodianId: AN_GIANG.id,
       issuedAt: new Date().toISOString(),
       source: 'PHONE',
       lines: [{ templateId, quantity: 7 }],
@@ -102,7 +103,7 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
   await shell.navigateViaSidebar('allocation-requests');
   await requestsPage.expand(requestCode);
   await expect(agentsPage.hint).toContainText(`Hợp đồng ${contractNumber} còn hiệu lực`);
-  await requestsPage.page.getByRole('link', { name: 'Xem tình hình sử dụng của BM An Giang (#2)' }).click();
+  await requestsPage.page.getByRole('link', { name: `Xem tình hình sử dụng của ${AN_GIANG.shortLabel}` }).click();
 
   const branchRow = usageReportPage.rows.filter({ hasText: tplCode });
   await expect(branchRow).toHaveCount(1);

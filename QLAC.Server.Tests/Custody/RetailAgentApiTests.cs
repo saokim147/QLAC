@@ -3,6 +3,7 @@ using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Queries;
 using QLAC.Server.Tests.TypedClient;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
@@ -32,17 +33,17 @@ public class RetailAgentApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>,
     [Fact]
     public async Task Agents_are_found_by_code_name_or_contract_number_with_an_exact_code_first()
     {
-        await RegisterAsync("DL-10", "Lê Văn Bình", 101, "HD-77");
-        await RegisterAsync(" dl-1 ", "Trần Thị An", 3);
+        await RegisterAsync("DL-10", "Lê Văn Bình", DepartmentA, "HD-77");
+        await RegisterAsync(" dl-1 ", "Trần Thị An", CompanyB);
 
         var byCode = await SearchAsync("search=dl-1");
         Assert.Equal(["DL-1", "DL-10"], byCode.Select(a => a.Code).ToArray());
         Assert.Equal(["DL-1"], (await SearchAsync("search=Trần")).Select(a => a.Code).ToArray());
         Assert.Equal(["DL-10"], (await SearchAsync("search=hd-77")).Select(a => a.Code).ToArray());
         Assert.Empty(await SearchAsync("search=%25"));
-        Assert.Equal(["DL-10"], (await SearchAsync("managingCustodianId=2")).Select(a => a.Code).ToArray());
-        Assert.Empty(await SearchAsync("managingCustodianId=2&includeUnitsBelow=false"));
-        Assert.Equal(["DL-10"], (await SearchAsync("managingCustodianId=101&includeUnitsBelow=false")).Select(a => a.Code).ToArray());
+        Assert.Equal(["DL-10"], (await SearchAsync($"managingCustodianId={CompanyA}")).Select(a => a.Code).ToArray());
+        Assert.Empty(await SearchAsync($"managingCustodianId={CompanyA}&includeUnitsBelow=false"));
+        Assert.Equal(["DL-10"], (await SearchAsync($"managingCustodianId={DepartmentA}&includeUnitsBelow=false")).Select(a => a.Code).ToArray());
         Assert.Equal(["DL-10"], (await SearchAsync("hasActiveContract=true")).Select(a => a.Code).ToArray());
         Assert.Equal(["DL-1"], (await SearchAsync("hasActiveContract=false")).Select(a => a.Code).ToArray());
         var secondPage = (await _hq.ListRetailAgentsAsync("page=2&pageSize=1")).Data;
@@ -58,7 +59,7 @@ public class RetailAgentApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>,
     [InlineData(-10, 10, 0, "TERMINATED")]
     public async Task Contract_status_follows_its_dates(int startsIn, int? endsIn, int? terminatedIn, string status)
     {
-        var id = await RegisterAsync("DL-1", "Trần Thị An", 101);
+        var id = await RegisterAsync("DL-1", "Trần Thị An", DepartmentA);
         Assert.Equal(HttpStatusCode.NoContent, (await _hq.AddAgencyContractAsync(id, new AgencyContractInput(
             "HD-1", Today.AddDays(startsIn), endsIn is { } end ? Today.AddDays(end) : null))).Status);
         if (terminatedIn is { } termination)
@@ -76,8 +77,8 @@ public class RetailAgentApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>,
     [Fact]
     public async Task An_agent_can_be_renamed_moved_and_given_a_new_contract_after_termination()
     {
-        var id = await RegisterAsync("DL-1", "Tran Thi An", 101, "HD-1");
-        Assert.Equal(HttpStatusCode.NoContent, await _hq.UpdateRetailAgentAsync(id, new UpdateRetailAgentRequest("Trần Thị An", 102)));
+        var id = await RegisterAsync("DL-1", "Tran Thi An", DepartmentA, "HD-1");
+        Assert.Equal(HttpStatusCode.NoContent, await _hq.UpdateRetailAgentAsync(id, new UpdateRetailAgentRequest("Trần Thị An", DepartmentB)));
         var first = Assert.Single(Assert.Single(await SearchAsync()).Contracts);
         var terminate = new TerminateAgencyContractRequest(Today, "Nghỉ bán");
         Assert.Equal(HttpStatusCode.NoContent, (await _hq.TerminateAgencyContractAsync(id, first.Id, terminate)).Status);
@@ -85,9 +86,9 @@ public class RetailAgentApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>,
         Assert.Equal(HttpStatusCode.NoContent, (await _hq.AddAgencyContractAsync(id, new AgencyContractInput("HD-2", Today))).Status);
 
         var agent = Assert.Single(await SearchAsync());
-        Assert.Equal(("Trần Thị An", 102L, true), (agent.Name, agent.ManagingCustodianId, agent.HasActiveContract));
+        Assert.Equal(("Trần Thị An", DepartmentB, true), (agent.Name, agent.ManagingCustodianId, agent.HasActiveContract));
         Assert.Equal(["HD-2 ACTIVE", "HD-1 TERMINATED"], agent.Contracts.Select(c => $"{c.ContractNumber} {c.Status}").ToArray());
-        Assert.Equal(("kt.tsc", "Nghỉ bán"), (agent.Contracts[1].TerminatedBy, agent.Contracts[1].TerminationReason));
+        Assert.Equal((TestActors.HqOfficer.Username, "Nghỉ bán"), (agent.Contracts[1].TerminatedBy, agent.Contracts[1].TerminationReason));
     }
 
     [Fact]
@@ -100,12 +101,12 @@ public class RetailAgentApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>,
             ["Code", "Contract.ContractNumber", "Contract.EndsOn", "ManagingCustodianId", "Name"],
             invalid.Errors!.Select(e => e.Field).Order(StringComparer.Ordinal).ToArray());
         Assert.Equal(HttpStatusCode.BadRequest, (await _hq.RegisterRetailAgentAsync(
-            new RegisterRetailAgentRequest("DL-1", "An", 999))).Status);
+            new RegisterRetailAgentRequest("DL-1", "An", TestIds.Missing))).Status);
 
-        var id = await RegisterAsync("DL-1", "An", 101, "HD-1");
+        var id = await RegisterAsync("DL-1", "An", DepartmentA, "HD-1");
         var contractId = Assert.Single(Assert.Single(await SearchAsync()).Contracts).Id;
         Assert.Equal(HttpStatusCode.Conflict, (await _hq.RegisterRetailAgentAsync(
-            new RegisterRetailAgentRequest("dl-1", "An", 101))).Status);
+            new RegisterRetailAgentRequest("dl-1", "An", DepartmentA))).Status);
         Assert.Equal(HttpStatusCode.Conflict, (await _hq.AddAgencyContractAsync(id, new AgencyContractInput("HD-1", Today))).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await _hq.AddAgencyContractAsync(
             id, new AgencyContractInput("HD-2", Today, Today.AddDays(-1)))).Status);
@@ -114,16 +115,17 @@ public class RetailAgentApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>,
         Assert.Equal(HttpStatusCode.BadRequest, (await _hq.TerminateAgencyContractAsync(
             id, contractId, new TerminateAgencyContractRequest(Today, " "))).Status);
 
-        Assert.Equal(HttpStatusCode.NotFound, await _hq.UpdateRetailAgentAsync(9999, new UpdateRetailAgentRequest("An", 101)));
-        Assert.Equal(HttpStatusCode.NotFound, (await _hq.AddAgencyContractAsync(9999, new AgencyContractInput("HD-3", Today))).Status);
+        Assert.Equal(HttpStatusCode.NotFound, await _hq.UpdateRetailAgentAsync(TestIds.Missing, new UpdateRetailAgentRequest("An", DepartmentA)));
+        Assert.Equal(HttpStatusCode.NotFound, (await _hq.AddAgencyContractAsync(TestIds.Missing, new AgencyContractInput("HD-3", Today))).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await _hq.TerminateAgencyContractAsync(
-            9999, contractId, new TerminateAgencyContractRequest(Today, "x"))).Status);
+            TestIds.Missing, contractId, new TerminateAgencyContractRequest(Today, "x"))).Status);
     }
 
     [Fact]
     public async Task Reads_need_a_business_role_and_writes_need_custody_operator()
     {
-        var id = await RegisterAsync("DL-1", "An", 101, "HD-1");
+        var id = await RegisterAsync("DL-1", "An", DepartmentA, "HD-1");
+        var contractId = Assert.Single(Assert.Single(await SearchAsync()).Contracts).Id;
         var anonymous = new CustodyApiClient(Track(host.CreateAnonymousClient(_testDb)));
         var newUser = new CustodyApiClient(Track(host.CreateActorClient(_testDb, TestActors.UnonboardedUser)));
         var editor = new CustodyApiClient(Track(host.CreateActorClient(_testDb, TestActors.HqOfficer with
@@ -139,22 +141,22 @@ public class RetailAgentApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>,
         })
         {
             Assert.Equal(read, (await client.ListRetailAgentsAsync()).Status);
-            Assert.Equal(read, (await client.GetUsageReportAsync("custodianId=1&from=2026-12-01&to=2026-12-31")).Status);
-            Assert.Equal(write, (await client.RegisterRetailAgentAsync(new RegisterRetailAgentRequest("DL-2", "B", 101))).Status);
-            Assert.Equal(write, await client.UpdateRetailAgentAsync(id, new UpdateRetailAgentRequest("B", 101)));
+            Assert.Equal(read, (await client.GetUsageReportAsync($"custodianId={Headquarters}&from=2026-12-01&to=2026-12-31")).Status);
+            Assert.Equal(write, (await client.RegisterRetailAgentAsync(new RegisterRetailAgentRequest("DL-2", "B", DepartmentA))).Status);
+            Assert.Equal(write, await client.UpdateRetailAgentAsync(id, new UpdateRetailAgentRequest("B", DepartmentA)));
             Assert.Equal(write, (await client.AddAgencyContractAsync(id, new AgencyContractInput("HD-2", Today))).Status);
             Assert.Equal(write, (await client.TerminateAgencyContractAsync(
-                id, 1, new TerminateAgencyContractRequest(Today, "x"))).Status);
+                id, contractId, new TerminateAgencyContractRequest(Today, "x"))).Status);
         }
     }
 
     [Fact]
     public async Task Usage_report_query_errors_are_400()
     {
-        Assert.Equal(HttpStatusCode.BadRequest, (await _hq.GetUsageReportAsync("custodianId=1&from=2026-12-01")).Status);
-        Assert.Equal(HttpStatusCode.BadRequest, (await _hq.GetUsageReportAsync("custodianId=1&from=2026-12-02&to=2026-12-01")).Status);
-        var report = (await _hq.GetUsageReportAsync("custodianId=2&from=2026-12-01&to=2026-12-31")).Data;
-        Assert.Equal((2L, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), (report.CustodianId, report.From, report.To));
+        Assert.Equal(HttpStatusCode.BadRequest, (await _hq.GetUsageReportAsync($"custodianId={Headquarters}&from=2026-12-01")).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _hq.GetUsageReportAsync($"custodianId={Headquarters}&from=2026-12-02&to=2026-12-01")).Status);
+        var report = (await _hq.GetUsageReportAsync($"custodianId={CompanyA}&from=2026-12-01&to=2026-12-31")).Data;
+        Assert.Equal((CompanyA, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), (report.CustodianId, report.From, report.To));
     }
 
     private HttpClient Track(HttpClient client)

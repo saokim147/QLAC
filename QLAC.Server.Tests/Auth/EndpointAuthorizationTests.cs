@@ -5,6 +5,7 @@ using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Tests.TypedClient;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Auth;
 
@@ -43,7 +44,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             (HttpMethod.Get, "/api/v1/custody/stock-receipts"),
             (HttpMethod.Get, "/api/v1/custody/allocations"),
             (HttpMethod.Get, "/api/v1/custody/allocation-requests"),
-            (HttpMethod.Get, "/api/v1/custody/custodians/1/stock"),
+            (HttpMethod.Get, $"/api/v1/custody/custodians/{Headquarters}/stock"),
         };
 
         foreach (var (method, path) in endpoints)
@@ -64,7 +65,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         var getTemplates = await client.GetAsync("/api/v1/catalog/certificate-templates");
         Assert.Equal(HttpStatusCode.Forbidden, getTemplates.StatusCode);
 
-        var getStock = await client.GetAsync("/api/v1/custody/custodians/1/stock");
+        var getStock = await client.GetAsync($"/api/v1/custody/custodians/{Headquarters}/stock");
         Assert.Equal(HttpStatusCode.Forbidden, getStock.StatusCode);
 
         var catalog = new CatalogApiClient(client);
@@ -75,8 +76,8 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             PromulgationDecision: "QD-01",
             ApprovedAt: new DateOnly(2026, 12, 1),
             OwnershipScope: "HQ_SHARED",
-            DistributionUnitId: 1,
-            ManagementUnitId: 1,
+            DistributionUnitId: TestIds.Missing,
+            ManagementUnitId: TestIds.Missing,
             TrackingMode: "QUANTITY",
             PlyCount: 1,
             ContentMode: "BLANK"));
@@ -99,15 +100,15 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         }
 
         using var hqClient = host.CreateActorClient(_testDb, TestActors.HqOfficer);
-        using var branch2Client = host.CreateActorClient(_testDb, TestActors.Branch2Operator);
-        using var branch3Client = host.CreateActorClient(_testDb, TestActors.Branch3Operator);
-        using var sub101Client = host.CreateActorClient(_testDb, TestActors.SubDept101Operator);
+        using var companyAClient = host.CreateActorClient(_testDb, TestActors.CompanyAOperator);
+        using var companyBClient = host.CreateActorClient(_testDb, TestActors.CompanyBOperator);
+        using var departmentAClient = host.CreateActorClient(_testDb, TestActors.DepartmentAOperator);
 
         var hqCatalog = new CatalogApiClient(hqClient);
         var hqCustody = new CustodyApiClient(hqClient);
-        var branch2Catalog = new CatalogApiClient(branch2Client);
-        var branch2Custody = new CustodyApiClient(branch2Client);
-        var sub101Custody = new CustodyApiClient(sub101Client);
+        var companyACatalog = new CatalogApiClient(companyAClient);
+        var companyACustody = new CustodyApiClient(companyAClient);
+        var departmentACustody = new CustodyApiClient(departmentAClient);
 
         var createdHqTpl = await hqCatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "HQ-AUTH-01",
@@ -125,10 +126,10 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         Assert.Equal(HttpStatusCode.Created, createdHqTpl.Status);
         hqTemplateId = createdHqTpl.Data;
 
-        var branch2CreateHq = await branch2Catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
+        var companyACreateHq = await companyACatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "BR2-HQ-01",
             Version: 1,
-            Name: "Branch 2 Shared",
+            Name: "Company A Shared",
             PromulgationDecision: "QD-BR2-HQ",
             ApprovedAt: new DateOnly(2026, 12, 1),
             OwnershipScope: "HQ_SHARED",
@@ -137,12 +138,12 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             TrackingMode: "QUANTITY",
             PlyCount: 1,
             ContentMode: "BLANK"));
-        Assert.Equal(HttpStatusCode.Forbidden, branch2CreateHq.Status);
+        Assert.Equal(HttpStatusCode.Forbidden, companyACreateHq.Status);
 
-        var branch2Own = await branch2Catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
+        var companyAOwn = await companyACatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "BR2-OWN-01",
             Version: 1,
-            Name: "Branch 2 Locked",
+            Name: "Company A Locked",
             PromulgationDecision: "QD-BR2",
             ApprovedAt: new DateOnly(2026, 12, 1),
             OwnershipScope: "BRANCH_LOCKED",
@@ -151,13 +152,13 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             TrackingMode: "QUANTITY",
             PlyCount: 1,
             ContentMode: "BLANK",
-            OwnerUnitId: 2));
-        Assert.Equal(HttpStatusCode.Created, branch2Own.Status);
+            OwnerUnitId: CompanyA));
+        Assert.Equal(HttpStatusCode.Created, companyAOwn.Status);
 
-        var branch2Other = await branch2Catalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
+        var companyAOther = await companyACatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "BR2-OWN-03",
             Version: 1,
-            Name: "Branch 3 Locked Attempt",
+            Name: "Company B Locked Attempt",
             PromulgationDecision: "QD-BR3",
             ApprovedAt: new DateOnly(2026, 12, 1),
             OwnershipScope: "BRANCH_LOCKED",
@@ -166,12 +167,12 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             TrackingMode: "QUANTITY",
             PlyCount: 1,
             ContentMode: "BLANK",
-            OwnerUnitId: 3));
-        Assert.Equal(HttpStatusCode.Forbidden, branch2Other.Status);
+            OwnerUnitId: CompanyB));
+        Assert.Equal(HttpStatusCode.Forbidden, companyAOther.Status);
 
         var receipt = await hqCustody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
             Code: "PN-AUTH-01",
-            ReceivingCustodianId: 1,
+            ReceivingCustodianId: Headquarters,
             ReceivedOn: new DateOnly(2026, 12, 2),
             RecordedBy: "spoofed.admin",
             Lines:
@@ -186,13 +187,13 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             ]));
         Assert.Equal(HttpStatusCode.Created, receipt.Status);
         var loadedReceipt = await hqCustody.GetStockReceiptAsync(receipt.Data);
-        Assert.Equal("kt.tsc", loadedReceipt.Data.RecordedBy);
+        Assert.Equal(TestActors.HqOfficer.Username, loadedReceipt.Data.RecordedBy);
 
-        var branch2IntoHq = await branch2Custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
+        var companyAIntoHq = await companyACustody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
             Code: "PN-AUTH-BR2",
-            ReceivingCustodianId: 1,
+            ReceivingCustodianId: Headquarters,
             ReceivedOn: new DateOnly(2026, 12, 2),
-            RecordedBy: "qldl.angiang",
+            RecordedBy: TestActors.CompanyAOperator.Username,
             Lines:
             [
                 new StockReceiptLineInput(
@@ -203,61 +204,61 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
                     SerialFrom: "AUTH-0051",
                     SerialTo: "AUTH-0060")
             ]));
-        Assert.Equal(HttpStatusCode.Forbidden, branch2IntoHq.Status);
+        Assert.Equal(HttpStatusCode.Forbidden, companyAIntoHq.Status);
 
-        var alloc1To2 = await hqCustody.CreateAllocationAsync(new CreateAllocationRequest(
-            Code: "CP-AUTH-1-2",
-            FromCustodianId: 1,
-            ToCustodianId: 2,
+        var allocationToCompany = await hqCustody.CreateAllocationAsync(new CreateAllocationRequest(
+            Code: "CP-AUTH-COMPANY",
+            FromCustodianId: Headquarters,
+            ToCustodianId: CompanyA,
             AllocatedOn: new DateOnly(2026, 12, 3),
             RecordedBy: "spoofed",
             Lines:
             [
                 new AllocationLineInput(hqTemplateId, 2, unitId, "AUTH-0001", "AUTH-0020")
             ]));
-        Assert.Equal(HttpStatusCode.Created, alloc1To2.Status);
+        Assert.Equal(HttpStatusCode.Created, allocationToCompany.Status);
 
         var wrongRecipient = await hqCustody.ConfirmAllocationAsync(
-            alloc1To2.Data,
-            new ConfirmAllocationReceiptRequest(1, "kt.tsc"));
+            allocationToCompany.Data,
+            new ConfirmAllocationReceiptRequest(Headquarters, TestActors.HqOfficer.Username));
         Assert.Equal(HttpStatusCode.Forbidden, wrongRecipient);
 
-        var branch3Read = await branch3Client.GetAsync($"/api/v1/custody/allocations/{alloc1To2.Data}");
-        Assert.Equal(HttpStatusCode.Forbidden, branch3Read.StatusCode);
+        var companyBRead = await companyBClient.GetAsync($"/api/v1/custody/allocations/{allocationToCompany.Data}");
+        Assert.Equal(HttpStatusCode.Forbidden, companyBRead.StatusCode);
 
-        var branch3Stock = await branch3Client.GetAsync("/api/v1/custody/custodians/2/stock");
-        Assert.Equal(HttpStatusCode.Forbidden, branch3Stock.StatusCode);
+        var companyBStock = await companyBClient.GetAsync($"/api/v1/custody/custodians/{CompanyA}/stock");
+        Assert.Equal(HttpStatusCode.Forbidden, companyBStock.StatusCode);
 
-        var branch2Confirm = await branch2Custody.ConfirmAllocationAsync(
-            alloc1To2.Data,
-            new ConfirmAllocationReceiptRequest(2, "spoofed.confirm"));
-        Assert.Equal(HttpStatusCode.NoContent, branch2Confirm);
+        var companyAConfirm = await companyACustody.ConfirmAllocationAsync(
+            allocationToCompany.Data,
+            new ConfirmAllocationReceiptRequest(CompanyA, "spoofed.confirm"));
+        Assert.Equal(HttpStatusCode.NoContent, companyAConfirm);
 
-        var confirmed1To2 = await branch2Custody.GetAllocationAsync(alloc1To2.Data);
-        Assert.Equal("CONFIRMED", confirmed1To2.Data.Status);
-        Assert.Equal("qldl.angiang", confirmed1To2.Data.ConfirmedBy);
+        var confirmedByCompany = await companyACustody.GetAllocationAsync(allocationToCompany.Data);
+        Assert.Equal("CONFIRMED", confirmedByCompany.Data.Status);
+        Assert.Equal(TestActors.CompanyAOperator.Username, confirmedByCompany.Data.ConfirmedBy);
 
-        var subCatalogAttempt = await sub101Client.DeleteAsync($"/api/v1/catalog/certificate-templates/{hqTemplateId}");
+        var subCatalogAttempt = await departmentAClient.DeleteAsync($"/api/v1/catalog/certificate-templates/{hqTemplateId}");
         Assert.Equal(HttpStatusCode.Forbidden, subCatalogAttempt.StatusCode);
 
-        var alloc2To101 = await branch2Custody.CreateAllocationAsync(new CreateAllocationRequest(
-            Code: "CP-AUTH-2-101",
-            FromCustodianId: 2,
-            ToCustodianId: 101,
+        var allocationToDepartment = await companyACustody.CreateAllocationAsync(new CreateAllocationRequest(
+            Code: "CP-AUTH-DEPARTMENT",
+            FromCustodianId: CompanyA,
+            ToCustodianId: DepartmentA,
             AllocatedOn: new DateOnly(2026, 12, 4),
-            RecordedBy: "qldl.angiang",
+            RecordedBy: TestActors.CompanyAOperator.Username,
             Lines:
             [
                 new AllocationLineInput(hqTemplateId, 1, unitId, "AUTH-0001", "AUTH-0010")
             ]));
-        Assert.Equal(HttpStatusCode.Created, alloc2To101.Status);
+        Assert.Equal(HttpStatusCode.Created, allocationToDepartment.Status);
 
-        var subConfirm = await sub101Custody.ConfirmAllocationAsync(
-            alloc2To101.Data,
-            new ConfirmAllocationReceiptRequest(101, "spoofed"));
+        var subConfirm = await departmentACustody.ConfirmAllocationAsync(
+            allocationToDepartment.Data,
+            new ConfirmAllocationReceiptRequest(DepartmentA, "spoofed"));
         Assert.Equal(HttpStatusCode.NoContent, subConfirm);
 
-        var subStock = await sub101Custody.GetCustodianStockAsync(101);
+        var subStock = await departmentACustody.GetCustodianStockAsync(DepartmentA);
         var holding = Assert.Single(subStock.Data.SerialHoldings);
         Assert.Equal(("AUTH-0001", "AUTH-0010", "AVAILABLE"), (holding.SerialFrom, holding.SerialTo, holding.Status));
     }
@@ -274,7 +275,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/admin/users")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/v1/admin/users/some-id")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(
-                "/api/v1/admin/users/some-id/custodian", new { custodianId = 1 })).StatusCode);
+                "/api/v1/admin/users/some-id/custodian", new { custodianId = Headquarters })).StatusCode);
         }
 
         using var admin = host.CreateActorClient(_testDb, TestActors.Admin);
@@ -296,19 +297,19 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         }
 
         using var adminClient = host.CreateActorClient(_testDb, TestActors.Admin);
-        using var branch2Client = host.CreateActorClient(_testDb, TestActors.Branch2Operator);
+        using var companyAClient = host.CreateActorClient(_testDb, TestActors.CompanyAOperator);
 
         var me = await adminClient.GetAsync("/api/v1/auth/me");
         var meBody = await me.Content.ReadAsStringAsync();
         Assert.Contains("\"isAdmin\":true", meBody);
         Assert.Contains("\"isOnboarded\":true", meBody);
-        Assert.Contains("\"primaryCustodianId\":1", meBody);
+        Assert.Contains($"\"primaryCustodianId\":{Headquarters}", meBody);
 
         var adminCatalog = new CatalogApiClient(adminClient);
         var template = await adminCatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
             Code: "ADM-BR3-01",
             Version: 1,
-            Name: "Admin Branch 3 Template",
+            Name: "Admin Company B Template",
             PromulgationDecision: "QD-ADM",
             ApprovedAt: new DateOnly(2026, 12, 1),
             OwnershipScope: "BRANCH_LOCKED",
@@ -317,7 +318,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
             TrackingMode: "QUANTITY",
             PlyCount: 1,
             ContentMode: "BLANK",
-            OwnerUnitId: 3));
+            OwnerUnitId: CompanyB));
         Assert.Equal(HttpStatusCode.Created, template.Status);
 
         var sharedTemplate = await adminCatalog.CreateTemplateAsync(new CreateCertificateTemplateRequest(
@@ -337,27 +338,27 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         var adminCustody = new CustodyApiClient(adminClient);
         var adminReceipt = await adminCustody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
             Code: "PN-ADM-3",
-            ReceivingCustodianId: 3,
+            ReceivingCustodianId: CompanyB,
             ReceivedOn: new DateOnly(2026, 12, 2),
             RecordedBy: "ignored",
             Lines: [new StockReceiptLineInput(template.Data, 5, unitId, 1000m)]));
         Assert.Equal(HttpStatusCode.Created, adminReceipt.Status);
 
-        var branch2Receipt = await new CustodyApiClient(branch2Client).RecordStockReceiptAsync(new RecordStockReceiptRequest(
+        var companyAReceipt = await new CustodyApiClient(companyAClient).RecordStockReceiptAsync(new RecordStockReceiptRequest(
             Code: "PN-ADM-2",
-            ReceivingCustodianId: 2,
+            ReceivingCustodianId: CompanyA,
             ReceivedOn: new DateOnly(2026, 12, 2),
             RecordedBy: "ignored",
             Lines: [new StockReceiptLineInput(sharedTemplate.Data, 2, unitId, 1000m)]));
-        Assert.Equal(HttpStatusCode.Created, branch2Receipt.Status);
+        Assert.Equal(HttpStatusCode.Created, companyAReceipt.Status);
 
         var adminReceipts = await adminCustody.ListStockReceiptsAsync();
         Assert.Equal(HttpStatusCode.OK, adminReceipts.Status);
-        Assert.Contains(adminReceipts.Data, r => r.Code == "PN-ADM-2" && r.ReceivingCustodianId == 2);
-        Assert.Contains(adminReceipts.Data, r => r.Code == "PN-ADM-3" && r.ReceivingCustodianId == 3);
+        Assert.Contains(adminReceipts.Data, r => r.Code == "PN-ADM-2" && r.ReceivingCustodianId == CompanyA);
+        Assert.Contains(adminReceipts.Data, r => r.Code == "PN-ADM-3" && r.ReceivingCustodianId == CompanyB);
         Assert.Equal("admin", (await adminCustody.GetStockReceiptAsync(adminReceipt.Data)).Data.RecordedBy);
 
-        var stock3 = await adminCustody.GetCustodianStockAsync(3);
-        Assert.Equal(HttpStatusCode.OK, stock3.Status);
+        var companyBStock = await adminCustody.GetCustodianStockAsync(CompanyB);
+        Assert.Equal(HttpStatusCode.OK, companyBStock.Status);
     }
 }

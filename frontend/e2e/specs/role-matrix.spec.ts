@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures';
 import { deleteKeycloakUser, E2E_ADMIN_USERNAME, ensureE2eAdmin } from '../support/keycloak-admin';
+import { ALL_UNIT_IDS, HEADQUARTERS, VUNG_TAU } from '../support/reference';
 
 test.describe('Admin edits the role matrix', () => {
   test.beforeAll(async () => {
@@ -11,9 +12,10 @@ test.describe('Admin edits the role matrix', () => {
     adminUsersPage,
     adminRolesPage,
     page,
+    runTag,
   }) => {
     test.setTimeout(90_000);
-    const suffix = Date.now().toString(36).slice(-6);
+    const suffix = runTag.toLowerCase();
     const username = `e2e.clerk.${suffix}`;
     const role = `clerk_${suffix}`;
     const label = `Thủ kho ${suffix}`;
@@ -36,7 +38,7 @@ test.describe('Admin edits the role matrix', () => {
       await shell.navigateViaSidebar('admin-users');
       await adminUsersPage.search(username);
       await adminUsersPage.openUser(username);
-      expect((await adminUsersPage.assignUnit('BM Vũng Tàu (#4)')).status()).toBe(204);
+      expect((await adminUsersPage.assignUnit(VUNG_TAU.shortLabel)).status()).toBe(204);
       await adminUsersPage.roleCheckbox(role).check();
       expect((await adminUsersPage.saveRoles()).status()).toBe(204);
       await expect(adminUsersPage.userDetail).toContainText(label);
@@ -61,8 +63,8 @@ test.describe('Admin edits the role matrix', () => {
       const me = (await (await page.request.get('/api/v1/auth/me')).json()) as {
         data: { permissions: Record<string, number[]> };
       };
-      expect(me.data.permissions).toEqual({ 'stock.view': [1, 2, 3, 4, 101, 102], 'stock.request': [4] });
-      expect((await page.request.get('/api/v1/custody/custodians/1/stock')).status()).toBe(200);
+      expect(me.data.permissions).toEqual({ 'stock.view': ALL_UNIT_IDS, 'stock.request': [VUNG_TAU.id] });
+      expect((await page.request.get(`/api/v1/custody/custodians/${HEADQUARTERS.id}/stock`)).status()).toBe(200);
       await expect(shell.activeCustodianSelect).toBeVisible();
       await expect(shell.mainNav.getByRole('link', { name: 'Vai trò & Quyền' })).toHaveCount(0);
       expect((await page.request.get('/api/v1/admin/roles')).status()).toBe(403);

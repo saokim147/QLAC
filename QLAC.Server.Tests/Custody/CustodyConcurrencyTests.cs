@@ -7,6 +7,7 @@ using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Queries;
 using QLAC.Server.Tests.TypedClient;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
@@ -53,12 +54,12 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         await ReceiveAsync("PN-RC", templateId, 100);
 
         ApiResult<long> winner = null!;
-        host.CustodySaveRace.RunBeforeNextSave(async () => winner = await AllocateAsync("CP-B", 1, 2, templateId, 60));
-        var loser = await AllocateAsync("CP-A", 1, 3, templateId, 60);
+        host.CustodySaveRace.RunBeforeNextSave(async () => winner = await AllocateAsync("CP-B", Headquarters, CompanyA, templateId, 60));
+        var loser = await AllocateAsync("CP-A", Headquarters, CompanyB, templateId, 60);
 
         Assert.Equal(HttpStatusCode.Created, winner.Status);
         AssertConcurrencyConflict(loser);
-        await AssertBalanceAsync(1, templateId, available: 40, inTransit: 60);
+        await AssertBalanceAsync(Headquarters, templateId, available: 40, inTransit: 60);
         Assert.Equal("CP-B", Assert.Single((await _custody.ListAllocationsAsync()).Data).Code);
     }
 
@@ -70,14 +71,14 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
 
         ApiResult<long> winner = null!;
         host.CustodySaveRace.RunBeforeNextSave(async () =>
-            winner = await AllocateAsync("CP-B", 1, 2, templateId, 1, "RC-0011", "RC-0020"));
-        var loser = await AllocateAsync("CP-A", 1, 3, templateId, 1, "RC-0011", "RC-0020");
+            winner = await AllocateAsync("CP-B", Headquarters, CompanyA, templateId, 1, "RC-0011", "RC-0020"));
+        var loser = await AllocateAsync("CP-A", Headquarters, CompanyB, templateId, 1, "RC-0011", "RC-0020");
 
         Assert.Equal(HttpStatusCode.Created, winner.Status);
         AssertConcurrencyConflict(loser);
         Assert.Equal(
             ["RC-0001..RC-0010 AVAILABLE", "RC-0011..RC-0020 IN_TRANSIT", "RC-0021..RC-0030 AVAILABLE"],
-            await HoldingsAsync(1));
+            await HoldingsAsync(Headquarters));
     }
 
     [Fact]
@@ -85,14 +86,14 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
     {
         var templateId = await CreateTemplateAsync("SERIALIZED");
         await ReceiveAsync("PN-RC", templateId, 2, "RC-0001", "RC-0020");
-        await ConfirmAsync((await AllocateAsync("CP-1", 1, 2, templateId, 1, "RC-0001", "RC-0010")).Data, 2);
-        var pending = (await AllocateAsync("CP-2", 1, 2, templateId, 1, "RC-0011", "RC-0020")).Data;
+        await ConfirmAsync((await AllocateAsync("CP-1", Headquarters, CompanyA, templateId, 1, "RC-0001", "RC-0010")).Data, CompanyA);
+        var pending = (await AllocateAsync("CP-2", Headquarters, CompanyA, templateId, 1, "RC-0011", "RC-0020")).Data;
 
-        host.CustodySaveRace.RunBeforeNextSave(() => ConfirmAsync(pending, 2));
-        var loser = await AllocateAsync("CP-A", 2, 101, templateId, 1, "RC-0001", "RC-0010");
+        host.CustodySaveRace.RunBeforeNextSave(() => ConfirmAsync(pending, CompanyA));
+        var loser = await AllocateAsync("CP-A", CompanyA, DepartmentA, templateId, 1, "RC-0001", "RC-0010");
 
         AssertConcurrencyConflict(loser);
-        Assert.Equal(["RC-0001..RC-0020 AVAILABLE"], await HoldingsAsync(2));
+        Assert.Equal(["RC-0001..RC-0020 AVAILABLE"], await HoldingsAsync(CompanyA));
     }
 
     [Fact]
@@ -100,22 +101,22 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
     {
         var templateId = await CreateTemplateAsync("QUANTITY");
         await ReceiveAsync("PN-RC", templateId, 100);
-        var first = (await AllocateAsync("CP-1", 1, 2, templateId, 10)).Data;
+        var first = (await AllocateAsync("CP-1", Headquarters, CompanyA, templateId, 10)).Data;
 
         host.CustodySaveRace.RunBeforeNextSave(async () => Assert.Equal(
             HttpStatusCode.Created,
-            (await RecordReceiptAsync("PN-2", templateId, 20, receiverId: 2)).Status));
+            (await RecordReceiptAsync("PN-2", templateId, 20, receiverId: CompanyA)).Status));
         using var response = await _http.PostAsync(
             $"/api/v1/custody/allocations/{first}/confirm",
-            System.Net.Http.Json.JsonContent.Create(new ConfirmAllocationReceiptRequest(2)));
+            System.Net.Http.Json.JsonContent.Create(new ConfirmAllocationReceiptRequest(CompanyA)));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Contains(ConcurrencyMessage, await response.Content.ReadAsStringAsync());
-        await AssertBalanceAsync(2, templateId, available: 20, inTransit: 0);
+        await AssertBalanceAsync(CompanyA, templateId, available: 20, inTransit: 0);
 
-        await ConfirmAsync(first, 2);
-        await AssertBalanceAsync(2, templateId, available: 30, inTransit: 0);
-        await AssertBalanceAsync(1, templateId, available: 90, inTransit: 0);
+        await ConfirmAsync(first, CompanyA);
+        await AssertBalanceAsync(CompanyA, templateId, available: 30, inTransit: 0);
+        await AssertBalanceAsync(Headquarters, templateId, available: 90, inTransit: 0);
     }
 
     [Fact]
@@ -123,18 +124,18 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
     {
         var templateId = await CreateTemplateAsync("QUANTITY");
         await ReceiveAsync("PN-RC", templateId, 100);
-        var id = (await AllocateAsync("CP-1", 1, 2, templateId, 10)).Data;
+        var id = (await AllocateAsync("CP-1", Headquarters, CompanyA, templateId, 10)).Data;
         Task<HttpStatusCode> ConfirmSeenAsync(int adjustments) => _custody.ConfirmAllocationAsync(
-            id, new ConfirmAllocationReceiptRequest(2, ExpectedAdjustments: adjustments));
+            id, new ConfirmAllocationReceiptRequest(CompanyA, ExpectedAdjustments: adjustments));
 
         Task<HttpStatusCode> confirmation = null!;
         host.CustodySaveRace.RunBeforeNextSave(async () => confirmation = await StartBlockedAsync(() => ConfirmSeenAsync(0)));
         Assert.Equal(HttpStatusCode.NoContent, (await AdjustAsync(id, templateId, 7)).Status);
 
         Assert.Equal(HttpStatusCode.Conflict, await confirmation);
-        await AssertBalanceAsync(1, templateId, available: 93, inTransit: 7);
+        await AssertBalanceAsync(Headquarters, templateId, available: 93, inTransit: 7);
         Assert.Equal(HttpStatusCode.NoContent, await ConfirmSeenAsync(1));
-        await AssertBalanceAsync(2, templateId, available: 7, inTransit: 0);
+        await AssertBalanceAsync(CompanyA, templateId, available: 7, inTransit: 0);
     }
 
     [Fact]
@@ -142,16 +143,16 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
     {
         var templateId = await CreateTemplateAsync("QUANTITY");
         await ReceiveAsync("PN-RC", templateId, 100);
-        var id = (await AllocateAsync("CP-1", 1, 2, templateId, 10)).Data;
+        var id = (await AllocateAsync("CP-1", Headquarters, CompanyA, templateId, 10)).Data;
 
         Task<ApiResult<object>> adjustment = null!;
         host.CustodySaveRace.RunBeforeNextSave(
             async () => adjustment = await StartBlockedAsync(() => AdjustAsync(id, templateId, 7)));
-        await ConfirmAsync(id, 2);
+        await ConfirmAsync(id, CompanyA);
 
         Assert.Equal(HttpStatusCode.Conflict, (await adjustment).Status);
-        await AssertBalanceAsync(1, templateId, available: 90, inTransit: 0);
-        await AssertBalanceAsync(2, templateId, available: 10, inTransit: 0);
+        await AssertBalanceAsync(Headquarters, templateId, available: 90, inTransit: 0);
+        await AssertBalanceAsync(CompanyA, templateId, available: 10, inTransit: 0);
     }
 
     [Theory]
@@ -169,11 +170,11 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
             allocation = await StartBlockedAsync(() => AllocateForRequestAsync("CP-LATE", requestId, templateId, 10)));
         Assert.Equal(rival == "allocate" ? HttpStatusCode.Created : HttpStatusCode.NoContent, rival == "allocate"
             ? (await AllocateForRequestAsync("CP-1", requestId, templateId, 10)).Status
-            : (await _custody.CloseAllocationRequestAsync(requestId, rival, new(rival == "reject" ? 1 : 2, "x"))).Status);
+            : (await _custody.CloseAllocationRequestAsync(requestId, rival, new(rival == "reject" ? Headquarters : CompanyA, "x"))).Status);
 
         Assert.Equal(HttpStatusCode.Conflict, (await allocation).Status);
         var reserved = rival == "allocate" ? 10 : 0;
-        await AssertBalanceAsync(1, templateId, available: 100 - reserved, inTransit: reserved);
+        await AssertBalanceAsync(Headquarters, templateId, available: 100 - reserved, inTransit: reserved);
     }
 
     [Fact]
@@ -185,7 +186,7 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
 
         Task<ApiResult<object>> rejection = null!;
         host.CustodySaveRace.RunBeforeNextSave(async () => rejection = await StartBlockedAsync(
-            () => _custody.CloseAllocationRequestAsync(requestId, "reject", new(1, "x"))));
+            () => _custody.CloseAllocationRequestAsync(requestId, "reject", new(Headquarters, "x"))));
         Assert.Equal(HttpStatusCode.Created, (await AllocateForRequestAsync("CP-1", requestId, templateId, 10)).Status);
 
         Assert.Equal(HttpStatusCode.Conflict, (await rejection).Status);
@@ -205,10 +206,10 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         Assert.Equal(HttpStatusCode.Created, winner.Status);
         Assert.Equal(HttpStatusCode.Conflict, loser.Status);
         Assert.Equal("The serial range overlaps an existing stock receipt for this template.", loser.Message);
-        Assert.Equal(["RC-0001..RC-0010 AVAILABLE"], await HoldingsAsync(1));
+        Assert.Equal(["RC-0001..RC-0010 AVAILABLE"], await HoldingsAsync(Headquarters));
 
         await ReceiveAsync("PN-C", templateId, 1, "RC-0011", "RC-0020");
-        Assert.Equal(["RC-0001..RC-0020 AVAILABLE"], await HoldingsAsync(1));
+        Assert.Equal(["RC-0001..RC-0020 AVAILABLE"], await HoldingsAsync(Headquarters));
     }
 
     [Theory]
@@ -217,7 +218,9 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
     public async Task Changing_a_print_batch_waits_for_a_running_receipt_of_its_stock_and_is_refused(string change)
     {
         var templateId = await CreateTemplateAsync("QUANTITY");
-        var batch = new WritePrintBatchRequest(1, new DateOnly(2026, 12, 5), 100, _unitId, 1000m, "VND", templateId);
+        var printer = new Printer { Name = "Race printer", TaxCode = "0300111222" };
+        await _testDb.SeedCatalogAsync(printer);
+        var batch = new WritePrintBatchRequest(printer.Id, new DateOnly(2026, 12, 5), 100, _unitId, 1000m, "VND", templateId);
         var batchId = (await _catalog.RecordPrintBatchAsync(batch)).Data;
 
         Task<HttpStatusCode> rival = null!;
@@ -225,7 +228,7 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
             ? _catalog.UpdatePrintBatchAsync(batchId, batch with { Quantity = 10 })
             : _catalog.DeletePrintBatchAsync(batchId)));
         var receipt = await _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            "PN-RC", 1, new DateOnly(2026, 12, 6), null,
+            "PN-RC", Headquarters, new DateOnly(2026, 12, 6), null,
             [new StockReceiptLineInput(templateId, 60, _unitId, 1000m, batchId)]));
 
         Assert.Equal(HttpStatusCode.Created, receipt.Status);
@@ -241,14 +244,14 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         await rival.OpenAsync();
         await ExecuteAsync(rival, "SET deadlock_timeout = '1min'");
         await using var rivalTransaction = await rival.BeginTransactionAsync();
-        await ExecuteAsync(rival, """
+        await ExecuteAsync(rival, $"""
             INSERT INTO stock_receipt (code, receiving_custodian_id, received_on, recorded_by)
-            VALUES ('PN-B', 1, '2026-12-06', 'rival')
+            VALUES ('PN-B', {Headquarters}, '2026-12-06', 'rival')
             """);
         await InsertRivalLineAsync(rival, templateId, 11, 20);
 
         var request = _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            "PN-A", 1, new DateOnly(2026, 12, 6), null,
+            "PN-A", Headquarters, new DateOnly(2026, 12, 6), null,
             [
                 new StockReceiptLineInput(templateId, 1, _unitId, 1000m, null, "RC-0001", "RC-0010"),
                 new StockReceiptLineInput(templateId, 1, _unitId, 1000m, null, "RC-0011", "RC-0020"),
@@ -259,7 +262,7 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         await rivalTransaction.RollbackAsync();
 
         AssertConcurrencyConflict(await request);
-        Assert.Empty(await HoldingsAsync(1));
+        Assert.Empty(await HoldingsAsync(Headquarters));
     }
 
     private static void AssertConcurrencyConflict(ApiResult<long> result)
@@ -319,9 +322,9 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
         Assert.Equal(HttpStatusCode.Created, (await RecordReceiptAsync(code, templateId, quantity, from, to)).Status);
 
     private Task<ApiResult<long>> RecordReceiptAsync(
-        string code, long templateId, int quantity, string? from = null, string? to = null, long receiverId = 1) =>
+        string code, long templateId, int quantity, string? from = null, string? to = null, long? receiverId = null) =>
         _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            code, receiverId, new DateOnly(2026, 12, 6), null,
+            code, receiverId ?? Headquarters, new DateOnly(2026, 12, 6), null,
             [new StockReceiptLineInput(templateId, quantity, _unitId, 1000m, null, from, to)]));
 
     private Task<ApiResult<long>> AllocateAsync(
@@ -333,19 +336,19 @@ public class CustodyConcurrencyTests(ApiTestHost host) : IClassFixture<ApiTestHo
     private async Task<long> RequestAsync(long templateId, int quantity)
     {
         var request = await _custody.SubmitAllocationRequestAsync(new SubmitAllocationRequest(
-            "DN-RC", 2, new DateOnly(2026, 12, 7), [new AllocationRequestLineInput(templateId, quantity)]));
+            "DN-RC", CompanyA, new DateOnly(2026, 12, 7), [new AllocationRequestLineInput(templateId, quantity)]));
         Assert.Equal(HttpStatusCode.Created, request.Status);
         return request.Data;
     }
 
     private Task<ApiResult<long>> AllocateForRequestAsync(string code, long requestId, long templateId, int quantity) =>
         _custody.CreateAllocationAsync(new CreateAllocationRequest(
-            code, 1, 2, new DateOnly(2026, 12, 7), null,
+            code, Headquarters, CompanyA, new DateOnly(2026, 12, 7), null,
             [new AllocationLineInput(templateId, quantity, _unitId)], null, requestId));
 
     private Task<ApiResult<object>> AdjustAsync(long id, long templateId, int quantity) =>
         _custody.AdjustAllocationAsync(id, new AdjustAllocationRequest(
-            1, 2, "Giao thiếu", [new AllocationLineInput(templateId, quantity, _unitId)]));
+            Headquarters, CompanyA, "Giao thiếu", [new AllocationLineInput(templateId, quantity, _unitId)]));
 
     private static async Task<Task<T>> StartBlockedAsync<T>(Func<Task<T>> send)
     {

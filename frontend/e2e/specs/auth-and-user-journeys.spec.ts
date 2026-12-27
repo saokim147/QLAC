@@ -1,13 +1,14 @@
 import { expect, test } from '../fixtures';
 import { API_BASE } from '../pages/base.page';
+import { AN_GIANG, BOOK, HEADQUARTERS, SHEET } from '../support/reference';
 
 test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self-Registration, Multi-User Custody & Logout', () => {
   test('Keycloakify React login/register theme redirects via OIDC PKCE, lands on pending-onboarding screen, and blocks business APIs with 403 until logged out', async ({
     shell,
     page,
+    runTag,
   }) => {
-    const suffix = Date.now().toString(36).slice(-6);
-    const username = `e2euser.${suffix}`;
+    const username = `e2euser.${runTag.toLowerCase()}`;
 
     await page.goto('/');
     const appOrigin = new URL(page.url()).origin;
@@ -91,8 +92,8 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
       promulgationDecision: 'QĐ-SSO-01',
       approvedAt: '2026-01-10',
       ownershipScope: 'HQ_SHARED',
-      distributionUnitId: 1,
-      managementUnitId: 3,
+      distributionUnitId: BOOK.id,
+      managementUnitId: SHEET.id,
       trackingMode: 'QUANTITY',
       plyCount: 1,
       contentMode: 'BLANK',
@@ -103,9 +104,9 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
       `${API_BASE}/custody/stock-receipts`,
       {
         code: receiptCode,
-        receivingCustodianId: 1,
+        receivingCustodianId: HEADQUARTERS.id,
         receivedOn: '2026-01-15',
-        lines: [{ templateId: tplId, quantity: 10, packagingUnitId: 3, unitPrice: 500 }],
+        lines: [{ templateId: tplId, quantity: 10, packagingUnitId: SHEET.id, unitPrice: 500 }],
       },
       201,
     );
@@ -114,10 +115,10 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
       `${API_BASE}/custody/allocations`,
       {
         code: allocCode,
-        fromCustodianId: 1,
-        toCustodianId: 2,
+        fromCustodianId: HEADQUARTERS.id,
+        toCustodianId: AN_GIANG.id,
         allocatedOn: '2026-01-16',
-        lines: [{ templateId: tplId, quantity: 4, packagingUnitId: 3 }],
+        lines: [{ templateId: tplId, quantity: 4, packagingUnitId: SHEET.id }],
       },
       201,
     );
@@ -135,7 +136,7 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     await expect(allocationsPage.allocationRow(allocCode)).toContainText('qldl.angiang');
 
     await shell.logout();
-    const afterLogout = await page.request.get(`${API_BASE}/custody/custodians/2/stock`);
+    const afterLogout = await page.request.get(`${API_BASE}/custody/custodians/${AN_GIANG.id}/stock`);
     expect(afterLogout.status()).toBe(401);
   });
 });

@@ -5,6 +5,7 @@ using QLAC.Server.Modules.Catalog.Queries;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Stock;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
@@ -39,7 +40,7 @@ public abstract class CustodyStockTestBase : IAsyncLifetime
     private protected async Task ReceiveAsync(params StockLine[] lines)
     {
         await using var db = CreateContext();
-        await new CustodyStock(db).ReceiveAsync(1, lines, Templates, default);
+        await new CustodyStock(db).ReceiveAsync(Headquarters, lines, Templates, default);
         await db.SaveChangesAsync();
     }
 

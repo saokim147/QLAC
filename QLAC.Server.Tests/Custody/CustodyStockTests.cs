@@ -1,6 +1,7 @@
 using QLAC.Server.Modules.Custody;
 using QLAC.Server.Modules.Custody.Stock;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
@@ -21,7 +22,7 @@ public class CustodyStockTests : CustodyStockTestBase
         async Task<string> RefusalAsync(params StockLine[] lines)
         {
             await using var db = CreateContext();
-            var (voucher, _) = AddVoucher(db, isRecall: false, giver: 1, receiver: 2);
+            var (voucher, _) = AddVoucher(db, isRecall: false, giver: Headquarters, receiver: CompanyA);
             return (await Assert.ThrowsAsync<CustodyConflictException>(
                 () => new CustodyStock(db).ReserveAsync(voucher, lines, Templates, default))).Message;
         }
@@ -32,7 +33,7 @@ public class CustodyStockTests : CustodyStockTestBase
     {
         await ReceiveAsync(Serials(1, 1, 10), new QuantityLine(2, Quantity, 100));
         await using var db = CreateContext();
-        var (voucher, _) = AddVoucher(db, isRecall: false, giver: 1, receiver: 2);
+        var (voucher, _) = AddVoucher(db, isRecall: false, giver: Headquarters, receiver: CompanyA);
         var stock = new CustodyStock(db);
         await stock.ReserveAsync(voucher, [Serials(1, 1, 5), new QuantityLine(2, Quantity, 10)], Templates, default);
         await db.SaveChangesAsync();
@@ -44,7 +45,7 @@ public class CustodyStockTests : CustodyStockTestBase
             [Serials(1, 1, 5), new QuantityLine(2, Quantity, 11)],
         })
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() => stock.ReleaseAsync(voucher, 2, wrong, default));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => stock.ReleaseAsync(voucher, CompanyA, wrong, default));
         }
     }
 
@@ -52,7 +53,7 @@ public class CustodyStockTests : CustodyStockTestBase
     public async Task Stock_cannot_be_reserved_for_a_voucher_that_is_not_being_saved()
     {
         await using var db = CreateContext();
-        var voucher = StockVoucher.Of(NewAllocation(1, 2));
+        var voucher = StockVoucher.Of(NewAllocation(Headquarters, CompanyA));
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => new CustodyStock(db).ReserveAsync(voucher, [Serials(1, 1, 5)], Templates, default));

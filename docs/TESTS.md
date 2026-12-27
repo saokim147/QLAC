@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 174 methods (221 cases, counting each `[InlineData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 174 methods (221 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on PRs to `main` that touch the backend |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 107 | Node, pnpm | Yes, on PRs to `main` that touch the frontend |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on PRs to `main` that touch `infra/` or the workflows |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 19 | The full stack running | No, run it locally |
@@ -24,13 +24,31 @@ pnpm test:e2e:report    # open the last HTML report
 
 ## Terms used below
 
-- **Custodian**: a unit that holds stock. #1 is headquarters (Kho TSC), #2 An Giang, #3 Bình Dương, #4 Vũng Tàu, #101 a sub-department of An Giang.
+- **Custodian**: a unit that holds stock. #1 is headquarters (Kho TSC), #2 An Giang, #3 Bình Dương, #4 Vũng Tàu, #101 a sub-department of An Giang, #102 one of Bình Dương. The numbers name the units in this guide; the tests look the ids up.
 - **SERIALIZED / QUANTITY**: a template's tracking mode. Serialized stock is held as serial ranges; quantity stock is held as a count.
 - **HQ_SHARED / BRANCH_LOCKED**: a template's ownership scope. Only the owner unit can receive a branch-locked template, and its stock stays with that unit and the units below it.
 - **AVAILABLE / IN_TRANSIT**: the state of held stock. Allocating stock puts it in transit; the recipient's confirmation makes it available on their side.
 - **ISSUED**: held stock reported as sold by a temporary declaration. It stays with its holder but cannot be moved or declared again.
 - **WITH_AGENT**: stock a unit handed to a retail agent. It stays in the unit's custody, but only that agent can sell or return it.
 - **Business roles**: `catalog_editor` and `custody_operator`. A role decides what a user may do, never on which custodian.
+
+## Test data rules
+
+Every test follows the same order, so it does not depend on another test or on an id that happens to exist:
+
+1. **Set up** the records the test needs, through the API where one exists, otherwise in the database.
+2. **Call the API** (or the message bus) that is being tested.
+3. **Use the ids it returns.** Record, user and contract ids and role versions come from a response or from the saved record, never from a literal.
+
+Only input data, such as codes, names, dates, quantities and serials, may be written in the test. Make it random where tests share a database or a Keycloak realm.
+
+No endpoint returns the units, packaging units, printers and serial schemas, so their ids come from elsewhere:
+
+| Record | Backend | End-to-end |
+|---|---|---|
+| Unit | `TestUnits`, which reads the hierarchy that the migrations seed | `support/reference.ts`, which finds the row by name in the app's `reference-data.ts` |
+| Packaging unit, printer, serial schema | Added by the test, or read from the seeded database | `support/reference.ts` |
+| A record that does not exist | `TestIds.Missing` | |
 
 ---
 
@@ -45,6 +63,7 @@ pnpm test:e2e:report    # open the last HTML report
 | `ApiTestHost` | Runs the real ASP.NET Core app in memory. Authentication is replaced by a handler that reads the user from an `X-Test-Actor` header. The default user holds both business roles. |
 | `MinioTestStorage` | Starts one MinIO container per run and gives each test its own bucket. |
 | `KeycloakFixture` | Starts a Keycloak 26.1 container with the real `qlac` realm and login theme. |
+| `TestUnits`, `TestIds` | The ids of the seeded units by their place in the hierarchy (`Headquarters`, `CompanyA`, `DepartmentA` and so on), and an id that no record has. This guide writes `CompanyA` as #2, `CompanyB` as #3, `DepartmentA` as #101 and `DepartmentB` as #102. |
 | `CatalogApiClient`, `CustodyApiClient` | Typed HTTP clients that return the status, data and errors of each response. |
 
 ### 1.1 API versioning (`ApiVersioningTests.cs`)
@@ -160,11 +179,11 @@ Setup: a new migrated database per test, called as an admin unless stated otherw
 
 ### 1.3 Keycloak integration (`Auth/KeycloakIntegrationTests.cs`)
 
-Setup: a real Keycloak container, a seeded database, and a fake clock so tests can move time forward without waiting.
+Setup: a real Keycloak container, a seeded database, and a fake clock so tests can move time forward without waiting. The container is shared by the class, so each test creates its own users with random names; "an officer" below is a new user of #1 with both business roles, and "an admin" a new user with the `admin` role.
 
 **`Oidc_login_sets_cookie_populates_expiry_dates_refreshes_idempotently_and_expires_on_refresh_deadline`**
-1. Log in as `kt.tsc` through the Keycloak login page.
-2. GET `/auth/me`; expect an onboarded user with both permissions, primary custodian 1, a CSRF token, and a refresh expiry later than the access expiry.
+1. Log in as an officer through the Keycloak login page.
+2. GET `/auth/me`; expect that user, onboarded, with both permissions, primary custodian 1, a CSRF token, and a refresh expiry later than the access expiry.
 3. POST a template without the CSRF token; expect 403.
 4. Move the clock forward 4 min 15 s, into the refresh window.
 5. Send three requests in parallel; expect 200 from all, and a later access-token expiry.
@@ -172,7 +191,7 @@ Setup: a real Keycloak container, a seeded database, and a fake clock so tests c
 
 **`Invalid_password_is_rejected_by_keycloak`**
 1. Start a login and follow the redirect; expect the page to use the `qlac` theme.
-2. Submit `kt.tsc` with a wrong password.
+2. Submit an officer's name with a wrong password.
 3. Expect the login page again with the Vietnamese "wrong username or password" message.
 4. GET `/auth/me`; expect not authenticated.
 
@@ -189,7 +208,7 @@ Setup: a real Keycloak container, a seeded database, and a fake clock so tests c
 10. GET `/auth/me`; expect not authenticated.
 
 **`Bearer_jwt_authenticates_api_calls_and_rejects_tampered_tokens`**
-1. Get an access token for `kt.tsc` from Keycloak.
+1. Get an access token for an officer from Keycloak.
 2. GET templates with the token; expect 200.
 3. Append text to the token and repeat; expect 401.
 
@@ -199,17 +218,17 @@ Setup: a real Keycloak container, a seeded database, and a fake clock so tests c
 3. Expect the realm's user profile to have `unmanagedAttributePolicy` = `ADMIN_EDIT`, so users cannot change their own unit.
 
 **`Admin_lists_filters_and_views_users_through_keycloak_while_non_admins_are_forbidden`**
-1. List users as `kt.tsc`; expect 403.
-2. Grant `admin` to `qldl.vungtau` and continue with that user's token.
-3. Filter by role `custody_operator` and search `angiang`; expect exactly `pkt01.angiang` and `qldl.angiang`, with the correct roles, custodian and onboarded flag for the latter.
-4. Search `qldl` with 2 per page; expect 3 in total, 2 on page 1 and 1 on page 2, with `qldl.vungtau` shown as admin.
-5. Open `pkt01.angiang`; expect the `custody_operator` role and custodian 101.
+1. Create three users whose names start with the same random tag: an admin, an operator of #2 with both roles, and one of #101 with only `custody_operator`.
+2. List users as the operator of #2; expect 403. Continue as the admin.
+3. Filter by role `custody_operator` and search the tag; expect exactly the two operators, with the correct roles, custodian and onboarded flag for the one of #2.
+4. Search the tag with 2 per page; expect 3 in total, 2 on page 1 and 1 on page 2, with the admin shown as admin.
+5. Open the operator of #101; expect the `custody_operator` role and custodian #101.
 6. Request an unknown user; expect 404. Filter by role `superuser`; expect 400.
 
 **`Admin_assigns_business_roles_to_a_new_user_but_never_admin`**
 1. Create a user in Keycloak.
-2. Set roles as `kt.tsc`; expect 403.
-3. Make `qldl.vungtau` an admin and continue as that user. Expect the new user to have no roles.
+2. Set roles as an officer; expect 403.
+3. Continue as an admin. Expect the new user to have no roles.
 4. Set both business roles; expect 204 and both saved.
 5. Set only `custody_operator`; expect 204 and the old set replaced, not merged.
 6. Try to add `admin`; expect 400 with `AdminRoleNotAssignable`. Try `superuser`; expect 400. Expect roles unchanged.
@@ -218,15 +237,15 @@ Setup: a real Keycloak container, a seeded database, and a fake clock so tests c
 
 **`Admin_creates_edits_assigns_and_deletes_a_role_that_applies_from_the_next_request`**
 1. As an admin, create a role called `offline_access`; expect 409, because Keycloak gives that role to everyone.
-2. Create `stock_clerk` with `stock.receive` and make it the only role of `kt.tsc`. Expect `kt.tsc` to have only that permission.
-3. Change the role to `stock.recall` for units below; expect the same access token to have only that permission on its next request, for headquarters and the five units below it.
-4. Delete the role; expect 409 because it has a user. Give `kt.tsc` the old roles back and delete again; expect 204. Assigning it now gives 400.
-5. Expect five history rows by that admin, newest first, with the old and new roles of `kt.tsc`.
+2. Create a role with a random name and `stock.receive`, and make it the only role of an officer. Expect the officer to have only that permission.
+3. Read the role's version from the role list and change the role to `stock.recall` for units below; expect the same access token to have only that permission on its next request, for headquarters and the five units below it.
+4. Delete the role; expect 409 because it has a user. Give the officer the old roles back and delete again; expect 204. Assigning it now gives 400.
+5. Expect five history rows by that admin, newest first, with the old and new roles of the officer.
 
 **`Admin_assigns_moves_and_clears_the_unit_of_a_user_and_keeps_the_rest_of_the_account`**
-1. Create a user in Keycloak with `custody_operator`. Assign a unit as `kt.tsc`; expect 403.
+1. Create a user in Keycloak with `custody_operator`. Assign a unit as an officer; expect 403.
 2. As an admin, expect the user not to be onboarded. Assign #2, then #101; expect 204, exactly that unit, onboarded, and the name, email and role unchanged.
-3. Assign unit 999; expect 400. Assign to an unknown user; expect 404. Expect #101 still.
+3. Assign a unit that does not exist; expect 400. Assign to an unknown user; expect 404. Expect #101 still.
 4. Clear the unit; expect 204 and not onboarded.
 
 **`Direct_post_login_and_register_endpoints_are_not_exposed_on_bff`**
@@ -457,9 +476,9 @@ Setup: a new migrated database per test. Each test seeds its own units, printers
 10. Expect only the two valid allocations, with 0021–0030 in #1, 0011–0020 in #2 and 0001–0010 in #3.
 
 **`Stock_goes_only_to_a_direct_subordinate_and_branch_locked_stock_stays_with_its_branch`**
-1. Receive 100 units each into #1 and #2; expect success. Receive into #999, which is not in the hierarchy; expect a validation error and no receipt.
+1. Receive 100 units each into #1 and #2; expect success. Receive into a unit that is not in the hierarchy; expect a validation error and no receipt.
 2. Allocate to a grandchild, a sibling, the sender's own superior and another branch's department; expect conflicts.
-3. Allocate from #999, then to #999; expect a validation error on that field.
+3. Allocate from that unknown unit, then to it; expect a validation error on that field.
 4. Lock the template to #2 while #1 still holds stock, then allocate from #1 to #3; expect a conflict naming line 1, and no allocation saved.
 5. Allocate from #1 to #2 and from #2 to #101; expect success.
 
@@ -484,8 +503,8 @@ Setup: a new seeded database per test, plus a unit, a printer and an `API-0001` 
 **`Http_endpoints_map_fluent_validation_conflicts_and_missing_resources_to_api_responses`**
 1. Create a template.
 2. Post a receipt with no code and no lines; expect 400 with errors on `Code` and `Lines`.
-3. Post an allocation from #5 to #5 with only a start serial; expect 400 with errors on `ToCustodianId` and `SerialFrom`.
-4. Confirm with custodian 0; expect 400.
+3. Post an allocation from #1 to #1 with only a start serial; expect 400 with errors on `ToCustodianId` and `SerialFrom`.
+4. Confirm an unknown allocation with custodian 0; expect 400.
 5. Post an adjustment with no sender, reason or lines; expect 400 on those fields. Read an unknown receipt and allocation, and adjust and confirm an unknown allocation; expect 404 each time.
 6. Post a valid receipt, then another with the same code; expect 201 then 409.
 7. Allocate serials #1 does not hold; expect 409.
@@ -1241,7 +1260,8 @@ These drive the real app in a browser, against the real server, database and Key
 
 - **Address**: `http://localhost:5173`, or set `PLAYWRIGHT_BASE_URL`. Keycloak is expected at `http://localhost:8180`, or set `E2E_KEYCLOAK_URL`.
 - **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.
-- **Unique codes**: `runTag` adds a unique suffix to codes, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
+- **Ids**: ids of created records come from the API response. Units, packaging units, printers and serial schemas are found by name in `support/reference.ts`.
+- **Unique codes**: `runTag` adds a random suffix to codes and to the names of registered users and new roles, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
 - **Login**: tests that open a page without logging in are signed in as `qlac.system`. Seeded users share the password `Qlac@123`.
 - **Timeout**: 45 s per test; the quantity, serialized, recall, adjustment, request, review, declaration and agent stock tests allow 120 s, and the validation test 90 s.
 - **Cleanup**: templates passed to `trackTemplate` are retired after the test, even if it fails. Receipts and allocations remain.
@@ -1382,7 +1402,7 @@ These drive the real app in a browser, against the real server, database and Key
 4. Focus "previous" and press Enter; expect page 1.
 5. From page 2, search for this run's tag; expect a return to page 1 with exactly the three templates.
 6. Click "Tìm mới"; expect the full list.
-7. Sort by ID; expect ID 1 first. Go to page 2; expect its first ID to be higher than the last on page 1.
+7. Sort by ID; expect the lowest ID the API returns first. Go to page 2; expect its first ID to be higher than the last on page 1.
 
 ### 3.11 Temporary declaration (`temporary-declaration.spec.ts`)
 
