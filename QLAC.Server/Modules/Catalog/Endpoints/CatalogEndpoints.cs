@@ -54,6 +54,20 @@ public class CatalogEndpoints : IEndpoint
             .RequireAuthorization(Permissions.CatalogWrite);
         batches.MapDelete("/{id:long}", DeletePrintBatch)
             .RequireAuthorization(Permissions.CatalogWrite);
+
+        var printers = catalog.MapGroup("/printers");
+        printers.MapPost("", CreatePrinter)
+            .RequireAuthorization(Permissions.CatalogWrite)
+            .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
+        printers.MapGet("", GetPrintersPage)
+            .Produces<ApiResponse<PagedList<Printer>>>();
+        printers.MapGet("/all", ListPrinters)
+            .Produces<ApiResponse<Printer[]>>();
+        printers.MapGet("/{id:long}", GetPrinter);
+        printers.MapPut("/{id:long}", UpdatePrinter)
+            .RequireAuthorization(Permissions.CatalogWrite);
+        printers.MapDelete("/{id:long}", RetirePrinter)
+            .RequireAuthorization(Permissions.CatalogWrite);
     }
 
     private static async Task<IResult> CreateCertificateTemplate(
@@ -293,6 +307,60 @@ public class CatalogEndpoints : IEndpoint
         return ApiResponses.Changed(deleted, "Print batch");
     }
 
+    private static async Task<IResult> CreatePrinter(
+        WritePrinterRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var id = await bus.InvokeAsync<long>(request, ct);
+        return ApiResponses.Created($"/api/v1/catalog/printers/{id}", id, "Printer created.");
+    }
+
+    private static async Task<IResult> GetPrintersPage(
+        [AsParameters] PrinterQuery query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var page = await bus.InvokeAsync<PagedList<Printer>>(query, ct);
+        return ApiResponses.Ok(page);
+    }
+
+    private static async Task<IResult> ListPrinters(
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var printers = await bus.InvokeAsync<Printer[]>(new ListPrinters(), ct);
+        return ApiResponses.Ok(printers);
+    }
+
+    private static async Task<IResult> GetPrinter(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var printer = await bus.InvokeAsync<Printer?>(new GetPrinter(id), ct);
+        return ApiResponses.Found(printer, "Printer");
+    }
+
+    private static async Task<IResult> UpdatePrinter(
+        long id,
+        WritePrinterRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var updated = await bus.InvokeAsync<bool>(new UpdatePrinter(id, request), ct);
+        return ApiResponses.Changed(updated, "Printer");
+    }
+
+    private static async Task<IResult> RetirePrinter(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var retired = await bus.InvokeAsync<bool>(new RetirePrinter(id), ct);
+        return ApiResponses.Changed(retired, "Printer");
+    }
+
     private static async ValueTask<object?> MapCatalogErrors(
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
@@ -313,6 +381,14 @@ public class CatalogEndpoints : IEndpoint
         catch (CatalogConflictException ex)
         {
             return ApiResponses.Error(StatusCodes.Status409Conflict, ex.Message);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "IX_printer_tax_code"
+        })
+        {
+            return ApiResponses.Error(StatusCodes.Status409Conflict, "A printer with this tax code already exists.");
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {

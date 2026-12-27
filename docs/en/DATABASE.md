@@ -243,6 +243,7 @@ erDiagram
         text tax_code UK
         text address
         text business_line
+        text status
     }
 
     print_batch {
@@ -401,6 +402,7 @@ A printing company (*nhà in*).
 | `tax_code` | text | no | UK | Tax code (*Mã số thuế*). Unique, so one company cannot be entered twice. |
 | `address` | text | yes |  | Postal address. |
 | `business_line` | text | yes |  | What the company prints. |
+| `status` | text | no |  | `ACTIVE` or `RETIRED`. Checked by `ck_printer_status`, defaults to `ACTIVE`. |
 
 ### print_batch
 
@@ -1424,6 +1426,7 @@ Each module has its own EF Core migrations, applied when the server starts: Cata
 | `20261226172210_RemoveSalesOfficerCustodian` | Custody | Removed unit 201, a sales officer, from `custodian`, unless a voucher, stock or agent still refers to it |
 | `20261226192111_AddAccessRoles` | Identity | Added the three role tables, with the two roles that were fixed in code before |
 | `20261226193825_AddPermissionReach` | Identity | Added `reach`: `BELOW` for `agents.manage`, `OWN` for the rest, as before |
+| `20261227060832_AddPrinterStatus` | Catalog | Added `printer.status` (`ACTIVE` or `RETIRED`, default `ACTIVE`) for soft-retiring printers |
 
 In development, or when `Seed:Enabled` is true, the server also loads `scripts/seed-catalog-refs.sql` (units, serial schemas and printers). If there are no templates yet, it adds sample templates and print batches.
 

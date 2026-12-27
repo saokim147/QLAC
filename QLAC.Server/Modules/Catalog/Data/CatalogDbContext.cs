@@ -59,7 +59,11 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             .OnDelete(DeleteBehavior.Cascade);
 
         var printer = model.Entity<Printer>();
-        printer.ToTable("printer");
+        printer.ToTable("printer", t =>
+        {
+            t.HasCheckConstraint("ck_printer_status", "status IN ('ACTIVE','RETIRED')");
+        });
+        printer.Property(p => p.Status).HasDefaultValue("ACTIVE");
         printer.HasIndex(p => p.TaxCode).IsUnique();
         var batch = model.Entity<PrintBatch>();
         batch.ToTable("print_batch");

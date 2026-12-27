@@ -1,6 +1,6 @@
 import { API_BASE, idFromEnvelope } from '../pages/base.page';
 import { expect, test } from '../fixtures';
-import { BOOK, PRINTER, SHEET } from '../support/reference';
+import { BOOK, SHEET } from '../support/reference';
 
 test.describe('Print batch list pagination', () => {
   test('the server pages and filters the batch list, and the URL keeps the page', async ({
@@ -28,13 +28,18 @@ test.describe('Print batch list pagination', () => {
     });
     trackTemplate(templateId);
 
+    const printersRes = await page.request.get(`${API_BASE}/catalog/printers/all`);
+    expect(printersRes.ok()).toBe(true);
+    const printersEnvelope = (await printersRes.json()) as { data: Array<{ id: number; status: string }> };
+    const printerId = printersEnvelope.data.find((p) => p.status === 'ACTIVE')!.id;
+
     const ids: number[] = [];
     for (let day = 1; day <= 11; day++) {
       const response = await api.post(
         `${API_BASE}/catalog/print-batches`,
         {
           templateId,
-          printerId: PRINTER.id,
+          printerId,
           printedOn: `2026-12-${String(day).padStart(2, '0')}`,
           quantity: 10,
           quantityUnitId: BOOK.id,

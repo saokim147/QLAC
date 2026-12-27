@@ -243,6 +243,7 @@ erDiagram
         text tax_code UK
         text address
         text business_line
+        text status
     }
 
     print_batch {
@@ -401,6 +402,7 @@ Nhà in.
 | `tax_code` | text | không | UK | Mã số thuế. Duy nhất, nên không thể nhập một công ty hai lần. |
 | `address` | text | có |  | Địa chỉ. |
 | `business_line` | text | có |  | Lĩnh vực in của công ty. |
+| `status` | text | không |  | `ACTIVE` hoặc `RETIRED`. Kiểm tra bởi `ck_printer_status`, mặc định `ACTIVE`. |
 
 ### print_batch
 
@@ -1424,6 +1426,7 @@ Mỗi module có các migration EF Core riêng, chạy khi máy chủ khởi đ�
 | `20261226172210_RemoveSalesOfficerCustodian` | Custody | Bỏ đơn vị 201 (khai thác viên) khỏi `custodian`, trừ khi còn phiếu, tồn kho hoặc đại lý gắn với đơn vị này |
 | `20261226192111_AddAccessRoles` | Identity | Thêm ba bảng vai trò, cùng hai vai trò trước đây cố định trong mã nguồn |
 | `20261226193825_AddPermissionReach` | Identity | Thêm `reach`: `BELOW` cho `agents.manage`, `OWN` cho các quyền còn lại, như trước đây |
+| `20261227060832_AddPrinterStatus` | Catalog | Thêm `printer.status` (`ACTIVE` hoặc `RETIRED`, mặc định `ACTIVE`) để ngưng sử dụng nhà in mềm |
 
 Ở môi trường phát triển, hoặc khi `Seed:Enabled` là true, máy chủ còn nạp `scripts/seed-catalog-refs.sql` (đơn vị đóng gói, quy cách seri và nhà in). Nếu chưa có mẫu nào, máy chủ thêm các mẫu và lô in ví dụ.
 

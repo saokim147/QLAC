@@ -33,12 +33,17 @@ import { ApiClientError } from '@/api/client';
 import { useTranslate } from '@/i18n/translate';
 import { useCanEditTemplate } from '@/hooks/auth';
 import { useCreatePrintBatch, useUpdatePrintBatch } from '@/hooks/catalog';
-import { getSerialSchema, PACKAGING_UNITS, PRINTERS } from '@/reference-data';
+import { getSerialSchema, PACKAGING_UNITS } from '@/reference-data';
 import {
   buildPrintBatchFormSchema,
   type PrintBatchFormValues,
 } from '@/schema/printBatchFormSchema';
-import type { PrintBatch, PublicationTemplate, WritePrintBatchRequest } from '@/types/catalog';
+import type {
+  PrintBatch,
+  Printer as CatalogPrinter,
+  PublicationTemplate,
+  WritePrintBatchRequest,
+} from '@/types/catalog';
 import { applyServerFieldErrors } from '@/utils/form-errors';
 import { todayIsoDate } from '@/utils/date';
 import { describeSerialPattern } from '@/utils/serial-range';
@@ -48,18 +53,21 @@ interface BatchFormSheetProps {
   onOpenChange: (open: boolean) => void;
   editingBatch: PrintBatch | null;
   templates: PublicationTemplate[];
+  printers: CatalogPrinter[];
   readOnly?: boolean;
 }
 
 function buildInitialValues(
   batch: PrintBatch | null,
   activeTemplates: PublicationTemplate[],
+  activePrinters: CatalogPrinter[],
 ): PrintBatchFormValues {
   if (!batch) {
     const defaultTpl = activeTemplates[0];
+    const defaultPrinter = activePrinters[0];
     return {
       templateId: defaultTpl ? String(defaultTpl.id) : '',
-      printerId: '1',
+      printerId: defaultPrinter ? String(defaultPrinter.id) : '',
       printedOn: todayIsoDate(),
       quantity: '100',
       quantityUnitId: defaultTpl ? String(defaultTpl.distributionUnitId) : '1',
@@ -87,6 +95,7 @@ export function BatchFormSheet({
   onOpenChange,
   editingBatch,
   templates,
+  printers,
   readOnly = false,
 }: BatchFormSheetProps) {
   const tr = useTranslate();
@@ -96,12 +105,15 @@ export function BatchFormSheet({
   const selectableTemplates = templates.filter(
     (t) => (t.status === 'ACTIVE' && canEditTemplate(t)) || t.id === editingBatch?.templateId,
   );
+  const selectablePrinters = printers.filter(
+    (p) => p.status === 'ACTIVE' || p.id === editingBatch?.printerId,
+  );
 
   const resolverSchema = useMemo(() => buildPrintBatchFormSchema(templates), [templates]);
 
   const form = useForm<PrintBatchFormValues>({
     resolver: zodResolver(resolverSchema),
-    defaultValues: buildInitialValues(editingBatch, selectableTemplates),
+    defaultValues: buildInitialValues(editingBatch, selectableTemplates, selectablePrinters),
   });
   const errors = form.formState.errors;
 
@@ -115,7 +127,7 @@ export function BatchFormSheet({
 
   useEffect(() => {
     if (open) {
-      form.reset(buildInitialValues(editingBatch, selectableTemplates));
+      form.reset(buildInitialValues(editingBatch, selectableTemplates, selectablePrinters));
       setSubmitError(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -128,9 +140,9 @@ export function BatchFormSheet({
       label: `${t.code} v${t.version} — ${t.name} (${t.certificateDetail?.trackingMode ?? ''})`,
     })),
   ];
-  const printerItems = PRINTERS.map((p) => ({
+  const printerItems = selectablePrinters.map((p) => ({
     value: String(p.id),
-    label: `#${p.id} ${p.name}`,
+    label: `#${p.id} ${p.name}${p.status === 'RETIRED' ? tr(' (ngừng sử dụng)') : ''}`,
   }));
   const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
 

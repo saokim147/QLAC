@@ -12,6 +12,7 @@ internal sealed class CatalogApiClient : TypedApiClient
 {
     internal const string TemplatesUrl = "/api/v1/catalog/certificate-templates";
     internal const string BatchesUrl = "/api/v1/catalog/print-batches";
+    internal const string PrintersUrl = "/api/v1/catalog/printers";
 
     public CatalogApiClient(HttpClient http)
         : base(http)
@@ -124,4 +125,30 @@ internal sealed class CatalogApiClient : TypedApiClient
 
     public Task<HttpStatusCode> DeletePrintBatchAsync(long id) =>
         DeleteForStatusAsync($"{BatchesUrl}/{id}");
+
+    public Task<ApiResult<long>> CreatePrinterAsync(WritePrinterRequest request) =>
+        PostAsync<long>(PrintersUrl, request);
+
+    public Task<ApiResult<PagedList<Printer>>> GetPrintersPageAsync(PrinterQuery query) =>
+        GetAsync<PagedList<Printer>>(QueryHelpers.AddQueryString(PrintersUrl, new Dictionary<string, string?>
+        {
+            ["page"] = query.Page?.ToString(),
+            ["pageSize"] = query.PageSize?.ToString(),
+            ["search"] = query.Search,
+            ["status"] = query.Status,
+            ["sort"] = query.Sort,
+            ["desc"] = query.Desc?.ToString().ToLowerInvariant(),
+        }));
+
+    public Task<ApiResult<Printer[]>> ListAllPrintersAsync() =>
+        GetAsync<Printer[]>(PrintersUrl + "/all");
+
+    public Task<ApiResult<Printer>> GetPrinterAsync(long id) =>
+        GetAsync<Printer>($"{PrintersUrl}/{id}");
+
+    public Task<HttpStatusCode> UpdatePrinterAsync(long id, WritePrinterRequest request) =>
+        PutForStatusAsync($"{PrintersUrl}/{id}", request);
+
+    public Task<HttpStatusCode> RetirePrinterAsync(long id) =>
+        DeleteForStatusAsync($"{PrintersUrl}/{id}");
 }

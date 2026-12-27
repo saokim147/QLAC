@@ -4,8 +4,8 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 174 methods (221 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 107 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 178 methods (225 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 108 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on pushes to any branch except `main`, when `infra/` or the workflows changed |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 19 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
 
@@ -47,12 +47,13 @@ Every test follows the same order, so it does not depend on another test or on a
 
 Only input data, such as codes, names, dates, quantities and serials, may be written in the test. Make it random where tests share a database or a Keycloak realm.
 
-No endpoint returns the units, packaging units, printers and serial schemas, so their ids come from elsewhere:
+No endpoint returns the units, packaging units and serial schemas, so their ids come from elsewhere:
 
 | Record | Backend | End-to-end |
 |---|---|---|
 | Unit | `TestUnits`, which reads the hierarchy that the migrations seed | `support/reference.ts`, which finds the row by name in the app's `reference-data.ts` |
-| Packaging unit, printer, serial schema | Added by the test, or read from the seeded database | `support/reference.ts` |
+| Packaging unit, serial schema | Added by the test, or read from the seeded database | `support/reference.ts` |
+| Printer | Created through `/api/v1/catalog/printers`, added by the test, or read from the seeded database | Read from `/api/v1/catalog/printers/all` |
 | A record that does not exist | `TestIds.Missing` | |
 
 ---
@@ -407,6 +408,32 @@ Setup: a new seeded database and one quantity template per test. Tests filter by
 **`Batch_list_reports_unreadable_query_values_as_client_errors`** (3 cases: `page=1.5`, `templateId=abc`, `printedFrom=yesterday`)
 1. GET the list with the bad value.
 2. Expect 400.
+
+### 1.8b Printer API (`Catalog/PrinterApiTests.cs`)
+
+Setup: a new seeded database per test.
+
+**`Printer_crud_creates_updates_soft_retires_and_rejects_duplicate_tax_codes`**
+1. Create a printer with padded fields and a blank address; expect 201, trimmed values, `null` address and status `ACTIVE`.
+2. Create another printer with the same tax code; expect 409.
+3. Update the printer; expect 204 and the new fields saved. Updating or retiring a missing ID gives 404.
+4. Retire the printer via `DELETE`; expect 204, the row still returned with status `RETIRED`, and 409 on any further update.
+
+**`Retired_printer_rejects_new_print_batches_while_existing_batches_remain_editable`**
+1. Create two printers and record one print batch on each, then retire the first printer.
+2. Record a new batch on the retired printer, or switch the second batch to it; expect 409 both times.
+3. Edit the quantity of the batch that already uses the retired printer; expect 204.
+
+**`Printer_list_filters_sorts_pages_and_rejects_invalid_queries`**
+1. Create printers `ZZPRN-A`–`D` and retire `A`.
+2. Page, sort by name and by `taxCode` descending, and filter by `ACTIVE` and `RETIRED`; expect matching slices and totals.
+3. Clamp `page=0&pageSize=5000` to `(1, 100)`, and expect 400 on an unknown sort key or unreadable `pageSize`.
+
+**`Only_headquarters_catalog_editors_and_admins_may_mutate_printers_while_every_onboarded_user_reads`**
+1. Expect 401 for anonymous and 403 for unonboarded users.
+2. Create a printer as a headquarters (#1) catalog editor; expect 201.
+3. Expect 200 on reads for a member-company (#2) catalog editor and a department (#101) custody operator, and 403 on create, update and retire.
+4. Update and retire the printer as `admin`; expect 204 and the saved `RETIRED` state.
 
 ### 1.9 Image storage and schema (`Catalog/TemplateImageStorageAndMigrationTests.cs`)
 
@@ -941,7 +968,7 @@ These run in Node without a browser.
 
 Setup: the axios transport is replaced by a stub that records requests and returns prepared responses. It is restored after each test.
 
-**`normalizes PUT wrapper prefixes (Template., Batch.) and PascalCase nested paths`**
+**`normalizes PUT wrapper prefixes (Template., Batch., Printer.) and PascalCase nested paths`**
 1. Normalize server field names such as `Template.Code` and `Lines[0].SerialFrom`.
 2. Expect `code` and `lines[0].serialFrom`.
 3. Build a field error map; expect messages keyed by the normalized names.
@@ -981,6 +1008,11 @@ Setup: the axios transport is replaced by a stub that records requests and retur
 **`reads every template from the unpaged list`**
 1. Load all templates.
 2. Expect a request to `/catalog/certificate-templates/all` and both templates back.
+
+**`reads, creates, updates and retires printers with trimmed payloads and normalized blanks`**
+1. List all printers and a filtered printer page; expect requests to `/catalog/printers/all` and `/catalog/printers` with the query options.
+2. Create and update a printer with padded strings and blank optional fields; expect trimmed values and `null` blanks.
+3. Retire and fetch the printer; expect a `DELETE` to `/catalog/printers/7` and `RETIRED` back.
 
 **`sends the template image upload as FormData with normalized fields`**
 1. Upload a ply-2 image with a padded caption.

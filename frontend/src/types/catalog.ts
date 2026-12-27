@@ -123,3 +123,31 @@ export interface WritePrintBatchRequest {
   serialFrom?: string | null;
   serialTo?: string | null;
 }
+
+export type PrinterStatus = 'ACTIVE' | 'RETIRED';
+export type PrinterSortKey = 'id' | 'name' | 'taxCode' | 'status';
+
+export interface Printer {
+  id: number;
+  name: string;
+  taxCode: string;
+  address: string | null;
+  businessLine: string | null;
+  status: PrinterStatus;
+}
+
+export interface PrinterQuery {
+  page: number;
+  pageSize: number;
+  sort?: PrinterSortKey;
+  desc?: boolean;
+  search?: string;
+  status?: PrinterStatus;
+}
+
+export interface WritePrinterRequest {
+  name: string;
+  taxCode: string;
+  address?: string | null;
+  businessLine?: string | null;
+}

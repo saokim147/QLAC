@@ -1,7 +1,6 @@
 import {
   CUSTODIANS,
   PACKAGING_UNITS,
-  PRINTERS,
   SERIAL_SCHEMAS,
   type CustodianRef,
 } from '../../src/reference-data';
@@ -25,7 +24,6 @@ export const ALL_UNIT_IDS = CUSTODIANS.map((unit) => unit.id);
 
 export const BOOK = only(PACKAGING_UNITS, (unit) => unit.name === 'Quyển', 'packaging unit "Quyển"');
 export const SHEET = only(PACKAGING_UNITS, (unit) => unit.name === 'Tờ', 'packaging unit "Tờ"');
-export const PRINTER = PRINTERS[0];
 
 export const serialSchema = (prefix: string) =>
   only(SERIAL_SCHEMAS, (schema) => schema.prefix === prefix, `serial schema with prefix "${prefix}"`);

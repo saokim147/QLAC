@@ -10,6 +10,16 @@ namespace QLAC.Server.Modules.Catalog.Commands;
 
 internal static class CatalogCommandRules
 {
+    public static void EnsureActorCanMutatePrinter(ActorContext actor)
+    {
+        actor.Require(Permissions.CatalogWrite);
+
+        if (!actor.Can(Permissions.CatalogWrite, ActorContext.HeadquartersCustodianId))
+        {
+            throw new ForbiddenAccessException("Only Headquarters (#1) catalog editors can modify printers.");
+        }
+    }
+
     public static void EnsureActorCanMutateTemplate(
         ActorContext actor,
         string ownershipScope,
@@ -75,6 +85,13 @@ internal static class CatalogCommandRules
         CancellationToken ct)
     {
         actor.Require(Permissions.CatalogWrite);
+
+        var printer = await db.Printers.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == batch.PrinterId, ct);
+        if (printer is { Status: "RETIRED" } && existing?.PrinterId != batch.PrinterId)
+        {
+            throw new CatalogConflictException("A new print batch cannot be recorded against a retired printer.");
+        }
 
         if (existing?.TemplateId is { } existingTemplateId && existingTemplateId != batch.TemplateId)
         {

@@ -6,10 +6,13 @@ import type {
   PrintBatch,
   PrintBatchPage,
   PrintBatchQuery,
+  Printer,
+  PrinterQuery,
   PublicationTemplate,
   PublicationTemplateImage,
   TemplateImageKind,
   WritePrintBatchRequest,
+  WritePrinterRequest,
 } from '@/types/catalog';
 
 function sanitizeTemplatePayload(
@@ -37,6 +40,15 @@ function sanitizePrintBatchPayload(input: WritePrintBatchRequest): WritePrintBat
     templateId: input.templateId ?? null,
     serialFrom: normalizeOptionalString(input.serialFrom),
     serialTo: normalizeOptionalString(input.serialTo),
+  };
+}
+
+function sanitizePrinterPayload(input: WritePrinterRequest): WritePrinterRequest {
+  return {
+    name: input.name.trim(),
+    taxCode: input.taxCode.trim(),
+    address: normalizeOptionalString(input.address),
+    businessLine: normalizeOptionalString(input.businessLine),
   };
 }
 
@@ -153,4 +165,46 @@ export function updatePrintBatch(id: number, payload: WritePrintBatchRequest) {
 
 export function deletePrintBatch(id: number) {
   return request<void>({ url: `/catalog/print-batches/${id}`, method: 'DELETE' });
+}
+
+export function listPrinters(query: PrinterQuery) {
+  return request<PagedList<Printer>>({
+    url: '/catalog/printers',
+    params: {
+      page: query.page,
+      pageSize: query.pageSize,
+      sort: query.sort,
+      desc: query.desc,
+      search: query.search || undefined,
+      status: query.status || undefined,
+    },
+  });
+}
+
+export function listAllPrinters() {
+  return request<Printer[]>({ url: '/catalog/printers/all' });
+}
+
+export function getPrinter(id: number) {
+  return request<Printer>({ url: `/catalog/printers/${id}` });
+}
+
+export function createPrinter(payload: WritePrinterRequest) {
+  return request<number>({
+    url: '/catalog/printers',
+    method: 'POST',
+    data: sanitizePrinterPayload(payload),
+  });
+}
+
+export function updatePrinter(id: number, payload: WritePrinterRequest) {
+  return request<void>({
+    url: `/catalog/printers/${id}`,
+    method: 'PUT',
+    data: sanitizePrinterPayload(payload),
+  });
+}
+
+export function retirePrinter(id: number) {
+  return request<void>({ url: `/catalog/printers/${id}`, method: 'DELETE' });
 }

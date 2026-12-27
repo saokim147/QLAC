@@ -1,12 +1,18 @@
 import { AxiosError, AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  createPrinter,
+  getPrinter,
   getTemplateImageContentUrl,
   listAllCertificateTemplates,
+  listAllPrinters,
   listCertificateTemplates,
   listAllPrintBatches,
+  listPrinters,
   deletePrintBatch,
+  retirePrinter,
   updateCertificateTemplate,
+  updatePrinter,
   uploadCertificateTemplateImage,
 } from '../catalog';
 import {
@@ -74,10 +80,11 @@ describe('api client contract gotchas', () => {
     vi.restoreAllMocks();
   });
 
-  it('normalizes PUT wrapper prefixes (Template., Batch.) and PascalCase nested paths', () => {
+  it('normalizes PUT wrapper prefixes (Template., Batch., Printer.) and PascalCase nested paths', () => {
     expect(normalizeErrorField('Template.Code')).toBe('code');
     expect(normalizeErrorField('Template.ReplacesTemplateId')).toBe('replacesTemplateId');
     expect(normalizeErrorField('Batch.Currency')).toBe('currency');
+    expect(normalizeErrorField('Printer.TaxCode')).toBe('taxCode');
     expect(normalizeErrorField('Lines[0].SerialFrom')).toBe('lines[0].serialFrom');
     expect(normalizeErrorField('ToCustodianId')).toBe('toCustodianId');
 
@@ -343,6 +350,107 @@ describe('api client contract gotchas', () => {
 
     expect(transport.mock.calls[0][0].url).toBe('/catalog/certificate-templates/all');
     expect(templates).toHaveLength(2);
+  });
+
+  it('reads, creates, updates and retires printers with trimmed payloads and normalized blanks', async () => {
+    const transport = stubTransport((config) => {
+      if (config.method === 'post') {
+        return {
+          status: 201,
+          data: { statusCode: 201, message: 'Created', data: 7, errors: null, success: true },
+        };
+      }
+      if (config.method === 'put' || config.method === 'delete') {
+        return { status: 204, data: '' };
+      }
+      if (config.url === '/catalog/printers/all') {
+        return {
+          status: 200,
+          data: {
+            statusCode: 200,
+            message: 'OK',
+            data: [{ id: 1, name: 'Nhà in 1', taxCode: '0301', address: null, businessLine: null, status: 'ACTIVE' }],
+            errors: null,
+            success: true,
+          },
+        };
+      }
+      if (config.url === '/catalog/printers/7') {
+        return {
+          status: 200,
+          data: {
+            statusCode: 200,
+            message: 'OK',
+            data: { id: 7, name: 'Nhà in 7', taxCode: '0307', address: null, businessLine: null, status: 'RETIRED' },
+            errors: null,
+            success: true,
+          },
+        };
+      }
+      return {
+        status: 200,
+        data: {
+          statusCode: 200,
+          message: 'OK',
+          data: {
+            items: [{ id: 1 }],
+            page: 1,
+            pageSize: 20,
+            totalCount: 1,
+            totalPages: 1,
+            hasPreviousPage: false,
+            hasNextPage: false,
+          },
+          errors: null,
+          success: true,
+        },
+      };
+    });
+
+    const all = await listAllPrinters();
+    expect(all).toHaveLength(1);
+    expect(transport.mock.calls[0][0].url).toBe('/catalog/printers/all');
+
+    const page = await listPrinters({ page: 1, pageSize: 20, search: 'In', status: 'ACTIVE', sort: 'name', desc: false });
+    expect(page.totalCount).toBe(1);
+    expect(transport.mock.calls[1][0].params).toEqual({
+      page: 1,
+      pageSize: 20,
+      search: 'In',
+      status: 'ACTIVE',
+      sort: 'name',
+      desc: false,
+    });
+
+    const newId = await createPrinter({
+      name: '  Nhà in Mới  ',
+      taxCode: '  0307778889  ',
+      address: '   ',
+      businessLine: '  In biểu mẫu  ',
+    });
+    expect(newId).toBe(7);
+    expect(JSON.parse(transport.mock.calls[2][0].data as string)).toEqual({
+      name: 'Nhà in Mới',
+      taxCode: '0307778889',
+      address: null,
+      businessLine: 'In biểu mẫu',
+    });
+
+    await updatePrinter(7, { name: ' Nhà in 7 ', taxCode: ' 0307 ', address: '', businessLine: null });
+    expect(transport.mock.calls[3][0].url).toBe('/catalog/printers/7');
+    expect(JSON.parse(transport.mock.calls[3][0].data as string)).toEqual({
+      name: 'Nhà in 7',
+      taxCode: '0307',
+      address: null,
+      businessLine: null,
+    });
+
+    await retirePrinter(7);
+    expect(transport.mock.calls[4][0].method).toBe('delete');
+    expect(transport.mock.calls[4][0].url).toBe('/catalog/printers/7');
+
+    const detail = await getPrinter(7);
+    expect(detail.status).toBe('RETIRED');
   });
 
   it('sends the template image upload as FormData with normalized fields', async () => {
