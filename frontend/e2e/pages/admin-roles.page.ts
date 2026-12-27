@@ -2,6 +2,7 @@ import { expect, type Locator, type Response } from '@playwright/test';
 import { BasePage } from './base.page';
 
 export class AdminRolesPage extends BasePage {
+  readonly deleteCancelButton = this.page.getByRole('alertdialog').getByRole('button', { name: 'Hủy' });
   readonly heading = this.page.getByRole('heading', { name: 'Vai trò & Quyền' });
   readonly addButton = this.page.getByRole('button', { name: 'Thêm vai trò' });
   readonly historyRows = this.page.getByTestId('access-change-row');

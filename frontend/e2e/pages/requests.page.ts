@@ -2,6 +2,22 @@ import { expect, type Locator, type Response } from '@playwright/test';
 import { API_BASE, BasePage } from './base.page';
 
 export class RequestsPage extends BasePage {
+  readonly receivingAgentInput = this.input('Mã đại lý nhận');
+  readonly reasonError = this.fieldError('Lý do');
+  readonly refuseButton = this.dialog.getByRole('button', { name: 'Từ chối' });
+
+  withdrawButton(code: string): Locator {
+    return this.row(code).getByRole('button', { name: 'Rút đề nghị' });
+  }
+
+  allocateButton(code: string): Locator {
+    return this.row(code).getByRole('button', { name: 'Cấp phát' });
+  }
+
+  usageLink(unitLabel: string): Locator {
+    return this.page.getByRole('link', { name: `Xem tình hình sử dụng của ${unitLabel}` });
+  }
+
   readonly pendingTab = this.page.getByRole('tab', { name: /Chờ đơn vị tôi duyệt/ });
   readonly allTab = this.page.getByRole('tab', { name: 'Tất cả đề nghị' });
   readonly submitButton = this.page.getByRole('button', { name: 'Lập đề nghị' });

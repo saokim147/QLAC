@@ -70,12 +70,12 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
   await shell.gotoRoute('agents');
   await shell.switchCustodian(BRANCH);
   await agentsPage.addButton.click();
-  await agentsPage.input('Mã đại lý *').fill(agentCode.toLowerCase());
-  await agentsPage.input('Tên đại lý *').fill(`Đại lý ${runTag}`);
-  await agentsPage.input('Số hợp đồng').fill(contractNumber);
-  await agentsPage.submitExpectingFieldErrors('Lưu đại lý');
-  await expect(agentsPage.fieldError('Hiệu lực từ')).toBeVisible();
-  await agentsPage.input('Số hợp đồng').fill('');
+  await agentsPage.codeInput.fill(agentCode.toLowerCase());
+  await agentsPage.nameInput.fill(`Đại lý ${runTag}`);
+  await agentsPage.contractNumberInput.fill(contractNumber);
+  await agentsPage.saveButton.click();
+  await expect(agentsPage.startsOnError).toBeVisible();
+  await agentsPage.contractNumberInput.fill('');
   expect((await agentsPage.save()).status()).toBe(201);
   await expect(agentsPage.dialog).toBeHidden();
   await agentsPage.search(`Đại lý ${runTag}`);
@@ -83,42 +83,42 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
 
   await shell.navigateViaSidebar('allocation-requests');
   await requestsPage.submitButton.click();
-  await requestsPage.input('Mã đại lý nhận').fill(`KHONG-CO-${runTag}`);
+  await requestsPage.receivingAgentInput.fill(`KHONG-CO-${runTag}`);
   await expect(agentsPage.hint).toContainText('Không có đại lý này trong danh mục');
-  await requestsPage.input('Mã đại lý nhận').fill(`Đại lý ${runTag}`);
-  await agentsPage.hint.getByRole('button', { name: agentCode }).click();
-  await expect(requestsPage.input('Mã đại lý nhận')).toHaveValue(agentCode);
+  await requestsPage.receivingAgentInput.fill(`Đại lý ${runTag}`);
+  await agentsPage.hintOption(agentCode).click();
+  await expect(requestsPage.receivingAgentInput).toHaveValue(agentCode);
   await expect(agentsPage.hint).toContainText('Chưa có hợp đồng còn hiệu lực');
   await requestsPage.cancel();
   expect((await requestsPage.submit({ code: requestCode, agentCode, templateCode: tplCode, quantity: 5 })).status()).toBe(201);
 
   await shell.navigateViaSidebar('agents');
   await agentsPage.search(agentCode);
-  await agentsPage.row(agentCode).getByRole('button', { name: 'Thêm hợp đồng' }).click();
-  await agentsPage.input('Số hợp đồng *').fill(contractNumber);
-  expect((await agentsPage.clickForResponse('Lưu hợp đồng', 'POST', '/contracts')).ok()).toBe(true);
+  await agentsPage.addContractButton(agentCode).click();
+  await agentsPage.newContractNumberInput.fill(contractNumber);
+  expect((await agentsPage.saveContract()).ok()).toBe(true);
   await expect(agentsPage.row(agentCode)).toContainText('Còn hiệu lực');
 
   await shell.switchCustodian(HQ);
   await shell.navigateViaSidebar('allocation-requests');
   await requestsPage.expand(requestCode);
   await expect(agentsPage.hint).toContainText(`Hợp đồng ${contractNumber} còn hiệu lực`);
-  await requestsPage.page.getByRole('link', { name: `Xem tình hình sử dụng của ${AN_GIANG.shortLabel}` }).click();
+  await requestsPage.usageLink(AN_GIANG.shortLabel).click();
 
-  const branchRow = usageReportPage.rows.filter({ hasText: tplCode });
+  const branchRow = usageReportPage.row(tplCode);
   await expect(branchRow).toHaveCount(1);
   expect(await usageReportPage.figures(branchRow)).toEqual(['0', '40', '0', '0', '0', '7', '33']);
-  const csv = await usageReportPage.triggerCsvDownload(usageReportPage.exportButton);
+  const csv = await usageReportPage.exportCsv();
   expect(csv.hasUtf8Bom).toBe(true);
   expect(csv.text).toContain(tplCode);
 
   await shell.navigateViaSidebar('agents');
   await agentsPage.search(contractNumber);
-  await agentsPage.row(agentCode).getByRole('button', { name: 'Chấm dứt' }).click();
-  await agentsPage.submitExpectingFieldErrors('Chấm dứt hợp đồng');
-  await expect(agentsPage.fieldError('Lý do')).toBeVisible();
-  await agentsPage.input('Lý do *').fill('Đại lý nghỉ');
-  expect((await agentsPage.clickForResponse('Chấm dứt hợp đồng', 'POST', '/terminate')).status()).toBe(204);
+  await agentsPage.terminateButton(agentCode).click();
+  await agentsPage.terminateSubmitButton.click();
+  await expect(agentsPage.reasonError).toBeVisible();
+  await agentsPage.reasonInput.fill('Đại lý nghỉ');
+  expect((await agentsPage.submitTermination()).status()).toBe(204);
   await expect(agentsPage.row(agentCode)).toContainText('Đã chấm dứt');
-  await expect(agentsPage.row(agentCode).getByRole('button', { name: 'Chấm dứt' })).toHaveCount(0);
+  await expect(agentsPage.terminateButton(agentCode)).toHaveCount(0);
 });

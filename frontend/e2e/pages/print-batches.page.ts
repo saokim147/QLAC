@@ -13,6 +13,14 @@ export interface CreatePrintBatchInput {
 }
 
 export class PrintBatchesPage extends BasePage {
+  readonly heading = this.page.getByRole('heading', { name: 'Danh mục Lô in ấn chỉ' });
+  readonly editButton = this.page.getByRole('button', { name: 'Sửa' });
+  readonly deleteButtons = this.page.getByRole('button', { name: 'Xóa' });
+  readonly serialFromInput = this.input('Từ seri *');
+  readonly currencyInput = this.input('Tiền tệ (3 ký tự) *');
+  readonly currencyField = this.fieldByLabel('Tiền tệ (3 ký tự) *');
+  readonly currencyError = this.fieldError('Tiền tệ (3 ký tự) *');
+  readonly saveButton = this.dialog.getByRole('button', { name: 'Lưu lô in' });
   readonly createButton = this.page.getByRole('button', { name: 'Thêm lô in' });
   readonly sheetHeading = this.page.getByRole('heading', { name: 'Thêm lô in ấn chỉ' });
   readonly deleteButton = this.page.getByRole('button', { name: 'Xóa', exact: true });
@@ -35,8 +43,12 @@ export class PrintBatchesPage extends BasePage {
       .first();
   }
 
-  pagerButton(name: string | RegExp): Locator {
-    return this.pager.getByRole('button', { name });
+  get nextPageButton(): Locator {
+    return this.pager.getByRole('button', { name: 'Trang sau' });
+  }
+
+  async filterByTemplate(templateCode: string): Promise<void> {
+    await this.selectOption(this.templateFilter, new RegExp(templateCode));
   }
 
   async openCreate(): Promise<void> {
@@ -80,11 +92,9 @@ export class PrintBatchesPage extends BasePage {
     return this.clickForResponse('Ghi nhận lô in', 'POST', `${API_BASE}/catalog/print-batches`);
   }
 
-  async edit(id: number, patch: Record<string, string>): Promise<Response> {
+  async changeUnitCost(id: number, unitCost: number): Promise<Response> {
     await this.rowById(id).dblclick();
-    for (const [label, value] of Object.entries(patch)) {
-      await this.input(label).fill(value);
-    }
+    await this.input('Đơn giá in *').fill(String(unitCost));
     return this.clickForResponse('Lưu lô in', 'PUT', `${API_BASE}/catalog/print-batches/`);
   }
 

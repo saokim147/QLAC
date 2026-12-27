@@ -2,6 +2,29 @@ import { expect, type Locator, type Response } from '@playwright/test';
 import { API_BASE, BasePage, type CsvDownloadResult } from './base.page';
 
 export class RecallsPage extends BasePage {
+  readonly serialFromInput = this.input('Từ seri dòng 1');
+  readonly serialToInput = this.input('Đến seri dòng 1');
+  readonly shortReasonInput = this.input('Lý do trả thiếu *');
+  readonly shortReasonError = this.fieldError('Lý do trả thiếu');
+  readonly reasonInput = this.input('Lý do *');
+  readonly returnSubmitButton = this.dialog.getByRole('button', { name: 'Trả ấn chỉ' });
+
+  cancelRecallButton(code: string): Locator {
+    return this.row(code).getByRole('button', { name: 'Hủy phiếu' });
+  }
+
+  returnButton(code: string): Locator {
+    return this.row(code).getByRole('button', { name: 'Trả ấn chỉ' });
+  }
+
+  submitSendBack(): Promise<Response> {
+    return this.clickForResponse('Trả lại phiếu', 'POST', '/send-back');
+  }
+
+  submitConfirmation(): Promise<Response> {
+    return this.clickForResponse('Xác nhận đã nhận', 'POST', '/confirm');
+  }
+
   readonly allTab = this.page.getByRole('tab', { name: 'Tất cả phiếu thu hồi' });
   readonly pendingTab = this.page.getByRole('tab', { name: /Chờ đơn vị tôi xử lý/ });
   readonly createButton = this.page.getByRole('button', { name: 'Lập phiếu thu hồi' });

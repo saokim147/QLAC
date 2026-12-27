@@ -17,6 +17,44 @@ export interface CreateAllocationInput {
 }
 
 export class AllocationsPage extends BasePage {
+  readonly heading = this.page.getByRole('heading', { name: 'Cấp phát & Xác nhận giao nhận' });
+  readonly codeInput = this.input('Mã phiếu cấp phát *');
+  readonly fromCustodianSelect = this.input('Đơn vị cấp');
+  readonly toCustodianSelect = this.input('Cấp cho đơn vị');
+  readonly quantityInput = this.input('Số lượng dòng 1');
+  readonly serialFromInput = this.input('Từ seri dòng 1');
+  readonly serialToInput = this.input('Đến seri dòng 1');
+  readonly receivingAgentInput = this.input('Mã đại lý nhận');
+  readonly adjustReasonInput = this.input('Lý do điều chỉnh *');
+  readonly adjustReasonError = this.fieldError('Lý do điều chỉnh');
+  readonly quantityError = this.fieldError('Số lượng');
+  readonly submitButton = this.dialog.getByRole('button', { name: 'Lập phiếu cấp phát' });
+  readonly saveAdjustButton = this.dialog.getByRole('button', { name: 'Lưu điều chỉnh' });
+
+  adjustButton(code: string): Locator {
+    return this.allocationRow(code).getByRole('button', { name: 'Điều chỉnh' });
+  }
+
+  confirmButton(code: string): Locator {
+    return this.allocationRow(code).getByRole('button', { name: 'Xác nhận nhận' });
+  }
+
+  level2Row(templateCode: string): Locator {
+    return this.level2Rows.filter({ hasText: templateCode }).first();
+  }
+
+  level3Row(serialFrom: string): Locator {
+    return this.level3Rows.filter({ hasText: serialFrom });
+  }
+
+  lineUnit(index: number): Locator {
+    return this.page.getByTestId(`alloc-unit-${index}`);
+  }
+
+  submitStaleConfirmation(): Promise<Response> {
+    return this.clickForResponse('Xác nhận đã nhận', 'POST', '/confirm');
+  }
+
   readonly allTab = this.page.getByRole('tab', { name: 'Tất cả phiếu cấp phát' });
   readonly pendingTab = this.page.getByRole('tab', { name: /Chờ đơn vị tôi xác nhận/ });
   readonly createButton = this.page.getByRole('button', { name: 'Lập phiếu cấp phát' });
@@ -95,7 +133,7 @@ export class AllocationsPage extends BasePage {
   }
 
   async openAdjust(code: string): Promise<void> {
-    await this.allocationRow(code).getByRole('button', { name: 'Điều chỉnh' }).click();
+    await this.adjustButton(code).click();
     await expect(
       this.page.getByRole('heading', { name: `Điều chỉnh phiếu cấp phát ${code}` }),
     ).toBeVisible();
@@ -106,7 +144,7 @@ export class AllocationsPage extends BasePage {
   }
 
   async confirmAllocation(code: string, confirmedBy?: string): Promise<void> {
-    await this.allocationRow(code).getByRole('button', { name: 'Xác nhận nhận' }).click();
+    await this.confirmButton(code).click();
     await expect(this.confirmSheetHeading(code)).toBeVisible();
 
     if (confirmedBy) {

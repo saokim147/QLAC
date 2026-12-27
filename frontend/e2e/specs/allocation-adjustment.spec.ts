@@ -60,16 +60,16 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   await shell.gotoRoute('allocations');
   await shell.switchCustodian(HQ);
   await allocationsPage.openAdjust(code);
-  await expect(allocationsPage.input('Đơn vị cấp')).toBeDisabled();
-  await expect(allocationsPage.input('Từ seri dòng 1')).toHaveValue('250000001');
-  await expect(allocationsPage.input('Đến seri dòng 1')).toHaveValue('250000040');
-  await allocationsPage.input('Số lượng dòng 1').fill('20');
-  await allocationsPage.input('Từ seri dòng 1').fill('250000011');
-  await allocationsPage.input('Đến seri dòng 1').fill('250000030');
-  await allocationsPage.input('Mã đại lý nhận').fill('DL-MOI');
-  await allocationsPage.submitExpectingFieldErrors('Lưu điều chỉnh');
-  await expect(allocationsPage.fieldError('Lý do điều chỉnh')).toBeVisible();
-  await allocationsPage.input('Lý do điều chỉnh *').fill('Đại lý chỉ nhận 20 tờ');
+  await expect(allocationsPage.fromCustodianSelect).toBeDisabled();
+  await expect(allocationsPage.serialFromInput).toHaveValue('250000001');
+  await expect(allocationsPage.serialToInput).toHaveValue('250000040');
+  await allocationsPage.quantityInput.fill('20');
+  await allocationsPage.serialFromInput.fill('250000011');
+  await allocationsPage.serialToInput.fill('250000030');
+  await allocationsPage.receivingAgentInput.fill('DL-MOI');
+  await allocationsPage.saveAdjustButton.click();
+  await expect(allocationsPage.adjustReasonError).toBeVisible();
+  await allocationsPage.adjustReasonInput.fill('Đại lý chỉ nhận 20 tờ');
   expect((await allocationsPage.submitAdjust()).status()).toBe(204);
 
   const row = allocationsPage.allocationRow(code);
@@ -91,8 +91,8 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   await shell.navigateViaSidebar('allocations');
   await shell.switchCustodian(BRANCH);
   await allocationsPage.selectTab('pending');
-  await expect(row.getByRole('button', { name: 'Điều chỉnh' })).toHaveCount(0);
-  await row.getByRole('button', { name: 'Xác nhận nhận' }).click();
+  await expect(allocationsPage.adjustButton(code)).toHaveCount(0);
+  await allocationsPage.confirmButton(code).click();
   await expect(allocationsPage.dialog).toContainText('1 lần — Đại lý chỉ nhận 20 tờ');
   await expect(allocationsPage.dialog).toContainText('250000011 → 250000030');
   await api.post(
@@ -106,7 +106,7 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
     },
     204,
   );
-  const stale = await allocationsPage.clickForResponse('Xác nhận đã nhận', 'POST', '/confirm');
+  const stale = await allocationsPage.submitStaleConfirmation();
   expect(stale.status()).toBe(409);
   await expect(allocationsPage.apiErrorBanner).toBeVisible();
   await allocationsPage.cancel();
@@ -123,5 +123,5 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   await shell.switchCustodian(HQ);
   await allocationsPage.selectTab('all');
   await expect(row).toContainText('CONFIRMED');
-  await expect(row.getByRole('button', { name: 'Điều chỉnh' })).toHaveCount(0);
+  await expect(allocationsPage.adjustButton(code)).toHaveCount(0);
 });

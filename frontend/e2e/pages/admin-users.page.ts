@@ -11,6 +11,14 @@ export const ROLE_LABELS = {
 export type AssignableRole = 'catalog_editor' | 'custody_operator';
 
 export class AdminUsersPage extends BasePage {
+  rolesUpdatedToast(username: string): Locator {
+    return this.page.getByText(`Đã cập nhật vai trò cho ${username}.`);
+  }
+
+  unitUpdatedToast(username: string): Locator {
+    return this.page.getByText(`Đã cập nhật đơn vị cho ${username}.`);
+  }
+
   readonly heading = this.page.getByRole('heading', { name: 'Quản lý người dùng' });
   readonly searchInput = this.page.getByLabel('Tìm người dùng');
   readonly userDetail = this.page.getByTestId('user-detail');

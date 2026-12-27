@@ -22,7 +22,7 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     await shell.loginUsernameInput.fill('kt.tsc');
     await shell.loginPasswordInput.fill('WrongPassword!');
     await shell.loginSubmitButton.click();
-    await expect(page.getByTestId('api-error-banner')).toBeVisible();
+    await expect(shell.apiErrorBanner).toBeVisible();
 
     await shell.authTabRegister.click();
     await expect(shell.registerForm).toBeVisible();
@@ -34,9 +34,9 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     await shell.registerConfirmPasswordInput.fill('Qlac@1234');
     await shell.registerSubmitButton.click();
 
-    await expect(page.getByTestId('auth-pending-onboarding-card')).toBeVisible();
+    await expect(shell.pendingOnboardingCard).toBeVisible();
     expect(new URL(page.url()).origin).toBe(appOrigin);
-    await expect(page.getByTestId('auth-pending-onboarding-card')).toContainText(username);
+    await expect(shell.pendingOnboardingCard).toContainText(username);
 
     const meRes = await page.request.get(`${API_BASE}/auth/me`);
     expect(meRes.ok()).toBe(true);
@@ -56,7 +56,7 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     const blocked = await page.request.get(`${API_BASE}/catalog/certificate-templates`);
     expect(blocked.status()).toBe(403);
 
-    await page.getByTestId('logout-button').click();
+    await shell.logoutButton.click();
     await expect(shell.ssoLoginLink).toBeVisible();
   });
 

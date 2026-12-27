@@ -39,7 +39,7 @@ test.describe('Admin assigns business roles and a unit to a self-registered user
 
       const saved = await adminUsersPage.assignRoles(['catalog_editor', 'custody_operator']);
       expect(saved.status()).toBe(204);
-      await expect(page.getByText(`Đã cập nhật vai trò cho ${username}.`)).toBeVisible();
+      await expect(adminUsersPage.rolesUpdatedToast(username)).toBeVisible();
       await expect(adminUsersPage.saveRolesButton).toBeDisabled();
       await expect(adminUsersPage.userDetail).toContainText(ROLE_LABELS.catalog_editor);
       await expect(adminUsersPage.userDetail).toContainText(ROLE_LABELS.custody_operator);
@@ -47,7 +47,7 @@ test.describe('Admin assigns business roles and a unit to a self-registered user
       await expect(adminUsersPage.userDetail).toContainText('Chưa phân quyền');
 
       expect((await adminUsersPage.assignUnit(VUNG_TAU.shortLabel)).status()).toBe(204);
-      await expect(page.getByText(`Đã cập nhật đơn vị cho ${username}.`)).toBeVisible();
+      await expect(adminUsersPage.unitUpdatedToast(username)).toBeVisible();
       await expect(adminUsersPage.userDetail).toContainText('Đã phân quyền');
       await expect(adminUsersPage.userDetail).toContainText(VUNG_TAU.shortLabel);
       await expect(adminUsersPage.userDetail).not.toContainText('Tất cả đơn vị');

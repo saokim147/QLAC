@@ -22,6 +22,9 @@ const ROUTE_LABELS: Record<ShellRoute, string | RegExp> = {
 export class AppShellPage extends BasePage {
   readonly systemUser = 'qlac.system';
   readonly mainNav = this.page.getByRole('navigation', { name: 'Điều hướng chính' });
+  readonly requestsLink = this.mainNav.getByRole('link', { name: 'Đề nghị cấp ấn chỉ' });
+  readonly reviewRequestsLink = this.mainNav.getByRole('link', { name: 'Duyệt đề nghị cấp' });
+  readonly adminRolesLink = this.mainNav.getByRole('link', { name: 'Vai trò & Quyền' });
   readonly sidebarToggle = this.page.getByTestId('sidebar-toggle');
   readonly activeCustodianBadge = this.page.getByTestId('active-custodian-badge');
   readonly activeCustodianSelect = this.page.getByTestId('active-custodian-select');

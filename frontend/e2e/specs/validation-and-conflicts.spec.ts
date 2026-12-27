@@ -12,7 +12,6 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     receiptsPage,
     runTag,
     trackTemplate,
-    page,
   }) => {
     test.setTimeout(90_000);
     const val1Code = `VAL1-${runTag}`;
@@ -23,9 +22,9 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     await shell.gotoRoute('templates');
 
     await templatesPage.openCreate();
-    await templatesPage.submitExpectingFieldErrors('Tạo mẫu ấn chỉ');
-    await expect(templatesPage.fieldByLabel('Mã mẫu ấn chỉ *')).toHaveAttribute('data-invalid', 'true');
-    await expect(templatesPage.fieldError('Mã mẫu ấn chỉ *')).toBeVisible();
+    await templatesPage.createSubmitButton.click();
+    await expect(templatesPage.codeField).toHaveAttribute('data-invalid', 'true');
+    await expect(templatesPage.codeError).toBeVisible();
     await templatesPage.cancel();
 
     const val1Id = await templatesPage.createTemplate({
@@ -41,14 +40,14 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     trackTemplate(val1Id);
 
     await templatesPage.doubleClickRow(val1Code);
-    await templatesPage.input('Mã mẫu ấn chỉ *').fill('');
-    await templatesPage.submitExpectingFieldErrors('Lưu thay đổi');
-    await expect(templatesPage.fieldByLabel('Mã mẫu ấn chỉ *')).toHaveAttribute('data-invalid', 'true');
-    await expect(templatesPage.fieldError('Mã mẫu ấn chỉ *')).toBeVisible();
+    await templatesPage.codeInput.fill('');
+    await templatesPage.saveChangesButton.click();
+    await expect(templatesPage.codeField).toHaveAttribute('data-invalid', 'true');
+    await expect(templatesPage.codeError).toBeVisible();
     await templatesPage.cancel();
 
     const renamed = `Mẫu kiểm tra (sửa) ${runTag}`;
-    expect((await templatesPage.edit(val1Code, { 'Tên mẫu ấn chỉ *': renamed })).status()).toBe(204);
+    expect((await templatesPage.rename(val1Code, renamed)).status()).toBe(204);
     await expect(templatesPage.rowByCode(val1Code)).toContainText(renamed);
 
     await templatesPage.openCreate();
@@ -76,7 +75,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     expect((await templatesPage.create()).status()).toBe(409);
     await expect(templatesPage.apiErrorBanner).toContainText(CONFLICT_HEADING);
     await expect(templatesPage.apiErrorBanner).toContainText('already used by an active');
-    await expect(templatesPage.input('Mã mẫu ấn chỉ *')).toHaveValue(val2Code);
+    await expect(templatesPage.codeInput).toHaveValue(val2Code);
     await templatesPage.cancel();
 
     await shell.navigateViaSidebar('print-batches');
@@ -103,17 +102,17 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     expect((await batchesPage.create()).status()).toBe(409);
     await expect(batchesPage.apiErrorBanner).toContainText(CONFLICT_HEADING);
     await expect(batchesPage.apiErrorBanner).toContainText('overlaps another print batch');
-    await expect(batchesPage.input('Từ seri *')).toHaveValue('AC-00050');
+    await expect(batchesPage.serialFromInput).toHaveValue('AC-00050');
     await batchesPage.cancel();
 
     await batchesPage.rowById(batchId).dblclick();
-    await batchesPage.input('Tiền tệ (3 ký tự) *').fill('VN');
-    await batchesPage.submitExpectingFieldErrors('Lưu lô in');
-    await expect(batchesPage.fieldByLabel('Tiền tệ (3 ký tự) *')).toHaveAttribute('data-invalid', 'true');
-    await expect(batchesPage.fieldError('Tiền tệ (3 ký tự) *')).toBeVisible();
+    await batchesPage.currencyInput.fill('VN');
+    await batchesPage.saveButton.click();
+    await expect(batchesPage.currencyField).toHaveAttribute('data-invalid', 'true');
+    await expect(batchesPage.currencyError).toBeVisible();
     await batchesPage.cancel();
 
-    expect((await batchesPage.edit(batchId, { 'Đơn giá in *': '2500' })).status()).toBe(204);
+    expect((await batchesPage.changeUnitCost(batchId, 2500)).status()).toBe(204);
     await expect(batchesPage.rowById(batchId)).toContainText('2.500');
 
     const spareBatchId = await batchesPage.createBatch({
@@ -130,8 +129,8 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
 
     await shell.navigateViaSidebar('templates');
     await templatesPage.doubleClickRow(val1Code);
-    await expect(page.getByTestId('tpl-tracking-mode')).toBeDisabled();
-    await expect(page.getByTestId('tpl-serial-schema')).toBeDisabled();
+    await expect(templatesPage.trackingModeSelect).toBeDisabled();
+    await expect(templatesPage.serialSchemaSelect).toBeDisabled();
     await templatesPage.cancel();
 
     const branchId = await templatesPage.createTemplate({
@@ -154,11 +153,11 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
       receivingCustodianLabel: HEADQUARTERS.shortLabel,
       lines: [{ templateCode: branchCode, quantity: 10, unitPrice: 1000 }],
     });
-    await expect(page.getByTestId('branch-lock-warning-0')).toBeVisible();
+    await expect(receiptsPage.branchLockWarning(0)).toBeVisible();
     expect((await receiptsPage.submit()).status()).toBe(409);
     await expect(receiptsPage.apiErrorBanner).toContainText(CONFLICT_HEADING);
     await expect(receiptsPage.apiErrorBanner).toContainText('owner unit');
-    await expect(receiptsPage.input('Mã phiếu nhập *')).toHaveValue(branchReceiptCode);
+    await expect(receiptsPage.codeInput).toHaveValue(branchReceiptCode);
     await receiptsPage.cancel();
     await expect(receiptsPage.receiptRow(branchReceiptCode)).toHaveCount(0);
 
@@ -167,13 +166,13 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     await expect(templatesPage.rowByCode(branchCode)).toContainText('RETIRED');
 
     await templatesPage.doubleClickRow(branchCode);
-    await expect(page.getByRole('button', { name: 'Lưu thay đổi' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Đóng' }).click();
+    await expect(templatesPage.saveChangesButton).toHaveCount(0);
+    await templatesPage.closeButton.click();
 
     await shell.navigateViaSidebar('receipts');
     await receiptsPage.openCreate();
-    await receiptsPage.input('Mẫu ấn chỉ dòng 1').click();
-    await expect(page.getByRole('option', { name: new RegExp(branchCode) })).toHaveCount(0);
+    await receiptsPage.templateSelect.click();
+    await expect(receiptsPage.option(new RegExp(branchCode))).toHaveCount(0);
     await receiptsPage.cancel();
   });
 });

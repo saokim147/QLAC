@@ -36,7 +36,7 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await shell.gotoRoute('stock');
     await shell.switchCustodian(SENDER);
     await stockPage.selectTab('quantity');
-    const baseAvailable = parse(await stockPage.kpi('available-quantity').innerText());
+    const baseAvailable = parse(await stockPage.availableQuantity.innerText());
 
     await shell.navigateViaSidebar('templates');
     const templateId = await templatesPage.createTemplate({
@@ -62,8 +62,8 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
       receivingCustodianLabel: SENDER,
       lines: [{ templateCode: tplCode, quantity: 500, unitPrice: 1500 }],
     });
-    await expect(receiptsPage.input('Từ seri dòng 1')).toHaveCount(0);
-    await expect(receiptsPage.page.getByTestId('receipt-unit-0')).toBeDisabled();
+    await expect(receiptsPage.serialFromInput).toHaveCount(0);
+    await expect(receiptsPage.lineUnit(0)).toBeDisabled();
 
     const receiptRes = await receiptsPage.submit();
     expect(receiptRes.status()).toBe(201);
@@ -75,7 +75,7 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await stockPage.selectTab('quantity');
     await stockPage.filterByTemplate(tplCode);
     await expectBalance(stockPage, tplCode, ['500', '0', '500']);
-    await expect(stockPage.kpi('available-quantity')).toHaveText(fmt(baseAvailable + 500));
+    await expect(stockPage.availableQuantity).toHaveText(fmt(baseAvailable + 500));
 
     await shell.navigateViaSidebar('allocations');
     await allocationsPage.openCreate();
@@ -84,8 +84,8 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
       toCustodianLabel: RECIPIENT,
       lines: [{ templateCode: tplCode, quantity: 150 }],
     });
-    await expect(allocationsPage.input('Từ seri dòng 1')).toHaveCount(0);
-    await expect(allocationsPage.page.getByTestId('alloc-unit-0')).toBeDisabled();
+    await expect(allocationsPage.serialFromInput).toHaveCount(0);
+    await expect(allocationsPage.lineUnit(0)).toBeDisabled();
 
     const allocRes = await allocationsPage.submit();
     expect(allocRes.status()).toBe(201);
@@ -94,7 +94,7 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await stockPage.selectTab('quantity');
     await stockPage.filterByTemplate(tplCode);
     await expectBalance(stockPage, tplCode, ['350', '150', '500']);
-    await expect(stockPage.kpi('available-quantity')).toHaveText(fmt(baseAvailable + 350));
+    await expect(stockPage.availableQuantity).toHaveText(fmt(baseAvailable + 350));
 
     const csv = await stockPage.exportCsv();
     expect(csv.filename).toMatch(new RegExp(`ton-kho-so-luong-don-vi-${BINH_DUONG.id}\\.csv$`));
@@ -104,7 +104,7 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
 
     await shell.setActiveUser('pkt02.binhduong');
     await shell.switchCustodian(RECIPIENT);
-    const recipientBase = parse(await stockPage.kpi('available-quantity').innerText());
+    const recipientBase = parse(await stockPage.availableQuantity.innerText());
     await expect(stockPage.quantityRow(tplCode)).toHaveCount(0);
 
     await shell.navigateViaSidebar('allocations');
@@ -119,7 +119,7 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await stockPage.selectTab('quantity');
     await stockPage.filterByTemplate(tplCode);
     await expectBalance(stockPage, tplCode, ['150', '0', '150']);
-    await expect(stockPage.kpi('available-quantity')).toHaveText(fmt(recipientBase + 150));
+    await expect(stockPage.availableQuantity).toHaveText(fmt(recipientBase + 150));
 
     await shell.setActiveUser('qldl.binhduong');
     await shell.switchCustodian(SENDER);

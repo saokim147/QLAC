@@ -49,7 +49,7 @@ test.describe('Print batch list pagination', () => {
     const newestId = ids[ids.length - 1];
 
     await shell.gotoRoute('print-batches');
-    await batchesPage.selectOption(batchesPage.templateFilter, new RegExp(code));
+    await batchesPage.filterByTemplate(code);
     await batchesPage.expectRows(1, 11, 11);
 
     await batchesPage.setPageSize(10);
@@ -58,7 +58,7 @@ test.describe('Print batch list pagination', () => {
     await expect(batchesPage.rowById(oldestId)).toHaveCount(0);
     await expect(batchesPage.totalCost).toHaveText('Tổng chi phí lọc: 550 VND');
 
-    await batchesPage.pagerButton('Trang sau').click();
+    await batchesPage.nextPageButton.click();
     await batchesPage.expectRows(11, 11, 11);
     await expect(batchesPage.rowById(oldestId)).toBeVisible();
     await expect(batchesPage.totalCost).toHaveText('Tổng chi phí lọc: 550 VND');
