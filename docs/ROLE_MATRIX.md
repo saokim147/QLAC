@@ -70,7 +70,7 @@ These columns assume the user has a unit; `admin` needs none. `RoleMatrix` maps 
 | `agents.manage` | Agents and agency contracts | — | — | ✅ | ✅ |
 | `agent_stock.transfer` | Handing stock to agents and taking it back | — | — | ✅ | ✅ |
 
-`ActorContext.System` is the internal actor used at startup. It has both business permissions but is not an admin, and nobody can sign in as it.
+`ActorContext.System` is the internal actor used at startup. It holds no role: being the system actor is what lets it act in every unit. It is not an admin, and nobody can sign in as it.
 
 ## Endpoints
 

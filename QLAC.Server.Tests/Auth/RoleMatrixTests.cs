@@ -11,8 +11,8 @@ public sealed class RoleMatrixTests
     {
         foreach (var (role, granted) in new (string, string[])[]
         {
-            (QlacRoles.CatalogEditor, [Permissions.CatalogWrite]),
-            (QlacRoles.CustodyOperator, [.. Permissions.All.Except([Permissions.CatalogWrite, Permissions.StockView])]),
+            (TestRoles.CatalogEditor, [Permissions.CatalogWrite]),
+            (TestRoles.CustodyOperator, [.. Permissions.All.Except([Permissions.CatalogWrite, Permissions.StockView])]),
         })
         {
             var actor = TestActors.HqOfficer with { Roles = new HashSet<string> { role } };

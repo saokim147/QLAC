@@ -5,8 +5,6 @@ namespace QLAC.BuildingBlocks.Auth;
 
 public static class QlacRoles
 {
-    public const string CatalogEditor = "catalog_editor";
-    public const string CustodyOperator = "custody_operator";
     public const string Admin = "admin";
 }
 
@@ -56,11 +54,7 @@ public sealed record ActorContext(
         Username: "system",
         DisplayName: "System",
         Email: null,
-        Roles: new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            QlacRoles.CatalogEditor,
-            QlacRoles.CustodyOperator
-        },
+        Roles: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
         PrimaryCustodianId: HeadquartersCustodianId,
         AllowedCustodianIds: new HashSet<long> { HeadquartersCustodianId },
         RoleMatrix: RoleMatrix.Empty,

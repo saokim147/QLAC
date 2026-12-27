@@ -70,6 +70,7 @@ No endpoint returns the units, packaging units and serial schemas, so their ids 
 | `MinioTestStorage` | Starts one MinIO container per run and gives each test its own bucket. |
 | `KeycloakFixture` | Starts a Keycloak 26.1 container with the real `qlac` realm and login theme. |
 | `TestUnits`, `TestIds` | The ids of the seeded units by their place in the hierarchy (`Headquarters`, `CompanyA`, `DepartmentA` and so on), and an id that no record has. This guide writes `CompanyA` as #2, `CompanyB` as #3, `DepartmentA` as #101 and `DepartmentB` as #102. |
+| `TestRoles` | The names of the two business roles that the migrations seed. The app itself only knows `admin` by name (`QlacRoles.Admin`). |
 | `CatalogApiClient`, `CustodyApiClient` | Typed HTTP clients that return the status, data and errors of each response. |
 
 ### 1.1 API versioning (`ApiVersioningTests.cs`)

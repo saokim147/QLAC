@@ -63,7 +63,7 @@ public class AgentTransferApiTests(ApiTestHost host) : IClassFixture<ApiTestHost
         var otherCompany = ClientOf(TestActors.CompanyBOperator);
         var department = ClientOf(TestActors.DepartmentAOperator);
         var anonymous = new CustodyApiClient(Track(host.CreateAnonymousClient(_testDb)));
-        var editor = ClientOf(TestActors.CompanyAOperator with { Roles = new HashSet<string> { QlacRoles.CatalogEditor } });
+        var editor = ClientOf(TestActors.CompanyAOperator with { Roles = new HashSet<string> { TestRoles.CatalogEditor } });
         foreach (var (client, get, list, visible, write) in new[]
         {
             (_company, HttpStatusCode.OK, HttpStatusCode.OK, 1, HttpStatusCode.Created),
