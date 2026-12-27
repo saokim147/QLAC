@@ -43,10 +43,11 @@ import { useTranslate } from '@/i18n/translate';
 import { useCanEditTemplate, useHasPermission } from '@/hooks/auth';
 import {
   useAllCertificateTemplates,
+  useAllPrinters,
   useDeletePrintBatch,
   usePrintBatchesPage,
 } from '@/hooks/catalog';
-import { getPackagingUnitName, getPrinterName, PRINTERS } from '@/reference-data';
+import { getPackagingUnitName } from '@/reference-data';
 import type { PrintBatch } from '@/types/catalog';
 import { cn } from '@/utils/cn';
 import { downloadCsv } from '@/utils/csv';
@@ -85,18 +86,33 @@ export function PrintBatchesPage() {
   const deleteMutation = useDeletePrintBatch();
   const batchesQuery = usePrintBatchesPage(query);
   const templatesQuery = useAllCertificateTemplates();
+  const printersQuery = useAllPrinters();
   const result = batchesQuery.data ?? null;
   const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
+  const printers = useMemo(() => printersQuery.data ?? [], [printersQuery.data]);
   const lastPage = Math.max(result?.totalPages ?? 1, 1);
   const isPastLastPage = result !== null && result.page > lastPage;
-  const loading = batchesQuery.isPending || templatesQuery.isPending || isPastLastPage;
+  const loading =
+    batchesQuery.isPending || templatesQuery.isPending || printersQuery.isPending || isPastLastPage;
   const loadError =
-    deleteMutation.error ?? batchesQuery.error ?? templatesQuery.error ?? exportError;
+    deleteMutation.error ??
+    batchesQuery.error ??
+    templatesQuery.error ??
+    printersQuery.error ??
+    exportError;
 
   const templateById = useMemo(
     () => new Map(templates.map((t) => [t.id, t])),
     [templates],
   );
+  const printerById = useMemo(
+    () => new Map(printers.map((p) => [p.id, p])),
+    [printers],
+  );
+  const resolvePrinterName = (id: number | null | undefined): string => {
+    if (id == null) return '—';
+    return printerById.get(id)?.name ?? tr('Nhà in #{id}', { id });
+  };
 
   const canEditBatch = (batch: PrintBatch | null) =>
     canEditTemplate(batch?.templateId != null ? templateById.get(batch.templateId) : undefined);
@@ -162,7 +178,7 @@ export function PrintBatchesPage() {
           b.id,
           tpl?.code ?? '',
           tpl?.name ?? '',
-          getPrinterName(b.printerId),
+          resolvePrinterName(b.printerId),
           b.printedOn,
           b.quantity,
           getPackagingUnitName(b.quantityUnitId),
@@ -198,7 +214,10 @@ export function PrintBatchesPage() {
   ];
   const printerFilterItems = [
     { value: ALL, label: tr('Tất cả nhà in') },
-    ...PRINTERS.map((p) => ({ value: String(p.id), label: p.name })),
+    ...printers.map((p) => ({
+      value: String(p.id),
+      label: `${p.name}${p.status === 'RETIRED' ? tr(' (ngừng sử dụng)') : ''}`,
+    })),
   ];
 
   return (
@@ -384,7 +403,7 @@ export function PrintBatchesPage() {
                         )}
                       </TableCell>
                       <TableCell className="max-w-48 truncate text-xs">
-                        {getPrinterName(batch.printerId)}
+                        {resolvePrinterName(batch.printerId)}
                       </TableCell>
                       <TableCell className="text-xs">{batch.printedOn}</TableCell>
                       <TableCell className="text-right text-xs">
@@ -445,6 +464,7 @@ export function PrintBatchesPage() {
         onOpenChange={setSheetOpen}
         editingBatch={editingBatch}
         templates={templates}
+        printers={printers}
         readOnly={!canEditBatch(editingBatch)}
       />
 

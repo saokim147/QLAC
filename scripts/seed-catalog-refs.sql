@@ -23,10 +23,10 @@ ON CONFLICT (id) DO NOTHING;
 SELECT setval(pg_get_serial_sequence('serial_schema', 'id'),
               GREATEST((SELECT COALESCE(MAX(id), 1) FROM serial_schema), 7));
 
-INSERT INTO printer (id, name, tax_code, address, business_line) OVERRIDING SYSTEM VALUE VALUES
-    (1, 'Công ty CP In Tài Chính', '0301234567', 'TP. Hồ Chí Minh', 'In ấn chỉ bảo hiểm & hóa đơn'),
-    (2, 'Xí nghiệp In Tổng hợp Bảo Minh Đối tác', '0307654321', 'TP. Hồ Chí Minh', 'In ấn phẩm văn phòng'),
-    (3, 'Công ty TNHH In Ấn Miền Tây', '1600987654', 'An Giang', 'In biểu mẫu chi nhánh')
+INSERT INTO printer (id, name, tax_code, address, business_line, status) OVERRIDING SYSTEM VALUE VALUES
+    (1, 'Công ty CP In Tài Chính', '0301234567', 'TP. Hồ Chí Minh', 'In ấn chỉ bảo hiểm & hóa đơn', 'ACTIVE'),
+    (2, 'Xí nghiệp In Tổng hợp Bảo Minh Đối tác', '0307654321', 'TP. Hồ Chí Minh', 'In ấn phẩm văn phòng', 'ACTIVE'),
+    (3, 'Công ty TNHH In Ấn Miền Tây', '1600987654', 'An Giang', 'In biểu mẫu chi nhánh', 'ACTIVE')
 ON CONFLICT (id) DO NOTHING;
 
 SELECT setval(pg_get_serial_sequence('printer', 'id'),

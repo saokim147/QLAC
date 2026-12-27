@@ -165,6 +165,13 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("ACTIVE")
+                        .HasColumnName("status");
+
                     b.Property<string>("TaxCode")
                         .IsRequired()
                         .HasColumnType("text")
@@ -175,7 +182,10 @@ namespace QLAC.Server.Modules.Catalog.Data.Migrations
                     b.HasIndex("TaxCode")
                         .IsUnique();
 
-                    b.ToTable("printer", (string)null);
+                    b.ToTable("printer", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_printer_status", "status IN ('ACTIVE','RETIRED')");
+                        });
                 });
 
             modelBuilder.Entity("QLAC.Server.Modules.Catalog.Data.PublicationTemplate", b =>

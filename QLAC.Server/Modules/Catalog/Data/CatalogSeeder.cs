@@ -34,7 +34,10 @@ public static class CatalogSeeder
         {
             Random = new Randomizer(RandomSeed)
         };
-        var printerIds = await db.Printers.Select(p => p.Id).ToListAsync(ct);
+        var printerIds = await db.Printers
+            .Where(p => p.Status == "ACTIVE")
+            .Select(p => p.Id)
+            .ToListAsync(ct);
         var schemas = await db.SerialSchemas.ToDictionaryAsync(s => s.Id, ct);
 
         var templates = new List<(PublicationTemplate Template, SerialSchema? Schema)>();

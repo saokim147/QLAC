@@ -20,6 +20,12 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 | **Catalog** | Print Batches | Read (By ID) | `GET /api/catalog/print-batches/{id}` | `GetPrintBatch` (Query) | Single print batch |
 | **Catalog** | Print Batches | Update | `PUT /api/catalog/print-batches/{id}` | `UpdatePrintBatch` (Command) | Dispatched via Wolverine (`IMessageBus`) |
 | **Catalog** | Print Batches | Delete | `DELETE /api/catalog/print-batches/{id}` | `DeletePrintBatch` (Command) | Hard delete |
+| **Catalog** | Printers | Create | `POST /api/catalog/printers` | `WritePrinterRequest` (Command) | Headquarters (#1) `catalog.write` (or `admin`); unique `taxCode` |
+| **Catalog** | Printers | Read (Page) | `GET /api/catalog/printers?page&pageSize&search&status&sort=id\|name\|taxCode\|status&desc` | `PrinterQuery` (Query) | Returns `PagedList<Printer>`, page size capped at 100 |
+| **Catalog** | Printers | Read (All) | `GET /api/catalog/printers/all` | `ListPrinters` (Query) | Unpaged, ordered by id, for dropdowns and client-side joins |
+| **Catalog** | Printers | Read (By ID) | `GET /api/catalog/printers/{id}` | `GetPrinter` (Query) | Single printer |
+| **Catalog** | Printers | Update | `PUT /api/catalog/printers/{id}` | `UpdatePrinter` (Command) | Headquarters (#1) `catalog.write` (or `admin`); refused once retired |
+| **Catalog** | Printers | Delete (Retire) | `DELETE /api/catalog/printers/{id}` | `RetirePrinter` (Command) | Soft-retire (`ACTIVE` → `RETIRED`); retired printers cannot be used on new print batches |
 | **Custody** | Stock Receipts | Create | `POST /api/custody/stock-receipts` | `RecordStockReceiptRequest` (Command) | Cross-module Catalog reads via `IMessageBus` |
 | **Custody** | Stock Receipts | Read (List) | `GET /api/custody/stock-receipts` | `ListStockReceipts` (Query) | Includes lines |
 | **Custody** | Stock Receipts | Read (By ID) | `GET /api/custody/stock-receipts/{id}` | `GetStockReceipt` (Query) | Includes lines |

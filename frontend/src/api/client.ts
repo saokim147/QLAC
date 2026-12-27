@@ -65,7 +65,7 @@ export class ApiClientError extends Error {
 }
 
 export function normalizeErrorField(rawField: string): string {
-  const stripped = rawField.replace(/^(Template|Batch)\./, '');
+  const stripped = rawField.replace(/^(Template|Batch|Printer)\./, '');
   return stripped
     .split('.')
     .map((segment) => {

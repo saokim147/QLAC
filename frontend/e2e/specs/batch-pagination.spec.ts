@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures';
-import { BOOK, PRINTER, SHEET } from '../support/reference';
+import { BOOK, SHEET } from '../support/reference';
 
 test.describe('Print batch list pagination', () => {
   test('the server pages and filters the batch list, and the URL keeps the page', async ({
@@ -27,12 +27,14 @@ test.describe('Print batch list pagination', () => {
     });
     trackTemplate(templateId);
 
+    const printerId = await api.firstActivePrinterId();
+
     const ids: number[] = [];
     for (let day = 1; day <= 11; day++) {
       ids.push(
         await api.recordPrintBatch({
           templateId,
-          printerId: PRINTER.id,
+          printerId,
           printedOn: `2026-12-${String(day).padStart(2, '0')}`,
           quantity: 10,
           quantityUnitId: BOOK.id,

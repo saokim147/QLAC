@@ -7,4 +7,5 @@ public sealed class Printer
     public required string TaxCode { get; set; }
     public string? Address { get; set; }
     public string? BusinessLine { get; set; }
+    public string Status { get; set; } = "ACTIVE";
 }

@@ -17,14 +17,6 @@ export interface SerialSchemaRef {
   example: string;
 }
 
-export interface PrinterRef {
-  id: number;
-  name: string;
-  taxCode: string;
-  address: string;
-  businessLine: string;
-}
-
 export interface CustodianRef {
   id: number;
   parentId: number | null;
@@ -121,30 +113,6 @@ export const SERIAL_SCHEMAS: readonly SerialSchemaRef[] = [
   },
 ] as const;
 
-export const PRINTERS: readonly PrinterRef[] = [
-  {
-    id: 1,
-    name: 'Công ty CP In Tài Chính',
-    taxCode: '0301234567',
-    address: 'TP. Hồ Chí Minh',
-    businessLine: 'In ấn chỉ bảo hiểm & hóa đơn',
-  },
-  {
-    id: 2,
-    name: 'Xí nghiệp In Tổng hợp Bảo Minh Đối tác',
-    taxCode: '0307654321',
-    address: 'TP. Hồ Chí Minh',
-    businessLine: 'In ấn phẩm văn phòng',
-  },
-  {
-    id: 3,
-    name: 'Công ty TNHH In Ấn Miền Tây',
-    taxCode: '1600987654',
-    address: 'An Giang',
-    businessLine: 'In biểu mẫu chi nhánh',
-  },
-] as const;
-
 export const HEADQUARTERS_ID = 1;
 
 export const CUSTODIANS: readonly CustodianRef[] = [
@@ -205,11 +173,6 @@ export function getSerialSchema(id: number | null | undefined): SerialSchemaRef 
 
 export function getSerialSchemaLabel(schema: SerialSchemaRef): string {
   return `#${schema.id} ${schema.kind} (${schema.example})`;
-}
-
-export function getPrinterName(id: number | null | undefined): string {
-  if (id == null) return '—';
-  return PRINTERS.find((p) => p.id === id)?.name ?? translate('Nhà in #{id}', { id });
 }
 
 export function getCustodianLabel(id: number | null | undefined): string {

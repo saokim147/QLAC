@@ -102,6 +102,15 @@ export class QlacApi {
     return this.createdId(await this.create('/catalog/print-batches', batch));
   }
 
+  async firstActivePrinterId(): Promise<number> {
+    const res = await this.page.request.get(`${API_BASE}/catalog/printers/all`);
+    expect(res.ok(), 'list printers').toBe(true);
+    const body = (await res.json()) as { data: { id: number; status: string }[] };
+    const printer = body.data.find((p) => p.status === 'ACTIVE');
+    if (!printer) throw new Error('No active printer found in catalog.');
+    return printer.id;
+  }
+
   async receiveStock(receipt: StockReceipt): Promise<void> {
     await this.create('/custody/stock-receipts', receipt);
   }

@@ -36,7 +36,7 @@ The rest of this document describes the starting matrix, where every permission 
 - The agent register is not stock. A unit views and manages the agents of itself and of every unit below it.
 - A unit hands stock only to the agents it manages directly. That stock stays in the unit's warehouse, so whoever may view the warehouse also sees what each agent holds.
 - The usage report covers the chosen unit and the units below it, limited to those the user may view. A serial lookup finds only serials in warehouses the user may view.
-- Everyone onboarded reads the whole catalog. Shared templates and their print batches are edited by headquarters, locked ones by the unit that owns them.
+- Everyone onboarded reads the whole catalog. Printers, shared templates and their print batches are edited by headquarters, locked templates by the unit that owns them.
 
 ## Roles
 
@@ -99,6 +99,10 @@ Paths are relative to `/api/v1`. ✅ allowed, — refused with 403. Anonymous re
 | Record a print batch | `POST /catalog/print-batches` | — | ✅ | — | ✅ |
 | Update a print batch | `PUT /catalog/print-batches/{id}` | — | ✅ | — | ✅ |
 | Delete a print batch | `DELETE /catalog/print-batches/{id}` | — | ✅ | — | ✅ |
+| View printers | `GET /catalog/printers`, `/all`, `/{id}` | — | ✅ | ✅ | ✅ |
+| Create a printer | `POST /catalog/printers` | — | ✅ (#1) | — | ✅ |
+| Update a printer | `PUT /catalog/printers/{id}` | — | ✅ (#1) | — | ✅ |
+| Retire a printer | `DELETE /catalog/printers/{id}` | — | ✅ (#1) | — | ✅ |
 
 ### Custody
 
