@@ -121,9 +121,17 @@ namespace QLAC.Server.Modules.Identity.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("permission");
 
+                    b.Property<string>("Reach")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reach");
+
                     b.HasKey("RoleId", "Permission");
 
-                    b.ToTable("access_role_permission", (string)null);
+                    b.ToTable("access_role_permission", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_access_role_permission_reach", "reach IN ('OWN','BELOW','ALL') AND (permission <> 'stock.view' OR reach <> 'OWN')");
+                        });
                 });
 
             modelBuilder.Entity("QLAC.Server.Modules.Identity.Data.AccessRolePermission", b =>

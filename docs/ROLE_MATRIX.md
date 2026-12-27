@@ -2,7 +2,24 @@
 
 Who may do what in QLAC, as the code enforces it today. For each endpoint's message and behaviour, see [API_CRUD_MATRIX.md](API_CRUD_MATRIX.md).
 
-**A role decides what a user may do. The unit assigned to the user decides where.** Both are needed: a business role without a unit opens nothing.
+**A role decides what a user may do. The unit assigned to the user, and the reach of each permission, decide where.** Both a role and a unit are needed: a business role without a unit opens nothing.
+
+## Reach
+
+A role holds each permission with a reach, counted from the units assigned to the user:
+
+| Reach | On screen | Covers |
+|---|---|---|
+| `OWN` | Đơn vị mình | The assigned units |
+| `BELOW` | Đơn vị mình và cấp dưới | Those and every unit below them |
+| `ALL` | Tất cả đơn vị | Every unit |
+
+- When several roles hold the same permission, the widest reach counts. The reach of one permission never widens another.
+- Whoever may act on a warehouse may also view it. `stock.view` opens more warehouses for viewing only, so its reach is `BELOW` or `ALL`; everyone views their own.
+- `agents.manage` and `catalog.write` cover agents and templates, not warehouses, so they open no warehouse.
+- For `catalog.write`, shared templates belong to headquarters: a role edits them when its reach covers #1.
+
+The rest of this document describes the starting matrix, where every permission has reach `OWN`, except `agents.manage` with `BELOW`.
 
 ## Unit tree
 
@@ -43,6 +60,7 @@ These columns assume the user has a unit; `admin` needs none. `RoleMatrix` maps 
 | `OnboardedUser` | Reading | — | ✅ | ✅ | ✅ |
 | `UserAdmin` | User administration | — | — | — | ✅ |
 | `catalog.write` | Templates and print batches | — | ✅ | — | ✅ |
+| `stock.view` | Viewing warehouses beyond the user's own | — | — | — | ✅ |
 | `stock.receive` | Recording stock receipts | — | — | ✅ | ✅ |
 | `stock.request` | Sending and withdrawing allocation requests | — | — | ✅ | ✅ |
 | `stock.allocate` | Creating and adjusting allocations, rejecting requests | — | — | ✅ | ✅ |
@@ -143,14 +161,14 @@ Rules for editing roles:
 ## Custodian scope
 
 - The units come from the Keycloak attributes `custodian_id` and `allowed_custodian_ids`, which only an administrator can edit. `custodian_id` is also the default working custodian. An `admin` without a unit starts at headquarters (#1).
-- `ActorContext.CanViewCustodian` guards reads and `CanActForCustodian` guards writes. Holding headquarters gives `ViewsAllCustodians`; only `admin` and the internal system actor have `ActsForAllCustodians`.
+- `ActorContext.CanViewCustodian` guards reads and `Can(permission, custodianId)` guards writes. Holding headquarters gives `ViewsAllCustodians`; only `admin` and the internal system actor have `ActsForAllCustodians`. The unit tree is read once at startup, because units only change through a migration.
 - One user can complete both sides of a transfer only as `admin`, or when assigned several units (the development account `qlac.system`).
 - When a user may not view the subordinate's warehouse, the error for recalling too much does not state how much is left there.
 - The server stamps the signed-in username on receipts, allocation requests, allocations, adjustments, recalls, temporary declarations, agent transfers, agents and agency contracts, ignoring any name in the request, so the record shows who really acted.
 
 ## Frontend
 
-The UI hides what a user cannot do, using `permissions` and the units from `GET /auth/me`. The working custodian can be any warehouse the user views; a custody permission below also needs the user to be allowed to act for it, so headquarters staff see other warehouses read-only. The server is what enforces permissions.
+The UI hides what a user cannot do, using `permissions` (the units each permission covers) and `viewableCustodianIds` from `GET /auth/me`. The working custodian can be any warehouse the user views; a custody permission below also needs its reach to cover that warehouse, so headquarters staff see other warehouses read-only. The server is what enforces permissions.
 
 | Screen | Any role | Extra controls | Needs |
 |---|---|---|---|

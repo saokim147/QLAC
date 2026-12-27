@@ -4,9 +4,9 @@ using QLAC.Server.Modules.Identity.Data;
 
 namespace QLAC.Server.Modules.Identity.Commands;
 
-public sealed record UpdateRoleRequest(string Label, IReadOnlyList<string> Permissions, int Version);
+public sealed record UpdateRoleRequest(string Label, IReadOnlyList<PermissionGrant> Permissions, int Version);
 
-public sealed record UpdateRole(string Name, string Label, IReadOnlyList<string> Permissions, int Version);
+public sealed record UpdateRole(string Name, string Label, IReadOnlyList<PermissionGrant> Permissions, int Version);
 
 public sealed class UpdateRoleValidator : AbstractValidator<UpdateRole>
 {
@@ -41,16 +41,25 @@ public static class UpdateRoleHandler
             Subject = role.Name,
             ChangedBy = changedBy,
             LabelBefore = role.Label,
-            EntriesBefore = role.PermissionNames(),
+            EntriesBefore = role.DescribeGrants(),
         };
         role.Label = command.Label.Trim();
-        role.Permissions.RemoveAll(p => !command.Permissions.Contains(p.Permission));
-        role.Permissions.AddRange(command.Permissions
-            .Except(role.Permissions.Select(p => p.Permission))
-            .Select(p => new AccessRolePermission { Permission = p }));
+        role.Permissions.RemoveAll(held => command.Permissions.All(p => p.Permission != held.Permission));
+        foreach (var (permission, reach) in command.Permissions)
+        {
+            if (role.Permissions.Find(held => held.Permission == permission) is { } held)
+            {
+                held.Reach = reach;
+            }
+            else
+            {
+                role.Permissions.Add(new AccessRolePermission { Permission = permission, Reach = reach });
+            }
+        }
+
         role.Version++;
         change.LabelAfter = role.Label;
-        change.EntriesAfter = role.PermissionNames();
+        change.EntriesAfter = role.DescribeGrants();
         db.Changes.Add(change);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

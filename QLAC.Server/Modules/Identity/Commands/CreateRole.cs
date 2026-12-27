@@ -6,7 +6,7 @@ using QLAC.Server.Modules.Identity.KeycloakAdmin;
 
 namespace QLAC.Server.Modules.Identity.Commands;
 
-public sealed record CreateRole(string Name, string Label, IReadOnlyList<string> Permissions);
+public sealed record CreateRole(string Name, string Label, IReadOnlyList<PermissionGrant> Permissions);
 
 public sealed class CreateRoleValidator : AbstractValidator<CreateRole>
 {
@@ -42,7 +42,7 @@ public static class CreateRoleHandler
         {
             Name = command.Name,
             Label = command.Label.Trim(),
-            Permissions = [.. command.Permissions.Select(p => new AccessRolePermission { Permission = p })],
+            Permissions = [.. command.Permissions.Select(p => new AccessRolePermission { Permission = p.Permission, Reach = p.Reach })],
         };
         db.Roles.Add(role);
         db.Changes.Add(new AccessChange
@@ -51,7 +51,7 @@ public static class CreateRoleHandler
             Subject = role.Name,
             ChangedBy = changedBy,
             LabelAfter = role.Label,
-            EntriesAfter = role.PermissionNames(),
+            EntriesAfter = role.DescribeGrants(),
         });
         await db.SaveChangesAsync(ct);
 

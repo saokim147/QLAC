@@ -143,7 +143,7 @@ export function CreateReceiptSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, activeCustodianId, activeUser]);
 
-  const custodianItems = useActionableCustodians().map((c) => ({ value: String(c.id), label: c.shortLabel }));
+  const custodianItems = useActionableCustodians('stock.receive').map((c) => ({ value: String(c.id), label: c.shortLabel }));
   const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
   const templateItems = [
     { value: '', label: tr('— Chọn mẫu ấn chỉ —') },

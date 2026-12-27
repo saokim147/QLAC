@@ -2,7 +2,7 @@
 
 Bản tiếng Anh: [en/DATABASE.md](../en/DATABASE.md)
 
-Tài liệu này liệt kê mọi bảng trong cơ sở dữ liệu QLAC, ý nghĩa từng cột, và các quy tắc do cơ sở dữ liệu và mã nguồn kiểm soát. Nội dung mô tả schema sau migration `20261226192111_AddAccessRoles`, thêm các bảng vai trò.
+Tài liệu này liệt kê mọi bảng trong cơ sở dữ liệu QLAC, ý nghĩa từng cột, và các quy tắc do cơ sở dữ liệu và mã nguồn kiểm soát. Nội dung mô tả schema sau migration `20261226193825_AddPermissionReach`, thêm phạm vi của từng quyền.
 
 Thuật ngữ nghiệp vụ theo [GLOSSARY.md](../GLOSSARY.md). Các mã quy trình như AC01 lấy từ [TailieuDacTaModuleQLAC.md](../TailieuDacTaModuleQLAC.md).
 
@@ -1273,6 +1273,11 @@ Một quyền của một vai trò. Các mã quyền cố định trong `Permiss
 |---|---|---|---|---|
 | `role_id` | bigint | không | PK, FK → [`access_role`](#access_role) | Vai trò. Xóa vai trò thì xóa dòng này. |
 | `permission` | text | không | PK | Mã quyền, ví dụ `stock.receive`. |
+| `reach` | text | không |  | Các đơn vị được áp dụng, tính từ đơn vị của người dùng: `OWN` (đơn vị mình), `BELOW` (đơn vị mình và cấp dưới) hoặc `ALL` (tất cả). |
+
+**Ràng buộc check**
+
+- `ck_access_role_permission_reach`: `reach` là một trong ba giá trị trên, và không phải `OWN` với `stock.view`.
 
 ### access_change
 
@@ -1286,7 +1291,7 @@ Lịch sử thay đổi vai trò. Các dòng không bao giờ bị sửa hay xó
 | `changed_by` | text | không |  | Tên đăng nhập của quản trị viên. |
 | `changed_at` | timestamptz | không |  | Thời điểm thay đổi. |
 | `label_before`, `label_after` | text | có |  | Tên vai trò trước và sau. Trống với `USER_ROLES_SET`. |
-| `entries_before`, `entries_after` | text[] | không |  | Các mã quyền của vai trò trước và sau, hoặc các mã vai trò của người dùng với `USER_ROLES_SET`. |
+| `entries_before`, `entries_after` | text[] | không |  | Các quyền của vai trò trước và sau, dạng `mã:phạm vi`, hoặc các mã vai trò của người dùng với `USER_ROLES_SET`. |
 
 **Ràng buộc check**
 
@@ -1418,6 +1423,7 @@ Mỗi module có các migration EF Core riêng, chạy khi máy chủ khởi đ�
 | `20261226165159_AddAgentTransfer` | Custody | Thêm hai bảng phiếu giao đại lý, bảng `agent_quantity_balance`, và cột `retail_agent_id` ở khai báo và tồn theo seri |
 | `20261226172210_RemoveSalesOfficerCustodian` | Custody | Bỏ đơn vị 201 (khai thác viên) khỏi `custodian`, trừ khi còn phiếu, tồn kho hoặc đại lý gắn với đơn vị này |
 | `20261226192111_AddAccessRoles` | Identity | Thêm ba bảng vai trò, cùng hai vai trò trước đây cố định trong mã nguồn |
+| `20261226193825_AddPermissionReach` | Identity | Thêm `reach`: `BELOW` cho `agents.manage`, `OWN` cho các quyền còn lại, như trước đây |
 
 Ở môi trường phát triển, hoặc khi `Seed:Enabled` là true, máy chủ còn nạp `scripts/seed-catalog-refs.sql` (đơn vị đóng gói, quy cách seri và nhà in). Nếu chưa có mẫu nào, máy chủ thêm các mẫu và lô in ví dụ.
 

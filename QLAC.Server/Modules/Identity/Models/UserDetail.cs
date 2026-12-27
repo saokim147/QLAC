@@ -12,5 +12,7 @@ public sealed record UserDetail(
     IReadOnlyList<string> Roles,
     long? PrimaryCustodianId,
     IReadOnlyList<long> AllowedCustodianIds,
+    IReadOnlyList<long> ViewableCustodianIds,
+    IReadOnlyDictionary<string, IReadOnlyList<long>> Permissions,
     bool IsOnboarded,
     IReadOnlyList<string> RequiredActions);

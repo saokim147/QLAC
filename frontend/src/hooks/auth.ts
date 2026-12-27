@@ -30,7 +30,7 @@ export function useActiveUsername(): string {
 export function useHasPermission(permission: Permission): boolean {
   const { data } = useQuery({
     ...currentUserQueryOptions,
-    select: (user) => user.permissions.includes(permission),
+    select: (user) => user.permissions[permission] !== undefined,
   });
   return data ?? false;
 }
@@ -43,7 +43,7 @@ export function useCanEditTemplate(): (template: TemplateOwnership | undefined) 
 export function useCan(permission: Permission): boolean {
   const activeCustodianId = useActiveCustodianId();
   const { data: user } = useCurrentUser();
-  return (user?.permissions.includes(permission) ?? false) && canActForCustodian(user, activeCustodianId);
+  return canActForCustodian(user, permission, activeCustodianId);
 }
 
 export function useIsAdmin(): boolean {
@@ -54,34 +54,37 @@ export function useIsAdmin(): boolean {
   return data ?? false;
 }
 
-type CustodianScope = Pick<CurrentUser, 'allowedCustodianIds' | 'primaryCustodianId'> &
-  Partial<Pick<CurrentUser, 'isAdmin' | 'viewsAllCustodians'>>;
+type ActionScope = Pick<CurrentUser, 'permissions'>;
+type ViewScope = Pick<CurrentUser, 'viewableCustodianIds'>;
+type AgentScope = ActionScope & ViewScope & Pick<CurrentUser, 'allowedCustodianIds'>;
+type WorkspaceScope = ViewScope & Pick<CurrentUser, 'primaryCustodianId'>;
 
 type TemplateOwnership = Pick<PublicationTemplate, 'ownershipScope' | 'ownerUnitId'>;
 
-export function canActForCustodian(user: CustodianScope | undefined, custodianId: number): boolean {
-  return user !== undefined && (user.isAdmin === true || user.allowedCustodianIds.includes(custodianId));
-}
-
-export function canViewCustodian(user: CustodianScope | undefined, custodianId: number): boolean {
-  return user?.viewsAllCustodians === true || canActForCustodian(user, custodianId);
-}
-
-export function canEditTemplate(
-  user: (CustodianScope & Pick<CurrentUser, 'permissions'>) | undefined,
-  template: TemplateOwnership | undefined,
+export function canActForCustodian(
+  user: ActionScope | undefined,
+  permission: Permission,
+  custodianId: number,
 ): boolean {
-  if (!user?.permissions.includes('catalog.write')) return false;
+  return user?.permissions[permission]?.includes(custodianId) ?? false;
+}
+
+export function canViewCustodian(user: ViewScope | undefined, custodianId: number): boolean {
+  return user?.viewableCustodianIds.includes(custodianId) ?? false;
+}
+
+export function canEditTemplate(user: ActionScope | undefined, template: TemplateOwnership | undefined): boolean {
+  if (!user?.permissions['catalog.write']) return false;
   if (!template) return true;
   const ownerId = template.ownershipScope === 'HQ_SHARED' ? HEADQUARTERS_ID : template.ownerUnitId;
-  return ownerId !== null && canActForCustodian(user, ownerId);
+  return ownerId !== null && canActForCustodian(user, 'catalog.write', ownerId);
 }
 
-export function getSelectableCustodianIds(user: CustodianScope | undefined): number[] {
+export function getSelectableCustodianIds(user: ViewScope | undefined): number[] {
   return CUSTODIANS.filter((c) => canViewCustodian(user, c.id)).map((c) => c.id);
 }
 
-export function getCounterpartCustodians(user: CustodianScope | undefined): CustodianRef[] {
+export function getCounterpartCustodians(user: ViewScope | undefined): CustodianRef[] {
   return CUSTODIANS.filter(
     (c) =>
       canViewCustodian(user, c.id) ||
@@ -90,10 +93,11 @@ export function getCounterpartCustodians(user: CustodianScope | undefined): Cust
   );
 }
 
-export function getAgentCustodians(user: CustodianScope | undefined): CustodianRef[] {
-  const actable = CUSTODIANS.filter((c) => canActForCustodian(user, c.id));
-  const managed = new Set(actable.flatMap((c) => [c, ...getUnitsBelow(c.id)]));
-  return CUSTODIANS.filter((c) => managed.has(c) || canViewCustodian(user, c.id));
+export function getAgentCustodians(user: AgentScope | undefined): CustodianRef[] {
+  const ownAndBelow = new Set(user?.allowedCustodianIds.flatMap((id) => [id, ...getUnitsBelow(id).map((c) => c.id)]));
+  return CUSTODIANS.filter(
+    (c) => ownAndBelow.has(c.id) || canActForCustodian(user, 'agents.manage', c.id) || canViewCustodian(user, c.id),
+  );
 }
 
 export function useViewableCustodians(): CustodianRef[] {
@@ -101,9 +105,9 @@ export function useViewableCustodians(): CustodianRef[] {
   return CUSTODIANS.filter((c) => canViewCustodian(user, c.id));
 }
 
-export function useActionableCustodians(): CustodianRef[] {
+export function useActionableCustodians(permission: Permission): CustodianRef[] {
   const { data: user } = useCurrentUser();
-  return CUSTODIANS.filter((c) => canActForCustodian(user, c.id));
+  return CUSTODIANS.filter((c) => canActForCustodian(user, permission, c.id));
 }
 
 export function useDeclarableCustodians(): CustodianRef[] {
@@ -111,7 +115,7 @@ export function useDeclarableCustodians(): CustodianRef[] {
   const { data: user } = useCurrentUser();
   return CUSTODIANS.filter(
     (c) =>
-      canActForCustodian(user, c.id) &&
+      canActForCustodian(user, 'sales.declare', c.id) &&
       (c.id === activeCustodianId || getUnitsBelow(activeCustodianId).includes(c)),
   );
 }
@@ -128,7 +132,7 @@ export function useAgentCustodians(): CustodianRef[] {
 
 export function resolveActiveCustodianId(
   selectedCustodianId: number | null,
-  user: CustodianScope | undefined,
+  user: WorkspaceScope | undefined,
 ): number {
   if (!user) return 1;
   const selectable = getSelectableCustodianIds(user);

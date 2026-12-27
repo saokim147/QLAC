@@ -3,6 +3,7 @@ namespace QLAC.BuildingBlocks.Auth;
 public static class Permissions
 {
     public const string CatalogWrite = "catalog.write";
+    public const string StockView = "stock.view";
     public const string StockReceive = "stock.receive";
     public const string StockRequest = "stock.request";
     public const string StockAllocate = "stock.allocate";
@@ -15,6 +16,7 @@ public static class Permissions
     public static IReadOnlyList<string> All { get; } =
     [
         CatalogWrite,
+        StockView,
         StockReceive,
         StockRequest,
         StockAllocate,
@@ -24,4 +26,6 @@ public static class Permissions
         AgentsManage,
         AgentStockTransfer,
     ];
+
+    public static IReadOnlyList<string> GivingStockView { get; } = [.. All.Except([CatalogWrite, AgentsManage])];
 }

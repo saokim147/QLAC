@@ -251,7 +251,7 @@ export function CreateAllocationSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, activeTemplates, prefill]);
 
-  const senderItems = useActionableCustodians().filter((c) => getSubordinates(c.id).length > 0).map((c) => ({
+  const senderItems = useActionableCustodians('stock.allocate').filter((c) => getSubordinates(c.id).length > 0).map((c) => ({
     value: String(c.id),
     label: c.shortLabel,
   }));

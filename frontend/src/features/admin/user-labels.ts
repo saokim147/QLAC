@@ -1,4 +1,4 @@
-import { getCustodianShortLabel, HEADQUARTERS_ID } from '@/reference-data';
+import { CUSTODIANS, getCustodianShortLabel } from '@/reference-data';
 import type { Role, UserDetail, UserSummary } from '@/types/admin';
 import { translate, translateIfKnown, type PlainMessageKey } from '@/i18n/translate';
 
@@ -23,15 +23,11 @@ export function getAssignedCustodianId(user: AssignedUnits): number | null {
   return user.allowedCustodianIds.find((id) => id === user.primaryCustodianId) ?? user.allowedCustodianIds[0] ?? null;
 }
 
-export function describeCustodianScope(user: Pick<UserDetail, 'allowedCustodianIds' | 'isOnboarded' | 'roles'>): {
-  view: string;
-  act: string;
-} {
-  if (!user.isOnboarded) return { view: '—', act: '—' };
-  const all = translate('Tất cả đơn vị');
-  if (user.roles.includes('admin')) return { view: all, act: all };
-  const own = user.allowedCustodianIds.map((id) => getCustodianShortLabel(id)).join(', ');
-  return { view: user.allowedCustodianIds.includes(HEADQUARTERS_ID) ? all : own, act: own };
+export function describeUnits(ids: readonly number[]): string {
+  if (ids.length === 0) return '—';
+  return CUSTODIANS.every((c) => ids.includes(c.id))
+    ? translate('Tất cả đơn vị')
+    : ids.map((id) => getCustodianShortLabel(id)).join(', ');
 }
 
 export function formatFullName(user: Pick<UserSummary, 'firstName' | 'lastName'>): string {

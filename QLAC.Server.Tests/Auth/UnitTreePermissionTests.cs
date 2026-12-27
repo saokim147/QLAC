@@ -60,6 +60,7 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
 
     public async Task DisposeAsync()
     {
+        host.RoleMatrix = null;
         _clients.ForEach(c => c.Dispose());
         if (_testDb is not null)
         {
@@ -231,6 +232,80 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
         Assert.Equal(HttpStatusCode.Forbidden, (await unassigned.GetCustodianStockAsync(1)).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await unassigned.ListAllocationsAsync()).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(unassigned, "PN-X", 1, 101, 110)).Status);
+    }
+
+    [Fact]
+    public async Task A_view_permission_for_every_unit_opens_every_list_and_nothing_to_write()
+    {
+        Assert.Equal(HttpStatusCode.Created, (await DeclareAsync(_department, 101, 101, 1)).Status);
+        Assert.Equal(HttpStatusCode.Created, (await _company.CreateRecallAsync(RecallOf("TH-V", 2, 101, 5))).Status);
+        Assert.Equal(HttpStatusCode.Created, (await _department.SubmitAllocationRequestAsync(
+            new SubmitAllocationRequest("DN-V", 101, Day, [new AllocationRequestLineInput(_templateId, 5)]))).Status);
+        var agent = await RegisterAsync(_department, "DL-V", 101);
+        Assert.Equal(HttpStatusCode.NoContent, (await _department.AddAgencyContractAsync(
+            agent.Data, new AgencyContractInput("HD-V", Day))).Status);
+        Assert.Equal(HttpStatusCode.Created, (await _department.RecordAgentTransferAsync(new RecordAgentTransferRequest(
+            "GD-V", "TO_AGENT", 101, agent.Data, Day,
+            [new AgentTransferLineInput(_templateId, null, Serial(2), Serial(3))]))).Status);
+
+        var auditor = ClientOf(WithRoles(TestActors.Branch3Operator,
+            ("auditor", [new PermissionGrant(Permissions.StockView, Reach.All)])));
+
+        Assert.Equal(["CP-TREE-101", "CP-TREE-2"], await AllocationCodesAsync(auditor));
+        Assert.Single((await auditor.ListStockReceiptsAsync()).Data);
+        Assert.Single((await auditor.ListTemporaryDeclarationsAsync()).Data);
+        Assert.Single((await auditor.ListRecallsAsync()).Data);
+        Assert.Single((await auditor.ListAllocationRequestsAsync()).Data);
+        Assert.Single((await auditor.ListAgentTransfersAsync()).Data);
+        Assert.Single((await auditor.ListRetailAgentsAsync()).Data.Items);
+        Assert.Equal(HttpStatusCode.OK, (await auditor.GetCustodianStockAsync(101)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(auditor, "PN-V", 3, 101, 110)).Status);
+    }
+
+    [Fact]
+    public async Task A_permission_for_units_below_acts_on_them_shows_them_and_stops_at_other_companies()
+    {
+        var company = ClientOf(WithRoles(TestActors.Branch2Operator,
+            ("supervisor", [new PermissionGrant(Permissions.StockReceive, Reach.Below)]),
+            ("seller", [new PermissionGrant(Permissions.SalesDeclare, Reach.Own)])));
+
+        Assert.Equal(HttpStatusCode.Created, (await ReceiveAsync(company, "PN-B", 101, 101, 110)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(company, "PN-C", 3, 111, 120)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(company, "PN-D", 1, 111, 120)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await DeclareAsync(company, 2, 101, 1)).Status);
+
+        Assert.Equal("PN-B", Assert.Single((await company.ListStockReceiptsAsync()).Data).Code);
+        Assert.Single((await company.FindSerialAsync("TREE-0001")).Data);
+        Assert.Equal(HttpStatusCode.Forbidden, (await company.GetCustodianStockAsync(3)).Status);
+        var rows = (await company.GetUsageReportAsync($"custodianId=2&{Period}")).Data.Rows;
+        Assert.Equal([2L, 101L], rows.Select(r => r.CustodianId).Distinct().Order());
+    }
+
+    [Fact]
+    public async Task Agents_and_templates_follow_the_reach_of_their_own_permission()
+    {
+        var narrow = WithRoles(TestActors.Branch2Operator, ("clerk",
+            [new PermissionGrant(Permissions.AgentsManage, Reach.Own), new PermissionGrant(Permissions.CatalogWrite, Reach.Own)]));
+        Assert.Equal(HttpStatusCode.Forbidden, (await RegisterAsync(ClientOf(narrow), "DL-R", 101)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, await CreateSharedTemplateAsync(narrow));
+
+        var wide = WithRoles(TestActors.Branch2Operator, ("clerk",
+            [new PermissionGrant(Permissions.AgentsManage, Reach.All), new PermissionGrant(Permissions.CatalogWrite, Reach.All)]));
+        Assert.Equal(HttpStatusCode.Created, (await RegisterAsync(ClientOf(wide), "DL-R", 3)).Status);
+        Assert.Single((await ClientOf(wide).ListRetailAgentsAsync()).Data.Items);
+        Assert.Equal(HttpStatusCode.Created, await CreateSharedTemplateAsync(wide));
+        Assert.Equal(HttpStatusCode.Forbidden, (await ClientOf(wide).GetCustodianStockAsync(3)).Status);
+    }
+
+    private async Task<HttpStatusCode> CreateSharedTemplateAsync(ActorContext actor) =>
+        (await new CatalogApiClient(Track(host.CreateActorClient(_testDb, actor))).CreateTemplateAsync(
+            new CreateCertificateTemplateRequest("SHARED", 1, "Shared", "QD-S", new DateOnly(2026, 12, 1), "HQ_SHARED",
+                _unitId, _unitId, "QUANTITY", 1, "BLANK"))).Status;
+
+    private ActorContext WithRoles(ActorContext actor, params (string Role, PermissionGrant[] Grants)[] roles)
+    {
+        host.RoleMatrix = TestRoleMatrix.Of(roles);
+        return actor with { Roles = roles.Select(r => r.Role).ToHashSet(), RoleMatrix = host.RoleMatrix };
     }
 
     private CustodyApiClient ClientOf(ActorContext actor) => new(Track(host.CreateActorClient(_testDb, actor)));

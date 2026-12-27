@@ -24,11 +24,12 @@ test.describe('Admin edits the role matrix', () => {
       await shell.loginWithKeycloak(E2E_ADMIN_USERNAME);
       await shell.navigateViaSidebar('admin-roles');
       await expect(adminRolesPage.heading).toBeVisible();
-      await expect(adminRolesPage.grant('catalog_editor', 'catalog.write')).toBeVisible();
-      await expect(adminRolesPage.grant('catalog_editor', 'stock.receive')).toHaveCount(0);
+      await expect(adminRolesPage.grant('catalog_editor', 'catalog.write')).toHaveText('Đơn vị mình');
+      await expect(adminRolesPage.grant('custody_operator', 'agents.manage')).toHaveText('Đơn vị mình và cấp dưới');
+      await expect(adminRolesPage.grant('catalog_editor', 'stock.receive')).toHaveText('—');
 
-      expect((await adminRolesPage.createRole(role, label, ['Nhập kho'])).status()).toBe(201);
-      await expect(adminRolesPage.grant(role, 'stock.receive')).toBeVisible();
+      expect((await adminRolesPage.createRole(role, label, { 'Nhập kho': 'Đơn vị mình' })).status()).toBe(201);
+      await expect(adminRolesPage.grant(role, 'stock.receive')).toHaveText('Đơn vị mình');
       await expect(adminRolesPage.historyRows.first()).toContainText(role);
       await expect(adminRolesPage.historyRows.first()).toContainText(E2E_ADMIN_USERNAME);
 
@@ -42,13 +43,14 @@ test.describe('Admin edits the role matrix', () => {
       await adminUsersPage.closeSheet();
 
       await shell.navigateViaSidebar('admin-roles');
-      const edited = await adminRolesPage.editRole(role, async () => {
-        await adminRolesPage.dialog.getByLabel('Nhập kho').uncheck();
-        await adminRolesPage.dialog.getByLabel('Lập đề nghị cấp').check();
+      const edited = await adminRolesPage.editRole(role, {
+        'Nhập kho': 'Không có quyền',
+        'Lập đề nghị cấp': 'Đơn vị mình',
+        'Xem kho ngoài đơn vị mình': 'Tất cả đơn vị',
       });
       expect(edited.status()).toBe(204);
-      await expect(adminRolesPage.grant(role, 'stock.request')).toBeVisible();
-      await expect(adminRolesPage.grant(role, 'stock.receive')).toHaveCount(0);
+      await expect(adminRolesPage.grant(role, 'stock.request')).toHaveText('Đơn vị mình');
+      await expect(adminRolesPage.grant(role, 'stock.receive')).toHaveText('—');
 
       expect((await adminRolesPage.deleteRole(role)).status()).toBe(409);
       await expect(adminRolesPage.apiErrorBanner).toContainText('Vai trò vẫn còn người dùng');
@@ -56,8 +58,12 @@ test.describe('Admin edits the role matrix', () => {
 
       await shell.logout();
       await shell.loginWithKeycloak(username, 'Qlac@1234');
-      const me = (await (await page.request.get('/api/v1/auth/me')).json()) as { data: { permissions: string[] } };
-      expect(me.data.permissions).toEqual(['stock.request']);
+      const me = (await (await page.request.get('/api/v1/auth/me')).json()) as {
+        data: { permissions: Record<string, number[]> };
+      };
+      expect(me.data.permissions).toEqual({ 'stock.view': [1, 2, 3, 4, 101, 102], 'stock.request': [4] });
+      expect((await page.request.get('/api/v1/custody/custodians/1/stock')).status()).toBe(200);
+      await expect(shell.activeCustodianSelect).toBeVisible();
       await expect(shell.mainNav.getByRole('link', { name: 'Vai trò & Quyền' })).toHaveCount(0);
       expect((await page.request.get('/api/v1/admin/roles')).status()).toBe(403);
     } finally {

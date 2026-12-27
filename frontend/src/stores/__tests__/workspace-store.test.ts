@@ -83,47 +83,46 @@ describe('useWorkspaceStore', () => {
 describe('resolveActiveCustodianId', () => {
   it('returns selected custodian when allowed for the user', () => {
     expect(
-      resolveActiveCustodianId(3, { allowedCustodianIds: [2, 3, 4], primaryCustodianId: 2 }),
+      resolveActiveCustodianId(3, { viewableCustodianIds: [2, 3, 4], primaryCustodianId: 2 }),
     ).toBe(3);
   });
 
   it('falls back to primaryCustodianId when selection is null or disallowed', () => {
     expect(
-      resolveActiveCustodianId(null, { allowedCustodianIds: [2, 3], primaryCustodianId: 3 }),
+      resolveActiveCustodianId(null, { viewableCustodianIds: [2, 3], primaryCustodianId: 3 }),
     ).toBe(3);
     expect(
-      resolveActiveCustodianId(99, { allowedCustodianIds: [2, 3], primaryCustodianId: 3 }),
+      resolveActiveCustodianId(99, { viewableCustodianIds: [2, 3], primaryCustodianId: 3 }),
     ).toBe(3);
   });
 
   it('falls back to first allowed custodian or 1 when primaryCustodianId is null', () => {
     expect(
-      resolveActiveCustodianId(null, { allowedCustodianIds: [4, 101], primaryCustodianId: null }),
+      resolveActiveCustodianId(null, { viewableCustodianIds: [4, 101], primaryCustodianId: null }),
     ).toBe(4);
     expect(
-      resolveActiveCustodianId(null, { allowedCustodianIds: [], primaryCustodianId: null }),
+      resolveActiveCustodianId(null, { viewableCustodianIds: [], primaryCustodianId: null }),
     ).toBe(1);
     expect(resolveActiveCustodianId(2, undefined)).toBe(1);
   });
 
-  it('lets an admin select any known custodian, not only assigned ones', () => {
-    const admin = { allowedCustodianIds: [], primaryCustodianId: 1, isAdmin: true };
-    expect(resolveActiveCustodianId(3, admin)).toBe(3);
-    expect(resolveActiveCustodianId(99, admin)).toBe(1);
-    expect(getSelectableCustodianIds(admin)).toEqual(CUSTODIANS.map((c) => c.id));
-    expect(getSelectableCustodianIds({ ...admin, isAdmin: false, allowedCustodianIds: [2] })).toEqual([2]);
-  });
-
-  it('lets headquarters staff view every custodian but act only for headquarters', () => {
-    const officer = { allowedCustodianIds: [1], primaryCustodianId: 1, viewsAllCustodians: true };
+  it('lets a user select every custodian they view but act only where the permission reaches', () => {
+    const officer = {
+      viewableCustodianIds: CUSTODIANS.map((c) => c.id),
+      primaryCustodianId: 1,
+      permissions: { 'stock.receive': [1], 'stock.recall': [1, 2] },
+    };
     expect(getSelectableCustodianIds(officer)).toEqual(CUSTODIANS.map((c) => c.id));
     expect(resolveActiveCustodianId(4, officer)).toBe(4);
-    expect(CUSTODIANS.filter((c) => canActForCustodian(officer, c.id)).map((c) => c.id)).toEqual([1]);
+    expect(resolveActiveCustodianId(99, officer)).toBe(1);
+    expect(canActForCustodian(officer, 'stock.receive', 2)).toBe(false);
+    expect(canActForCustodian(officer, 'stock.recall', 2)).toBe(true);
+    expect(canActForCustodian(officer, 'stock.allocate', 1)).toBe(false);
   });
 
   it('keeps a member company and a department on their own custodian', () => {
     for (const id of [2, 101]) {
-      const operator = { allowedCustodianIds: [id], primaryCustodianId: id };
+      const operator = { viewableCustodianIds: [id], primaryCustodianId: id };
       expect(getSelectableCustodianIds(operator)).toEqual([id]);
       expect(resolveActiveCustodianId(1, operator)).toBe(id);
     }
@@ -131,14 +130,21 @@ describe('resolveActiveCustodianId', () => {
 });
 
 describe('units a member company deals with', () => {
-  const company = { allowedCustodianIds: [2], primaryCustodianId: 2, permissions: ['catalog.write' as const] };
+  const company = {
+    allowedCustodianIds: [2],
+    viewableCustodianIds: [2],
+    permissions: { 'catalog.write': [2], 'agents.manage': [2] },
+  };
 
   it('filters documents by itself, its superior and its direct subordinates', () => {
     expect(getCounterpartCustodians(company).map((c) => c.id)).toEqual([1, 2, 101]);
   });
 
-  it('manages agents of itself and everything below it', () => {
+  it('sees agents of itself and everything below it, and of any unit it may manage', () => {
     expect(getAgentCustodians(company).map((c) => c.id)).toEqual([2, 101]);
+    expect(
+      getAgentCustodians({ ...company, permissions: { 'agents.manage': [2, 3] } }).map((c) => c.id),
+    ).toEqual([2, 3, 101]);
   });
 
   it('edits only the templates locked to it', () => {

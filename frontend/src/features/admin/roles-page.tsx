@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import {
@@ -18,10 +18,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useDeleteRole, useRoles } from '@/hooks/admin';
 import { translateIfKnown, useTranslate } from '@/i18n/translate';
 import type { Role } from '@/types/admin';
-import { PERMISSIONS } from '@/types/permissions';
+import { PERMISSIONS, type Reach } from '@/types/permissions';
+import { cn } from '@/utils/cn';
 import { AccessHistory } from './access-history';
 import { AdminOnly } from './admin-only';
-import { PERMISSION_LABELS } from './permission-labels';
+import { PERMISSION_LABELS, REACH_LABELS } from './permission-labels';
 import { RoleDialog } from './role-dialog';
 
 function DeleteRoleDialog({ role, onClose }: { role: Role; onClose: () => void }) {
@@ -113,11 +114,11 @@ function RolesContent() {
                 {PERMISSIONS.map((permission) => (
                   <TableRow key={permission}>
                     <TableCell>{tr(PERMISSION_LABELS[permission])}</TableCell>
-                    <GrantCell granted />
+                    <GrantCell reach="ALL" />
                     {roles.map((role) => (
                       <GrantCell
                         key={role.name}
-                        granted={role.permissions.includes(permission)}
+                        reach={role.permissions.find((grant) => grant.permission === permission)?.reach}
                         testId={`grant-${role.name}-${permission}`}
                       />
                     ))}
@@ -137,11 +138,11 @@ function RolesContent() {
   );
 }
 
-function GrantCell({ granted, testId }: { granted: boolean; testId?: string }) {
+function GrantCell({ reach, testId }: { reach?: Reach; testId?: string }) {
   const tr = useTranslate();
   return (
-    <TableCell className="text-center" data-testid={testId}>
-      {granted ? <Check className="mx-auto size-4" role="img" aria-label={tr('Có quyền')} /> : null}
+    <TableCell className={cn('text-center', !reach && 'text-muted-foreground')} data-testid={testId}>
+      {reach ? tr(REACH_LABELS[reach]) : '—'}
     </TableCell>
   );
 }

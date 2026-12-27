@@ -7,25 +7,25 @@ export class AdminRolesPage extends BasePage {
   readonly historyRows = this.page.getByTestId('access-change-row');
 
   grant(role: string, permission: string): Locator {
-    return this.page.getByTestId(`grant-${role}-${permission}`).getByRole('img');
+    return this.page.getByTestId(`grant-${role}-${permission}`);
   }
 
   roleHeader(role: string): Locator {
     return this.page.getByRole('columnheader').filter({ hasText: role });
   }
 
-  async createRole(name: string, label: string, permissions: string[]): Promise<Response> {
+  async createRole(name: string, label: string, reaches: Record<string, string>): Promise<Response> {
     await this.addButton.click();
     await this.dialog.getByLabel('Mã vai trò').fill(name);
     await this.dialog.getByLabel('Tên vai trò').fill(label);
-    for (const permission of permissions) await this.dialog.getByLabel(permission).check();
+    await this.setReaches(reaches);
     return this.saveRole('POST');
   }
 
-  async editRole(name: string, change: () => Promise<void>): Promise<Response> {
+  async editRole(name: string, reaches: Record<string, string>): Promise<Response> {
     await this.page.getByRole('button', { name: `Sửa vai trò ${name}` }).click();
     await expect(this.dialog.getByLabel('Mã vai trò')).toHaveValue(name);
-    await change();
+    await this.setReaches(reaches);
     return this.saveRole('PUT');
   }
 
@@ -34,6 +34,12 @@ export class AdminRolesPage extends BasePage {
     return this.waitForApi('DELETE', `/roles/${name}`, () =>
       this.page.getByRole('alertdialog').getByRole('button', { name: 'Xóa vai trò' }).click(),
     );
+  }
+
+  private async setReaches(reaches: Record<string, string>): Promise<void> {
+    for (const [permission, reach] of Object.entries(reaches)) {
+      await this.selectOption(this.dialog.getByLabel(permission), reach);
+    }
   }
 
   private saveRole(method: 'POST' | 'PUT'): Promise<Response> {

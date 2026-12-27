@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using QLAC.BuildingBlocks.Auth;
 
 namespace QLAC.Server.Modules.Identity.Data;
 
@@ -18,7 +19,10 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
         role.HasMany(r => r.Permissions).WithOne().HasForeignKey(p => p.RoleId).OnDelete(DeleteBehavior.Cascade);
 
         var permission = model.Entity<AccessRolePermission>();
-        permission.ToTable("access_role_permission");
+        permission.ToTable("access_role_permission", t => t.HasCheckConstraint(
+            "ck_access_role_permission_reach", "reach IN ('OWN','BELOW','ALL') AND (permission <> 'stock.view' OR reach <> 'OWN')"));
+        permission.Property(p => p.Reach)
+            .HasConversion(reach => reach.ToString().ToUpperInvariant(), stored => Enum.Parse<Reach>(stored, true));
         permission.HasKey(p => new { p.RoleId, p.Permission });
 
         var change = model.Entity<AccessChange>();

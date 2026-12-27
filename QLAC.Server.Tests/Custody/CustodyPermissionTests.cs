@@ -146,7 +146,7 @@ public sealed class CustodyPermissionTests(ApiTestHost host) : IClassFixture<Api
 
     private ActorContext ActorWith(string[] permissions)
     {
-        host.RoleMatrix = new RoleMatrix(new Dictionary<string, IReadOnlyCollection<string>> { [Role] = permissions });
+        host.RoleMatrix = TestRoleMatrix.Of((Role, [.. permissions.Select(p => new PermissionGrant(p, p == Permissions.StockView ? Reach.All : Reach.Own))]));
         return TestActors.Branch2Operator with { Roles = new HashSet<string> { Role }, RoleMatrix = host.RoleMatrix };
     }
 

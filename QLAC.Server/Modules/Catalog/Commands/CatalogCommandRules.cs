@@ -24,7 +24,7 @@ internal static class CatalogCommandRules
 
         if (ownershipScope == "HQ_SHARED")
         {
-            if (!actor.CanActForCustodian(ActorContext.HeadquartersCustodianId))
+            if (!actor.Can(Permissions.CatalogWrite, ActorContext.HeadquartersCustodianId))
             {
                 throw new ForbiddenAccessException("Only Headquarters (#1) catalog editors can modify HQ-shared templates.");
             }
@@ -34,9 +34,9 @@ internal static class CatalogCommandRules
 
         if (ownershipScope == "BRANCH_LOCKED")
         {
-            if (ownerUnitId is not { } unitId || !actor.CanActForCustodian(unitId))
+            if (ownerUnitId is not { } unitId || !actor.Can(Permissions.CatalogWrite, unitId))
             {
-                throw new ForbiddenAccessException("You can only modify branch-locked templates owned by your assigned custodian.");
+                throw new ForbiddenAccessException("You can only modify branch-locked templates owned by units your permission covers.");
             }
 
             return;

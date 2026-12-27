@@ -57,10 +57,11 @@ public static class AllocationRequestQueriesHandler
             .Include(r => r.Lines.OrderBy(l => l.Id))
             .Include(r => r.Allocation!).ThenInclude(a => a.Lines.OrderBy(l => l.Id))
             .AsSplitQuery();
+        var visibleIds = actor.ViewableCustodianIds;
         return actor.ViewsAllCustodians
             ? requests
             : requests.Where(r =>
-                actor.AllowedCustodianIds.Contains(r.SuperiorCustodianId) ||
-                actor.AllowedCustodianIds.Contains(r.RequestingCustodianId));
+                visibleIds.Contains(r.SuperiorCustodianId) ||
+                visibleIds.Contains(r.RequestingCustodianId));
     }
 }

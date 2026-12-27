@@ -2,7 +2,7 @@
 
 Vietnamese version: [vn/DATABASE.md](../vn/DATABASE.md)
 
-This document lists every table in the QLAC database, what each column means, and the rules the database and the code enforce. It describes the schema after migration `20261226192111_AddAccessRoles`, which added the role tables.
+This document lists every table in the QLAC database, what each column means, and the rules the database and the code enforce. It describes the schema after migration `20261226193825_AddPermissionReach`, which added how far a permission reaches.
 
 Business terms follow [GLOSSARY.md](../GLOSSARY.md). Process codes such as AC01 come from [TailieuDacTaModuleQLAC.md](../TailieuDacTaModuleQLAC.md).
 
@@ -1273,6 +1273,11 @@ A permission a role holds. The codes are fixed in `Permissions` in the code; unk
 |---|---|---|---|---|
 | `role_id` | bigint | no | PK, FK → [`access_role`](#access_role) | Role. Deleting it deletes this row. |
 | `permission` | text | no | PK | Permission code, such as `stock.receive`. |
+| `reach` | text | no |  | Units it covers, counted from the units of the user: `OWN`, `BELOW` (own and below) or `ALL`. |
+
+**Checks**
+
+- `ck_access_role_permission_reach`: `reach` is one of the three values, and not `OWN` for `stock.view`.
 
 ### access_change
 
@@ -1286,7 +1291,7 @@ The history of role changes. Rows are never changed or deleted.
 | `changed_by` | text | no |  | Username of the administrator. |
 | `changed_at` | timestamptz | no |  | Time of the change. |
 | `label_before`, `label_after` | text | yes |  | Role name before and after. Empty for `USER_ROLES_SET`. |
-| `entries_before`, `entries_after` | text[] | no |  | Permission codes of the role before and after, or role codes of the user for `USER_ROLES_SET`. |
+| `entries_before`, `entries_after` | text[] | no |  | Permissions of the role before and after, as `code:reach`, or role codes of the user for `USER_ROLES_SET`. |
 
 **Checks**
 
@@ -1418,6 +1423,7 @@ Each module has its own EF Core migrations, applied when the server starts: Cata
 | `20261226165159_AddAgentTransfer` | Custody | Added the two agent transfer tables, `agent_quantity_balance`, and `retail_agent_id` on declarations and serial stock |
 | `20261226172210_RemoveSalesOfficerCustodian` | Custody | Removed unit 201, a sales officer, from `custodian`, unless a voucher, stock or agent still refers to it |
 | `20261226192111_AddAccessRoles` | Identity | Added the three role tables, with the two roles that were fixed in code before |
+| `20261226193825_AddPermissionReach` | Identity | Added `reach`: `BELOW` for `agents.manage`, `OWN` for the rest, as before |
 
 In development, or when `Seed:Enabled` is true, the server also loads `scripts/seed-catalog-refs.sql` (units, serial schemas and printers). If there are no templates yet, it adds sample templates and print batches.
 

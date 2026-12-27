@@ -29,9 +29,10 @@ public static class ListAllocationsHandler
             .AsSplitQuery();
         if (!actor.ViewsAllCustodians)
         {
+            var visibleIds = actor.ViewableCustodianIds;
             allocations = allocations.Where(a =>
-                actor.AllowedCustodianIds.Contains(a.FromCustodianId) ||
-                actor.AllowedCustodianIds.Contains(a.ToCustodianId));
+                visibleIds.Contains(a.FromCustodianId) ||
+                visibleIds.Contains(a.ToCustodianId));
         }
 
         if (query.FromCustodianId is { } fromId)

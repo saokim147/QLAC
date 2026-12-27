@@ -9,13 +9,15 @@ internal static class RoleRules
 {
     public const int MaxLabelLength = 100;
 
-    public static void MustBeKnownPermissions<T>(this IRuleBuilder<T, IReadOnlyList<string>> permissions) =>
+    public static void MustBeKnownPermissions<T>(this IRuleBuilder<T, IReadOnlyList<PermissionGrant>> permissions) =>
         permissions
             .NotNull()
-            .Must(names => names is null || names.All(Permissions.All.Contains))
+            .Must(names => names is null || names.All(g => g is not null && Permissions.All.Contains(g.Permission) && Enum.IsDefined(g.Reach)))
             .WithMessage($"Permissions must be among: {string.Join(", ", Permissions.All)}.")
-            .Must(names => names is null || names.Distinct().Count() == names.Count)
-            .WithMessage("Each permission can be listed only once.");
+            .Must(names => names is null || names.Select(g => g?.Permission).Distinct().Count() == names.Count)
+            .WithMessage("Each permission can be listed only once.")
+            .Must(names => names is null || !names.Contains(new PermissionGrant(Permissions.StockView, Reach.Own)))
+            .WithMessage("Everyone views their own unit already. Give stock.view a wider reach.");
 
     public static async Task<AccessRole?> LoadLockedAsync(IdentityDbContext db, string name, int version, CancellationToken ct)
     {
