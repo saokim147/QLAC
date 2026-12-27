@@ -34,7 +34,7 @@ public sealed class RoleAdminApiTests(ApiTestHost host) : IClassFixture<ApiTestH
     {
         var roles = await ListRolesAsync();
 
-        Assert.Equal([QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], roles.Select(r => r.Name));
+        Assert.Equal([TestRoles.CatalogEditor, TestRoles.CustodyOperator], roles.Select(r => r.Name));
         foreach (var role in roles)
         {
             Assert.Equal(
@@ -48,7 +48,7 @@ public sealed class RoleAdminApiTests(ApiTestHost host) : IClassFixture<ApiTestH
     [Fact]
     public async Task Saving_a_role_applies_at_once_records_the_change_and_refuses_a_second_save_of_the_same_version()
     {
-        var before = (await ListRolesAsync()).Single(r => r.Name == QlacRoles.CatalogEditor);
+        var before = (await ListRolesAsync()).Single(r => r.Name == TestRoles.CatalogEditor);
         PermissionGrant[] permissions = [new(Permissions.CatalogWrite, Reach.All), new(Permissions.StockReceive, Reach.Below)];
         var update = new { label = "Biên tập", permissions, version = before.Version };
 
@@ -102,7 +102,7 @@ public sealed class RoleAdminApiTests(ApiTestHost host) : IClassFixture<ApiTestH
             await CreateAsync("stock_clerk", [new(Permissions.StockReceive, Reach.Own), new(Permissions.StockReceive, Reach.All)]));
         Assert.Equal(HttpStatusCode.BadRequest, await CreateAsync("stock_clerk", [new(Permissions.StockView, Reach.Own)]));
         Assert.Equal(HttpStatusCode.Conflict, await CreateAsync(QlacRoles.Admin, [new(Permissions.StockReceive, Reach.Own)]));
-        Assert.Equal(HttpStatusCode.Conflict, await CreateAsync(QlacRoles.CatalogEditor, []));
+        Assert.Equal(HttpStatusCode.Conflict, await CreateAsync(TestRoles.CatalogEditor, []));
         Assert.Equal(HttpStatusCode.NotFound,
             (await _admin.PutAsJsonAsync($"{RolesUrl}/{QlacRoles.Admin}",
                 new { label = "Admin", permissions = Array.Empty<string>(), version })).StatusCode);

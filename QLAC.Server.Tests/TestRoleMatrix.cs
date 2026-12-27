@@ -5,8 +5,8 @@ namespace QLAC.Server.Tests;
 internal static class TestRoleMatrix
 {
     public static RoleMatrix BuiltIn { get; } = Of(
-        (QlacRoles.CatalogEditor, [Own(Permissions.CatalogWrite)]),
-        (QlacRoles.CustodyOperator,
+        (TestRoles.CatalogEditor, [Own(Permissions.CatalogWrite)]),
+        (TestRoles.CustodyOperator,
         [
             Own(Permissions.StockReceive),
             Own(Permissions.StockRequest),
