@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { API_BASE } from '../pages/base.page';
 import { BINH_DUONG, BINH_DUONG_DEPARTMENT, BOOK, SHEET, serialSchema } from '../support/reference';
 
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
@@ -11,19 +10,19 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     receiptsPage,
     allocationsPage,
     templatesPage,
+    batchesPage,
     stockPage,
     runTag,
     trackTemplate,
     api,
-    page,
   }) => {
     const tplCode = `INQ-${runTag}`;
     const receiptCode = `PNI-${runTag}`;
     const allocCode = `CP-${runTag}`;
 
     await shell.loginWithKeycloak('qldl.binhduong');
-    const baseAvailable = parse(await stockPage.kpi('available-serials').innerText());
-    const baseInTransit = parse(await stockPage.kpi('intransit-serials').innerText());
+    const baseAvailable = parse(await stockPage.availableSerials.innerText());
+    const baseInTransit = parse(await stockPage.inTransitSerials.innerText());
 
     const tplId = await api.createTemplate({
       code: tplCode,
@@ -43,7 +42,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     });
     trackTemplate(tplId);
 
-    await api.post(`${API_BASE}/custody/stock-receipts`, {
+    await api.receiveStock({
       code: receiptCode,
       receivingCustodianId: BINH_DUONG.id,
       receivedOn: '2026-01-15',
@@ -65,27 +64,27 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
           serialTo: 'BM-00100',
         },
       ],
-    }, 201);
+    });
 
     await shell.gotoRoute('receipts');
     await expect(receiptsPage.receiptRow(receiptCode)).toContainText('15.000 VND');
     await receiptsPage.expandReceipt(receiptCode);
-    const level2 = receiptsPage.level2Rows.filter({ hasText: tplCode }).first();
+    const level2 = receiptsPage.level2Row(tplCode);
     await expect(level2).toContainText('SL ĐV: 10');
     await expect(level2).toContainText('Số tờ: 100');
     await expect(level2).toContainText('2 dòng');
     await expect(level2).toContainText('15.000 VND');
 
     await receiptsPage.expandTemplateGroup(receiptCode, tplCode);
-    const line1 = receiptsPage.level3Rows.filter({ hasText: 'BM-00001' });
-    const line2 = receiptsPage.level3Rows.filter({ hasText: 'BM-00051' });
+    const line1 = receiptsPage.level3Row('BM-00001');
+    const line2 = receiptsPage.level3Row('BM-00051');
     await expect(line1).toContainText('5.000 VND');
     await expect(line2).toContainText('10.000 VND');
     await expect(receiptsPage.level3Rows).toHaveCount(2);
 
     await shell.navigateViaSidebar('stock');
-    await expect(stockPage.kpi('available-serials')).toHaveText(fmt(baseAvailable + 100));
-    await expect(stockPage.kpi('intransit-serials')).toHaveText(fmt(baseInTransit));
+    await expect(stockPage.availableSerials).toHaveText(fmt(baseAvailable + 100));
+    await expect(stockPage.inTransitSerials).toHaveText(fmt(baseInTransit));
 
     await stockPage.filterByTemplate(tplCode);
     await stockPage.searchSerial('BM-00025');
@@ -102,7 +101,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     expect(csv.text).toContain(tplCode);
     expect(csv.text).toContain('BM-00001');
 
-    await api.post(`${API_BASE}/custody/allocations`, {
+    await api.allocateStock({
       code: allocCode,
       fromCustodianId: BINH_DUONG.id,
       toCustodianId: BINH_DUONG_DEPARTMENT.id,
@@ -110,29 +109,27 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
       lines: [
         { templateId: tplId, quantity: 5, packagingUnitId: BOOK.id, serialFrom: 'BM-00001', serialTo: 'BM-00050' },
       ],
-    }, 201);
+    });
 
     await shell.navigateViaSidebar('allocations');
-    const confirmButton = allocationsPage.allocationRow(allocCode).getByRole('button', {
-      name: 'Xác nhận nhận',
-    });
+    const confirmButton = allocationsPage.confirmButton(allocCode);
     await expect(confirmButton).toHaveCount(0);
 
     await shell.logout();
 
     await shell.loginWithKeycloak('pkt01.angiang');
     await shell.navigateViaSidebar('templates');
-    await expect(page.getByRole('button', { name: 'Thêm mới' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Sửa' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Ngưng sử dụng' })).toHaveCount(0);
+    await expect(templatesPage.createButton).toHaveCount(0);
+    await expect(templatesPage.editButton).toHaveCount(0);
+    await expect(templatesPage.retireButton).toHaveCount(0);
     await templatesPage.doubleClickRow(tplCode);
-    await expect(page.getByRole('button', { name: 'Lưu thay đổi' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Đóng' }).click();
+    await expect(templatesPage.saveChangesButton).toHaveCount(0);
+    await templatesPage.closeButton.click();
 
     await shell.navigateViaSidebar('print-batches');
-    await expect(page.getByRole('button', { name: 'Thêm lô in' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Sửa' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Xóa' })).toHaveCount(0);
+    await expect(batchesPage.createButton).toHaveCount(0);
+    await expect(batchesPage.editButton).toHaveCount(0);
+    await expect(batchesPage.deleteButtons).toHaveCount(0);
     await shell.logout();
 
     await shell.loginWithKeycloak('pkt02.binhduong');

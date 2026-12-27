@@ -11,7 +11,7 @@ test.describe('Admin edits the role matrix', () => {
     shell,
     adminUsersPage,
     adminRolesPage,
-    page,
+    api,
     runTag,
   }) => {
     test.setTimeout(90_000);
@@ -56,18 +56,16 @@ test.describe('Admin edits the role matrix', () => {
 
       expect((await adminRolesPage.deleteRole(role)).status()).toBe(409);
       await expect(adminRolesPage.apiErrorBanner).toContainText('Vai trò vẫn còn người dùng');
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Hủy' }).click();
+      await adminRolesPage.deleteCancelButton.click();
 
       await shell.logout();
       await shell.loginWithKeycloak(username, 'Qlac@1234');
-      const me = (await (await page.request.get('/api/v1/auth/me')).json()) as {
-        data: { permissions: Record<string, number[]> };
-      };
-      expect(me.data.permissions).toEqual({ 'stock.view': ALL_UNIT_IDS, 'stock.request': [VUNG_TAU.id] });
-      expect((await page.request.get(`/api/v1/custody/custodians/${HEADQUARTERS.id}/stock`)).status()).toBe(200);
+      const me = await api.currentUser();
+      expect(me.permissions).toEqual({ 'stock.view': ALL_UNIT_IDS, 'stock.request': [VUNG_TAU.id] });
+      expect(await api.custodianStockStatus(HEADQUARTERS.id)).toBe(200);
       await expect(shell.activeCustodianSelect).toBeVisible();
-      await expect(shell.mainNav.getByRole('link', { name: 'Vai trò & Quyền' })).toHaveCount(0);
-      expect((await page.request.get('/api/v1/admin/roles')).status()).toBe(403);
+      await expect(shell.adminRolesLink).toHaveCount(0);
+      expect(await api.roleMatrixStatus()).toBe(403);
     } finally {
       await deleteKeycloakUser(username);
     }

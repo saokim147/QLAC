@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { API_BASE } from '../pages/base.page';
 import { AN_GIANG, BOOK, SHEET, serialSchema } from '../support/reference';
 
 const BRANCH = AN_GIANG.shortLabel;
@@ -33,60 +32,48 @@ test('agent stock: hand out -> declare part of it sold -> take back the rest', a
     contentMode: 'WITH_CONTENT',
   });
   trackTemplate(templateId);
-  await api.post(
-    `${API_BASE}/custody/stock-receipts`,
-    {
-      code: `PN-${runTag}`,
-      receivingCustodianId: AN_GIANG.id,
-      receivedOn: '2026-01-15',
-      lines: [{ templateId, packagingUnitId: SHEET.id, quantity: 10, serialFrom: '250000101', serialTo: '250000110', unitPrice: 500 }],
-    },
-    201,
-  );
-  await api.post(
-    `${API_BASE}/custody/retail-agents`,
-    {
-      code: agentCode,
-      name: 'Nguyễn Văn An',
-      managingCustodianId: AN_GIANG.id,
-      contract: { contractNumber: `HD-${runTag}`, startsOn: '2026-01-01', endsOn: null },
-    },
-    201,
-  );
-  await api.post(
-    `${API_BASE}/custody/retail-agents`,
-    { code: uncontracted, name: 'Chưa ký', managingCustodianId: AN_GIANG.id, contract: null },
-    201,
-  );
+  await api.receiveStock({
+    code: `PN-${runTag}`,
+    receivingCustodianId: AN_GIANG.id,
+    receivedOn: '2026-01-15',
+    lines: [{ templateId, packagingUnitId: SHEET.id, quantity: 10, serialFrom: '250000101', serialTo: '250000110', unitPrice: 500 }],
+  });
+  await api.createRetailAgent({
+    code: agentCode,
+    name: 'Nguyễn Văn An',
+    managingCustodianId: AN_GIANG.id,
+    contract: { contractNumber: `HD-${runTag}`, startsOn: '2026-01-01', endsOn: null },
+  });
+  await api.createRetailAgent({ code: uncontracted, name: 'Chưa ký', managingCustodianId: AN_GIANG.id, contract: null });
 
   await shell.gotoRoute('agent-transfers');
   await shell.switchCustodian(BRANCH);
   await agentTransfersPage.handOutButton.click();
-  await agentTransfersPage.input('Đại lý *').fill(uncontracted);
+  await agentTransfersPage.agentInput.fill(uncontracted);
   await expect(agentTransfersPage.dialog).toContainText('Không có đại lý phù hợp còn hợp đồng hiệu lực.');
-  await agentTransfersPage.submitExpectingFieldErrors('Giao cho đại lý');
+  await agentTransfersPage.handOutSubmitButton.click();
   await expect(agentTransfersPage.dialog).toContainText('Vui lòng chọn đại lý.');
-  await agentTransfersPage.input('Đại lý *').fill(agentCode);
+  await agentTransfersPage.agentInput.fill(agentCode);
   await agentTransfersPage.pickAgent(agentCode);
-  await agentTransfersPage.input('Mã phiếu *').fill(`GDL-${runTag}`);
+  await agentTransfersPage.codeInput.fill(`GDL-${runTag}`);
   await agentTransfersPage.fillSerials(tplCode, '250000101', '250000111');
   expect((await agentTransfersPage.submit('Giao cho đại lý')).status()).toBe(409);
-  await agentTransfersPage.input('Đến seri dòng 1').fill('250000106');
+  await agentTransfersPage.serialToInput.fill('250000106');
   expect((await agentTransfersPage.submit('Giao cho đại lý')).status()).toBe(201);
   await expect(agentTransfersPage.dialog).toBeHidden();
   await expect(agentTransfersPage.held(agentCode)).toContainText('250000101 → 250000106');
   await expect(agentTransfersPage.transfer(`GDL-${runTag}`)).toContainText('Giao cho đại lý');
 
-  await agentTransfersPage.held(agentCode).getByRole('button', { name: 'Khai báo đã bán' }).click();
-  await expect(declarationsPage.input('Người bán')).toContainText(agentCode);
-  await expect(declarationsPage.input('Từ seri dòng 1')).toHaveValue('250000101');
-  await declarationsPage.input('Đến seri dòng 1').fill('250000102');
-  await declarationsPage.input('Giờ phát hành *').fill('00:00');
+  await agentTransfersPage.declareSoldButton(agentCode).click();
+  await expect(declarationsPage.sellerInput).toContainText(agentCode);
+  await expect(declarationsPage.serialFromInput).toHaveValue('250000101');
+  await declarationsPage.serialToInput.fill('250000102');
+  await declarationsPage.issuedTimeInput.fill('00:00');
   expect((await declarationsPage.submit()).status()).toBe(201);
   await expect(agentTransfersPage.held(agentCode)).toContainText('250000103 → 250000106');
 
-  await agentTransfersPage.held(agentCode).getByRole('button', { name: 'Nhận lại' }).click();
-  await agentTransfersPage.input('Mã phiếu *').fill(`NL-${runTag}`);
+  await agentTransfersPage.takeBackButton(agentCode).click();
+  await agentTransfersPage.codeInput.fill(`NL-${runTag}`);
   await agentTransfersPage.fillSerials(tplCode, '250000105', '250000106');
   expect((await agentTransfersPage.submit('Nhận lại')).status()).toBe(201);
   await expect(agentTransfersPage.held(agentCode)).toContainText('250000103 → 250000104');
@@ -97,9 +84,9 @@ test('agent stock: hand out -> declare part of it sold -> take back the rest', a
   await declarationsPage.findSerial('250000103');
   await expect(declarationsPage.match(tplCode)).toContainText('Đại lý đang giữ');
   await expect(declarationsPage.match(tplCode)).toContainText(agentCode);
-  await declarationsPage.row(tplCode).getByRole('button', { name: 'Hủy khai báo' }).click();
-  await declarationsPage.input('Lý do *').fill('Nhầm số seri');
-  expect((await declarationsPage.clickForResponse('Hủy khai báo', 'POST', '/cancel')).status()).toBe(204);
+  await declarationsPage.cancelDeclarationButton(tplCode).click();
+  await declarationsPage.reasonInput.fill('Nhầm số seri');
+  expect((await declarationsPage.submitCancellation()).status()).toBe(204);
 
   await shell.navigateViaSidebar('stock');
   await stockPage.filterByTemplate(tplCode);

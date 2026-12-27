@@ -11,7 +11,7 @@ test.describe('Admin assigns business roles and a unit to a self-registered user
   test('a user registered through the UI starts without roles or a unit; an admin grants business roles (never admin) and a unit, which lets the user work on that unit only', async ({
     shell,
     adminUsersPage,
-    page,
+    api,
     runTag,
   }) => {
     const username = `e2e.role.${runTag.toLowerCase()}`;
@@ -39,7 +39,7 @@ test.describe('Admin assigns business roles and a unit to a self-registered user
 
       const saved = await adminUsersPage.assignRoles(['catalog_editor', 'custody_operator']);
       expect(saved.status()).toBe(204);
-      await expect(page.getByText(`Đã cập nhật vai trò cho ${username}.`)).toBeVisible();
+      await expect(adminUsersPage.rolesUpdatedToast(username)).toBeVisible();
       await expect(adminUsersPage.saveRolesButton).toBeDisabled();
       await expect(adminUsersPage.userDetail).toContainText(ROLE_LABELS.catalog_editor);
       await expect(adminUsersPage.userDetail).toContainText(ROLE_LABELS.custody_operator);
@@ -47,7 +47,7 @@ test.describe('Admin assigns business roles and a unit to a self-registered user
       await expect(adminUsersPage.userDetail).toContainText('Chưa phân quyền');
 
       expect((await adminUsersPage.assignUnit(VUNG_TAU.shortLabel)).status()).toBe(204);
-      await expect(page.getByText(`Đã cập nhật đơn vị cho ${username}.`)).toBeVisible();
+      await expect(adminUsersPage.unitUpdatedToast(username)).toBeVisible();
       await expect(adminUsersPage.userDetail).toContainText('Đã phân quyền');
       await expect(adminUsersPage.userDetail).toContainText(VUNG_TAU.shortLabel);
       await expect(adminUsersPage.userDetail).not.toContainText('Tất cả đơn vị');
@@ -59,21 +59,16 @@ test.describe('Admin assigns business roles and a unit to a self-registered user
       await expect(roles).not.toContainText(ROLE_LABELS.admin);
       await expect(adminUsersPage.userRow(username)).toContainText('Đã phân quyền');
 
-      const me = (await (await page.request.get('/api/v1/auth/me')).json()) as { data: { csrfToken: string } };
-      const userId = await adminUsersPage.userIdOf(username);
-      const forced = await page.request.put(`/api/v1/admin/users/${userId}/roles`, {
-        data: { roles: ['admin'] },
-        headers: { 'X-CSRF-TOKEN': me.data.csrfToken },
-      });
-      expect(forced.status()).toBe(400);
+      const userId = await api.userIdOf(username);
+      expect(await api.setUserRolesStatus(userId, ['admin'])).toBe(400);
 
       await shell.logout();
       await shell.loginWithKeycloak(username, 'Qlac@1234');
       await expect(shell.pendingOnboardingCard).toBeHidden();
       await expect(shell.activeCustodianBadge).toHaveText(VUNG_TAU.shortLabel);
       await expect(shell.activeCustodianSelect).toHaveCount(0);
-      expect((await page.request.get(`/api/v1/custody/custodians/${VUNG_TAU.id}/stock`)).status()).toBe(200);
-      expect((await page.request.get(`/api/v1/custody/custodians/${HEADQUARTERS.id}/stock`)).status()).toBe(403);
+      expect(await api.custodianStockStatus(VUNG_TAU.id)).toBe(200);
+      expect(await api.custodianStockStatus(HEADQUARTERS.id)).toBe(403);
     } finally {
       await deleteKeycloakUser(username);
     }

@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { API_BASE } from '../pages/base.page';
 import { AN_GIANG, BOOK, HEADQUARTERS, SHEET, serialSchema } from '../support/reference';
 
 const HQ = HEADQUARTERS.shortLabel;
@@ -35,26 +34,22 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
     contentMode: 'WITH_CONTENT',
   });
   trackTemplate(templateId);
-  await api.post(
-    `${API_BASE}/custody/stock-receipts`,
-    {
-      code: `PNDN-${runTag}`,
-      receivingCustodianId: HEADQUARTERS.id,
-      receivedOn: '2026-01-15',
-      lines: [
-        { templateId, packagingUnitId: SHEET.id, quantity: 100, unitPrice: 500, serialFrom: '250000001', serialTo: '250000100' },
-      ],
-    },
-    201,
-  );
+  await api.receiveStock({
+    code: `PNDN-${runTag}`,
+    receivingCustodianId: HEADQUARTERS.id,
+    receivedOn: '2026-01-15',
+    lines: [
+      { templateId, packagingUnitId: SHEET.id, quantity: 100, unitPrice: 500, serialFrom: '250000001', serialTo: '250000100' },
+    ],
+  });
 
   await shell.gotoRoute('allocation-requests');
   await shell.switchCustodian(HQ);
-  await expect(shell.mainNav.getByRole('link', { name: 'Duyệt đề nghị cấp' })).toBeVisible();
-  await expect(shell.mainNav.getByRole('link', { name: 'Đề nghị cấp ấn chỉ' })).toHaveCount(0);
+  await expect(shell.reviewRequestsLink).toBeVisible();
+  await expect(shell.requestsLink).toHaveCount(0);
   await expect(requestsPage.submitButton).toHaveCount(0);
   await shell.switchCustodian(BRANCH);
-  await expect(shell.mainNav.getByRole('link', { name: 'Đề nghị cấp ấn chỉ' })).toBeVisible();
+  await expect(shell.requestsLink).toBeVisible();
   for (const requestCode of [code, refusedCode]) {
     const submitted = await requestsPage.submit({
       code: requestCode,
@@ -65,34 +60,34 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
     expect(submitted.status()).toBe(201);
     await expect(requestsPage.row(requestCode)).toContainText('Chờ duyệt');
   }
-  await expect(requestsPage.row(code).getByRole('button', { name: 'Rút đề nghị' })).toBeVisible();
-  await expect(requestsPage.row(code).getByRole('button', { name: 'Cấp phát' })).toHaveCount(0);
+  await expect(requestsPage.withdrawButton(code)).toBeVisible();
+  await expect(requestsPage.allocateButton(code)).toHaveCount(0);
 
   await shell.switchCustodian(HQ);
   await requestsPage.pendingTab.click();
   await expect(requestsPage.row(code)).toBeVisible();
   await expect(shell.pendingRequestBadge).toHaveText(String(await requestsPage.rows.count()));
   await requestsPage.openStep(refusedCode, 'Từ chối');
-  await requestsPage.submitExpectingFieldErrors('Từ chối');
-  await expect(requestsPage.fieldError('Lý do')).toBeVisible();
+  await requestsPage.refuseButton.click();
+  await expect(requestsPage.reasonError).toBeVisible();
   expect((await requestsPage.close('Từ chối', 'Chưa quyết toán kỳ trước')).status()).toBe(204);
   await expect(requestsPage.row(refusedCode)).toHaveCount(0);
 
   await requestsPage.openStep(code, 'Cấp phát');
-  await expect(allocationsPage.input('Đơn vị cấp')).toBeDisabled();
-  await expect(allocationsPage.input('Cấp cho đơn vị')).toBeDisabled();
-  await expect(allocationsPage.input('Mã đại lý nhận')).toHaveValue('DL-DN');
-  await allocationsPage.dialog.getByRole('button', { name: /250000001 → 250000100/ }).click();
-  await expect(allocationsPage.input('Đến seri dòng 1')).toHaveValue('250000040');
+  await expect(allocationsPage.fromCustodianSelect).toBeDisabled();
+  await expect(allocationsPage.toCustodianSelect).toBeDisabled();
+  await expect(allocationsPage.receivingAgentInput).toHaveValue('DL-DN');
+  await allocationsPage.suggestedRange('250000001', '250000100').click();
+  await expect(allocationsPage.serialToInput).toHaveValue('250000040');
   await expect(requestsPage.answeredRequest).toContainText('đề nghị 40, phiếu này cấp 40, đơn vị đề nghị còn tồn 0');
 
-  await allocationsPage.input('Mã phiếu cấp phát *').fill(allocationCode);
-  await allocationsPage.input('Đến seri dòng 1').fill('250000041');
-  await allocationsPage.input('Số lượng dòng 1').fill('41');
-  await allocationsPage.submitExpectingFieldErrors('Lập phiếu cấp phát');
-  await expect(allocationsPage.fieldError('Số lượng')).toContainText('vượt quá 40');
-  await allocationsPage.input('Đến seri dòng 1').fill('250000030');
-  await allocationsPage.input('Số lượng dòng 1').fill('30');
+  await allocationsPage.codeInput.fill(allocationCode);
+  await allocationsPage.serialToInput.fill('250000041');
+  await allocationsPage.quantityInput.fill('41');
+  await allocationsPage.submitButton.click();
+  await expect(allocationsPage.quantityError).toContainText('vượt quá 40');
+  await allocationsPage.serialToInput.fill('250000030');
+  await allocationsPage.quantityInput.fill('30');
   expect((await allocationsPage.submit()).status()).toBe(201);
   await expect(requestsPage.row(code)).toHaveCount(0);
 
