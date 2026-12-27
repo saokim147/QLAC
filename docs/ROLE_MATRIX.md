@@ -34,13 +34,13 @@ Roles are Keycloak realm roles, defined in `QlacRoles` (`QLAC.BuildingBlocks/Aut
 
 ## Permissions
 
-These columns assume the user has a unit; `admin` needs none. `ActorContext` turns roles into permissions, and `ActorServiceExtensions` exposes them as authorization policies.
+These columns assume the user has a unit; `admin` needs none. `RoleMatrix` maps each role to its permissions, and code asks `ActorContext.Can(permission)`, or `Can(permission, custodianId)` to check the unit too. `ActorServiceExtensions` exposes every permission as an authorization policy of the same name. A business role without permissions can only read. `admin` holds every permission whatever the matrix says.
 
 | Policy | `ActorContext` property | No role | `catalog_editor` | `custody_operator` | `admin` |
 |---|---|:---:|:---:|:---:|:---:|
 | `OnboardedUser` | `IsOnboarded` | — | ✅ | ✅ | ✅ |
-| `CatalogWrite` | `CanEditCatalog` | — | ✅ | — | ✅ |
-| `CustodyWrite` | `CanOperateCustody` | — | — | ✅ | ✅ |
+| `catalog.write` | `CanEditCatalog` | — | ✅ | — | ✅ |
+| `custody.write` | `CanOperateCustody` | — | — | ✅ | ✅ |
 | `UserAdmin` | `IsAdmin` | — | — | — | ✅ |
 
 `ActorContext.System` is the internal actor used at startup. It has both business permissions but is not an admin, and nobody can sign in as it.
@@ -177,8 +177,8 @@ The public AWS demo has the same accounts except `qlac.system`, with a generated
 
 ## Changing permissions
 
-1. Update the role or rule in `ActorContext`, and the policy in `ActorServiceExtensions` if there is a new one.
-2. Apply the policy to the endpoint with `RequireAuthorization(...)`, and repeat the check in the command handler.
+1. Add a permission to `Permissions`, or change which roles hold it in `RoleMatrix.BuiltIn`.
+2. Apply the permission to the endpoint with `RequireAuthorization(...)`, and repeat the check in the command handler.
 3. Update the UI flags in `frontend/src/hooks/auth.ts`.
-4. For a new role, also update `qlac-realm.json`, `AssignUserRolesHandler.AssignableRoles` and `frontend/src/features/admin/user-labels.ts`.
+4. For a new role, also update `QlacRoles`, `qlac-realm.json` and `frontend/src/features/admin/user-labels.ts`.
 5. Extend `QLAC.Server.Tests/Auth/EndpointAuthorizationTests.cs`, then update this file and [TESTS.md](TESTS.md).

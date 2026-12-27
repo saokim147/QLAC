@@ -31,6 +31,7 @@ public sealed class ModuleTestHost : IAsyncLifetime
             options.CodeGeneration.AlwaysUseServiceLocationFor<CustodyDbContext>();
         });
         builder.Services.AddScoped<ICurrentActorAccessor, ScopedCurrentActorAccessor>();
+        builder.Services.AddSingleton<IRoleMatrixSource, BuiltInRoleMatrixSource>();
         builder.Services.AddDbContext<CatalogDbContext>((_, options) => options.UseNpgsql(_connectionString));
         builder.Services.AddDbContext<CustodyDbContext>((_, options) => options.UseNpgsql(_connectionString));
         builder.Services.AddSingleton<IObjectStorage>(new SwitchableObjectStorage(() => _currentStorage));

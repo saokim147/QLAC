@@ -12,7 +12,7 @@ public sealed class ActorPropagationWolverineMiddleware
     private const string HeaderPrimaryCustodian = "x-qlac-actor-primary-custodian";
     private const string HeaderIsSystem = "x-qlac-actor-system";
 
-    public static void Before(Envelope envelope, ICurrentActorAccessor actorAccessor)
+    public static void Before(Envelope envelope, ICurrentActorAccessor actorAccessor, IRoleMatrixSource roleMatrix)
     {
         var actor = actorAccessor.Current;
         if (actor.IsAuthenticated)
@@ -21,7 +21,7 @@ public sealed class ActorPropagationWolverineMiddleware
             return;
         }
 
-        if (TryReadFromHeaders(envelope, out var restored))
+        if (TryReadFromHeaders(envelope, roleMatrix.Current, out var restored))
         {
             actorAccessor.Current = restored;
         }
@@ -43,7 +43,7 @@ public sealed class ActorPropagationWolverineMiddleware
             envelope.Headers[HeaderIsSystem] = "true";
     }
 
-    private static bool TryReadFromHeaders(Envelope envelope, out ActorContext actor)
+    private static bool TryReadFromHeaders(Envelope envelope, RoleMatrix roleMatrix, out ActorContext actor)
     {
         actor = ActorContext.Anonymous;
         if (envelope.Headers.TryGetValue(HeaderIsSystem, out var isSys) && isSys == "true")
@@ -94,7 +94,8 @@ public sealed class ActorPropagationWolverineMiddleware
             Email: null,
             Roles: roles,
             PrimaryCustodianId: primary,
-            AllowedCustodianIds: custodians);
+            AllowedCustodianIds: custodians,
+            RoleMatrix: roleMatrix);
         return true;
     }
 }

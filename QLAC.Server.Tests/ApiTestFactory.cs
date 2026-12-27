@@ -202,6 +202,7 @@ internal static class TestActors
         },
         PrimaryCustodianId: 1,
         AllowedCustodianIds: new HashSet<long> { 1, 2, 3, 4, 101, 102 },
+        RoleMatrix: RoleMatrix.BuiltIn,
         IsSystemActor: false);
 
     public static ActorContext UnonboardedUser { get; } = new(
@@ -212,7 +213,8 @@ internal static class TestActors
         Email: "new.user@qlac.local",
         Roles: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
         PrimaryCustodianId: null,
-        AllowedCustodianIds: new HashSet<long>());
+        AllowedCustodianIds: new HashSet<long>(),
+        RoleMatrix: RoleMatrix.BuiltIn);
 
     public static ActorContext Admin { get; } = new(
         IsAuthenticated: true,
@@ -222,7 +224,8 @@ internal static class TestActors
         Email: "admin@qlac.local",
         Roles: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { QlacRoles.Admin },
         PrimaryCustodianId: null,
-        AllowedCustodianIds: new HashSet<long>());
+        AllowedCustodianIds: new HashSet<long>(),
+        RoleMatrix: RoleMatrix.BuiltIn);
 
     public static ActorContext HqOfficer { get; } = Create(
         "kt.tsc", [QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], 1);
@@ -244,5 +247,6 @@ internal static class TestActors
         Email: $"{username}@qlac.local",
         Roles: new HashSet<string>(roles, StringComparer.OrdinalIgnoreCase),
         PrimaryCustodianId: custodianId,
-        AllowedCustodianIds: new HashSet<long> { custodianId });
+        AllowedCustodianIds: new HashSet<long> { custodianId },
+        RoleMatrix: RoleMatrix.BuiltIn);
 }

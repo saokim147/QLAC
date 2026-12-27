@@ -6,7 +6,7 @@ namespace QLAC.Server.Modules.Identity.Queries;
 
 internal static class UserActorProjection
 {
-    public static ActorContext ToActor(KeycloakUser user, IEnumerable<string> realmRoles)
+    public static ActorContext ToActor(KeycloakUser user, IEnumerable<string> realmRoles, RoleMatrix roleMatrix)
     {
         var claims = new List<Claim>
         {
@@ -20,7 +20,7 @@ internal static class UserActorProjection
         claims.AddRange(AttributeValues(user, QlacClaimTypes.AllowedCustodianIds)
             .Select(value => new Claim(QlacClaimTypes.AllowedCustodianIds, value)));
 
-        return ActorContextFactory.FromPrincipal(new ClaimsPrincipal(new ClaimsIdentity(claims, "KeycloakAdmin")));
+        return ActorContextFactory.FromPrincipal(new ClaimsPrincipal(new ClaimsIdentity(claims, "KeycloakAdmin")), roleMatrix);
     }
 
     public static IEnumerable<string> AttributeValues(KeycloakUser user, string name) =>

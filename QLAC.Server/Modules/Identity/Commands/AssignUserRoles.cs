@@ -9,7 +9,7 @@ public sealed record AssignUserRoles(string UserId, IReadOnlyList<string> Roles)
 
 public sealed class AssignUserRolesValidator : AbstractValidator<AssignUserRoles>
 {
-    public AssignUserRolesValidator()
+    public AssignUserRolesValidator(IRoleMatrixSource roleMatrix)
     {
         RuleFor(x => x.UserId).NotEmpty();
         RuleFor(x => x.Roles).NotNull();
@@ -19,16 +19,15 @@ public sealed class AssignUserRolesValidator : AbstractValidator<AssignUserRoles
             .WithMessage("The admin role cannot be assigned through user administration.")
             .Must(role => role is not null &&
                           (string.Equals(role.Trim(), QlacRoles.Admin, StringComparison.OrdinalIgnoreCase) ||
-                           AssignUserRolesHandler.AssignableRoles.Contains(role.Trim(), StringComparer.OrdinalIgnoreCase)))
-            .WithMessage($"Role must be one of: {string.Join(", ", AssignUserRolesHandler.AssignableRoles)}.");
+                           roleMatrix.Current.IsBusinessRole(role.Trim())))
+            .WithMessage(_ => $"Role must be one of: {string.Join(", ", roleMatrix.Current.BusinessRoles)}.");
     }
 }
 
 public static class AssignUserRolesHandler
 {
-    public static IReadOnlyList<string> AssignableRoles { get; } = [QlacRoles.CatalogEditor, QlacRoles.CustodyOperator];
-
-    public static async Task<bool> Handle(AssignUserRoles command, KeycloakAdminClient keycloak, CancellationToken ct)
+    public static async Task<bool> Handle(
+        AssignUserRoles command, KeycloakAdminClient keycloak, IRoleMatrixSource roleMatrix, CancellationToken ct)
     {
         var user = await keycloak.GetUserAsync(command.UserId, ct);
         if (user is null)
@@ -43,8 +42,9 @@ public static class AssignUserRolesHandler
             .Select(r => r.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var toAdd = AssignableRoles.Where(r => wanted.Contains(r) && !current.Contains(r)).ToList();
-        var toRemove = AssignableRoles.Where(r => !wanted.Contains(r) && current.Contains(r)).ToList();
+        var assignable = roleMatrix.Current.BusinessRoles;
+        var toAdd = assignable.Where(r => wanted.Contains(r) && !current.Contains(r)).ToList();
+        var toRemove = assignable.Where(r => !wanted.Contains(r) && current.Contains(r)).ToList();
 
         if (toAdd.Count > 0)
         {

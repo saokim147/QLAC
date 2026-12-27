@@ -24,30 +24,24 @@ public static class ActorServiceExtensions
 
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, ApiAuthorizationMiddlewareResultHandler>();
 
-        services.AddAuthorizationBuilder()
-            .AddPolicy(AuthPolicies.OnboardedUser, policy =>
-            {
-                policy.RequireAuthenticatedUser();
-                policy.RequireAssertion(ctx => ActorContextFactory.FromPrincipal(ctx.User).IsOnboarded);
-            })
-            .AddPolicy(AuthPolicies.CatalogWrite, policy =>
-            {
-                policy.RequireAuthenticatedUser();
-                policy.RequireAssertion(ctx => ActorContextFactory.FromPrincipal(ctx.User).CanEditCatalog);
-            })
-            .AddPolicy(AuthPolicies.CustodyWrite, policy =>
-            {
-                policy.RequireAuthenticatedUser();
-                policy.RequireAssertion(ctx => ActorContextFactory.FromPrincipal(ctx.User).CanOperateCustody);
-            })
-            .AddPolicy(AuthPolicies.UserAdmin, policy =>
-            {
-                policy.RequireAuthenticatedUser();
-                policy.RequireAssertion(ctx => ActorContextFactory.FromPrincipal(ctx.User).IsAdmin);
-            });
+        services.TryAddSingleton<IRoleMatrixSource, BuiltInRoleMatrixSource>();
+        services.AddSingleton<IAuthorizationHandler, ActorRequirementHandler>();
+        var authorization = services.AddAuthorizationBuilder()
+            .AddActorPolicy(AuthPolicies.OnboardedUser, actor => actor.IsOnboarded)
+            .AddActorPolicy(AuthPolicies.UserAdmin, actor => actor.IsAdmin);
+        foreach (var permission in Permissions.All)
+        {
+            authorization.AddActorPolicy(permission, actor => actor.Can(permission));
+        }
 
         return services;
     }
+
+    private static AuthorizationBuilder AddActorPolicy(
+        this AuthorizationBuilder authorization, string name, Func<ActorContext, bool> isAllowed) =>
+        authorization.AddPolicy(name, policy => policy
+            .RequireAuthenticatedUser()
+            .AddRequirements(new ActorRequirement(isAllowed)));
 
     public static IApplicationBuilder UseQlacActorHydration(this IApplicationBuilder app)
     {
@@ -76,7 +70,11 @@ public static class ActorServiceExtensions
                 }
             }
 
-            accessor.Current = ActorContextFactory.FromPrincipal(context.User, accessExpiresAt, refreshExpiresAt);
+            accessor.Current = ActorContextFactory.FromPrincipal(
+                context.User,
+                context.RequestServices.GetRequiredService<IRoleMatrixSource>().Current,
+                accessExpiresAt,
+                refreshExpiresAt);
             try
             {
                 await next();
