@@ -10,6 +10,7 @@ using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Queries;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
@@ -41,15 +42,15 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     public async Task Serialized_recall_moves_stock_only_on_confirmation_and_merges_it_back()
     {
         var templateId = await SerialTemplateAsync();
-        await StockAsync(templateId, 100, to: 2, from: 1, count: 40);
-        Assert.Equal("41-100 AVAILABLE", await SerialsAsync(1));
+        await StockAsync(templateId, 100, to: CompanyA, from: 1, count: 40);
+        Assert.Equal("41-100 AVAILABLE", await SerialsAsync(Headquarters));
 
-        var recallId = await RecallAsync(1, 2, templateId, 40);
-        Assert.Equal("1-40 AVAILABLE", await SerialsAsync(2));
+        var recallId = await RecallAsync(Headquarters, CompanyA, templateId, 40);
+        Assert.Equal("1-40 AVAILABLE", await SerialsAsync(CompanyA));
 
-        await ReturnAsync(recallId, 2, Range(templateId, 31, 40), Range(templateId, 1, 30));
-        Assert.Equal("1-30 IN_TRANSIT,31-40 IN_TRANSIT", await SerialsAsync(2));
-        Assert.Equal("41-100 AVAILABLE", await SerialsAsync(1));
+        await ReturnAsync(recallId, CompanyA, Range(templateId, 31, 40), Range(templateId, 1, 30));
+        Assert.Equal("1-30 IN_TRANSIT,31-40 IN_TRANSIT", await SerialsAsync(CompanyA));
+        Assert.Equal("41-100 AVAILABLE", await SerialsAsync(Headquarters));
         await using (var db = _database.CreateCustodyContext())
         {
             Assert.All(
@@ -57,9 +58,9 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
                 h => Assert.Equal((recallId, (long?)null), (h.LockedByRecallId!.Value, h.LockedByAllocationId)));
         }
 
-        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 1)));
-        Assert.Equal("", await SerialsAsync(2));
-        Assert.Equal("1-100 AVAILABLE", await SerialsAsync(1));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, Headquarters)));
+        Assert.Equal("", await SerialsAsync(CompanyA));
+        Assert.Equal("1-100 AVAILABLE", await SerialsAsync(Headquarters));
 
         var recall = await GetAsync(recallId);
         Assert.Equal((RecallStatus.Confirmed, "system", "system"), (recall.Status, recall.RequestedBy, recall.ClosedBy));
@@ -70,25 +71,25 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     public async Task Quantity_recall_may_return_less_with_a_reason_and_then_closes()
     {
         var templateId = await QuantityTemplateAsync();
-        await StockAsync(templateId, 100, to: 2, count: 60);
-        var recallId = await RecallAsync(1, 2, templateId, 50);
+        await StockAsync(templateId, 100, to: CompanyA, count: 60);
+        var recallId = await RecallAsync(Headquarters, CompanyA, templateId, 50);
 
         var noReason = await Assert.ThrowsAsync<ValidationException>(() =>
-            ReturnAsync(recallId, 2, new RecallReturnLineInput(templateId, 30)));
+            ReturnAsync(recallId, CompanyA, new RecallReturnLineInput(templateId, 30)));
         Assert.Contains(noReason.Errors, e => e.PropertyName == "ShortfallReason");
-        Assert.Equal((60, 0), await BalanceAsync(2, templateId));
+        Assert.Equal((60, 0), await BalanceAsync(CompanyA, templateId));
 
-        await ReturnAsync(recallId, 2, "Còn thiếu 20", new RecallReturnLineInput(templateId, 30));
-        Assert.Equal((30, 30), await BalanceAsync(2, templateId));
-        Assert.Equal((40, 0), await BalanceAsync(1, templateId));
+        await ReturnAsync(recallId, CompanyA, "Còn thiếu 20", new RecallReturnLineInput(templateId, 30));
+        Assert.Equal((30, 30), await BalanceAsync(CompanyA, templateId));
+        Assert.Equal((40, 0), await BalanceAsync(Headquarters, templateId));
 
-        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 1)));
-        Assert.Equal((30, 0), await BalanceAsync(2, templateId));
-        Assert.Equal((70, 0), await BalanceAsync(1, templateId));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, Headquarters)));
+        Assert.Equal((30, 0), await BalanceAsync(CompanyA, templateId));
+        Assert.Equal((70, 0), await BalanceAsync(Headquarters, templateId));
 
         var recall = await GetAsync(recallId);
         Assert.Equal((RecallStatus.Confirmed, "Còn thiếu 20"), (recall.Status, recall.Returns[0].ShortfallReason));
-        await AssertConflictAsync(() => ReturnAsync(recallId, 2, new RecallReturnLineInput(templateId, 20)));
+        await AssertConflictAsync(() => ReturnAsync(recallId, CompanyA, new RecallReturnLineInput(templateId, 20)));
     }
 
     [Fact]
@@ -96,22 +97,22 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     {
         var serialId = await SerialTemplateAsync();
         var quantityId = await QuantityTemplateAsync();
-        await StockAsync(serialId, 30, to: 2, from: 1, count: 30);
-        await StockAsync(quantityId, 10, to: 2, count: 10);
+        await StockAsync(serialId, 30, to: CompanyA, from: 1, count: 30);
+        await StockAsync(quantityId, 10, to: CompanyA, count: 10);
         var recallId = await InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), 1, 2, Day, "Dư tồn", [new RecallLineInput(serialId, 20), new RecallLineInput(quantityId, 5)]));
+            NextCode(), Headquarters, CompanyA, Day, "Dư tồn", [new RecallLineInput(serialId, 20), new RecallLineInput(quantityId, 5)]));
 
-        await ReturnAsync(recallId, 2, Range(serialId, 1, 20), new RecallReturnLineInput(quantityId, 5));
-        Assert.True(await InvokeAsync<bool>(new SendBackRecall(recallId, 1, "Chỉ đếm được 15")));
-        Assert.Equal("1-30 AVAILABLE", await SerialsAsync(2));
-        Assert.Equal((10, 0), await BalanceAsync(2, quantityId));
+        await ReturnAsync(recallId, CompanyA, Range(serialId, 1, 20), new RecallReturnLineInput(quantityId, 5));
+        Assert.True(await InvokeAsync<bool>(new SendBackRecall(recallId, Headquarters, "Chỉ đếm được 15")));
+        Assert.Equal("1-30 AVAILABLE", await SerialsAsync(CompanyA));
+        Assert.Equal((10, 0), await BalanceAsync(CompanyA, quantityId));
         Assert.Equal(RecallStatus.Requested, (await GetAsync(recallId)).Status);
 
-        await ReturnAsync(recallId, 2, "Đếm lại", Range(serialId, 6, 20), new RecallReturnLineInput(quantityId, 5));
-        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 1)));
-        Assert.Equal("6-20 AVAILABLE", await SerialsAsync(1));
-        Assert.Equal("1-5 AVAILABLE,21-30 AVAILABLE", await SerialsAsync(2));
-        Assert.Equal((5, 0), await BalanceAsync(1, quantityId));
+        await ReturnAsync(recallId, CompanyA, "Đếm lại", Range(serialId, 6, 20), new RecallReturnLineInput(quantityId, 5));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, Headquarters)));
+        Assert.Equal("6-20 AVAILABLE", await SerialsAsync(Headquarters));
+        Assert.Equal("1-5 AVAILABLE,21-30 AVAILABLE", await SerialsAsync(CompanyA));
+        Assert.Equal((5, 0), await BalanceAsync(Headquarters, quantityId));
 
         var attempts = (await GetAsync(recallId)).Returns;
         Assert.Equal(("Chỉ đếm được 15", null), (attempts[0].SentBackReason, attempts[1].SentBackReason));
@@ -123,7 +124,7 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     public async Task Each_step_is_allowed_only_from_its_status_and_by_its_own_side()
     {
         var templateId = await QuantityTemplateAsync();
-        await StockAsync(templateId, 100, to: 2, count: 100);
+        await StockAsync(templateId, 100, to: CompanyA, count: 100);
         Task<bool> Return(long id, long custodian) => InvokeAsync<bool>(new ReturnRecall(id, new ReturnRecallRequest(
             custodian, Day, [new RecallReturnLineInput(templateId, 10)])));
         Task<bool> Confirm(long id, long custodian) => InvokeAsync<bool>(new ConfirmRecall(id, custodian));
@@ -135,15 +136,15 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         {
             var steps = new Dictionary<string, (Func<long, long, Task<bool>> Run, long Side)>
             {
-                ["return"] = (Return, 2),
-                ["confirm"] = (Confirm, 1),
-                ["send-back"] = (SendBack, 1),
-                ["cancel"] = (Cancel, 1),
-                ["reject"] = (Reject, 2),
+                ["return"] = (Return, CompanyA),
+                ["confirm"] = (Confirm, Headquarters),
+                ["send-back"] = (SendBack, Headquarters),
+                ["cancel"] = (Cancel, Headquarters),
+                ["reject"] = (Reject, CompanyA),
             };
             foreach (var (name, (run, side)) in steps)
             {
-                await AssertConflictAsync(() => run(id, side == 1 ? 2 : 1));
+                await AssertConflictAsync(() => run(id, side == Headquarters ? CompanyA : Headquarters));
                 if (!allowed.Contains(name))
                 {
                     await AssertConflictAsync(() => run(id, side));
@@ -151,35 +152,40 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
             }
         }
 
-        var cancelled = await RecallAsync(1, 2, templateId, 10);
+        var cancelled = await RecallAsync(Headquarters, CompanyA, templateId, 10);
         await AssertOnlyAsync(cancelled, "return", "cancel", "reject");
-        Assert.True(await Cancel(cancelled, 1));
+        Assert.True(await Cancel(cancelled, Headquarters));
         await AssertOnlyAsync(cancelled);
 
-        var rejected = await RecallAsync(1, 2, templateId, 10);
-        Assert.True(await Reject(rejected, 2));
+        var rejected = await RecallAsync(Headquarters, CompanyA, templateId, 10);
+        Assert.True(await Reject(rejected, CompanyA));
         await AssertOnlyAsync(rejected);
 
-        var confirmed = await RecallAsync(1, 2, templateId, 10);
-        Assert.True(await Return(confirmed, 2));
+        var confirmed = await RecallAsync(Headquarters, CompanyA, templateId, 10);
+        Assert.True(await Return(confirmed, CompanyA));
         await AssertOnlyAsync(confirmed, "confirm", "send-back");
-        Assert.True(await Confirm(confirmed, 1));
+        Assert.True(await Confirm(confirmed, Headquarters));
         await AssertOnlyAsync(confirmed);
 
-        Assert.Equal((90, 0), await BalanceAsync(2, templateId));
-        Assert.Equal((10, 0), await BalanceAsync(1, templateId));
+        Assert.Equal((90, 0), await BalanceAsync(CompanyA, templateId));
+        Assert.Equal((10, 0), await BalanceAsync(Headquarters, templateId));
         Assert.Equal(
             [(RecallStatus.Cancelled, "Tạo nhầm"), (RecallStatus.Rejected, "Đang cần dùng"), (RecallStatus.Confirmed, null)],
             (await InvokeAsync<Recall[]>(new ListRecalls())).Select(r => (r.Status, r.CloseReason)).ToArray());
-        Assert.False(await Confirm(9999, 1));
+        Assert.False(await Confirm(TestIds.Missing, Headquarters));
     }
 
+    public static TheoryData<long, long> UnitsThatAreNotTheDirectSuperior => new()
+    {
+        { Headquarters, DepartmentA },
+        { CompanyA, CompanyB },
+        { CompanyA, Headquarters },
+        { CompanyB, DepartmentA },
+        { CompanyA, CompanyA },
+    };
+
     [Theory]
-    [InlineData(1, 101)]
-    [InlineData(2, 3)]
-    [InlineData(2, 1)]
-    [InlineData(3, 101)]
-    [InlineData(2, 2)]
+    [MemberData(nameof(UnitsThatAreNotTheDirectSuperior))]
     public async Task Only_the_direct_superior_can_recall(long superior, long subordinate)
     {
         var templateId = await QuantityTemplateAsync();
@@ -192,20 +198,20 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     public async Task Requests_cannot_exceed_available_stock_minus_other_open_requests()
     {
         var templateId = await QuantityTemplateAsync();
-        await StockAsync(templateId, 200, to: 2, count: 150);
-        await InvokeAsync<long>(Allocate(2, 101, new AllocationLineInput(templateId, 20, _unitId)));
+        await StockAsync(templateId, 200, to: CompanyA, count: 150);
+        await InvokeAsync<long>(Allocate(CompanyA, DepartmentA, new AllocationLineInput(templateId, 20, _unitId)));
 
-        await AssertConflictAsync(() => RecallAsync(1, 2, templateId, 131));
-        var open = await RecallAsync(1, 2, templateId, 100);
-        await AssertConflictAsync(() => RecallAsync(1, 2, templateId, 31));
-        await RecallAsync(1, 2, templateId, 30);
+        await AssertConflictAsync(() => RecallAsync(Headquarters, CompanyA, templateId, 131));
+        var open = await RecallAsync(Headquarters, CompanyA, templateId, 100);
+        await AssertConflictAsync(() => RecallAsync(Headquarters, CompanyA, templateId, 31));
+        await RecallAsync(Headquarters, CompanyA, templateId, 30);
 
-        Assert.True(await InvokeAsync<bool>(new RejectRecall(open, 2, "Không đủ")));
-        await RecallAsync(1, 2, templateId, 100);
-        Assert.Equal((130, 20), await BalanceAsync(2, templateId));
+        Assert.True(await InvokeAsync<bool>(new RejectRecall(open, CompanyA, "Không đủ")));
+        await RecallAsync(Headquarters, CompanyA, templateId, 100);
+        Assert.Equal((130, 20), await BalanceAsync(CompanyA, templateId));
 
-        await Assert.ThrowsAsync<ValidationException>(() => RecallAsync(1, 999, templateId, 1));
-        await Assert.ThrowsAsync<ValidationException>(() => RecallAsync(1, 2, 999, 1));
+        await Assert.ThrowsAsync<ValidationException>(() => RecallAsync(Headquarters, TestIds.Missing, templateId, 1));
+        await Assert.ThrowsAsync<ValidationException>(() => RecallAsync(Headquarters, CompanyA, TestIds.Missing, 1));
     }
 
     [Fact]
@@ -213,21 +219,21 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     {
         var templateId = await SerialTemplateAsync();
         var otherId = await QuantityTemplateAsync();
-        await StockAsync(templateId, 100, to: 2, from: 1, count: 50);
-        await StockAsync(otherId, 10, to: 2, count: 10);
-        await InvokeAsync<long>(Allocate(2, 101, new AllocationLineInput(templateId, 1, _unitId, Serial(41), Serial(50))));
-        var recallId = await RecallAsync(1, 2, templateId, 20);
+        await StockAsync(templateId, 100, to: CompanyA, from: 1, count: 50);
+        await StockAsync(otherId, 10, to: CompanyA, count: 10);
+        await InvokeAsync<long>(Allocate(CompanyA, DepartmentA, new AllocationLineInput(templateId, 1, _unitId, Serial(41), Serial(50))));
+        var recallId = await RecallAsync(Headquarters, CompanyA, templateId, 20);
         var good = Range(templateId, 1, 5);
 
         async Task InvalidAsync(string field, RecallReturnLineInput bad)
         {
-            var error = await Assert.ThrowsAsync<ValidationException>(() => ReturnAsync(recallId, 2, "x", good, bad));
+            var error = await Assert.ThrowsAsync<ValidationException>(() => ReturnAsync(recallId, CompanyA, "x", good, bad));
             Assert.Equal(field, Assert.Single(error.Errors).PropertyName);
         }
 
         async Task ConflictAsync(string? message, params RecallReturnLineInput[] lines)
         {
-            var error = await AssertConflictAsync(() => ReturnAsync(recallId, 2, "x", lines));
+            var error = await AssertConflictAsync(() => ReturnAsync(recallId, CompanyA, "x", lines));
             Assert.Contains(message ?? "", error.Message);
         }
 
@@ -243,7 +249,7 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         await ConflictAsync("overlapping", good, Range(templateId, 5, 6));
         await ConflictAsync("only 20", Range(templateId, 1, 21));
 
-        Assert.Equal("1-40 AVAILABLE,41-50 IN_TRANSIT", await SerialsAsync(2));
+        Assert.Equal("1-40 AVAILABLE,41-50 IN_TRANSIT", await SerialsAsync(CompanyA));
         var recall = await GetAsync(recallId);
         Assert.Equal(RecallStatus.Requested, recall.Status);
         Assert.Empty(recall.Returns);
@@ -253,13 +259,13 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     public async Task Requests_do_not_reserve_stock_so_a_return_is_checked_again()
     {
         var templateId = await QuantityTemplateAsync();
-        await StockAsync(templateId, 100, to: 2, count: 100);
-        var recallId = await RecallAsync(1, 2, templateId, 80);
-        await InvokeAsync<long>(Allocate(2, 101, new AllocationLineInput(templateId, 50, _unitId)));
+        await StockAsync(templateId, 100, to: CompanyA, count: 100);
+        var recallId = await RecallAsync(Headquarters, CompanyA, templateId, 80);
+        await InvokeAsync<long>(Allocate(CompanyA, DepartmentA, new AllocationLineInput(templateId, 50, _unitId)));
 
-        await AssertConflictAsync(() => ReturnAsync(recallId, 2, new RecallReturnLineInput(templateId, 80)));
-        await ReturnAsync(recallId, 2, "Đã cấp cho PKT 01", new RecallReturnLineInput(templateId, 50));
-        Assert.Equal((0, 100), await BalanceAsync(2, templateId));
+        await AssertConflictAsync(() => ReturnAsync(recallId, CompanyA, new RecallReturnLineInput(templateId, 80)));
+        await ReturnAsync(recallId, CompanyA, "Đã cấp cho PKT 01", new RecallReturnLineInput(templateId, 50));
+        Assert.Equal((0, 100), await BalanceAsync(CompanyA, templateId));
     }
 
     [Fact]
@@ -267,62 +273,62 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     {
         var serialId = await SerialTemplateAsync();
         var quantityId = await QuantityTemplateAsync();
-        await StockAsync(serialId, 40, to: 2, from: 1, count: 40);
-        await StockAsync(quantityId, 40, to: 2, count: 40);
-        var allocationId = await InvokeAsync<long>(Allocate(2, 101,
+        await StockAsync(serialId, 40, to: CompanyA, from: 1, count: 40);
+        await StockAsync(quantityId, 40, to: CompanyA, count: 40);
+        var allocationId = await InvokeAsync<long>(Allocate(CompanyA, DepartmentA,
             new AllocationLineInput(serialId, 1, _unitId, Serial(1), Serial(10)),
             new AllocationLineInput(quantityId, 10, _unitId)));
         var recallId = await InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), 1, 2, Day, "Dư tồn", [new RecallLineInput(serialId, 10), new RecallLineInput(quantityId, 5)]));
-        await ReturnAsync(recallId, 2, Range(serialId, 11, 20), new RecallReturnLineInput(quantityId, 5));
+            NextCode(), Headquarters, CompanyA, Day, "Dư tồn", [new RecallLineInput(serialId, 10), new RecallLineInput(quantityId, 5)]));
+        await ReturnAsync(recallId, CompanyA, Range(serialId, 11, 20), new RecallReturnLineInput(quantityId, 5));
 
-        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 1)));
-        Assert.Equal("1-10 IN_TRANSIT,21-40 AVAILABLE", await SerialsAsync(2));
-        Assert.Equal((25, 10), await BalanceAsync(2, quantityId));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, Headquarters)));
+        Assert.Equal("1-10 IN_TRANSIT,21-40 AVAILABLE", await SerialsAsync(CompanyA));
+        Assert.Equal((25, 10), await BalanceAsync(CompanyA, quantityId));
 
-        Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, 101)));
-        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(101));
-        Assert.Equal("11-20 AVAILABLE", await SerialsAsync(1));
-        Assert.Equal((25, 0), await BalanceAsync(2, quantityId));
-        Assert.Equal((10, 0), await BalanceAsync(101, quantityId));
+        Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, DepartmentA)));
+        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(DepartmentA));
+        Assert.Equal("11-20 AVAILABLE", await SerialsAsync(Headquarters));
+        Assert.Equal((25, 0), await BalanceAsync(CompanyA, quantityId));
+        Assert.Equal((10, 0), await BalanceAsync(DepartmentA, quantityId));
     }
 
     [Fact]
     public async Task Recalled_stock_can_be_lent_to_a_sibling_but_a_retired_template_only_comes_back()
     {
         var templateId = await SerialTemplateAsync();
-        await StockAsync(templateId, 20, to: 2, from: 1, count: 20);
+        await StockAsync(templateId, 20, to: CompanyA, from: 1, count: 20);
 
-        var loan = await RecallAsync(1, 2, templateId, 10);
-        await ReturnAsync(loan, 2, Range(templateId, 1, 10));
-        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(loan, 1)));
-        var allocationId = await InvokeAsync<long>(Allocate(1, 3,
+        var loan = await RecallAsync(Headquarters, CompanyA, templateId, 10);
+        await ReturnAsync(loan, CompanyA, Range(templateId, 1, 10));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(loan, Headquarters)));
+        var allocationId = await InvokeAsync<long>(Allocate(Headquarters, CompanyB,
             new AllocationLineInput(templateId, 1, _unitId, Serial(1), Serial(10))));
-        Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, 3)));
-        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(3));
+        Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, CompanyB)));
+        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(CompanyB));
 
         Assert.True(await InvokeAsync<bool>(new RetireCertificateTemplate(templateId)));
-        var retired = await RecallAsync(1, 2, templateId, 10);
-        await ReturnAsync(retired, 2, Range(templateId, 11, 20));
-        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(retired, 1)));
-        Assert.Equal("11-20 AVAILABLE", await SerialsAsync(1));
-        await AssertConflictAsync(() => InvokeAsync<long>(Allocate(1, 3,
+        var retired = await RecallAsync(Headquarters, CompanyA, templateId, 10);
+        await ReturnAsync(retired, CompanyA, Range(templateId, 11, 20));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(retired, Headquarters)));
+        Assert.Equal("11-20 AVAILABLE", await SerialsAsync(Headquarters));
+        await AssertConflictAsync(() => InvokeAsync<long>(Allocate(Headquarters, CompanyB,
             new AllocationLineInput(templateId, 1, _unitId, Serial(11), Serial(20)))));
     }
 
     [Fact]
     public async Task Branch_locked_stock_comes_back_to_its_owner_but_no_higher()
     {
-        var templateId = await QuantityTemplateAsync(ownerUnitId: 2);
-        await InvokeAsync<long>(Receive(2, new StockReceiptLineInput(templateId, 20, _unitId, 1000m)));
-        var allocationId = await InvokeAsync<long>(Allocate(2, 101, new AllocationLineInput(templateId, 10, _unitId)));
-        Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, 101)));
+        var templateId = await QuantityTemplateAsync(ownerUnitId: CompanyA);
+        await InvokeAsync<long>(Receive(CompanyA, new StockReceiptLineInput(templateId, 20, _unitId, 1000m)));
+        var allocationId = await InvokeAsync<long>(Allocate(CompanyA, DepartmentA, new AllocationLineInput(templateId, 10, _unitId)));
+        Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, DepartmentA)));
 
-        await AssertConflictAsync(() => RecallAsync(1, 2, templateId, 5));
-        var recallId = await RecallAsync(2, 101, templateId, 10);
-        await ReturnAsync(recallId, 101, new RecallReturnLineInput(templateId, 10));
-        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 2)));
-        Assert.Equal((20, 0), await BalanceAsync(2, templateId));
+        await AssertConflictAsync(() => RecallAsync(Headquarters, CompanyA, templateId, 5));
+        var recallId = await RecallAsync(CompanyA, DepartmentA, templateId, 10);
+        await ReturnAsync(recallId, DepartmentA, new RecallReturnLineInput(templateId, 10));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, CompanyA)));
+        Assert.Equal((20, 0), await BalanceAsync(CompanyA, templateId));
     }
 
     [Fact]
@@ -336,7 +342,7 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
             await migrator.MigrateAsync("AddStockRowVersions");
             allocationId = (await db.Database.SqlQuery<long>($"""
                 INSERT INTO allocation (code, from_custodian_id, to_custodian_id, allocated_on, status, recorded_by)
-                VALUES ('CP-OLD', 1, 2, '2026-12-07', 'PENDING_CONFIRMATION', 'kt.tsc') RETURNING id AS "Value"
+                VALUES ('CP-OLD', {Headquarters}, {CompanyA}, '2026-12-07', 'PENDING_CONFIRMATION', 'kt.tsc') RETURNING id AS "Value"
                 """).ToListAsync()).Single();
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO allocation_line (allocation_id, template_id, quantity, packaging_unit_id, serial_count, seq_from, seq_to, serial_from, serial_to)
@@ -344,20 +350,20 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
                 """);
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO serial_holding (template_id, custodian_id, seq_from, seq_to, serial_from, serial_to, status, locked_by_allocation_id)
-                VALUES ({templateId}, 1, 1, 10, 'RC-0001', 'RC-0010', 'IN_TRANSIT', {allocationId}),
-                       ({templateId}, 1, 11, 20, 'RC-0011', 'RC-0020', 'AVAILABLE', NULL);
+                VALUES ({templateId}, {Headquarters}, 1, 10, 'RC-0001', 'RC-0010', 'IN_TRANSIT', {allocationId}),
+                       ({templateId}, {Headquarters}, 11, 20, 'RC-0011', 'RC-0020', 'AVAILABLE', NULL);
                 """);
             await migrator.MigrateAsync();
         }
 
-        Assert.Equal("1-10 IN_TRANSIT,11-20 AVAILABLE", await SerialsAsync(1));
-        Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, 2)));
-        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(2));
+        Assert.Equal("1-10 IN_TRANSIT,11-20 AVAILABLE", await SerialsAsync(Headquarters));
+        Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, CompanyA)));
+        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(CompanyA));
 
-        var recallId = await RecallAsync(1, 2, templateId, 10);
-        await ReturnAsync(recallId, 2, Range(templateId, 1, 10));
-        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 1)));
-        Assert.Equal("1-20 AVAILABLE", await SerialsAsync(1));
+        var recallId = await RecallAsync(Headquarters, CompanyA, templateId, 10);
+        await ReturnAsync(recallId, CompanyA, Range(templateId, 1, 10));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, Headquarters)));
+        Assert.Equal("1-20 AVAILABLE", await SerialsAsync(Headquarters));
     }
 
     [Fact]
@@ -373,9 +379,9 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
             templateId, template with { SerialSchemaId = otherSchema.Id })));
         Assert.True(await InvokeAsync<bool>(new UpdateCertificateTemplate(templateId, template)));
 
-        await StockAsync(templateId, 30, to: 2, from: 1, count: 30);
-        var recallId = await RecallAsync(1, 2, templateId, 10);
-        await ReturnAsync(recallId, 2, Range(templateId, 1, 10));
+        await StockAsync(templateId, 30, to: CompanyA, from: 1, count: 30);
+        var recallId = await RecallAsync(Headquarters, CompanyA, templateId, 10);
+        await ReturnAsync(recallId, CompanyA, Range(templateId, 1, 10));
 
         foreach (var change in new[]
         {
@@ -388,17 +394,17 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         }
 
         Assert.True(await InvokeAsync<bool>(new UpdateCertificateTemplate(templateId, template with { Name = "Renamed" })));
-        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 1)));
-        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(1));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, Headquarters)));
+        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(Headquarters));
     }
 
     [Fact]
     public async Task Recall_stranded_by_an_earlier_tracking_change_can_still_be_confirmed()
     {
         var templateId = await SerialTemplateAsync();
-        await StockAsync(templateId, 30, to: 2, from: 1, count: 30);
-        var recallId = await RecallAsync(1, 2, templateId, 10);
-        await ReturnAsync(recallId, 2, Range(templateId, 1, 10));
+        await StockAsync(templateId, 30, to: CompanyA, from: 1, count: 30);
+        var recallId = await RecallAsync(Headquarters, CompanyA, templateId, 10);
+        await ReturnAsync(recallId, CompanyA, Range(templateId, 1, 10));
 
         await using (var db = _database.CreateCatalogContext())
         {
@@ -407,9 +413,9 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
             await db.SaveChangesAsync();
         }
 
-        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, 1)));
-        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(1));
-        Assert.Equal("11-30 AVAILABLE", await SerialsAsync(2));
+        Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, Headquarters)));
+        Assert.Equal("1-10 AVAILABLE", await SerialsAsync(Headquarters));
+        Assert.Equal("11-30 AVAILABLE", await SerialsAsync(CompanyA));
     }
 
     private static string Serial(int sequence) => $"RC-{sequence:0000}";
@@ -455,7 +461,7 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     private async Task StockAsync(long templateId, int received, long? to, int? from = null, int count = 0)
     {
         var serialized = from is not null;
-        await InvokeAsync<long>(Receive(1, new StockReceiptLineInput(
+        await InvokeAsync<long>(Receive(Headquarters, new StockReceiptLineInput(
             templateId, received, _unitId, 1000m, null,
             serialized ? Serial(1) : null, serialized ? Serial(received) : null)));
         if (to is not { } custodianId)
@@ -463,7 +469,7 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
             return;
         }
 
-        var allocationId = await InvokeAsync<long>(Allocate(1, custodianId, new AllocationLineInput(
+        var allocationId = await InvokeAsync<long>(Allocate(Headquarters, custodianId, new AllocationLineInput(
             templateId, count, _unitId,
             serialized ? Serial(from!.Value) : null, serialized ? Serial(from!.Value + count - 1) : null)));
         Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, custodianId)));

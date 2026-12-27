@@ -15,7 +15,7 @@ export class RecallsPage extends BasePage {
 
   async create(input: {
     code: string;
-    fromLabel: RegExp;
+    fromLabel: string;
     templateCode: string;
     quantity: number;
     reason: string;

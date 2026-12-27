@@ -1,8 +1,9 @@
 import { expect, test } from '../fixtures';
 import { API_BASE } from '../pages/base.page';
+import { AN_GIANG, BOOK, HEADQUARTERS, SHEET, serialSchema } from '../support/reference';
 
-const HQ = /Kho TSC \(#1\)/;
-const BRANCH = /BM An Giang \(#2\)/;
+const HQ = HEADQUARTERS.shortLabel;
+const BRANCH = AN_GIANG.shortLabel;
 
 test('allocation request: ask -> reject one -> allocate less than asked -> confirm', async ({
   shell,
@@ -26,10 +27,10 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
     promulgationDecision: 'QĐ-DN-01',
     approvedAt: '2026-01-10',
     ownershipScope: 'HQ_SHARED',
-    distributionUnitId: 1,
-    managementUnitId: 3,
+    distributionUnitId: BOOK.id,
+    managementUnitId: SHEET.id,
     trackingMode: 'SERIALIZED',
-    serialSchemaId: 1,
+    serialSchemaId: serialSchema('25').id,
     plyCount: 1,
     contentMode: 'WITH_CONTENT',
   });
@@ -38,10 +39,10 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
     `${API_BASE}/custody/stock-receipts`,
     {
       code: `PNDN-${runTag}`,
-      receivingCustodianId: 1,
+      receivingCustodianId: HEADQUARTERS.id,
       receivedOn: '2026-01-15',
       lines: [
-        { templateId, packagingUnitId: 3, quantity: 100, unitPrice: 500, serialFrom: '250000001', serialTo: '250000100' },
+        { templateId, packagingUnitId: SHEET.id, quantity: 100, unitPrice: 500, serialFrom: '250000001', serialTo: '250000100' },
       ],
     },
     201,

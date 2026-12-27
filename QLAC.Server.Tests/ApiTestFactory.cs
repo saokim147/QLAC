@@ -210,8 +210,8 @@ internal static class TestActors
             QlacRoles.CatalogEditor,
             QlacRoles.CustodyOperator
         },
-        PrimaryCustodianId: 1,
-        AllowedCustodianIds: new HashSet<long> { 1, 2, 3, 4, 101, 102 },
+        PrimaryCustodianId: TestUnits.Headquarters,
+        AllowedCustodianIds: new HashSet<long>(TestUnits.All),
         RoleMatrix: TestRoleMatrix.BuiltIn,
         IsSystemActor: false);
 
@@ -238,16 +238,16 @@ internal static class TestActors
         RoleMatrix: TestRoleMatrix.BuiltIn);
 
     public static ActorContext HqOfficer { get; } = Create(
-        "kt.tsc", [QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], 1);
+        "kt.tsc", [QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], TestUnits.Headquarters);
 
-    public static ActorContext Branch2Operator { get; } = Create(
-        "qldl.angiang", [QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], 2);
+    public static ActorContext CompanyAOperator { get; } = Create(
+        "qldl.angiang", [QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], TestUnits.CompanyA);
 
-    public static ActorContext Branch3Operator { get; } = Create(
-        "qldl.binhduong", [QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], 3);
+    public static ActorContext CompanyBOperator { get; } = Create(
+        "qldl.binhduong", [QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], TestUnits.CompanyB);
 
-    public static ActorContext SubDept101Operator { get; } = Create(
-        "pkt01.angiang", [QlacRoles.CustodyOperator], 101);
+    public static ActorContext DepartmentAOperator { get; } = Create(
+        "pkt01.angiang", [QlacRoles.CustodyOperator], TestUnits.DepartmentA);
 
     private static ActorContext Create(string username, string[] roles, long custodianId) => new(
         IsAuthenticated: true,

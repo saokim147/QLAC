@@ -1,7 +1,8 @@
 import { expect, test } from '../fixtures';
 import { API_BASE } from '../pages/base.page';
+import { AN_GIANG, BOOK, SHEET, serialSchema } from '../support/reference';
 
-const BRANCH = /BM An Giang \(#2\)/;
+const BRANCH = AN_GIANG.shortLabel;
 
 test('agent stock: hand out -> declare part of it sold -> take back the rest', async ({
   shell,
@@ -24,10 +25,10 @@ test('agent stock: hand out -> declare part of it sold -> take back the rest', a
     promulgationDecision: 'QĐ-GDL-01',
     approvedAt: '2026-01-10',
     ownershipScope: 'HQ_SHARED',
-    distributionUnitId: 1,
-    managementUnitId: 3,
+    distributionUnitId: BOOK.id,
+    managementUnitId: SHEET.id,
     trackingMode: 'SERIALIZED',
-    serialSchemaId: 1,
+    serialSchemaId: serialSchema('25').id,
     plyCount: 1,
     contentMode: 'WITH_CONTENT',
   });
@@ -36,9 +37,9 @@ test('agent stock: hand out -> declare part of it sold -> take back the rest', a
     `${API_BASE}/custody/stock-receipts`,
     {
       code: `PN-${runTag}`,
-      receivingCustodianId: 2,
+      receivingCustodianId: AN_GIANG.id,
       receivedOn: '2026-01-15',
-      lines: [{ templateId, packagingUnitId: 3, quantity: 10, serialFrom: '250000101', serialTo: '250000110', unitPrice: 500 }],
+      lines: [{ templateId, packagingUnitId: SHEET.id, quantity: 10, serialFrom: '250000101', serialTo: '250000110', unitPrice: 500 }],
     },
     201,
   );
@@ -47,14 +48,14 @@ test('agent stock: hand out -> declare part of it sold -> take back the rest', a
     {
       code: agentCode,
       name: 'Nguyễn Văn An',
-      managingCustodianId: 2,
+      managingCustodianId: AN_GIANG.id,
       contract: { contractNumber: `HD-${runTag}`, startsOn: '2026-01-01', endsOn: null },
     },
     201,
   );
   await api.post(
     `${API_BASE}/custody/retail-agents`,
-    { code: uncontracted, name: 'Chưa ký', managingCustodianId: 2, contract: null },
+    { code: uncontracted, name: 'Chưa ký', managingCustodianId: AN_GIANG.id, contract: null },
     201,
   );
 

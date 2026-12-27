@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures';
 import { ROLE_LABELS } from '../pages/admin-users.page';
 import { deleteKeycloakUser, E2E_ADMIN_USERNAME, ensureE2eAdmin } from '../support/keycloak-admin';
+import { HEADQUARTERS, VUNG_TAU } from '../support/reference';
 
 test.describe('Admin assigns business roles and a unit to a self-registered user', () => {
   test.beforeAll(async () => {
@@ -11,8 +12,9 @@ test.describe('Admin assigns business roles and a unit to a self-registered user
     shell,
     adminUsersPage,
     page,
+    runTag,
   }) => {
-    const username = `e2e.role.${Date.now().toString(36).slice(-6)}`;
+    const username = `e2e.role.${runTag.toLowerCase()}`;
     test.info().annotations.push({ type: 'registered-user', description: username });
 
     try {
@@ -44,10 +46,10 @@ test.describe('Admin assigns business roles and a unit to a self-registered user
       await expect(adminUsersPage.userDetail).not.toContainText(ROLE_LABELS.admin);
       await expect(adminUsersPage.userDetail).toContainText('Chưa phân quyền');
 
-      expect((await adminUsersPage.assignUnit('BM Vũng Tàu (#4)')).status()).toBe(204);
+      expect((await adminUsersPage.assignUnit(VUNG_TAU.shortLabel)).status()).toBe(204);
       await expect(page.getByText(`Đã cập nhật đơn vị cho ${username}.`)).toBeVisible();
       await expect(adminUsersPage.userDetail).toContainText('Đã phân quyền');
-      await expect(adminUsersPage.userDetail).toContainText('BM Vũng Tàu (#4)');
+      await expect(adminUsersPage.userDetail).toContainText(VUNG_TAU.shortLabel);
       await expect(adminUsersPage.userDetail).not.toContainText('Tất cả đơn vị');
 
       await adminUsersPage.closeSheet();
@@ -68,10 +70,10 @@ test.describe('Admin assigns business roles and a unit to a self-registered user
       await shell.logout();
       await shell.loginWithKeycloak(username, 'Qlac@1234');
       await expect(shell.pendingOnboardingCard).toBeHidden();
-      await expect(shell.activeCustodianBadge).toHaveText('BM Vũng Tàu (#4)');
+      await expect(shell.activeCustodianBadge).toHaveText(VUNG_TAU.shortLabel);
       await expect(shell.activeCustodianSelect).toHaveCount(0);
-      expect((await page.request.get('/api/v1/custody/custodians/4/stock')).status()).toBe(200);
-      expect((await page.request.get('/api/v1/custody/custodians/1/stock')).status()).toBe(403);
+      expect((await page.request.get(`/api/v1/custody/custodians/${VUNG_TAU.id}/stock`)).status()).toBe(200);
+      expect((await page.request.get(`/api/v1/custody/custodians/${HEADQUARTERS.id}/stock`)).status()).toBe(403);
     } finally {
       await deleteKeycloakUser(username);
     }

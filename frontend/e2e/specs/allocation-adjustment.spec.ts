@@ -1,8 +1,9 @@
 import { expect, test } from '../fixtures';
 import { API_BASE, idFromEnvelope } from '../pages/base.page';
+import { AN_GIANG, BOOK, HEADQUARTERS, SHEET, serialSchema } from '../support/reference';
 
-const HQ = /Kho TSC \(#1\)/;
-const BRANCH = /BM An Giang \(#2\)/;
+const HQ = HEADQUARTERS.shortLabel;
+const BRANCH = AN_GIANG.shortLabel;
 
 test('adjustment: correct a pending allocation -> stale confirmation refused -> confirm the new figures', async ({
   shell,
@@ -23,20 +24,20 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
     promulgationDecision: 'QĐ-DC-01',
     approvedAt: '2026-01-10',
     ownershipScope: 'HQ_SHARED',
-    distributionUnitId: 1,
-    managementUnitId: 3,
+    distributionUnitId: BOOK.id,
+    managementUnitId: SHEET.id,
     trackingMode: 'SERIALIZED',
-    serialSchemaId: 1,
+    serialSchemaId: serialSchema('25').id,
     plyCount: 1,
     contentMode: 'WITH_CONTENT',
   });
   trackTemplate(templateId);
-  const line = { templateId, packagingUnitId: 3, serialFrom: '250000001' };
+  const line = { templateId, packagingUnitId: SHEET.id, serialFrom: '250000001' };
   await api.post(
     `${API_BASE}/custody/stock-receipts`,
     {
       code: `PNDC-${runTag}`,
-      receivingCustodianId: 1,
+      receivingCustodianId: HEADQUARTERS.id,
       receivedOn: '2026-01-15',
       lines: [{ ...line, quantity: 100, unitPrice: 500, serialTo: '250000100' }],
     },
@@ -46,8 +47,8 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
     `${API_BASE}/custody/allocations`,
     {
       code,
-      fromCustodianId: 1,
-      toCustodianId: 2,
+      fromCustodianId: HEADQUARTERS.id,
+      toCustodianId: AN_GIANG.id,
       allocatedOn: '2026-01-16',
       receivingAgentCode: 'DL-CU',
       lines: [{ ...line, quantity: 40, serialTo: '250000040' }],
@@ -97,8 +98,8 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   await api.post(
     `${API_BASE}/custody/allocations/${allocationId}/adjust`,
     {
-      actingCustodianId: 1,
-      toCustodianId: 2,
+      actingCustodianId: HEADQUARTERS.id,
+      toCustodianId: AN_GIANG.id,
       reason: 'Đếm lại còn 15 tờ',
       receivingAgentCode: 'DL-MOI',
       lines: [{ ...line, quantity: 15, serialFrom: '250000011', serialTo: '250000025' }],

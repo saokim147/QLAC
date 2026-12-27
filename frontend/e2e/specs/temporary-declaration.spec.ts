@@ -1,8 +1,9 @@
 import { expect, test } from '../fixtures';
 import { API_BASE, idFromEnvelope } from '../pages/base.page';
+import { AN_GIANG, BOOK, HEADQUARTERS, SHEET, serialSchema } from '../support/reference';
 
-const HQ = /Kho TSC \(#1\)/;
-const BRANCH = /BM An Giang \(#2\)/;
+const HQ = HEADQUARTERS.shortLabel;
+const BRANCH = AN_GIANG.shortLabel;
 
 test('temporary declaration: find a serial -> declare it sold -> cancel', async ({
   shell,
@@ -22,28 +23,28 @@ test('temporary declaration: find a serial -> declare it sold -> cancel', async 
     promulgationDecision: 'QĐ-PS-01',
     approvedAt: '2026-01-10',
     ownershipScope: 'HQ_SHARED',
-    distributionUnitId: 1,
-    managementUnitId: 3,
+    distributionUnitId: BOOK.id,
+    managementUnitId: SHEET.id,
     trackingMode: 'SERIALIZED',
-    serialSchemaId: 1,
+    serialSchemaId: serialSchema('25').id,
     plyCount: 1,
     contentMode: 'WITH_CONTENT',
   });
   trackTemplate(templateId);
-  const line = { templateId, packagingUnitId: 3, quantity: 10, serialFrom: '250000101', serialTo: '250000110' };
+  const line = { templateId, packagingUnitId: SHEET.id, quantity: 10, serialFrom: '250000101', serialTo: '250000110' };
   await api.post(
     `${API_BASE}/custody/stock-receipts`,
-    { code: `PN-${runTag}`, receivingCustodianId: 1, receivedOn: '2026-01-15', lines: [{ ...line, unitPrice: 500 }] },
+    { code: `PN-${runTag}`, receivingCustodianId: HEADQUARTERS.id, receivedOn: '2026-01-15', lines: [{ ...line, unitPrice: 500 }] },
     201,
   );
   const allocation = await api.post(
     `${API_BASE}/custody/allocations`,
-    { code: `CP-${runTag}`, fromCustodianId: 1, toCustodianId: 2, allocatedOn: '2026-01-16', lines: [line] },
+    { code: `CP-${runTag}`, fromCustodianId: HEADQUARTERS.id, toCustodianId: AN_GIANG.id, allocatedOn: '2026-01-16', lines: [line] },
     201,
   );
   await api.post(
     `${API_BASE}/custody/allocations/${idFromEnvelope(await allocation.json())}/confirm`,
-    { confirmedByCustodianId: 2 },
+    { confirmedByCustodianId: AN_GIANG.id },
     204,
   );
 
@@ -51,7 +52,7 @@ test('temporary declaration: find a serial -> declare it sold -> cancel', async 
   await shell.switchCustodian(BRANCH);
   await declarationsPage.findSerial('250000105');
   const match = declarationsPage.match(tplCode);
-  await expect(match).toContainText('BM An Giang (#2)');
+  await expect(match).toContainText(AN_GIANG.shortLabel);
   await expect(match).toContainText('Khả dụng');
   await expect(match.getByRole('button', { name: 'Khai báo đã bán' })).toBeVisible();
 

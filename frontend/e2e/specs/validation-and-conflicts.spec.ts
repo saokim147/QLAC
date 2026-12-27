@@ -1,4 +1,6 @@
 import { expect, test } from '../fixtures';
+import { getSerialSchemaLabel } from '../../src/reference-data';
+import { AN_GIANG, HEADQUARTERS, serialSchema } from '../support/reference';
 
 const CONFLICT_HEADING = 'Xung đột dữ liệu nghiệp vụ (409)';
 
@@ -32,7 +34,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
       name: `Mẫu kiểm tra ${runTag}`,
       promulgationDecision: 'QĐ-VAL-01',
       trackingMode: 'SERIALIZED',
-      serialSchemaLabel: /#6 PREFIXED \(AC-00001\)/,
+      serialSchemaLabel: getSerialSchemaLabel(serialSchema('AC-')),
       distributionUnitLabel: 'Quyển',
       managementUnitLabel: 'Tờ',
     });
@@ -69,7 +71,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
       name: 'Trùng serial schema',
       promulgationDecision: 'QĐ-VAL-02',
       trackingMode: 'SERIALIZED',
-      serialSchemaLabel: /#6 PREFIXED \(AC-00001\)/,
+      serialSchemaLabel: getSerialSchemaLabel(serialSchema('AC-')),
     });
     expect((await templatesPage.create()).status()).toBe(409);
     await expect(templatesPage.apiErrorBanner).toContainText(CONFLICT_HEADING);
@@ -138,7 +140,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
       name: `Mẫu chi nhánh An Giang ${runTag}`,
       promulgationDecision: 'QĐ-BR-01',
       ownershipScope: 'BRANCH_LOCKED',
-      ownerUnitLabel: 'BM An Giang (#2)',
+      ownerUnitLabel: AN_GIANG.shortLabel,
       trackingMode: 'QUANTITY',
       distributionUnitLabel: 'Tờ',
       managementUnitLabel: 'Tờ',
@@ -149,7 +151,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     await receiptsPage.openCreate();
     await receiptsPage.fillReceiptForm({
       code: branchReceiptCode,
-      receivingCustodianLabel: /Kho TSC \(#1\)/,
+      receivingCustodianLabel: HEADQUARTERS.shortLabel,
       lines: [{ templateCode: branchCode, quantity: 10, unitPrice: 1000 }],
     });
     await expect(page.getByTestId('branch-lock-warning-0')).toBeVisible();

@@ -34,34 +34,38 @@ public class CatalogSeederTests(ModuleTestHost host) : IClassFixture<ModuleTestH
     public async Task Seeded_catalog_leaves_the_unused_serial_schemas_available()
     {
         await SeedAsync();
+        await using var reader = _database.CreateCatalogContext();
+        var unitId = await reader.PackagingUnits.Select(u => u.Id).FirstAsync();
+        var printerId = await reader.Printers.Select(p => p.Id).FirstAsync();
 
-        foreach (var (schemaId, serialFrom, serialTo, quantity) in new[]
+        foreach (var (prefix, serialFrom, serialTo, quantity) in new[]
         {
-            (1L, "250000001", "250002000", 2000),
-            (6L, "AC-00001", "AC-00100", 100),
-            (7L, "BM-00001", "BM-00050", 50),
+            ("25", "250000001", "250002000", 2000),
+            ("AC-", "AC-00001", "AC-00100", 100),
+            ("BM-", "BM-00001", "BM-00050", 50),
         })
         {
+            var schemaId = await reader.SerialSchemas.Where(s => s.Prefix == prefix).Select(s => s.Id).SingleAsync();
             await using var scope = _database.CreateScope();
             var templateId = await scope.InvokeAsync<long>(new CreateCertificateTemplateRequest(
-                Code: $"SEED-{schemaId}",
+                Code: $"SEED-{prefix}",
                 Version: 1,
-                Name: $"Schema {schemaId}",
+                Name: $"Schema {prefix}",
                 PromulgationDecision: "QĐ-01",
                 ApprovedAt: new DateOnly(2026, 12, 15),
                 OwnershipScope: "HQ_SHARED",
-                DistributionUnitId: 1,
-                ManagementUnitId: 3,
+                DistributionUnitId: unitId,
+                ManagementUnitId: unitId,
                 TrackingMode: "SERIALIZED",
                 PlyCount: 1,
                 ContentMode: "BLANK",
                 SerialSchemaId: schemaId));
 
             await scope.InvokeAsync<long>(new WritePrintBatchRequest(
-                PrinterId: 1,
+                PrinterId: printerId,
                 PrintedOn: new DateOnly(2026, 12, 15),
                 Quantity: quantity,
-                QuantityUnitId: 1,
+                QuantityUnitId: unitId,
                 UnitCost: 1,
                 Currency: "VND",
                 TemplateId: templateId,

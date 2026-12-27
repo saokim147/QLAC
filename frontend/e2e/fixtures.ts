@@ -105,8 +105,7 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
   },
   // eslint-disable-next-line no-empty-pattern
   runTag: async ({}, use) => {
-    const tag = `${Date.now().toString(36).slice(-5)}${Math.floor(Math.random() * 100)}`;
-    await use(tag.toUpperCase());
+    await use(crypto.randomUUID().slice(0, 8).toUpperCase());
   },
   trackTemplate: async ({ page, shell }, use) => {
     const ids: number[] = [];

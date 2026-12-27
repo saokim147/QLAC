@@ -14,12 +14,16 @@ public class CertificateTemplateApiTests(ApiTestHost host) : IClassFixture<ApiTe
     private PostgresTestDatabase _testDb = null!;
     private HttpClient _http = null!;
     private CatalogApiClient _catalog = null!;
+    private long _unitId;
 
     public async Task InitializeAsync()
     {
         _testDb = await PostgresTestDatabase.CreateSeededAsync();
         _http = host.UseDatabase(_testDb);
         _catalog = new CatalogApiClient(_http);
+        var unit = new PackagingUnit { Name = "Template unit" };
+        await _testDb.SeedCatalogAsync(unit);
+        _unitId = unit.Id;
     }
 
     public async Task DisposeAsync()
@@ -148,8 +152,8 @@ public class CertificateTemplateApiTests(ApiTestHost host) : IClassFixture<ApiTe
                 PromulgationDecision: "QD-PAGE",
                 ApprovedAt: new DateOnly(2026, 12, 15),
                 OwnershipScope: "HQ_SHARED",
-                DistributionUnitId: 1,
-                ManagementUnitId: 1,
+                DistributionUnitId: _unitId,
+                ManagementUnitId: _unitId,
                 TrackingMode: "QUANTITY",
                 PlyCount: 1,
                 ContentMode: "BLANK",

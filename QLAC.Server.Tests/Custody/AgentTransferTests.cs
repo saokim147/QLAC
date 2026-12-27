@@ -6,6 +6,7 @@ using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Queries;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
@@ -32,13 +33,13 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
         (_unitId, _serialSchemaId) = (unit.Id, schema.Id);
         _serialId = await TemplateAsync("SERIALIZED", _serialSchemaId);
         _quantityId = await TemplateAsync("QUANTITY", null);
-        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), 2, Day, null,
+        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), CompanyA, Day, null,
         [
             new StockReceiptLineInput(_serialId, 20, _unitId, 1000m, null, Serial(1), Serial(20)),
             new StockReceiptLineInput(_quantityId, 30, _unitId, 1000m),
         ]));
-        _agentId = await AgentAsync(2);
-        _otherAgentId = await AgentAsync(2);
+        _agentId = await AgentAsync(CompanyA);
+        _otherAgentId = await AgentAsync(CompanyA);
     }
 
     public async Task DisposeAsync()
@@ -71,7 +72,7 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
             await SerialsAsync());
         Assert.Equal((27, 0), await BalanceAsync());
         Assert.Equal([(_otherAgentId, 3)], await HeldAsync());
-        Assert.Equal(3, (await InvokeAsync<AgentTransfer[]>(new ListAgentTransfers(2, _agentId))).Length);
+        Assert.Equal(3, (await InvokeAsync<AgentTransfer[]>(new ListAgentTransfers(CompanyA, _agentId))).Length);
     }
 
     [Fact]
@@ -89,7 +90,7 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
         var match = Assert.Single(await InvokeAsync<SerialMatch[]>(new FindSerial(Serial(1))));
         Assert.Equal(("WITH_AGENT", _agentId), (match.Holding.Status, match.Agent!.Id));
 
-        Assert.True(await InvokeAsync<bool>(new CancelTemporaryDeclaration(id, 2, "Nhầm số")));
+        Assert.True(await InvokeAsync<bool>(new CancelTemporaryDeclaration(id, CompanyA, "Nhầm số")));
 
         Assert.Equal($"1-10 WITH_AGENT {_agentId},11-20 AVAILABLE ", await SerialsAsync());
         Assert.Equal((18, 0), await BalanceAsync());
@@ -111,9 +112,9 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
         await AssertConflictAsync(() => DeclareAsync(_otherAgentId, Declared(1, 1)));
         await AssertConflictAsync(() => DeclareAsync(_agentId, Declared(11, 11)));
         await AssertConflictAsync(() => InvokeAsync<long>(new CreateAllocationRequest(
-            NextCode(), 2, 101, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(1), Serial(1))])));
+            NextCode(), CompanyA, DepartmentA, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(1), Serial(1))])));
         await AssertConflictAsync(() => InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), 1, 2, Day, "Dư tồn", [new RecallLineInput(_serialId, 11)])));
+            NextCode(), Headquarters, CompanyA, Day, "Dư tồn", [new RecallLineInput(_serialId, 11)])));
 
         Assert.Equal($"1-10 WITH_AGENT {_agentId},11-20 AVAILABLE ", await SerialsAsync());
         Assert.Equal((5, 0), await BalanceAsync());
@@ -130,7 +131,7 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
     public async Task Handing_out_needs_a_contract_in_force_on_that_day(int? startsIn, int? endsIn, int? terminatedIn, bool allowed)
     {
         DateOnly In(int days) => VietnamTime.Today.AddDays(days);
-        var agentId = await InvokeAsync<long>(new RegisterRetailAgentRequest(NextCode(), "An", 2, startsIn is null
+        var agentId = await InvokeAsync<long>(new RegisterRetailAgentRequest(NextCode(), "An", CompanyA, startsIn is null
             ? null
             : new AgencyContractInput(NextCode(), In(startsIn.Value), endsIn is { } end ? In(end) : null)));
         if (terminatedIn is { } termination)
@@ -169,17 +170,17 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
     [Fact]
     public async Task An_agent_belongs_to_one_unit_and_cannot_move_while_holding_stock()
     {
-        var elsewhere = await AgentAsync(101);
+        var elsewhere = await AgentAsync(DepartmentA);
         await AssertConflictAsync(() => HandOutAsync(elsewhere, Range(1, 1)));
 
         await HandOutAsync(_agentId, new AgentTransferLineInput(_quantityId, 1));
-        await AssertConflictAsync(() => InvokeAsync<bool>(new UpdateRetailAgent(_agentId, "An", 101)));
-        Assert.True(await InvokeAsync<bool>(new UpdateRetailAgent(_agentId, "An mới", 2)));
+        await AssertConflictAsync(() => InvokeAsync<bool>(new UpdateRetailAgent(_agentId, "An", DepartmentA)));
+        Assert.True(await InvokeAsync<bool>(new UpdateRetailAgent(_agentId, "An mới", CompanyA)));
         await TakeBackAsync(_agentId, new AgentTransferLineInput(_quantityId, 1));
         await HandOutAsync(_agentId, Range(1, 1));
-        await AssertConflictAsync(() => InvokeAsync<bool>(new UpdateRetailAgent(_agentId, "An", 101)));
+        await AssertConflictAsync(() => InvokeAsync<bool>(new UpdateRetailAgent(_agentId, "An", DepartmentA)));
         await DeclareAsync(_agentId, Declared(1, 1));
-        Assert.True(await InvokeAsync<bool>(new UpdateRetailAgent(_agentId, "An", 101)));
+        Assert.True(await InvokeAsync<bool>(new UpdateRetailAgent(_agentId, "An", DepartmentA)));
     }
 
     [Fact]
@@ -188,7 +189,7 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
         await HandOutAsync(_agentId, Range(1, 10));
         await DeclareAsync(_agentId, Declared(1, 4));
 
-        var report = await InvokeAsync<UsageReport>(new GetUsageReport(2, Day, VietnamTime.Today));
+        var report = await InvokeAsync<UsageReport>(new GetUsageReport(CompanyA, Day, VietnamTime.Today));
 
         var row = Assert.Single(report.Rows, r => r.TemplateId == _serialId);
         Assert.Equal((20, 0, 4, 16), (row.Received, row.AllocatedDown, row.Issued, row.Closing));
@@ -202,13 +203,13 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
 
         await InvalidAsync("Lines[1].SerialFrom", () => HandOutAsync(_agentId, Range(1, 2), new(_serialId, 5)));
         await InvalidAsync("Lines[0].Quantity", () => HandOutAsync(_agentId, new AgentTransferLineInput(_quantityId)));
-        await InvalidAsync("Lines[0].TemplateId", () => HandOutAsync(_agentId, new AgentTransferLineInput(999, 1)));
-        await InvalidAsync("RetailAgentId", () => HandOutAsync(999, Range(1, 1)));
-        await InvalidAsync("RetailAgentId", () => DeclareAsync(999, Declared(1, 1)));
+        await InvalidAsync("Lines[0].TemplateId", () => HandOutAsync(_agentId, new AgentTransferLineInput(TestIds.Missing, 1)));
+        await InvalidAsync("RetailAgentId", () => HandOutAsync(TestIds.Missing, Range(1, 1)));
+        await InvalidAsync("RetailAgentId", () => DeclareAsync(TestIds.Missing, Declared(1, 1)));
         await InvalidAsync("Direction", () => InvokeAsync<long>(new RecordAgentTransferRequest(
-            NextCode(), "SIDEWAYS", 2, _agentId, Day, [Range(1, 1)])));
+            NextCode(), "SIDEWAYS", CompanyA, _agentId, Day, [Range(1, 1)])));
         await InvalidAsync("TransferredOn", () => InvokeAsync<long>(new RecordAgentTransferRequest(
-            NextCode(), AgentTransferDirection.ToAgent, 2, _agentId, VietnamTime.Today.AddDays(1), [Range(1, 1)])));
+            NextCode(), AgentTransferDirection.ToAgent, CompanyA, _agentId, VietnamTime.Today.AddDays(1), [Range(1, 1)])));
         await AssertConflictAsync(() => HandOutAsync(_agentId, Range(1, 5), Range(5, 6)));
         await AssertConflictAsync(() => HandOutAsync(_agentId, Range(1, 5), Range(20, 21)));
 
@@ -243,18 +244,18 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
             NextCode(), "An", custodianId, new AgencyContractInput(NextCode(), Day.AddDays(-30))));
 
     private Task<long> HandOutAsync(long agentId, params AgentTransferLineInput[] lines) =>
-        InvokeAsync<long>(new RecordAgentTransferRequest(NextCode(), AgentTransferDirection.ToAgent, 2, agentId, Day, lines));
+        InvokeAsync<long>(new RecordAgentTransferRequest(NextCode(), AgentTransferDirection.ToAgent, CompanyA, agentId, Day, lines));
 
     private Task<long> TakeBackAsync(long agentId, params AgentTransferLineInput[] lines) =>
-        InvokeAsync<long>(new RecordAgentTransferRequest(NextCode(), AgentTransferDirection.FromAgent, 2, agentId, Day, lines));
+        InvokeAsync<long>(new RecordAgentTransferRequest(NextCode(), AgentTransferDirection.FromAgent, CompanyA, agentId, Day, lines));
 
     private Task<long> DeclareAsync(long? agentId, params TemporaryDeclarationLineInput[] lines) =>
-        InvokeAsync<long>(new RecordTemporaryDeclarationRequest(2, 2, IssuedAt, IssuanceSource.Phone, lines, agentId));
+        InvokeAsync<long>(new RecordTemporaryDeclarationRequest(CompanyA, CompanyA, IssuedAt, IssuanceSource.Phone, lines, agentId));
 
     private Task<long> DeclareAsync(long agentId, AgentTransferLineInput serials, TemporaryDeclarationLineInput units) =>
         DeclareAsync((long?)agentId, new TemporaryDeclarationLineInput(_serialId, null, serials.SerialFrom, serials.SerialTo), units);
 
-    private Task<CustodianStock> StockAsync() => InvokeAsync<CustodianStock>(new GetCustodianStock(2));
+    private Task<CustodianStock> StockAsync() => InvokeAsync<CustodianStock>(new GetCustodianStock(CompanyA));
 
     private async Task<string> SerialsAsync() => string.Join(",",
         (await StockAsync()).SerialHoldings.Select(h => $"{h.SeqFrom}-{h.SeqTo} {h.Status} {h.RetailAgentId}"));

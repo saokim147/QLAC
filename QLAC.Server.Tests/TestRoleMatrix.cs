@@ -4,16 +4,6 @@ namespace QLAC.Server.Tests;
 
 internal static class TestRoleMatrix
 {
-    public static UnitTree Units { get; } = new(new Dictionary<long, long?>
-    {
-        [1] = null,
-        [2] = 1,
-        [3] = 1,
-        [4] = 1,
-        [101] = 2,
-        [102] = 3,
-    });
-
     public static RoleMatrix BuiltIn { get; } = Of(
         (QlacRoles.CatalogEditor, [Own(Permissions.CatalogWrite)]),
         (QlacRoles.CustodyOperator,
@@ -29,7 +19,7 @@ internal static class TestRoleMatrix
         ]));
 
     public static RoleMatrix Of(params (string Role, PermissionGrant[] Grants)[] roles) =>
-        new(roles.ToDictionary(r => r.Role, r => (IReadOnlyCollection<PermissionGrant>)r.Grants), Units);
+        new(roles.ToDictionary(r => r.Role, r => (IReadOnlyCollection<PermissionGrant>)r.Grants), TestUnits.Tree);
 
     public static PermissionGrant Own(string permission) => new(permission, Reach.Own);
 }

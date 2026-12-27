@@ -7,6 +7,7 @@ using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Queries;
 using QLAC.Server.Tests.TypedClient;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
@@ -24,7 +25,7 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
     public async Task InitializeAsync()
     {
         _testDb = await PostgresTestDatabase.CreateSeededAsync();
-        var hqHttp = Track(host.CreateActorClient(_testDb, TestActors.SystemOperator with { Username = "kt.tsc" }));
+        var hqHttp = Track(host.CreateActorClient(_testDb, TestActors.SystemOperator with { Username = TestActors.HqOfficer.Username }));
         _hq = new CustodyApiClient(hqHttp);
 
         long schemaId;
@@ -41,11 +42,11 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
             "TD-API", 1, "Declaration API", "QD-TD", new DateOnly(2026, 12, 1), "HQ_SHARED", _unitId, _unitId,
             "SERIALIZED", 1, "BLANK", schemaId))).Data;
         Assert.Equal(HttpStatusCode.Created, (await _hq.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            "PN-TD", 1, Day, null,
+            "PN-TD", Headquarters, Day, null,
             [new StockReceiptLineInput(_templateId, 20, _unitId, 1000m, null, Serial(1), Serial(20))]))).Status);
-        var allocation = await AllocateAsync("CP-TD", 1, 2, 1, 20);
+        var allocation = await AllocateAsync("CP-TD", Headquarters, CompanyA, 1, 20);
         Assert.Equal(HttpStatusCode.NoContent, await _hq.ConfirmAllocationAsync(
-            allocation.Data, new ConfirmAllocationReceiptRequest(2)));
+            allocation.Data, new ConfirmAllocationReceiptRequest(CompanyA)));
         await using var custody = _testDb.CreateCustodyContext();
         await custody.Allocations.ExecuteUpdateAsync(
             a => a.SetProperty(x => x.ConfirmedAt, IssuedAt.AddDays(-1).ToUniversalTime()));
@@ -68,16 +69,16 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
         Assert.Equal($"/api/v1/custody/temporary-declarations/{created.Data}", created.Location);
 
         var declaration = (await _hq.GetTemporaryDeclarationAsync(created.Data)).Data;
-        Assert.Equal(("RECORDED", "kt.tsc", IssuedAt), (declaration.Status, declaration.RecordedBy, declaration.IssuedAt));
+        Assert.Equal(("RECORDED", TestActors.HqOfficer.Username, IssuedAt), (declaration.Status, declaration.RecordedBy, declaration.IssuedAt));
         var match = Assert.Single((await _hq.FindSerialAsync(Serial(5))).Data);
-        Assert.Equal((2L, "ISSUED", "PHONE"), (match.Holding.CustodianId, match.Holding.Status, match.Declaration!.Source));
+        Assert.Equal((CompanyA, "ISSUED", "PHONE"), (match.Holding.CustodianId, match.Holding.Status, match.Declaration!.Source));
 
         Assert.Equal(HttpStatusCode.NoContent, (await _hq.CancelTemporaryDeclarationAsync(
-            created.Data, new CancelTemporaryDeclarationRequest(1, "Nhầm số"))).Status);
-        Assert.Empty((await _hq.ListTemporaryDeclarationsAsync(new ListTemporaryDeclarations(2, "RECORDED"))).Data);
-        Assert.Empty((await _hq.ListTemporaryDeclarationsAsync(new ListTemporaryDeclarations(3))).Data);
-        Assert.Equal("kt.tsc", Assert.Single((await _hq.ListTemporaryDeclarationsAsync(
-            new ListTemporaryDeclarations(2, "CANCELLED"))).Data).CancelledBy);
+            created.Data, new CancelTemporaryDeclarationRequest(Headquarters, "Nhầm số"))).Status);
+        Assert.Empty((await _hq.ListTemporaryDeclarationsAsync(new ListTemporaryDeclarations(CompanyA, "RECORDED"))).Data);
+        Assert.Empty((await _hq.ListTemporaryDeclarationsAsync(new ListTemporaryDeclarations(CompanyB))).Data);
+        Assert.Equal(TestActors.HqOfficer.Username, Assert.Single((await _hq.ListTemporaryDeclarationsAsync(
+            new ListTemporaryDeclarations(CompanyA, "CANCELLED"))).Data).CancelledBy);
         Assert.Equal("AVAILABLE", Assert.Single((await _hq.FindSerialAsync(Serial(5))).Data).Holding.Status);
     }
 
@@ -98,12 +99,12 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
         var id = (await DeclareAsync(5, 5)).Data;
         Assert.Equal(HttpStatusCode.Conflict, (await DeclareAsync(5, 6)).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await _hq.CancelTemporaryDeclarationAsync(
-            id, new CancelTemporaryDeclarationRequest(1, " "))).Status);
+            id, new CancelTemporaryDeclarationRequest(Headquarters, " "))).Status);
         Assert.Equal(HttpStatusCode.Conflict, (await _hq.CancelTemporaryDeclarationAsync(
-            id, new CancelTemporaryDeclarationRequest(2, "x"))).Status);
+            id, new CancelTemporaryDeclarationRequest(CompanyA, "x"))).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await _hq.CancelTemporaryDeclarationAsync(
-            9999, new CancelTemporaryDeclarationRequest(1, "x"))).Status);
-        Assert.Equal(HttpStatusCode.NotFound, (await _hq.GetTemporaryDeclarationAsync(9999)).Status);
+            TestIds.Missing, new CancelTemporaryDeclarationRequest(Headquarters, "x"))).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await _hq.GetTemporaryDeclarationAsync(TestIds.Missing)).Status);
     }
 
     [Fact]
@@ -129,7 +130,7 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
             Assert.Equal(read, (await client.FindSerialAsync(Serial(5))).Status);
             Assert.Equal(write, (await client.RecordTemporaryDeclarationAsync(Request(6, 6))).Status);
             Assert.Equal(write, (await client.CancelTemporaryDeclarationAsync(
-                id, new CancelTemporaryDeclarationRequest(1, "x"))).Status);
+                id, new CancelTemporaryDeclarationRequest(Headquarters, "x"))).Status);
         }
     }
 
@@ -137,7 +138,7 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
     public async Task Declaring_a_serial_that_is_being_allocated_at_the_same_time_gets_409()
     {
         ApiResult<long> winner = null!;
-        host.CustodySaveRace.RunBeforeNextSave(async () => winner = await AllocateAsync("CP-RACE", 2, 101, 5, 5));
+        host.CustodySaveRace.RunBeforeNextSave(async () => winner = await AllocateAsync("CP-RACE", CompanyA, DepartmentA, 5, 5));
         var loser = await DeclareAsync(5, 5);
 
         Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Conflict), (winner.Status, loser.Status));
@@ -154,7 +155,7 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
     }
 
     private RecordTemporaryDeclarationRequest Request(int from, int to) => new(
-        1, 2, IssuedAt, IssuanceSource.Phone,
+        Headquarters, CompanyA, IssuedAt, IssuanceSource.Phone,
         [new TemporaryDeclarationLineInput(_templateId, null, Serial(from), Serial(to))]);
 
     private Task<ApiResult<long>> DeclareAsync(int from, int to) =>

@@ -7,6 +7,7 @@ using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Queries;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
@@ -33,13 +34,13 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
         _serialId = await TemplateAsync("SERIALIZED", _serialSchemaId);
         _quantityId = await TemplateAsync("QUANTITY", null);
 
-        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), 1, Day, null,
+        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), Headquarters, Day, null,
         [
             new StockReceiptLineInput(_serialId, 100, _unitId, 1000m, null, Serial(1), Serial(100)),
             new StockReceiptLineInput(_quantityId, 100, _unitId, 1000m),
         ]));
-        await TransferAsync(1, 2, 1, 40, 50);
-        await TransferAsync(2, 101, 1, 20, 30);
+        await TransferAsync(Headquarters, CompanyA, 1, 40, 50);
+        await TransferAsync(CompanyA, DepartmentA, 1, 20, 30);
     }
 
     public async Task DisposeAsync()
@@ -53,20 +54,20 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     [Fact]
     public async Task Declared_stock_leaves_the_available_stock_and_cancelling_brings_it_back()
     {
-        var id = await DeclareAsync(2, 101, Range(5, 5), Range(8, 10), new(_quantityId, 12));
+        var id = await DeclareAsync(CompanyA, DepartmentA, Range(5, 5), Range(8, 10), new(_quantityId, 12));
 
         Assert.Equal(
-            "1-4 AVAILABLE,5-5 ISSUED,6-7 AVAILABLE,8-10 ISSUED,11-20 AVAILABLE", await SerialsAsync(101));
-        Assert.Equal((18, 0, 12), await BalanceAsync(101));
+            "1-4 AVAILABLE,5-5 ISSUED,6-7 AVAILABLE,8-10 ISSUED,11-20 AVAILABLE", await SerialsAsync(DepartmentA));
+        Assert.Equal((18, 0, 12), await BalanceAsync(DepartmentA));
         var recorded = await GetAsync(id);
         Assert.Equal(
             (TemporaryDeclarationStatus.Recorded, IssuanceSource.Phone, IssuedAt, "system"),
             (recorded.Status, recorded.Source, recorded.IssuedAt, recorded.RecordedBy));
         Assert.Equal([1, 3, 12], recorded.Lines.OrderBy(l => l.Id).Select(l => l.Quantity).ToArray());
 
-        Assert.True(await CancelAsync(id, 2));
-        Assert.Equal("1-20 AVAILABLE", await SerialsAsync(101));
-        Assert.Equal((30, 0, 0), await BalanceAsync(101));
+        Assert.True(await CancelAsync(id, CompanyA));
+        Assert.Equal("1-20 AVAILABLE", await SerialsAsync(DepartmentA));
+        Assert.Equal((30, 0, 0), await BalanceAsync(DepartmentA));
         var cancelled = await GetAsync(id);
         Assert.Equal(
             (TemporaryDeclarationStatus.Cancelled, "system", "Nhầm số"),
@@ -76,49 +77,54 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     [Fact]
     public async Task Issued_stock_cannot_be_declared_again_allocated_or_recalled()
     {
-        await DeclareAsync(2, 101, Range(1, 20), new(_quantityId, 25));
-        await DeclareAsync(2, 2, Range(30, 30));
+        await DeclareAsync(CompanyA, DepartmentA, Range(1, 20), new(_quantityId, 25));
+        await DeclareAsync(CompanyA, CompanyA, Range(30, 30));
 
-        await AssertConflictAsync(() => DeclareAsync(2, 101, Range(5, 5)));
-        await AssertConflictAsync(() => DeclareAsync(1, 101, new TemporaryDeclarationLineInput(_quantityId, 6)));
+        await AssertConflictAsync(() => DeclareAsync(CompanyA, DepartmentA, Range(5, 5)));
+        await AssertConflictAsync(() => DeclareAsync(Headquarters, DepartmentA, new TemporaryDeclarationLineInput(_quantityId, 6)));
         await AssertConflictAsync(() => InvokeAsync<long>(new CreateAllocationRequest(
-            NextCode(), 2, 101, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(30), Serial(30))])));
+            NextCode(), CompanyA, DepartmentA, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(30), Serial(30))])));
         await AssertConflictAsync(() => InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), 2, 101, Day, "Dư tồn", [new RecallLineInput(_serialId, 1)])));
+            NextCode(), CompanyA, DepartmentA, Day, "Dư tồn", [new RecallLineInput(_serialId, 1)])));
 
-        Assert.Equal("1-20 ISSUED", await SerialsAsync(101));
-        Assert.Equal((5, 0, 25), await BalanceAsync(101));
+        Assert.Equal("1-20 ISSUED", await SerialsAsync(DepartmentA));
+        Assert.Equal((5, 0, 25), await BalanceAsync(DepartmentA));
     }
 
     [Fact]
     public async Task Stock_in_transit_cannot_be_declared_and_an_open_recall_cannot_take_back_what_was_sold()
     {
         Task<long> RecallAsync() => InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), 2, 101, Day, "Dư tồn", [new RecallLineInput(_serialId, 10)]));
+            NextCode(), CompanyA, DepartmentA, Day, "Dư tồn", [new RecallLineInput(_serialId, 10)]));
         Task<bool> ReturnAsync(long recallId, int from, int to, string? shortfall) =>
             InvokeAsync<bool>(new ReturnRecall(recallId, new ReturnRecallRequest(
-                101, Day, [new RecallReturnLineInput(_serialId, null, Serial(from), Serial(to))], null, shortfall)));
+                DepartmentA, Day, [new RecallReturnLineInput(_serialId, null, Serial(from), Serial(to))], null, shortfall)));
 
         Assert.True(await ReturnAsync(await RecallAsync(), 1, 10, null));
-        await AssertConflictAsync(() => DeclareAsync(2, 101, Range(10, 10)));
+        await AssertConflictAsync(() => DeclareAsync(CompanyA, DepartmentA, Range(10, 10)));
 
         var openRecallId = await RecallAsync();
-        await DeclareAsync(2, 101, Range(20, 20));
+        await DeclareAsync(CompanyA, DepartmentA, Range(20, 20));
         await AssertConflictAsync(() => ReturnAsync(openRecallId, 11, 20, null));
         Assert.True(await ReturnAsync(openRecallId, 11, 19, "Đã bán 1 tờ"));
-        Assert.Equal("1-10 IN_TRANSIT,11-19 IN_TRANSIT,20-20 ISSUED", await SerialsAsync(101));
+        Assert.Equal("1-10 IN_TRANSIT,11-19 IN_TRANSIT,20-20 ISSUED", await SerialsAsync(DepartmentA));
     }
 
+    public static TheoryData<long, long, bool> DeclaringUnits => new()
+    {
+        { CompanyA, DepartmentA, true },
+        { Headquarters, DepartmentA, true },
+        { DepartmentA, DepartmentA, true },
+        { DepartmentA, CompanyA, false },
+        { CompanyB, DepartmentA, false },
+        { TestIds.Missing, DepartmentA, false },
+    };
+
     [Theory]
-    [InlineData(2, 101, true)]
-    [InlineData(1, 101, true)]
-    [InlineData(101, 101, true)]
-    [InlineData(101, 2, false)]
-    [InlineData(3, 101, false)]
-    [InlineData(999, 101, false)]
+    [MemberData(nameof(DeclaringUnits))]
     public async Task Only_the_holder_or_a_unit_above_it_can_declare(long declaring, long holder, bool allowed)
     {
-        var serials = holder == 2 ? Range(21, 21) : Range(1, 1);
+        var serials = holder == CompanyA ? Range(21, 21) : Range(1, 1);
         if (allowed)
         {
             await DeclareAsync(declaring, holder, serials);
@@ -134,7 +140,7 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     {
         async Task InvalidAsync(string field, TemporaryDeclarationLineInput bad)
         {
-            var error = await Assert.ThrowsAsync<ValidationException>(() => DeclareAsync(2, 101, Range(1, 2), bad));
+            var error = await Assert.ThrowsAsync<ValidationException>(() => DeclareAsync(CompanyA, DepartmentA, Range(1, 2), bad));
             Assert.Equal(field, Assert.Single(error.Errors).PropertyName);
         }
 
@@ -143,27 +149,27 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
         await InvalidAsync("Lines[1].Quantity", new(_serialId, 5, Serial(3), Serial(4)));
         await InvalidAsync("Lines[1].Quantity", new(_quantityId));
         await InvalidAsync("Lines[1].SerialFrom", new(_quantityId, 1, Serial(3), Serial(3)));
-        await InvalidAsync("Lines[1].TemplateId", new(999, 1));
-        await AssertConflictAsync(() => DeclareAsync(2, 101, Range(1, 5), Range(5, 6)));
-        await AssertConflictAsync(() => DeclareAsync(2, 101, Range(1, 2), Range(20, 21)));
-        await Assert.ThrowsAsync<ValidationException>(() => DeclareAsync(2, 999, Range(1, 1)));
+        await InvalidAsync("Lines[1].TemplateId", new(TestIds.Missing, 1));
+        await AssertConflictAsync(() => DeclareAsync(CompanyA, DepartmentA, Range(1, 5), Range(5, 6)));
+        await AssertConflictAsync(() => DeclareAsync(CompanyA, DepartmentA, Range(1, 2), Range(20, 21)));
+        await Assert.ThrowsAsync<ValidationException>(() => DeclareAsync(CompanyA, TestIds.Missing, Range(1, 1)));
 
-        Assert.Equal("1-20 AVAILABLE", await SerialsAsync(101));
+        Assert.Equal("1-20 AVAILABLE", await SerialsAsync(DepartmentA));
     }
 
     [Fact]
     public async Task Only_the_declaring_unit_can_cancel_and_only_once()
     {
-        var id = await DeclareAsync(2, 101, Range(1, 5));
+        var id = await DeclareAsync(CompanyA, DepartmentA, Range(1, 5));
 
-        await AssertConflictAsync(() => CancelAsync(id, 1));
-        await AssertConflictAsync(() => CancelAsync(id, 101));
-        Assert.True(await CancelAsync(id, 2));
-        await AssertConflictAsync(() => CancelAsync(id, 2));
-        Assert.False(await CancelAsync(9999, 2));
+        await AssertConflictAsync(() => CancelAsync(id, Headquarters));
+        await AssertConflictAsync(() => CancelAsync(id, DepartmentA));
+        Assert.True(await CancelAsync(id, CompanyA));
+        await AssertConflictAsync(() => CancelAsync(id, CompanyA));
+        Assert.False(await CancelAsync(TestIds.Missing, CompanyA));
 
-        await DeclareAsync(2, 101, Range(1, 5));
-        Assert.Equal("1-5 ISSUED,6-20 AVAILABLE", await SerialsAsync(101));
+        await DeclareAsync(CompanyA, DepartmentA, Range(1, 5));
+        Assert.Equal("1-5 ISSUED,6-20 AVAILABLE", await SerialsAsync(DepartmentA));
     }
 
     [Fact]
@@ -171,9 +177,9 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     {
         Assert.True(await InvokeAsync<bool>(new RetireCertificateTemplate(_serialId)));
 
-        await DeclareAsync(2, 101, Range(1, 1));
+        await DeclareAsync(CompanyA, DepartmentA, Range(1, 1));
 
-        Assert.Equal("1-1 ISSUED,2-20 AVAILABLE", await SerialsAsync(101));
+        Assert.Equal("1-1 ISSUED,2-20 AVAILABLE", await SerialsAsync(DepartmentA));
     }
 
     [Fact]
@@ -181,15 +187,15 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     {
         Assert.True(await InvokeAsync<bool>(new RetireCertificateTemplate(_serialId)));
         var otherId = await TemplateAsync("SERIALIZED", _serialSchemaId);
-        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), 3, Day, null,
+        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), CompanyB, Day, null,
             [new StockReceiptLineInput(otherId, 10, _unitId, 1000m, null, Serial(1), Serial(10))]));
-        var id = await DeclareAsync(2, 101, Range(5, 6));
+        var id = await DeclareAsync(CompanyA, DepartmentA, Range(5, 6));
 
         var matches = await InvokeAsync<SerialMatch[]>(new FindSerial($" {Serial(5)} "));
         Assert.Equal(
-            [(_serialId, 101L, "ISSUED", (long?)id), (otherId, 3L, "AVAILABLE", null)],
+            [(_serialId, DepartmentA, "ISSUED", (long?)id), (otherId, CompanyB, "AVAILABLE", null)],
             matches.Select(m => (m.Holding.TemplateId, m.Holding.CustodianId, m.Holding.Status, m.Declaration?.Id)).ToArray());
-        Assert.Equal(1, Assert.Single(await InvokeAsync<SerialMatch[]>(new FindSerial(Serial(41)))).Holding.CustodianId);
+        Assert.Equal(Headquarters, Assert.Single(await InvokeAsync<SerialMatch[]>(new FindSerial(Serial(41)))).Holding.CustodianId);
 
         foreach (var unknown in new[] { Serial(101), "TD-5", "5", "" })
         {
@@ -205,9 +211,9 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
 
         await AssertConflictAsync(() => DeclareOnAsync(beforeArrival, Range(1, 1)));
         await AssertConflictAsync(() => DeclareOnAsync(beforeArrival, new TemporaryDeclarationLineInput(_quantityId, 1)));
-        await AssertConflictAsync(() => DeclareByHolderAsync(1, beforeArrival, new TemporaryDeclarationLineInput(_quantityId, 1)));
-        Assert.Equal("1-20 AVAILABLE", await SerialsAsync(101));
-        Assert.Equal((30, 0, 0), await BalanceAsync(101));
+        await AssertConflictAsync(() => DeclareByHolderAsync(Headquarters, beforeArrival, new TemporaryDeclarationLineInput(_quantityId, 1)));
+        Assert.Equal("1-20 AVAILABLE", await SerialsAsync(DepartmentA));
+        Assert.Equal((30, 0, 0), await BalanceAsync(DepartmentA));
 
         await DeclareOnAsync(arrival, Range(1, 1), new(_quantityId, 1));
         Assert.Empty(await ClosingAsync(beforeArrival));
@@ -217,8 +223,8 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     [Fact]
     public async Task A_backdated_sale_cannot_use_stock_that_replaced_what_was_sold_in_between()
     {
-        await DeclareAsync(2, 101, new TemporaryDeclarationLineInput(_quantityId, 25));
-        await TransferAsync(2, 101, 21, 22, 20, new DateTimeOffset(2026, 12, 13, 2, 0, 0, TimeSpan.Zero));
+        await DeclareAsync(CompanyA, DepartmentA, new TemporaryDeclarationLineInput(_quantityId, 25));
+        await TransferAsync(CompanyA, DepartmentA, 21, 22, 20, new DateTimeOffset(2026, 12, 13, 2, 0, 0, TimeSpan.Zero));
         var arrival = new DateOnly(2026, 12, 10);
 
         var error = await AssertConflictAsync(
@@ -271,7 +277,7 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
         InvokeAsync<long>(new RecordTemporaryDeclarationRequest(declaring, holder, IssuedAt, IssuanceSource.Phone, lines));
 
     private Task<long> DeclareOnAsync(DateOnly day, params TemporaryDeclarationLineInput[] lines) =>
-        DeclareByHolderAsync(101, day, lines);
+        DeclareByHolderAsync(DepartmentA, day, lines);
 
     private Task<long> DeclareByHolderAsync(long holder, DateOnly day, params TemporaryDeclarationLineInput[] lines) =>
         InvokeAsync<long>(new RecordTemporaryDeclarationRequest(
@@ -279,8 +285,8 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
             IssuanceSource.Phone, lines));
 
     private async Task<long[]> ClosingAsync(DateOnly day) =>
-        [.. (await InvokeAsync<UsageReport>(new GetUsageReport(101, day, day))).Rows
-            .Where(r => r.CustodianId == 101)
+        [.. (await InvokeAsync<UsageReport>(new GetUsageReport(DepartmentA, day, day))).Rows
+            .Where(r => r.CustodianId == DepartmentA)
             .Select(r => r.Closing)];
 
     private Task<bool> CancelAsync(long id, long custodianId) =>

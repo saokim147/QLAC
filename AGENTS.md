@@ -80,6 +80,7 @@ tofu fmt -check -recursive infra && tofu -chdir=infra init -backend=false && tof
 
 ## Testing & QA
 - xUnit 2.9.3, integration-style: real `CatalogDbContext` on PostgreSQL (`Testcontainers.PostgreSql`) with `Database.MigrateAsync()`, exercising repositories directly. No mocking libraries.
+- Test data: set up first, call the API, then use the ids and versions it returns. Only input data may be literal (random where a database or realm is shared). Units come from `TestUnits`, an unknown id is `TestIds.Missing`, and e2e reference rows come from `frontend/e2e/support/reference.ts`. See "Test data rules" in `docs/TESTS.md`.
 - Pattern: fresh `DbContext` per phase (seed → act → assert with a separate reader context); assert on exception **and** post-state.
 - CI (`.github/workflows/integration.yml`) runs on PRs to main only: the backend test project when backend files change (Keycloak tests and all other tests in two parallel jobs), the AppHost build when `QLAC.AppHost/` changes, and frontend lint, build and Vitest logic tests when `frontend/` changes. Changes under `infra/` or the workflows also get OpenTofu and shellcheck checks. Playwright e2e is not run in CI. The required `Integration tests` check passes only when both backend jobs and the AppHost build do. Merges to `main` deploy the AWS demo while the `AWS_DEPLOY_ENABLED` repository variable is `true`. `docs/TESTS.md` describes every test; update it when tests change.
 - Filter: `dotnet test --filter "FullyQualifiedName~PrintBatchTests"`.

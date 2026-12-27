@@ -38,6 +38,13 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
     public IdentityDbContext CreateIdentityContext() =>
         new(new DbContextOptionsBuilder<IdentityDbContext>().UseNpgsql(ConnectionString).Options);
 
+    public async Task SeedCatalogAsync(params object[] entities)
+    {
+        await using var db = CreateCatalogContext();
+        db.AddRange(entities);
+        await db.SaveChangesAsync();
+    }
+
     public static async Task<PostgresTestDatabase> CreateAsync()
     {
         var adminConnectionString = await MigratedTemplate.Value;

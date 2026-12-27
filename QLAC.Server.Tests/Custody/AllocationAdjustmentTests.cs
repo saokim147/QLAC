@@ -6,6 +6,7 @@ using QLAC.Server.Modules.Custody.Commands;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Custody.Queries;
 using Xunit;
+using static QLAC.Server.Tests.TestUnits;
 
 namespace QLAC.Server.Tests.Custody;
 
@@ -27,7 +28,7 @@ public class AllocationAdjustmentTests(ModuleTestHost host) : IClassFixture<Modu
         _unitId = unit.Id;
         _serialId = await TemplateAsync("AJ-S", schema.Id);
         _quantityId = await TemplateAsync("AJ-Q", null);
-        await InvokeAsync<long>(new RecordStockReceiptRequest("PN-AJ", 1, Day, null,
+        await InvokeAsync<long>(new RecordStockReceiptRequest("PN-AJ", Headquarters, Day, null,
         [
             new StockReceiptLineInput(_serialId, 30, _unitId, 1000m, null, Serial(1), Serial(30)),
             new StockReceiptLineInput(_quantityId, 100, _unitId, 1000m),
@@ -47,34 +48,34 @@ public class AllocationAdjustmentTests(ModuleTestHost host) : IClassFixture<Modu
     {
         var id = await AllocateAsync(Serials(11, 20), Units(90));
 
-        await AdjustAsync(id, 3, "Giao thực tế khác", Serials(16, 25), Units(95));
-        Assert.Equal("1-15 AVAILABLE,16-25 IN_TRANSIT,26-30 AVAILABLE", await SerialsAsync(1));
-        Assert.Equal((5, 95), await BalanceAsync(1));
+        await AdjustAsync(id, CompanyB, "Giao thực tế khác", Serials(16, 25), Units(95));
+        Assert.Equal("1-15 AVAILABLE,16-25 IN_TRANSIT,26-30 AVAILABLE", await SerialsAsync(Headquarters));
+        Assert.Equal((5, 95), await BalanceAsync(Headquarters));
 
-        await AdjustAsync(id, 3, "Bỏ mẫu theo số lượng", Serials(1, 30));
-        Assert.Equal("1-30 IN_TRANSIT", await SerialsAsync(1));
-        Assert.Equal((100, 0), await BalanceAsync(1));
+        await AdjustAsync(id, CompanyB, "Bỏ mẫu theo số lượng", Serials(1, 30));
+        Assert.Equal("1-30 IN_TRANSIT", await SerialsAsync(Headquarters));
+        Assert.Equal((100, 0), await BalanceAsync(Headquarters));
 
         var allocation = (await InvokeAsync<Allocation?>(new GetAllocation(id)))!;
-        Assert.Equal((3L, "DL-NEW", 30), (allocation.ToCustodianId, allocation.ReceivingAgentCode, Assert.Single(allocation.Lines).SerialCount));
+        Assert.Equal((CompanyB, "DL-NEW", 30), (allocation.ToCustodianId, allocation.ReceivingAgentCode, Assert.Single(allocation.Lines).SerialCount));
         Assert.Equal(["Giao thực tế khác", "Bỏ mẫu theo số lượng"], allocation.Adjustments.Select(a => a.Reason));
         Assert.All(allocation.Adjustments, a => Assert.Equal("system", a.AdjustedBy));
-        Assert.Equal([(2L, "DL-OLD"), (3L, "DL-NEW")],
+        Assert.Equal([(CompanyA, "DL-OLD"), (CompanyB, "DL-NEW")],
             allocation.Adjustments.Select(a => (a.PreviousToCustodianId, a.PreviousReceivingAgentCode)));
         Assert.Equal(
             [(_serialId, 10, Serial(11), Serial(20)), (_quantityId, 90, null, null)],
             allocation.Adjustments[0].PreviousLines.Select(l => (l.TemplateId, l.Quantity, l.SerialFrom, l.SerialTo)));
 
-        await Assert.ThrowsAsync<CustodyConflictException>(() => InvokeAsync<bool>(new ConfirmAllocationReceipt(id, 2)));
-        Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(id, 3, ExpectedAdjustments: 2)));
-        Assert.Equal("1-30 AVAILABLE", await SerialsAsync(3));
-        await Assert.ThrowsAsync<CustodyConflictException>(() => AdjustAsync(id, 3, "Quá muộn", Serials(1, 10)));
+        await Assert.ThrowsAsync<CustodyConflictException>(() => InvokeAsync<bool>(new ConfirmAllocationReceipt(id, CompanyA)));
+        Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(id, CompanyB, ExpectedAdjustments: 2)));
+        Assert.Equal("1-30 AVAILABLE", await SerialsAsync(CompanyB));
+        await Assert.ThrowsAsync<CustodyConflictException>(() => AdjustAsync(id, CompanyB, "Quá muộn", Serials(1, 10)));
     }
 
     [Fact]
     public async Task Refused_adjustments_change_nothing()
     {
-        await InvokeAsync<long>(new CreateAllocationRequest("CP-OTHER", 1, 3, Day, null, [Serials(1, 5)]));
+        await InvokeAsync<long>(new CreateAllocationRequest("CP-OTHER", Headquarters, CompanyB, Day, null, [Serials(1, 5)]));
         var id = await AllocateAsync(Serials(11, 20), Units(90));
 
         async Task<string> ConflictAsync(AdjustAllocationRequest request) =>
@@ -82,20 +83,20 @@ public class AllocationAdjustmentTests(ModuleTestHost host) : IClassFixture<Modu
         async Task<string> InvalidAsync(AdjustAllocationRequest request) => Assert.Single((await Assert.ThrowsAsync<ValidationException>(
             () => InvokeAsync<bool>(new AdjustAllocation(id, request)))).Errors).PropertyName;
 
-        await ConflictAsync(new(2, 3, "x", [Units(1)]));
-        await ConflictAsync(new(1, 101, "x", [Units(1)]));
-        await ConflictAsync(new(1, 2, "x", [Serials(1, 10), Serials(10, 12)]));
-        Assert.Equal("Line 2: 101 needed, but only 100 available.", await ConflictAsync(new(1, 2, "x", [Serials(11, 20), Units(101)])));
-        Assert.StartsWith("Line 1: serials AJ-0005", await ConflictAsync(new(1, 2, "x", [Serials(5, 14)])));
-        Assert.Equal("Reason", await InvalidAsync(new(1, 2, " ", [Units(1)])));
-        Assert.Equal("Lines", await InvalidAsync(new(1, 2, "x", [])));
-        Assert.Equal("ToCustodianId", await InvalidAsync(new(1, 999, "x", [Units(1)])));
-        Assert.False(await InvokeAsync<bool>(new AdjustAllocation(9999, new(1, 2, "x", [Units(1)]))));
+        await ConflictAsync(new(CompanyA, CompanyB, "x", [Units(1)]));
+        await ConflictAsync(new(Headquarters, DepartmentA, "x", [Units(1)]));
+        await ConflictAsync(new(Headquarters, CompanyA, "x", [Serials(1, 10), Serials(10, 12)]));
+        Assert.Equal("Line 2: 101 needed, but only 100 available.", await ConflictAsync(new(Headquarters, CompanyA, "x", [Serials(11, 20), Units(101)])));
+        Assert.StartsWith("Line 1: serials AJ-0005", await ConflictAsync(new(Headquarters, CompanyA, "x", [Serials(5, 14)])));
+        Assert.Equal("Reason", await InvalidAsync(new(Headquarters, CompanyA, " ", [Units(1)])));
+        Assert.Equal("Lines", await InvalidAsync(new(Headquarters, CompanyA, "x", [])));
+        Assert.Equal("ToCustodianId", await InvalidAsync(new(Headquarters, TestIds.Missing, "x", [Units(1)])));
+        Assert.False(await InvokeAsync<bool>(new AdjustAllocation(TestIds.Missing, new(Headquarters, CompanyA, "x", [Units(1)]))));
 
-        Assert.Equal("1-5 IN_TRANSIT,6-10 AVAILABLE,11-20 IN_TRANSIT,21-30 AVAILABLE", await SerialsAsync(1));
-        Assert.Equal((10, 90), await BalanceAsync(1));
+        Assert.Equal("1-5 IN_TRANSIT,6-10 AVAILABLE,11-20 IN_TRANSIT,21-30 AVAILABLE", await SerialsAsync(Headquarters));
+        Assert.Equal((10, 90), await BalanceAsync(Headquarters));
         var allocation = (await InvokeAsync<Allocation?>(new GetAllocation(id)))!;
-        Assert.Equal((2L, 2, 0), (allocation.ToCustodianId, allocation.Lines.Count, allocation.Adjustments.Count));
+        Assert.Equal((CompanyA, 2, 0), (allocation.ToCustodianId, allocation.Lines.Count, allocation.Adjustments.Count));
     }
 
     [Fact]
@@ -105,9 +106,9 @@ public class AllocationAdjustmentTests(ModuleTestHost host) : IClassFixture<Modu
         Assert.True(await InvokeAsync<bool>(new RetireCertificateTemplate(_serialId)));
         Assert.True(await InvokeAsync<bool>(new RetireCertificateTemplate(_quantityId)));
 
-        await Assert.ThrowsAsync<CustodyConflictException>(() => AdjustAsync(id, 2, "Thêm mẫu", Serials(11, 20), Units(1)));
-        await AdjustAsync(id, 2, "Giao thiếu", Serials(11, 15));
-        Assert.Equal("1-10 AVAILABLE,11-15 IN_TRANSIT,16-30 AVAILABLE", await SerialsAsync(1));
+        await Assert.ThrowsAsync<CustodyConflictException>(() => AdjustAsync(id, CompanyA, "Thêm mẫu", Serials(11, 20), Units(1)));
+        await AdjustAsync(id, CompanyA, "Giao thiếu", Serials(11, 15));
+        Assert.Equal("1-10 AVAILABLE,11-15 IN_TRANSIT,16-30 AVAILABLE", await SerialsAsync(Headquarters));
     }
 
     private static string Serial(int sequence) => $"AJ-{sequence:0000}";
@@ -118,10 +119,10 @@ public class AllocationAdjustmentTests(ModuleTestHost host) : IClassFixture<Modu
     private AllocationLineInput Units(int quantity) => new(_quantityId, quantity, _unitId);
 
     private Task<long> AllocateAsync(params AllocationLineInput[] lines) =>
-        InvokeAsync<long>(new CreateAllocationRequest("CP-AJ", 1, 2, Day, null, lines, "DL-OLD"));
+        InvokeAsync<long>(new CreateAllocationRequest("CP-AJ", Headquarters, CompanyA, Day, null, lines, "DL-OLD"));
 
     private async Task AdjustAsync(long id, long to, string reason, params AllocationLineInput[] lines) =>
-        Assert.True(await InvokeAsync<bool>(new AdjustAllocation(id, new(1, to, reason, lines, "DL-NEW"))));
+        Assert.True(await InvokeAsync<bool>(new AdjustAllocation(id, new(Headquarters, to, reason, lines, "DL-NEW"))));
 
     private Task<long> TemplateAsync(string code, long? schemaId) => InvokeAsync<long>(new CreateCertificateTemplateRequest(
         Code: code,

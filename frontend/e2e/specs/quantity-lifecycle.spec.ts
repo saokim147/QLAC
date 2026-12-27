@@ -1,10 +1,11 @@
 import { expect, test } from '../fixtures';
 import type { CustodianStockPage } from '../pages/custodian-stock.page';
+import { BINH_DUONG, BINH_DUONG_DEPARTMENT } from '../support/reference';
 
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
 const parse = (text: string) => Number(text.replaceAll('.', ''));
-const SENDER = /BM Bình Dương \(#3\)/;
-const RECIPIENT = /PKT 02 — Bình Dương \(#102\)/;
+const SENDER = BINH_DUONG.shortLabel;
+const RECIPIENT = BINH_DUONG_DEPARTMENT.shortLabel;
 
 async function expectBalance(
   stockPage: CustodianStockPage,
@@ -96,7 +97,7 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await expect(stockPage.kpi('available-quantity')).toHaveText(fmt(baseAvailable + 350));
 
     const csv = await stockPage.exportCsv();
-    expect(csv.filename).toMatch(/ton-kho-so-luong-don-vi-3\.csv$/);
+    expect(csv.filename).toMatch(new RegExp(`ton-kho-so-luong-don-vi-${BINH_DUONG.id}\\.csv$`));
     expect(csv.hasUtf8Bom).toBe(true);
     expect(csv.text).toContain('Đang giao nhận');
     expect(csv.text).toContain(tplCode);
