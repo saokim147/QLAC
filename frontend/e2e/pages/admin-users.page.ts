@@ -48,6 +48,10 @@ export class AdminUsersPage extends BasePage {
     for (const role of ['catalog_editor', 'custody_operator'] as const) {
       await this.roleCheckbox(role).setChecked(roles.includes(role));
     }
+    return this.saveRoles();
+  }
+
+  saveRoles(): Promise<Response> {
     return this.waitForApi('PUT', '/roles', () => this.saveRolesButton.click());
   }
 

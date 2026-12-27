@@ -23,7 +23,9 @@ Who may do what in QLAC, as the code enforces it today. For each endpoint's mess
 
 ## Roles
 
-Roles are Keycloak realm roles, defined in `QlacRoles` (`QLAC.BuildingBlocks/Auth/ActorContext.cs`). QLAC ignores any other Keycloak role. A user may hold several; permissions add up.
+Except for `admin`, roles are rows that an administrator edits on the "Vai trò & Quyền" page (table `access_role`). Each one is also a Keycloak realm role of the same name, which is how users hold it. QLAC ignores any other Keycloak role. A user may hold several; permissions add up.
+
+The database starts with the two roles below. The tables in this document describe that starting matrix; the page shows the current one.
 
 | Role | UI label | Purpose | Granted by |
 |---|---|---|---|
@@ -34,7 +36,7 @@ Roles are Keycloak realm roles, defined in `QlacRoles` (`QLAC.BuildingBlocks/Aut
 
 ## Permissions
 
-These columns assume the user has a unit; `admin` needs none. `RoleMatrix` maps each role to its permissions, and code asks `ActorContext.Can(permission)`, or `Can(permission, custodianId)` to check the unit too. `ActorServiceExtensions` exposes every permission as an authorization policy of the same name. A business role without permissions can only read. `admin` holds every permission whatever the matrix says.
+These columns assume the user has a unit; `admin` needs none. `RoleMatrix` maps each role to its permissions, loaded from the database by `DatabaseRoleMatrixSource`, and code asks `ActorContext.Can(permission)`, or `Can(permission, custodianId)` to check the unit too. `ActorServiceExtensions` exposes every permission as an authorization policy of the same name. A business role without permissions can only read. `admin` holds every permission whatever the matrix says.
 
 | Policy | Allows | No role | `catalog_editor` | `custody_operator` | `admin` |
 |---|---|:---:|:---:|:---:|:---:|
@@ -122,10 +124,21 @@ Paths are relative to `/api/v1`. ✅ allowed, — refused with 403. Anonymous re
 | View users | `GET /admin/users`, `/{id}` | — | — | — | ✅ |
 | Set business roles | `PUT /admin/users/{id}/roles` | — | — | — | ✅ |
 | Assign or clear the unit | `PUT /admin/users/{id}/custodian` | — | — | — | ✅ |
+| View roles | `GET /admin/roles` | — | — | — | ✅ |
+| Create, change or delete a role | `POST /admin/roles`, `PUT /{name}`, `DELETE /{name}` | — | — | — | ✅ |
+| View the change history | `GET /admin/access-changes` | — | — | — | ✅ |
 
-Setting roles replaces the user's `catalog_editor` and `custody_operator` roles with the list sent. Sending `admin` gives 400 (`AdminRoleNotAssignable`), and an `admin` role the user already holds is left alone.
+Setting roles replaces every role of the user that is in the matrix with the list sent. Sending `admin` gives 400 (`AdminRoleNotAssignable`), and an `admin` role the user already holds is left alone.
 
 Assigning a unit sets the Keycloak attribute `custodian_id` and removes `allowed_custodian_ids`, so the user has exactly that unit. An unknown unit gives 400.
+
+Rules for editing roles:
+
+- `admin` is fixed in code. It is not in the table, cannot be edited, and holds every permission, so no edit can lock administrators out.
+- A role code cannot change, and cannot be one that Keycloak already uses, such as `offline_access`, which every user holds.
+- Each save sends the version it was based on. If someone else saved first, the answer is 409 and nothing changes.
+- A role that still has users cannot be deleted (409).
+- Every role change and every change of a user's roles is kept in `access_change`: who, when, before and after. Unit assignments and changes made directly in Keycloak are not.
 
 ## Custodian scope
 
@@ -159,12 +172,15 @@ The UI hides what a user cannot do, using `permissions` and the units from `GET 
 | Mẫu ấn chỉ | View (read-only form) | Create, edit, retire | `catalog.write`, and the template is one the user may edit |
 | Lô in ấn chỉ | View (read-only form) | Create, edit, delete | `catalog.write`, and its template is one the user may edit |
 | Người dùng | Hidden | View users, set business roles, assign a unit | `isAdmin` |
+| Vai trò & Quyền | Hidden | View, create, edit and delete roles, view the history | `isAdmin` |
 
 A signed-in user without a role or without a unit sees only the "Tài khoản chưa được phân quyền" card.
 
-## When a role or unit change takes effect
+## When a change takes effect
 
-Roles and units are read from the access token, so a change applies once the token is renewed. The development realm issues 5-minute tokens, and the server renews a browser session's token on the first request in its last 60 seconds (`RefreshLeadTimeSeconds`). **A revoked role or unit can keep working until then.** Signing out and in again applies the change at once.
+Editing what a role may do applies from the next request. The matrix is held in memory and reloaded after each save, so running a second server would need a way to tell it to reload.
+
+The roles and unit of a user are read from the access token, so a change applies once the token is renewed. The development realm issues 5-minute tokens, and the server renews a browser session's token on the first request in its last 60 seconds (`RefreshLeadTimeSeconds`). **A revoked role or unit can keep working until then.** Signing out and in again applies the change at once.
 
 ## Development accounts
 
@@ -184,8 +200,9 @@ The public AWS demo has the same accounts except `qlac.system`, with a generated
 
 ## Changing permissions
 
-1. Add a permission to `Permissions`, or change which roles hold it in `RoleMatrix.BuiltIn`.
+To change what a role may do, or add a role, use the "Vai trò & Quyền" page. To add a new permission:
+
+1. Add it to `Permissions`. Give it to existing roles in a migration, or on the page.
 2. Apply the permission to the endpoint with `RequireAuthorization(...)`, and repeat the check in the command handler.
-3. For a new permission, add it to `frontend/src/types/permissions.ts` and check it with `useCan` or `useHasPermission`.
-4. For a new role, also update `QlacRoles`, `qlac-realm.json` and `frontend/src/features/admin/user-labels.ts`.
-5. Extend `QLAC.Server.Tests/Custody/CustodyPermissionTests.cs`, then update this file and [TESTS.md](TESTS.md).
+3. Add it to `frontend/src/types/permissions.ts` and `frontend/src/features/admin/permission-labels.ts`, and check it with `useCan` or `useHasPermission`.
+4. Extend `QLAC.Server.Tests/Custody/CustodyPermissionTests.cs`, then update this file and [TESTS.md](TESTS.md).

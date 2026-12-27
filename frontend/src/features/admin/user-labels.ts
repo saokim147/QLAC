@@ -1,15 +1,16 @@
 import { getCustodianShortLabel, HEADQUARTERS_ID } from '@/reference-data';
-import type { AssignableRole, QlacRole, UserDetail, UserSummary } from '@/types/admin';
-import { translate, type PlainMessageKey } from '@/i18n/translate';
+import type { Role, UserDetail, UserSummary } from '@/types/admin';
+import { translate, translateIfKnown, type PlainMessageKey } from '@/i18n/translate';
 
-export const ROLE_LABELS: Record<QlacRole, PlainMessageKey> = {
+const BUILT_IN_ROLE_LABELS: Partial<Record<string, PlainMessageKey>> = {
   admin: 'Quản trị',
   catalog_editor: 'Biên tập danh mục',
   custody_operator: 'Nghiệp vụ ấn chỉ',
 };
 
-export function getRoleLabel(role: string): string {
-  return role in ROLE_LABELS ? translate(ROLE_LABELS[role as QlacRole]) : role;
+export function getRoleLabel(name: string, roles: readonly Role[] = []): string {
+  const label = roles.find((role) => role.name === name)?.label ?? BUILT_IN_ROLE_LABELS[name] ?? name;
+  return translateIfKnown(label);
 }
 
 export const NO_ROLE_LABEL: PlainMessageKey = 'Chưa gán vai trò';
@@ -32,8 +33,6 @@ export function describeCustodianScope(user: Pick<UserDetail, 'allowedCustodianI
   const own = user.allowedCustodianIds.map((id) => getCustodianShortLabel(id)).join(', ');
   return { view: user.allowedCustodianIds.includes(HEADQUARTERS_ID) ? all : own, act: own };
 }
-
-export const ASSIGNABLE_ROLES: readonly AssignableRole[] = ['catalog_editor', 'custody_operator'];
 
 export function formatFullName(user: Pick<UserSummary, 'firstName' | 'lastName'>): string {
   return [user.firstName, user.lastName].filter(Boolean).join(' ') || '—';

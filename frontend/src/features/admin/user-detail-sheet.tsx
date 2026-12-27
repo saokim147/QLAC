@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslate } from '@/i18n/translate';
-import { useUser } from '@/hooks/admin';
+import { useRoles, useUser } from '@/hooks/admin';
 import { getCustodianShortLabel } from '@/reference-data';
 import { UserCustodianEditor } from './user-custodian-editor';
 import { describeCustodianScope, formatFullName, getAssignedCustodianId, NO_ROLE_LABEL, getRoleLabel } from './user-labels';
@@ -34,6 +34,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) {
   const tr = useTranslate();
   const { data: user, error, isPending } = useUser(userId);
+  const { data: roles, error: rolesError } = useRoles(userId !== null);
 
   return (
     <Sheet open={userId !== null} onOpenChange={onOpenChange}>
@@ -45,7 +46,7 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
         </SheetHeader>
 
         <div className="flex flex-col gap-4 px-4 pb-4">
-          <ApiErrorBanner error={error} />
+          <ApiErrorBanner error={error ?? rolesError} />
           {isPending && userId !== null ? (
             <div className="flex flex-col gap-2">
               <Skeleton className="h-8 w-full" />
@@ -77,7 +78,7 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                     <span className="flex flex-wrap gap-1">
                       {user.roles.map((role) => (
                         <Badge key={role} variant={role === 'admin' ? 'default' : 'outline'}>
-                          {getRoleLabel(role)}
+                          {getRoleLabel(role, roles)}
                         </Badge>
                       ))}
                     </span>
@@ -104,7 +105,7 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                 </Row>
               </dl>
               <UserCustodianEditor key={`unit-${user.id}`} user={user} />
-              <UserRoleEditor key={user.id} user={user} />
+              {roles ? <UserRoleEditor key={user.id} user={user} roles={roles} /> : null}
             </>
           ) : null}
         </div>

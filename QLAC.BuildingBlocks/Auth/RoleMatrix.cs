@@ -18,11 +18,7 @@ public sealed class RoleMatrix
         AllRoles = [QlacRoles.Admin, .. BusinessRoles];
     }
 
-    public static RoleMatrix BuiltIn { get; } = new(new Dictionary<string, IReadOnlyCollection<string>>
-    {
-        [QlacRoles.CatalogEditor] = [Permissions.CatalogWrite],
-        [QlacRoles.CustodyOperator] = [.. Permissions.All.Except([Permissions.CatalogWrite])],
-    });
+    public static RoleMatrix Empty { get; } = new(new Dictionary<string, IReadOnlyCollection<string>>());
 
     public IReadOnlyList<string> BusinessRoles { get; }
 
@@ -41,9 +37,4 @@ public sealed class RoleMatrix
 public interface IRoleMatrixSource
 {
     RoleMatrix Current { get; }
-}
-
-public sealed class BuiltInRoleMatrixSource : IRoleMatrixSource
-{
-    public RoleMatrix Current => RoleMatrix.BuiltIn;
 }

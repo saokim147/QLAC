@@ -24,7 +24,6 @@ public static class ActorServiceExtensions
 
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, ApiAuthorizationMiddlewareResultHandler>();
 
-        services.TryAddSingleton<IRoleMatrixSource, BuiltInRoleMatrixSource>();
         services.AddSingleton<IAuthorizationHandler, ActorRequirementHandler>();
         var authorization = services.AddAuthorizationBuilder()
             .AddActorPolicy(AuthPolicies.OnboardedUser, actor => actor.IsOnboarded)

@@ -48,7 +48,7 @@ public sealed record ActorContext(
         Roles: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
         PrimaryCustodianId: null,
         AllowedCustodianIds: new HashSet<long>(),
-        RoleMatrix: RoleMatrix.BuiltIn);
+        RoleMatrix: RoleMatrix.Empty);
 
     public static ActorContext System { get; } = new(
         IsAuthenticated: true,
@@ -63,7 +63,7 @@ public sealed record ActorContext(
         },
         PrimaryCustodianId: HeadquartersCustodianId,
         AllowedCustodianIds: new HashSet<long> { HeadquartersCustodianId },
-        RoleMatrix: RoleMatrix.BuiltIn,
+        RoleMatrix: RoleMatrix.Empty,
         IsSystemActor: true);
 
     public bool IsAdmin => IsAuthenticated && Roles.Contains(QlacRoles.Admin);
@@ -100,6 +100,9 @@ public sealed record ActorContext(
             ? username
             : throw new ForbiddenAccessException("You can only act for your assigned custodian.");
     }
+
+    public string RequireAdmin() =>
+        IsAdmin ? RequireUsername() : throw new ForbiddenAccessException("Administrator access is required.");
 
     public string RequireUsername() =>
         !string.IsNullOrWhiteSpace(Username)

@@ -7,6 +7,7 @@ using QLAC.BuildingBlocks.Storage;
 using QLAC.Server.Modules.Catalog.Data;
 using QLAC.Server.Modules.Custody.Data;
 using QLAC.Server.Modules.Identity;
+using QLAC.Server.Modules.Identity.Data;
 using QLAC.Server.Modules.Identity.KeycloakAdmin;
 using Wolverine;
 using Wolverine.FluentValidation;
@@ -21,6 +22,7 @@ builder.Host.UseWolverine(options =>
     options.Policies.AddMiddleware<ActorPropagationWolverineMiddleware>();
     options.CodeGeneration.AlwaysUseServiceLocationFor<CatalogDbContext>();
     options.CodeGeneration.AlwaysUseServiceLocationFor<CustodyDbContext>();
+    options.CodeGeneration.AlwaysUseServiceLocationFor<IdentityDbContext>();
     options.CodeGeneration.AlwaysUseServiceLocationFor<KeycloakAdminClient>();
 });
 
@@ -51,6 +53,8 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<ICurrentActorAccessor>().Current = ActorContext.System;
     await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<CustodyDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
+    await app.Services.GetRequiredService<DatabaseRoleMatrixSource>().ReloadAsync();
 
     if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Seed:Enabled"))
     {

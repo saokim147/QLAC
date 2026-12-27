@@ -4,29 +4,26 @@ import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { Button } from '@/components/ui/button';
 import { useAssignUserRoles } from '@/hooks/admin';
-import type { AssignableRole, UserDetail } from '@/types/admin';
-import { ASSIGNABLE_ROLES, ROLE_LABELS } from './user-labels';
-import { useTranslate, type PlainMessageKey } from '@/i18n/translate';
+import { useTranslate } from '@/i18n/translate';
+import type { Role, UserDetail } from '@/types/admin';
+import { getPermissionLabel } from './permission-labels';
+import { getRoleLabel } from './user-labels';
 
-const ROLE_HINTS: Record<AssignableRole, PlainMessageKey> = {
-  catalog_editor: 'Tạo và chỉnh sửa mẫu ấn chỉ, lô in.',
-  custody_operator: 'Nhập kho, cấp phát và xác nhận ấn chỉ.',
-};
-
-function sameRoles(a: readonly AssignableRole[], b: readonly AssignableRole[]): boolean {
+function sameRoles(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((role) => b.includes(role));
 }
 
-export function UserRoleEditor({ user }: { user: UserDetail }) {
+export function UserRoleEditor({ user, roles }: { user: UserDetail; roles: readonly Role[] }) {
   const tr = useTranslate();
-  const saved = ASSIGNABLE_ROLES.filter((role) => user.roles.includes(role));
-  const [selected, setSelected] = useState<AssignableRole[]>(saved);
+  const assignable = roles.map((role) => role.name);
+  const saved = assignable.filter((role) => user.roles.includes(role));
+  const [selected, setSelected] = useState<string[]>(saved);
   const assign = useAssignUserRoles();
   const dirty = !sameRoles(selected, saved);
 
-  const toggle = (role: AssignableRole, checked: boolean) => {
+  const toggle = (role: string, checked: boolean) => {
     setSelected((current) =>
-      checked ? ASSIGNABLE_ROLES.filter((r) => r === role || current.includes(r)) : current.filter((r) => r !== role),
+      checked ? assignable.filter((r) => r === role || current.includes(r)) : current.filter((r) => r !== role),
     );
   };
 
@@ -49,18 +46,20 @@ export function UserRoleEditor({ user }: { user: UserDetail }) {
 
       <fieldset className="flex flex-col gap-2" disabled={assign.isPending}>
         <legend className="sr-only">{tr('Vai trò nghiệp vụ')}</legend>
-        {ASSIGNABLE_ROLES.map((role) => (
-          <label key={role} className="flex cursor-pointer items-start gap-2 text-sm">
+        {roles.map((role) => (
+          <label key={role.name} className="flex cursor-pointer items-start gap-2 text-sm">
             <input
               type="checkbox"
               className="mt-0.5 size-4 accent-primary"
-              checked={selected.includes(role)}
-              onChange={(e) => toggle(role, e.target.checked)}
-              data-testid={`role-checkbox-${role}`}
+              checked={selected.includes(role.name)}
+              onChange={(e) => toggle(role.name, e.target.checked)}
+              data-testid={`role-checkbox-${role.name}`}
             />
             <span>
-              <span className="font-medium">{tr(ROLE_LABELS[role])}</span>
-              <span className="block text-xs text-muted-foreground">{tr(ROLE_HINTS[role])}</span>
+              <span className="font-medium">{getRoleLabel(role.name, roles)}</span>
+              <span className="block text-xs text-muted-foreground">
+                {role.permissions.map(getPermissionLabel).join(', ')}
+              </span>
             </span>
           </label>
         ))}

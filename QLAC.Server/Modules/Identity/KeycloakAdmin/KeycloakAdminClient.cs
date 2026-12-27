@@ -114,6 +114,20 @@ public sealed class KeycloakAdminClient(HttpClient httpClient, IOptionsMonitor<A
             ?? throw new InvalidOperationException($"Realm role '{roleName}' could not be created.");
     }
 
+    public Task CreateRealmRoleAsync(string roleName, string description, CancellationToken ct) =>
+        _rest.PostAsync<KeycloakRole, object>($"{AdminBase}/roles", new KeycloakRole(null, roleName, description), ct);
+
+    public async Task DeleteRealmRoleAsync(string roleName, CancellationToken ct)
+    {
+        try
+        {
+            await _rest.DeleteAsync($"{AdminBase}/roles/{Uri.EscapeDataString(roleName)}", ct);
+        }
+        catch (RestClientException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+        }
+    }
+
     public Task CreateUserAsync(KeycloakNewUser user, CancellationToken ct) =>
         _rest.PostAsync<KeycloakNewUser, object>($"{AdminBase}/users", user, ct);
 

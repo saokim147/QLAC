@@ -2,7 +2,7 @@
 
 Vietnamese version: [vn/DATABASE.md](../vn/DATABASE.md)
 
-This document lists every table in the QLAC database, what each column means, and the rules the database and the code enforce. It describes the schema after migration `20261225030326_AddRetailAgent`, which added agents and their contracts (AC01).
+This document lists every table in the QLAC database, what each column means, and the rules the database and the code enforce. It describes the schema after migration `20261226192111_AddAccessRoles`, which added the role tables.
 
 Business terms follow [GLOSSARY.md](../GLOSSARY.md). Process codes such as AC01 come from [TailieuDacTaModuleQLAC.md](../TailieuDacTaModuleQLAC.md).
 
@@ -10,6 +10,7 @@ Business terms follow [GLOSSARY.md](../GLOSSARY.md). Process codes such as AC01 
 - [How to read this document](#how-to-read-this-document)
 - [Catalog tables](#catalog-tables)
 - [Custody tables](#custody-tables)
+- [Identity tables](#identity-tables)
 - [How stock moves through the tables](#how-stock-moves-through-the-tables)
 - [Rules the database does not enforce](#rules-the-database-does-not-enforce)
 - [Indexes](#indexes)
@@ -18,12 +19,13 @@ Business terms follow [GLOSSARY.md](../GLOSSARY.md). Process codes such as AC01 
 
 ## Overview
 
-QLAC uses one PostgreSQL database, named `Catalog`, with all tables in the `public` schema. There are 26 business tables and one table for migration history. Two modules own them:
+QLAC uses one PostgreSQL database, named `Catalog`, with all tables in the `public` schema. There are 29 business tables and one table for migration history. Three modules own them:
 
 | Module | Tables | What it stores |
 |---|---|---|
 | Catalog | 7 | The approved designs, their images, the printers and the print runs |
 | Custody | 19 | Who holds the printed stock, every voucher that moved it, and the agents and their contracts |
+| Identity | 3 | What each role may do, and who changed it |
 
 | Table | Module | One row is | Process |
 |---|---|---|---|
@@ -56,11 +58,14 @@ QLAC uses one PostgreSQL database, named `Catalog`, with all tables in the `publ
 | [`serial_holding`](#serial_holding) | Custody | a range of serials held now | Current stock |
 | [`quantity_balance`](#quantity_balance) | Custody | a count held now, for stock without serials | Current stock |
 | [`agent_quantity_balance`](#agent_quantity_balance) | Custody | a count held now by an agent | Current stock |
-| [`__EFMigrationsHistory`](#migrations-and-seed-data) | both | an applied migration | |
+| [`access_role`](#access_role) | Identity | a role that administrators edit | |
+| [`access_role_permission`](#access_role_permission) | Identity | a permission a role holds | |
+| [`access_change`](#access_change) | Identity | a change to a role or to the roles of a user | |
+| [`__EFMigrationsHistory`](#migrations-and-seed-data) | all | an applied migration | |
 
 There are no tables yet for reissuance (AC02), loss reports (AC04), audits (AC05) or settlement (AC07). Loans (AC08) also have no table of their own; the specification describes a loan as a recall followed by an allocation.
 
-There is no user table. Accounts and roles live in [Keycloak](#keycloak-tables), and columns such as `recorded_by` store a username as text. Image files live in S3-compatible storage; the database keeps only their keys.
+There is no user table. Accounts and the roles each user holds live in [Keycloak](#keycloak-tables), and columns such as `recorded_by` store a username as text. Image files live in S3-compatible storage; the database keeps only their keys.
 
 ### Full diagram
 
@@ -1241,6 +1246,52 @@ How much of a unit's quantity-tracked stock each agent holds unsold. One row per
 
 - `ck_agent_quantity_balance_non_negative`: the count does not go below zero.
 
+## Identity tables
+
+Who holds a role is stored in [Keycloak](#keycloak-tables). These tables store what the role may do. See [ROLE_MATRIX.md](../ROLE_MATRIX.md).
+
+### access_role
+
+A role that administrators edit. The migration adds `catalog_editor` and `custody_operator`. `admin` is fixed in code and never stored here.
+
+| Column | Type | Null | Key | Description |
+|---|---|---|---|---|
+| `id` | bigint | no | PK | Surrogate key. |
+| `name` | text | no | UK | Role code, the same as the Keycloak realm role. Cannot be changed. |
+| `label` | text | no |  | Name shown on screen. |
+| `version` | integer | no |  | Goes up by one with each save, so a save based on an older version is refused. |
+
+**Checks**
+
+- `ck_access_role_not_admin`: `name` is not `admin`.
+
+### access_role_permission
+
+A permission a role holds. The codes are fixed in `Permissions` in the code; unknown codes are ignored.
+
+| Column | Type | Null | Key | Description |
+|---|---|---|---|---|
+| `role_id` | bigint | no | PK, FK → [`access_role`](#access_role) | Role. Deleting it deletes this row. |
+| `permission` | text | no | PK | Permission code, such as `stock.receive`. |
+
+### access_change
+
+The history of role changes. Rows are never changed or deleted.
+
+| Column | Type | Null | Key | Description |
+|---|---|---|---|---|
+| `id` | bigint | no | PK | Surrogate key. |
+| `kind` | text | no |  | `ROLE_CREATED`, `ROLE_UPDATED`, `ROLE_DELETED` or `USER_ROLES_SET`. |
+| `subject` | text | no |  | Role code, or username for `USER_ROLES_SET`. |
+| `changed_by` | text | no |  | Username of the administrator. |
+| `changed_at` | timestamptz | no |  | Time of the change. |
+| `label_before`, `label_after` | text | yes |  | Role name before and after. Empty for `USER_ROLES_SET`. |
+| `entries_before`, `entries_after` | text[] | no |  | Permission codes of the role before and after, or role codes of the user for `USER_ROLES_SET`. |
+
+**Checks**
+
+- `ck_access_change_kind`: `kind` is one of the four values.
+
 ## How stock moves through the tables
 
 The "available", "in transit" and "issued" states are a `status` in `serial_holding` and a separate column in `quantity_balance`. Stock with an agent is `WITH_AGENT` in `serial_holding` and a row in `agent_quantity_balance`.
@@ -1290,6 +1341,7 @@ Primary key indexes are left out.
 
 | Table | Index | Columns | Kind |
 |---|---|---|---|
+| `access_role` | `IX_access_role_name` | name | unique |
 | `agency_contract` | `IX_agency_contract_contract_number` | contract_number | unique |
 | `agency_contract` | `IX_agency_contract_retail_agent_id` | retail_agent_id | index |
 | `agent_quantity_balance` | `IX_agent_quantity_balance_custodian_id` | custodian_id | index |
@@ -1344,7 +1396,7 @@ Primary key indexes are left out.
 
 ## Migrations and seed data
 
-Each module has its own EF Core migrations, applied when the server starts: Catalog first, then Custody. Both record them in the same `__EFMigrationsHistory` table.
+Each module has its own EF Core migrations, applied when the server starts: Catalog, then Custody, then Identity. All record them in the same `__EFMigrationsHistory` table.
 
 | Column | Type | Null | Key | Description |
 |---|---|---|---|---|
@@ -1365,6 +1417,7 @@ Each module has its own EF Core migrations, applied when the server starts: Cata
 | `20261225030326_AddRetailAgent` | Custody | Added the agent and contract tables |
 | `20261226165159_AddAgentTransfer` | Custody | Added the two agent transfer tables, `agent_quantity_balance`, and `retail_agent_id` on declarations and serial stock |
 | `20261226172210_RemoveSalesOfficerCustodian` | Custody | Removed unit 201, a sales officer, from `custodian`, unless a voucher, stock or agent still refers to it |
+| `20261226192111_AddAccessRoles` | Identity | Added the three role tables, with the two roles that were fixed in code before |
 
 In development, or when `Seed:Enabled` is true, the server also loads `scripts/seed-catalog-refs.sql` (units, serial schemas and printers). If there are no templates yet, it adds sample templates and print batches.
 

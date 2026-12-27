@@ -8,6 +8,13 @@ const SERVER_MESSAGE_KEYS: Partial<Record<string, PlainMessageKey>> = {
   'This print batch cannot be edited or deleted because its stock has already been received.': messageKey(
     'Không thể sửa hoặc xóa lô in này vì ấn chỉ của lô đã được nhập kho.',
   ),
+  'This role was changed by someone else. Reload and try again.': messageKey(
+    'Vai trò đã được người khác thay đổi. Hãy đóng cửa sổ và thử lại.',
+  ),
+  'This role code is already in use.': messageKey('Mã vai trò đã được sử dụng.'),
+  'This role still has users. Remove it from them first.': messageKey(
+    'Vai trò vẫn còn người dùng. Hãy gỡ vai trò khỏi họ trước.',
+  ),
 };
 
 let currentCsrfToken: string | null = null;

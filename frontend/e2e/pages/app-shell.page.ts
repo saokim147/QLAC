@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { API_BASE, BasePage } from './base.page';
 
-export type ShellRoute = 'stock' | 'receipts' | 'allocation-requests' | 'allocations' | 'recalls' | 'agent-transfers' | 'temporary-declarations' | 'usage-report' | 'agents' | 'templates' | 'print-batches' | 'admin-users';
+export type ShellRoute = 'stock' | 'receipts' | 'allocation-requests' | 'allocations' | 'recalls' | 'agent-transfers' | 'temporary-declarations' | 'usage-report' | 'agents' | 'templates' | 'print-batches' | 'admin-users' | 'admin-roles';
 
 const ROUTE_LABELS: Record<ShellRoute, string | RegExp> = {
   stock: 'Tồn kho đơn vị',
@@ -16,6 +16,7 @@ const ROUTE_LABELS: Record<ShellRoute, string | RegExp> = {
   templates: 'Mẫu ấn chỉ',
   'print-batches': 'Lô in ấn chỉ',
   'admin-users': 'Người dùng',
+  'admin-roles': 'Vai trò & Quyền',
 };
 
 export class AppShellPage extends BasePage {

@@ -13,6 +13,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
+  ShieldCheck,
   User,
   Undo2,
   Users,
@@ -57,7 +58,8 @@ export type AppRoute =
   | 'agents'
   | 'templates'
   | 'print-batches'
-  | 'admin-users';
+  | 'admin-users'
+  | 'admin-roles';
 
 interface AppShellProps {
   route: AppRoute;
@@ -186,7 +188,10 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
     { route: 'print-batches', label: tr('Lô in ấn chỉ'), icon: Printer },
   ];
 
-  const adminItems: NavItem[] = [{ route: 'admin-users', label: tr('Người dùng'), icon: Users }];
+  const adminItems: NavItem[] = [
+    { route: 'admin-users', label: tr('Người dùng'), icon: Users },
+    { route: 'admin-roles', label: tr('Vai trò & Quyền'), icon: ShieldCheck },
+  ];
 
   const sidebarToggleLabel = isSidebarHidden ? tr('Hiện menu') : tr('Ẩn menu');
   const SidebarToggleIcon = isSidebarHidden ? PanelLeftOpen : PanelLeftClose;

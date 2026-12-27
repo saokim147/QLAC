@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Identity;
+using QLAC.Server.Modules.Identity.Data;
 using QLAC.Server.Modules.Identity.Models;
 using QLAC.BuildingBlocks.Endpoint;
 using QLAC.BuildingBlocks.Http;
@@ -484,6 +485,55 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     }
 
     [Fact]
+    public async Task Admin_creates_edits_assigns_and_deletes_a_role_that_applies_from_the_next_request()
+    {
+        const string role = "stock_clerk";
+        var userId = await GetUserIdAsync("kt.tsc");
+        await GrantRealmRoleAsync("qldl.vungtau", QlacRoles.Admin);
+        using var admin = _factory.CreateClient();
+        admin.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("qldl.vungtau"));
+        var userRolesUrl = $"/api/v1/admin/users/{userId}/roles";
+
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/v1/admin/roles",
+            new { name = "offline_access", label = "Offline", permissions = Permissions.All })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/v1/admin/roles",
+            new { name = role, label = "Thủ kho", permissions = new[] { Permissions.StockReceive } })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync(userRolesUrl, new { roles = new[] { role } })).StatusCode);
+
+        using var clerk = _factory.CreateClient();
+        clerk.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await GetCliAccessTokenAsync("kt.tsc"));
+        Assert.Equal([Permissions.StockReceive], (await GetMeAsync(clerk)).Permissions);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/v1/admin/roles/{role}",
+            new { label = "Thủ kho", permissions = new[] { Permissions.StockRecall }, version = 1 })).StatusCode);
+        Assert.Equal([Permissions.StockRecall], (await GetMeAsync(clerk)).Permissions);
+
+        var inUse = await admin.DeleteAsync($"/api/v1/admin/roles/{role}?expectedVersion=2");
+        Assert.Equal(HttpStatusCode.Conflict, inUse.StatusCode);
+        Assert.Contains(IdentityConflictException.RoleInUse, await inUse.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync(userRolesUrl,
+            new { roles = new[] { QlacRoles.CatalogEditor, QlacRoles.CustodyOperator } })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/v1/admin/roles/{role}?expectedVersion=2")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(userRolesUrl, new { roles = new[] { role } })).StatusCode);
+
+        var changes = await GetEnvelopeAsync<PagedList<AccessChange>>(admin, "/api/v1/admin/access-changes");
+        Assert.Equal(
+            [
+                (AccessChangeKind.RoleDeleted, role),
+                (AccessChangeKind.UserRolesSet, "kt.tsc"),
+                (AccessChangeKind.RoleUpdated, role),
+                (AccessChangeKind.UserRolesSet, "kt.tsc"),
+                (AccessChangeKind.RoleCreated, role),
+            ],
+            changes.Items.Select(c => (c.Kind, c.Subject)));
+        Assert.All(changes.Items, c => Assert.Equal("qldl.vungtau", c.ChangedBy));
+        Assert.Equal([QlacRoles.CatalogEditor, QlacRoles.CustodyOperator], changes.Items[3].EntriesBefore);
+        Assert.Equal([role], changes.Items[3].EntriesAfter);
+    }
+
+    [Fact]
     public async Task Admin_assigns_moves_and_clears_the_unit_of_a_user_and_keeps_the_rest_of_the_account()
     {
         var username = $"unit.{Guid.NewGuid():N}"[..16];
@@ -670,12 +720,18 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         return res.Headers.Location!.Segments[^1];
     }
 
-    private async Task GrantRealmRoleAsync(string username, string roleName)
+    private async Task<string> GetUserIdAsync(string username)
     {
         using var adminHttp = await CreateMasterAdminClientAsync();
         var users = await adminHttp.GetFromJsonAsync<JsonElement[]>(
             $"{_keycloakBaseUrl}/admin/realms/qlac/users?username={Uri.EscapeDataString(username)}&exact=true");
-        var userId = Assert.Single(users!).GetProperty("id").GetString()!;
+        return Assert.Single(users!).GetProperty("id").GetString()!;
+    }
+
+    private async Task GrantRealmRoleAsync(string username, string roleName)
+    {
+        using var adminHttp = await CreateMasterAdminClientAsync();
+        var userId = await GetUserIdAsync(username);
         var role = await adminHttp.GetFromJsonAsync<JsonElement>($"{_keycloakBaseUrl}/admin/realms/qlac/roles/{roleName}");
         var res = await adminHttp.PostAsJsonAsync(
             $"{_keycloakBaseUrl}/admin/realms/qlac/users/{userId}/role-mappings/realm", new[] { role });

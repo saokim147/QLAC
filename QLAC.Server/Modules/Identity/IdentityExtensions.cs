@@ -3,11 +3,13 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.BuildingBlocks.Endpoint;
+using QLAC.Server.Modules.Identity.Data;
 using QLAC.Server.Modules.Identity.KeycloakAdmin;
 
 namespace QLAC.Server.Modules.Identity;
@@ -19,6 +21,10 @@ public static class IdentityExtensions
         IConfiguration configuration)
     {
         services.AddQlacActorServices();
+        services.AddDbContext<IdentityDbContext>((sp, options) =>
+            options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Catalog")));
+        services.AddSingleton<DatabaseRoleMatrixSource>();
+        services.AddSingleton<IRoleMatrixSource>(sp => sp.GetRequiredService<DatabaseRoleMatrixSource>());
 
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
         services.AddScoped<CookieTokenRefreshService>();

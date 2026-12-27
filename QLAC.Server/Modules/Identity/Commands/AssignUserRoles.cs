@@ -1,5 +1,7 @@
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
+using QLAC.Server.Modules.Identity.Data;
 using QLAC.Server.Modules.Identity.KeycloakAdmin;
 using QLAC.Server.Modules.Identity.Models;
 
@@ -27,8 +29,14 @@ public sealed class AssignUserRolesValidator : AbstractValidator<AssignUserRoles
 public static class AssignUserRolesHandler
 {
     public static async Task<bool> Handle(
-        AssignUserRoles command, KeycloakAdminClient keycloak, IRoleMatrixSource roleMatrix, CancellationToken ct)
+        AssignUserRoles command,
+        IdentityDbContext db,
+        KeycloakAdminClient keycloak,
+        IRoleMatrixSource roleMatrix,
+        ICurrentActorAccessor actorAccessor,
+        CancellationToken ct)
     {
+        var changedBy = actorAccessor.Current.RequireAdmin();
         var user = await keycloak.GetUserAsync(command.UserId, ct);
         if (user is null)
         {
@@ -46,6 +54,31 @@ public static class AssignUserRolesHandler
         var toAdd = assignable.Where(r => wanted.Contains(r) && !current.Contains(r)).ToList();
         var toRemove = assignable.Where(r => !wanted.Contains(r) && current.Contains(r)).ToList();
 
+        if (toAdd.Count == 0 && toRemove.Count == 0)
+        {
+            return true;
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var stillThere = await db.Database
+            .SqlQuery<string>($"SELECT name AS \"Value\" FROM access_role WHERE name = ANY({toAdd}) FOR SHARE")
+            .ToListAsync(ct);
+        if (stillThere.Count < toAdd.Count)
+        {
+            throw new IdentityConflictException(IdentityConflictException.RoleChanged);
+        }
+
+        var change = new AccessChange
+        {
+            Kind = AccessChangeKind.UserRolesSet,
+            Subject = user.Username,
+            ChangedBy = changedBy,
+            EntriesBefore = [.. assignable.Where(current.Contains)],
+            EntriesAfter = [.. assignable.Where(wanted.Contains)],
+        };
+        db.Changes.Add(change);
+        await db.SaveChangesAsync(ct);
+
         if (toAdd.Count > 0)
         {
             await keycloak.AddRealmRolesAsync(user.Id, await ResolveAsync(keycloak, toAdd, ct), ct);
@@ -53,9 +86,20 @@ public static class AssignUserRolesHandler
 
         if (toRemove.Count > 0)
         {
-            await keycloak.RemoveRealmRolesAsync(user.Id, await ResolveAsync(keycloak, toRemove, ct), ct);
+            try
+            {
+                await keycloak.RemoveRealmRolesAsync(user.Id, await ResolveAsync(keycloak, toRemove, ct), ct);
+            }
+            catch when (toAdd.Count > 0)
+            {
+                change.EntriesAfter = [.. assignable.Where(r => current.Contains(r) || wanted.Contains(r))];
+                await db.SaveChangesAsync(CancellationToken.None);
+                await tx.CommitAsync(CancellationToken.None);
+                throw;
+            }
         }
 
+        await tx.CommitAsync(CancellationToken.None);
         return true;
     }
 
