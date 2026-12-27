@@ -9,6 +9,7 @@ export default defineConfig(
   globalIgnores([
     'dist',
     'dist_keycloak',
+    'dist_e2e',
     'public/keycloakify-dev-resources',
     'src/keycloak-theme/kc.gen.tsx',
     'playwright-report',

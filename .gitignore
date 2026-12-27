@@ -10,6 +10,7 @@ node_modules/
 dist/
 dist-ssr/
 dist_keycloak/
+dist_e2e/
 public/keycloakify-dev-resources/
 *.local
 logs/
