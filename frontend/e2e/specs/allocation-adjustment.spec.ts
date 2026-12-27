@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { API_BASE, idFromEnvelope } from '../pages/base.page';
 import { AN_GIANG, BOOK, HEADQUARTERS, SHEET, serialSchema } from '../support/reference';
 
 const HQ = HEADQUARTERS.shortLabel;
@@ -33,29 +32,20 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   });
   trackTemplate(templateId);
   const line = { templateId, packagingUnitId: SHEET.id, serialFrom: '250000001' };
-  await api.post(
-    `${API_BASE}/custody/stock-receipts`,
-    {
-      code: `PNDC-${runTag}`,
-      receivingCustodianId: HEADQUARTERS.id,
-      receivedOn: '2026-01-15',
-      lines: [{ ...line, quantity: 100, unitPrice: 500, serialTo: '250000100' }],
-    },
-    201,
-  );
-  const allocation = await api.post(
-    `${API_BASE}/custody/allocations`,
-    {
-      code,
-      fromCustodianId: HEADQUARTERS.id,
-      toCustodianId: AN_GIANG.id,
-      allocatedOn: '2026-01-16',
-      receivingAgentCode: 'DL-CU',
-      lines: [{ ...line, quantity: 40, serialTo: '250000040' }],
-    },
-    201,
-  );
-  const allocationId = idFromEnvelope(await allocation.json());
+  await api.receiveStock({
+    code: `PNDC-${runTag}`,
+    receivingCustodianId: HEADQUARTERS.id,
+    receivedOn: '2026-01-15',
+    lines: [{ ...line, quantity: 100, unitPrice: 500, serialTo: '250000100' }],
+  });
+  const allocationId = await api.allocateStock({
+    code,
+    fromCustodianId: HEADQUARTERS.id,
+    toCustodianId: AN_GIANG.id,
+    allocatedOn: '2026-01-16',
+    receivingAgentCode: 'DL-CU',
+    lines: [{ ...line, quantity: 40, serialTo: '250000040' }],
+  });
 
   await shell.gotoRoute('allocations');
   await shell.switchCustodian(HQ);
@@ -95,17 +85,13 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   await allocationsPage.confirmButton(code).click();
   await expect(allocationsPage.dialog).toContainText('1 lần — Đại lý chỉ nhận 20 tờ');
   await expect(allocationsPage.dialog).toContainText('250000011 → 250000030');
-  await api.post(
-    `${API_BASE}/custody/allocations/${allocationId}/adjust`,
-    {
-      actingCustodianId: HEADQUARTERS.id,
-      toCustodianId: AN_GIANG.id,
-      reason: 'Đếm lại còn 15 tờ',
-      receivingAgentCode: 'DL-MOI',
-      lines: [{ ...line, quantity: 15, serialFrom: '250000011', serialTo: '250000025' }],
-    },
-    204,
-  );
+  await api.adjustAllocation(allocationId, {
+    actingCustodianId: HEADQUARTERS.id,
+    toCustodianId: AN_GIANG.id,
+    reason: 'Đếm lại còn 15 tờ',
+    receivingAgentCode: 'DL-MOI',
+    lines: [{ ...line, quantity: 15, serialFrom: '250000011', serialTo: '250000025' }],
+  });
   const stale = await allocationsPage.submitStaleConfirmation();
   expect(stale.status()).toBe(409);
   await expect(allocationsPage.apiErrorBanner).toBeVisible();

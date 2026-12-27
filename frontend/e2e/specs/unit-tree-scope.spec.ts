@@ -6,11 +6,9 @@ test('headquarters views every warehouse read-only, while a company and a depart
   page,
   receiptsPage,
   stockPage,
+  api,
 }) => {
   test.setTimeout(90_000);
-  const stockStatus = async (custodianId: number) =>
-    (await page.request.get(`/api/v1/custody/custodians/${custodianId}/stock`)).status();
-
   await shell.loginWithKeycloak('kt.tsc');
   await shell.gotoRoute('receipts');
   await expect(receiptsPage.createButton).toBeVisible();
@@ -24,7 +22,7 @@ test('headquarters views every warehouse read-only, while a company and a depart
   await shell.navigateViaSidebar('stock');
   await expect(stockPage.heading).toBeVisible();
   await expect(shell.apiErrorBanner).toHaveCount(0);
-  expect(await stockStatus(AN_GIANG_DEPARTMENT.id)).toBe(200);
+  expect(await api.custodianStockStatus(AN_GIANG_DEPARTMENT.id)).toBe(200);
   await shell.logout();
 
   for (const { username, unit, others } of [
@@ -33,8 +31,8 @@ test('headquarters views every warehouse read-only, while a company and a depart
   ]) {
     await shell.loginWithKeycloak(username);
     await expect(shell.activeCustodianBadge).toHaveText(unit.shortLabel);
-    expect(await stockStatus(unit.id)).toBe(200);
-    for (const other of others) expect(await stockStatus(other.id)).toBe(403);
+    expect(await api.custodianStockStatus(unit.id)).toBe(200);
+    for (const other of others) expect(await api.custodianStockStatus(other.id)).toBe(403);
     for (const route of ['receipts', 'allocation-requests', 'allocations', 'recalls', 'temporary-declarations', 'usage-report', 'agents'] as const) {
       await shell.navigateViaSidebar(route);
       await page.waitForLoadState('networkidle');

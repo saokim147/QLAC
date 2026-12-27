@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { API_BASE } from '../pages/base.page';
 import { BOOK, SHEET } from '../support/reference';
 
 test.describe('Template list pagination', () => {
@@ -71,10 +70,7 @@ test.describe('Template list pagination', () => {
     await templatesPage.sortByIdButton.click();
     await templatesPage.expectRows(1, 10, total);
     const ascendingFirstPage = await templatesPage.rowIds();
-    const lowest = (await (
-      await page.request.get(`${API_BASE}/catalog/certificate-templates?sort=id&pageSize=1`)
-    ).json()) as { data: { items: { id: number }[] } };
-    expect(ascendingFirstPage[0]).toBe(lowest.data.items[0].id);
+    expect(ascendingFirstPage[0]).toBe(await api.lowestTemplateId());
 
     await templatesPage.pageButton(2).click();
     await templatesPage.expectRows(11, secondPageEnd, total);

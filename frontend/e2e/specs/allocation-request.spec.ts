@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { API_BASE } from '../pages/base.page';
 import { AN_GIANG, BOOK, HEADQUARTERS, SHEET, serialSchema } from '../support/reference';
 
 const HQ = HEADQUARTERS.shortLabel;
@@ -35,18 +34,14 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
     contentMode: 'WITH_CONTENT',
   });
   trackTemplate(templateId);
-  await api.post(
-    `${API_BASE}/custody/stock-receipts`,
-    {
-      code: `PNDN-${runTag}`,
-      receivingCustodianId: HEADQUARTERS.id,
-      receivedOn: '2026-01-15',
-      lines: [
-        { templateId, packagingUnitId: SHEET.id, quantity: 100, unitPrice: 500, serialFrom: '250000001', serialTo: '250000100' },
-      ],
-    },
-    201,
-  );
+  await api.receiveStock({
+    code: `PNDN-${runTag}`,
+    receivingCustodianId: HEADQUARTERS.id,
+    receivedOn: '2026-01-15',
+    lines: [
+      { templateId, packagingUnitId: SHEET.id, quantity: 100, unitPrice: 500, serialFrom: '250000001', serialTo: '250000100' },
+    ],
+  });
 
   await shell.gotoRoute('allocation-requests');
   await shell.switchCustodian(HQ);

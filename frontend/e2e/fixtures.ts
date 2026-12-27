@@ -1,10 +1,9 @@
-import { expect, test as base, type APIResponse, type Page, type TestInfo } from '@playwright/test';
+import { expect, test as base, type Page, type TestInfo } from '@playwright/test';
 import { AdminRolesPage } from './pages/admin-roles.page';
 import { AdminUsersPage } from './pages/admin-users.page';
 import { AgentTransfersPage } from './pages/agent-transfers.page';
 import { AgentsPage } from './pages/agents.page';
 import { AllocationsPage } from './pages/allocations.page';
-import { API_BASE, idFromEnvelope } from './pages/base.page';
 import { AppShellPage } from './pages/app-shell.page';
 import { CustodianStockPage } from './pages/custodian-stock.page';
 import { DeclarationsPage } from './pages/declarations.page';
@@ -14,6 +13,7 @@ import { RecallsPage } from './pages/recalls.page';
 import { StockReceiptsPage } from './pages/stock-receipts.page';
 import { TemplatesPage } from './pages/templates.page';
 import { UsageReportPage } from './pages/usage-report.page';
+import { QlacApi } from './support/api';
 
 interface AppFixtures {
   shell: AppShellPage;
@@ -32,17 +32,7 @@ interface AppFixtures {
   adminRolesPage: AdminRolesPage;
   runTag: string;
   trackTemplate: (id: number) => void;
-  api: {
-    post: (path: string, data: unknown, status: number) => Promise<APIResponse>;
-    createTemplate: (fields: Record<string, unknown>) => Promise<number>;
-  };
-}
-
-async function fetchCsrfToken(page: Page): Promise<string | null> {
-  const meRes = await page.request.get(`${API_BASE}/auth/me`);
-  if (!meRes.ok()) return null;
-  const envelope = (await meRes.json()) as { data?: { csrfToken?: string | null } };
-  return envelope.data?.csrfToken ?? null;
+  api: QlacApi;
 }
 
 async function pageErrors(
@@ -107,42 +97,23 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
   runTag: async ({}, use) => {
     await use(crypto.randomUUID().slice(0, 8).toUpperCase());
   },
-  trackTemplate: async ({ page, shell }, use) => {
+  trackTemplate: async ({ api, shell }, use) => {
     const ids: number[] = [];
     await use((id: number) => {
       if (!ids.includes(id)) ids.push(id);
     });
     await shell.actAsSystem();
-    const csrf = await fetchCsrfToken(page);
     for (const id of ids) {
-      const res = await page.request.delete(`${API_BASE}/catalog/certificate-templates/${id}`, {
-        headers: csrf ? { 'X-CSRF-TOKEN': csrf } : undefined,
-      });
-      if (res.status() !== 204) {
+      const status = await api.retireTemplate(id);
+      if (status !== 204) {
         console.warn(
-          `[cleanup] Retiring template #${id} failed with HTTP ${res.status()}; its serial schema stays taken.`,
+          `[cleanup] Retiring template #${id} failed with HTTP ${status}; its serial schema stays taken.`,
         );
       }
     }
   },
   api: async ({ page, shell }, use) => {
-    await shell.ensureSession();
-    const post = async (path: string, data: unknown, status: number) => {
-      const csrf = await fetchCsrfToken(page);
-      const res = await page.request.post(path, {
-        data,
-        headers: csrf ? { 'X-CSRF-TOKEN': csrf } : undefined,
-      });
-      expect(res.status(), `POST ${path}`).toBe(status);
-      return res;
-    };
-    await use({
-      post,
-      createTemplate: async (fields) => {
-        const res = await post(`${API_BASE}/catalog/certificate-templates`, fields, 201);
-        return idFromEnvelope(await res.json());
-      },
-    });
+    await use(new QlacApi(page, () => shell.ensureSession()));
   },
 });
 

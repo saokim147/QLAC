@@ -60,6 +60,7 @@ tofu fmt -check -recursive infra && tofu -chdir=infra init -backend=false && tof
 - Tests use snake_case method names stating behavior (`Reusing_last_committed_serial_is_rejected`).
 - Typos exist (`CatalogEnpoints.cs`); don't propagate them to new files.
 - **Playwright page objects** (`frontend/e2e/`): selectors live in the page objects under `pages/`. `specs/*.spec.ts` never call `getByRole`, `getByText` or any other `getBy*`, nor `locator()`, on `page` or on a locator. A page object exposes each element as a `Locator` property, and a spec only reads that property and calls its methods (`await templates.saveButton.click()`, `await expect(templates.errorAlert).toBeVisible()`). An element that depends on a runtime value (a row by code) is a page-object method that returns a `Locator`.
+- **Playwright API calls** (`frontend/e2e/`): HTTP requests to the app live in `QlacApi` (`support/api.ts`, the `api` fixture). `specs/*.spec.ts` call its business methods (`await api.receiveStock({...})`) and never use `page.request`, a URL or a CSRF token. A method that sets up data asserts the success status itself; a method named `...Status` returns the status for the spec to assert.
 
 ## Important Files
 - `QLAC.Server/Program.cs` — entry point (Wolverine, ProblemDetails, `/api` group, `UseFileServer`)

@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { API_BASE } from '../pages/base.page';
 import { AN_GIANG, BOOK, SHEET, serialSchema } from '../support/reference';
 
 const BRANCH = AN_GIANG.shortLabel;
@@ -33,31 +32,19 @@ test('agent stock: hand out -> declare part of it sold -> take back the rest', a
     contentMode: 'WITH_CONTENT',
   });
   trackTemplate(templateId);
-  await api.post(
-    `${API_BASE}/custody/stock-receipts`,
-    {
-      code: `PN-${runTag}`,
-      receivingCustodianId: AN_GIANG.id,
-      receivedOn: '2026-01-15',
-      lines: [{ templateId, packagingUnitId: SHEET.id, quantity: 10, serialFrom: '250000101', serialTo: '250000110', unitPrice: 500 }],
-    },
-    201,
-  );
-  await api.post(
-    `${API_BASE}/custody/retail-agents`,
-    {
-      code: agentCode,
-      name: 'Nguyễn Văn An',
-      managingCustodianId: AN_GIANG.id,
-      contract: { contractNumber: `HD-${runTag}`, startsOn: '2026-01-01', endsOn: null },
-    },
-    201,
-  );
-  await api.post(
-    `${API_BASE}/custody/retail-agents`,
-    { code: uncontracted, name: 'Chưa ký', managingCustodianId: AN_GIANG.id, contract: null },
-    201,
-  );
+  await api.receiveStock({
+    code: `PN-${runTag}`,
+    receivingCustodianId: AN_GIANG.id,
+    receivedOn: '2026-01-15',
+    lines: [{ templateId, packagingUnitId: SHEET.id, quantity: 10, serialFrom: '250000101', serialTo: '250000110', unitPrice: 500 }],
+  });
+  await api.createRetailAgent({
+    code: agentCode,
+    name: 'Nguyễn Văn An',
+    managingCustodianId: AN_GIANG.id,
+    contract: { contractNumber: `HD-${runTag}`, startsOn: '2026-01-01', endsOn: null },
+  });
+  await api.createRetailAgent({ code: uncontracted, name: 'Chưa ký', managingCustodianId: AN_GIANG.id, contract: null });
 
   await shell.gotoRoute('agent-transfers');
   await shell.switchCustodian(BRANCH);

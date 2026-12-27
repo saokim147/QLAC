@@ -1,4 +1,3 @@
-import { API_BASE, idFromEnvelope } from '../pages/base.page';
 import { expect, test } from '../fixtures';
 import { BOOK, PRINTER, SHEET } from '../support/reference';
 
@@ -30,9 +29,8 @@ test.describe('Print batch list pagination', () => {
 
     const ids: number[] = [];
     for (let day = 1; day <= 11; day++) {
-      const response = await api.post(
-        `${API_BASE}/catalog/print-batches`,
-        {
+      ids.push(
+        await api.recordPrintBatch({
           templateId,
           printerId: PRINTER.id,
           printedOn: `2026-12-${String(day).padStart(2, '0')}`,
@@ -40,10 +38,8 @@ test.describe('Print batch list pagination', () => {
           quantityUnitId: BOOK.id,
           unitCost: 5,
           currency: 'VND',
-        },
-        201,
+        }),
       );
-      ids.push(idFromEnvelope(await response.json()));
     }
     const oldestId = ids[0];
     const newestId = ids[ids.length - 1];

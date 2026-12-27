@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { API_BASE, idFromEnvelope } from '../pages/base.page';
 import { AN_GIANG, BOOK, HEADQUARTERS, SHEET, serialSchema } from '../support/reference';
 
 const HQ = HEADQUARTERS.shortLabel;
@@ -33,32 +32,20 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
   });
   trackTemplate(templateId);
   const line = { templateId, packagingUnitId: SHEET.id, serialFrom: '250000001' };
-  await api.post(
-    `${API_BASE}/custody/stock-receipts`,
-    {
-      code: `PN-${runTag}`,
-      receivingCustodianId: HEADQUARTERS.id,
-      receivedOn: '2026-01-15',
-      lines: [{ ...line, quantity: 100, unitPrice: 500, serialTo: '250000100' }],
-    },
-    201,
-  );
-  const allocation = await api.post(
-    `${API_BASE}/custody/allocations`,
-    {
-      code: `CP-${runTag}`,
-      fromCustodianId: HEADQUARTERS.id,
-      toCustodianId: AN_GIANG.id,
-      allocatedOn: '2026-01-16',
-      lines: [{ ...line, quantity: 40, serialTo: '250000040' }],
-    },
-    201,
-  );
-  await api.post(
-    `${API_BASE}/custody/allocations/${idFromEnvelope(await allocation.json())}/confirm`,
-    { confirmedByCustodianId: AN_GIANG.id },
-    204,
-  );
+  await api.receiveStock({
+    code: `PN-${runTag}`,
+    receivingCustodianId: HEADQUARTERS.id,
+    receivedOn: '2026-01-15',
+    lines: [{ ...line, quantity: 100, unitPrice: 500, serialTo: '250000100' }],
+  });
+  const allocationId = await api.allocateStock({
+    code: `CP-${runTag}`,
+    fromCustodianId: HEADQUARTERS.id,
+    toCustodianId: AN_GIANG.id,
+    allocatedOn: '2026-01-16',
+    lines: [{ ...line, quantity: 40, serialTo: '250000040' }],
+  });
+  await api.confirmAllocation(allocationId, AN_GIANG.id);
 
   await shell.gotoRoute('recalls');
   await shell.switchCustodian(HQ);

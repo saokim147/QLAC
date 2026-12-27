@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { API_BASE, idFromEnvelope } from '../pages/base.page';
 import { AN_GIANG, BOOK, HEADQUARTERS, SHEET } from '../support/reference';
 
 const HQ = HEADQUARTERS.shortLabel;
@@ -35,37 +34,21 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
   });
   trackTemplate(templateId);
   const line = { templateId, packagingUnitId: SHEET.id, quantity: 40 };
-  await api.post(
-    `${API_BASE}/custody/stock-receipts`,
-    {
-      code: `PN-${runTag}`,
-      receivingCustodianId: HEADQUARTERS.id,
-      receivedOn: '2026-01-15',
-      lines: [{ ...line, quantity: 100, unitPrice: 500 }],
-    },
-    201,
-  );
-  const allocation = await api.post(
-    `${API_BASE}/custody/allocations`,
-    { code: `CP-${runTag}`, fromCustodianId: HEADQUARTERS.id, toCustodianId: AN_GIANG.id, allocatedOn: '2026-01-16', lines: [line] },
-    201,
-  );
-  await api.post(
-    `${API_BASE}/custody/allocations/${idFromEnvelope(await allocation.json())}/confirm`,
-    { confirmedByCustodianId: AN_GIANG.id },
-    204,
-  );
-  await api.post(
-    `${API_BASE}/custody/temporary-declarations`,
-    {
-      declaringCustodianId: HEADQUARTERS.id,
-      holderCustodianId: AN_GIANG.id,
-      issuedAt: new Date().toISOString(),
-      source: 'PHONE',
-      lines: [{ templateId, quantity: 7 }],
-    },
-    201,
-  );
+  await api.receiveStock({
+    code: `PN-${runTag}`,
+    receivingCustodianId: HEADQUARTERS.id,
+    receivedOn: '2026-01-15',
+    lines: [{ ...line, quantity: 100, unitPrice: 500 }],
+  });
+  const allocationId = await api.allocateStock({ code: `CP-${runTag}`, fromCustodianId: HEADQUARTERS.id, toCustodianId: AN_GIANG.id, allocatedOn: '2026-01-16', lines: [line] });
+  await api.confirmAllocation(allocationId, AN_GIANG.id);
+  await api.declareSold({
+    declaringCustodianId: HEADQUARTERS.id,
+    holderCustodianId: AN_GIANG.id,
+    issuedAt: new Date().toISOString(),
+    source: 'PHONE',
+    lines: [{ templateId, quantity: 7 }],
+  });
 
   await shell.gotoRoute('agents');
   await shell.switchCustodian(BRANCH);

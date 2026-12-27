@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { API_BASE } from '../pages/base.page';
 import { BINH_DUONG, BINH_DUONG_DEPARTMENT, BOOK, SHEET, serialSchema } from '../support/reference';
 
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
@@ -43,7 +42,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     });
     trackTemplate(tplId);
 
-    await api.post(`${API_BASE}/custody/stock-receipts`, {
+    await api.receiveStock({
       code: receiptCode,
       receivingCustodianId: BINH_DUONG.id,
       receivedOn: '2026-01-15',
@@ -65,7 +64,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
           serialTo: 'BM-00100',
         },
       ],
-    }, 201);
+    });
 
     await shell.gotoRoute('receipts');
     await expect(receiptsPage.receiptRow(receiptCode)).toContainText('15.000 VND');
@@ -102,7 +101,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     expect(csv.text).toContain(tplCode);
     expect(csv.text).toContain('BM-00001');
 
-    await api.post(`${API_BASE}/custody/allocations`, {
+    await api.allocateStock({
       code: allocCode,
       fromCustodianId: BINH_DUONG.id,
       toCustodianId: BINH_DUONG_DEPARTMENT.id,
@@ -110,7 +109,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
       lines: [
         { templateId: tplId, quantity: 5, packagingUnitId: BOOK.id, serialFrom: 'BM-00001', serialTo: 'BM-00050' },
       ],
-    }, 201);
+    });
 
     await shell.navigateViaSidebar('allocations');
     const confirmButton = allocationsPage.confirmButton(allocCode);
