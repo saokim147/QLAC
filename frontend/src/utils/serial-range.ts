@@ -69,7 +69,7 @@ export function parseSerialRange(
   const from = serialFrom?.trim() ?? '';
   const to = serialTo?.trim() ?? '';
   if (!from || !to) {
-    return { ok: false, error: translate('Vui lòng nhập đầy đủ Từ seri và Đến seri.') };
+    return { ok: false, error: translate('Nhập cả Từ seri và Đến seri.') };
   }
 
   const seqFrom = tryParseSerialSequence(from, schema);
@@ -188,7 +188,7 @@ export function splitMultiSerialRanges(
     .filter(Boolean);
 
   if (rawTokens.length === 0) {
-    return { ok: false, error: translate('Vui lòng nhập ít nhất một dải seri.') };
+    return { ok: false, error: translate('Nhập ít nhất một dải seri.') };
   }
 
   const expectedLength = (schema.prefix ?? '').length + schema.sequenceLength + (schema.suffix ?? '').length;

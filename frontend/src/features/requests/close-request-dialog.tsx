@@ -22,13 +22,13 @@ type DialogCopy = Record<'title' | 'description' | 'submit' | 'done', PlainMessa
 const COPY: Record<CloseRequestStep, DialogCopy> = {
   reject: {
     title: 'Từ chối đề nghị',
-    description: 'Đơn vị đề nghị sẽ thấy lý do này. Nếu vẫn cần ấn chỉ, họ phải gửi đề nghị mới.',
+    description: 'Đơn vị đề nghị sẽ thấy lý do này.',
     submit: 'Từ chối',
     done: 'Đã từ chối đề nghị',
   },
   withdraw: {
     title: 'Rút đề nghị',
-    description: 'Đề nghị đã rút không mở lại được.',
+    description: 'Không thể hoàn tác.',
     submit: 'Rút đề nghị',
     done: 'Đã rút đề nghị',
   },
@@ -90,7 +90,7 @@ export function CloseRequestDialog({ request, step, custodianId, onClose }: Clos
               }}
               aria-invalid={reasonMissing || undefined}
             />
-            {reasonMissing ? <FieldError>{tr('Vui lòng nhập lý do.')}</FieldError> : null}
+            {reasonMissing ? <FieldError>{tr('Nhập lý do.')}</FieldError> : null}
           </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>

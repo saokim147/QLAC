@@ -7,7 +7,7 @@ export const PERMISSION_LABELS: Record<Permission, PlainMessageKey> = {
   'stock.receive': 'Nhập kho',
   'stock.request': 'Lập đề nghị cấp',
   'stock.allocate': 'Duyệt đề nghị và cấp phát',
-  'stock.confirm': 'Xác nhận nhận ấn chỉ',
+  'stock.confirm': 'Xác nhận nhận',
   'stock.recall': 'Thu hồi và trả ấn chỉ',
   'sales.declare': 'Khai báo phát sinh',
   'agents.manage': 'Quản lý đại lý và hợp đồng',

@@ -29,7 +29,7 @@ export function AgentCodeHint({ code, onPick }: AgentCodeHintProps) {
         <strong>{agent.name}</strong>.{' '}
         {contract
           ? tr('Hợp đồng {contract} còn hiệu lực', { contract: contract.contractNumber })
-          : tr('Chưa có hợp đồng còn hiệu lực. Kiểm tra trước khi cấp ấn chỉ.')}
+          : tr('Chưa có hợp đồng còn hiệu lực.')}
       </p>
     );
   }
@@ -49,7 +49,7 @@ export function AgentCodeHint({ code, onPick }: AgentCodeHintProps) {
 
   return (
     <p data-testid="agent-hint" className={cn('text-xs', WARNING)}>
-      {tr('Không có đại lý này trong danh mục. Kiểm tra lại mã trước khi cấp ấn chỉ.')}
+      {tr('Không có đại lý này trong danh mục.')}
     </p>
   );
 }

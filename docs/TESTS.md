@@ -1339,7 +1339,7 @@ These drive the real app in a browser, against the real server, database and Key
 
 **`allocation request: ask -> reject one -> allocate less than asked -> confirm`**
 1. Through the API, give #1 serials `250000001`–`250000100`.
-2. As #1, expect the page to be called "Duyệt đề nghị cấp" and no button to make a request. As #2, send two requests for 40 serials; expect 201 and only a withdraw button.
+2. As #1, expect the page to be called "Duyệt đề nghị" and no button to make a request. As #2, send two requests for 40 serials; expect 201 and only a withdraw button.
 3. As #1, expect the badge to match the waiting requests. Reject one without a reason; expect a field error. Give one; expect 204 and the row gone.
 4. Allocate against the other; expect both units locked and the agent filled in. Pick the whole available range; expect it cut to 40 serials.
 5. Change it to 41; expect a field error. Change it to 30; expect 201.
@@ -1417,12 +1417,12 @@ These drive the real app in a browser, against the real server, database and Key
 2. Record a print batch of 200 books, serials `250000001`–`250002000`.
 3. Start a receipt and pick that batch; expect the serials and quantity to fill in. Submit; expect 201.
 4. On the stock page, expect one available range. Note the totals.
-5. Click "Cấp phát dải này" on the range; expect the allocation form with the range filled in.
+5. Click "Cấp phát" on the range; expect the allocation form with the range filled in.
 6. Reduce it to 20 books, `250000101`–`250000300`, for #2, and submit; expect 201.
-7. Expect status `PENDING_CONFIRMATION` and no confirm button for the sender. Expand the rows to see the line.
+7. Expect status "Chờ xác nhận" and no confirm button for the sender. Expand the rows to see the line.
 8. On the stock page, expect three ranges: available, in transit, available. Expect 200 serials to have moved to in transit.
 9. Switch to `qldl.angiang` (#2), confirm the allocation, and expect the badge to match.
-10. Expect the allocation to show `CONFIRMED` and who confirmed it, and #2 to hold the range.
+10. Expect the allocation to show "Đã xác nhận" and who confirmed it, and #2 to hold the range.
 11. Switch back to `kt.tsc` (#1); expect two available ranges and nothing in transit.
 12. Allocate the adjacent `250000301`–`250000400` to #2, and confirm as `qldl.angiang`.
 13. Expect #2 to hold one merged range, `250000101`–`250000400`.
@@ -1480,14 +1480,14 @@ Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password 
 1. Submit an empty template form; expect an error on the code field.
 2. Create a serialized template using schema #6.
 3. Edit it and clear the code; expect a field error. Rename it instead; expect 204 and the new name in the list.
-4. Create a template with the same code and version; expect 409 and an "already in use" banner.
-5. Create one with the same serial schema; expect 409 with the form input kept.
+4. Create a template with the same code and version; expect 409, an "already in use" banner and the form input kept.
+5. Open the form again; expect schema #6 missing from the list and the unused #7 offered. Send a template with #6 through the API; expect 409.
 6. Record a print batch for `AC-00001`–`00100`, then an overlapping one; expect 409 for the second with the input kept.
 7. Edit the batch with currency `VN`; expect a field error. Change its price instead; expect 204.
 8. Create a second batch and delete it; expect 204 and the row gone.
 9. Open the template again; expect tracking mode and serial schema to be locked, because it has been printed.
 10. Create a template locked to #2 and receive it into #1; expect a warning, then 409, and no receipt saved.
-11. Retire that template; expect `RETIRED`, a read-only sheet, and no option for it on a new receipt.
+11. Retire that template; expect "Đã ngưng", a read-only sheet, and no option for it on a new receipt.
 
 ---
 

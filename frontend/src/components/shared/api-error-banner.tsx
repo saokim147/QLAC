@@ -16,13 +16,13 @@ export function ApiErrorBanner({ error, title }: ApiErrorBannerProps) {
   const heading =
     title ??
     (isClientError && error.statusCode === 409
-      ? tr('Xung đột dữ liệu nghiệp vụ (409)')
+      ? tr('Xung đột dữ liệu')
       : isClientError && error.statusCode === 400
-        ? tr('Dữ liệu chưa hợp lệ (400)')
-        : tr('Không thể xử lý yêu cầu'));
+        ? tr('Dữ liệu chưa hợp lệ')
+        : tr('Không xử lý được yêu cầu'));
 
   const message =
-    error instanceof Error ? error.message : tr('Đã xảy ra lỗi không xác định.');
+    error instanceof Error ? error.message : tr('Lỗi không xác định.');
   const detailErrors = isClientError ? error.errors : [];
 
   return (

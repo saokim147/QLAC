@@ -56,10 +56,10 @@ export function CancelDeclarationDialog({ declaration, custodianId, onClose }: C
           <DialogTitle>{tr('Hủy khai báo #{id}', { id: declaration.id })}</DialogTitle>
           <DialogDescription>
             {declaration.retailAgent
-              ? tr('Ấn chỉ trong khai báo này trở lại số đại lý {agent} đang giữ. Khai báo đã hủy không mở lại được.', {
+              ? tr('Ấn chỉ trở lại đại lý {agent}. Không thể hoàn tác.', {
                   agent: describeAgent(declaration.retailAgent),
                 })
-              : tr('Ấn chỉ trong khai báo này trở lại tồn kho khả dụng của {holder}. Khai báo đã hủy không mở lại được.', {
+              : tr('Ấn chỉ trở lại kho của {holder}. Không thể hoàn tác.', {
               holder: getCustodianShortLabel(declaration.holderCustodianId),
             })}
           </DialogDescription>
@@ -78,7 +78,7 @@ export function CancelDeclarationDialog({ declaration, custodianId, onClose }: C
               }}
               aria-invalid={reasonMissing || undefined}
             />
-            {reasonMissing ? <FieldError>{tr('Vui lòng nhập lý do.')}</FieldError> : null}
+            {reasonMissing ? <FieldError>{tr('Nhập lý do.')}</FieldError> : null}
           </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>

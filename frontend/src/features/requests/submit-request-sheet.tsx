@@ -110,10 +110,9 @@ export function SubmitRequestSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
-          <SheetTitle>{tr('Lập đề nghị cấp ấn chỉ')}</SheetTitle>
+          <SheetTitle>{tr('Lập đề nghị')}</SheetTitle>
           <SheetDescription>
-            {tr('{custodian} đề nghị {superior} cấp ấn chỉ. Cấp trên sẽ chọn dải seri khi cấp phát.', {
-              custodian: getCustodianShortLabel(custodianId),
+            {tr('Gửi đến {superior}. Cấp trên chọn dải seri khi cấp.', {
               superior: getCustodianShortLabel(superiorId),
             })}
           </SheetDescription>
@@ -156,7 +155,7 @@ export function SubmitRequestSheet({
                 <Input
                   id="request-agent"
                   {...form.register('receivingAgentCode')}
-                  placeholder={tr('Tùy chọn (VD: DL-AG-01)')}
+                  placeholder={tr('VD: DL-AG-01')}
                 />
                 <AgentCodeHint
                   code={form.watch('receivingAgentCode')}
@@ -201,7 +200,7 @@ export function SubmitRequestSheet({
                         <SelectTrigger aria-label={tr('Mẫu ấn chỉ dòng {line}', {
                           line: index + 1,
                         })} className="w-full">
-                          <SelectValue placeholder={tr('Chọn mẫu ấn chỉ')} />
+                          <SelectValue placeholder={tr('Chọn mẫu')} />
                         </SelectTrigger>
                         <SelectContent alignItemWithTrigger={false}>
                           <SelectGroup>
@@ -232,7 +231,7 @@ export function SubmitRequestSheet({
                   />
                   {template ? (
                     <FieldDescription>
-                      {isSerialized ? tr('Nhập tổng số tờ có seri, không nhập số quyển. ') : ''}
+                      {isSerialized ? tr('Nhập số tờ, không phải số quyển. ') : ''}
                       {tr('Đơn vị bạn còn')} {formatNumber(available.get(template.id) ?? 0)}.
                     </FieldDescription>
                   ) : null}

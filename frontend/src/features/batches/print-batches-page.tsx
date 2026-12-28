@@ -21,7 +21,7 @@ import {
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import {
   Select,
   SelectContent,
@@ -209,21 +209,21 @@ export function PrintBatchesPage() {
   };
 
   const templateFilterItems = [
-    { value: ALL, label: tr('Tất cả mẫu ấn chỉ') },
+    { value: ALL, label: tr('Tất cả mẫu') },
     ...templates.map((t) => ({ value: String(t.id), label: `${t.code} v${t.version} — ${t.name}` })),
   ];
   const printerFilterItems = [
     { value: ALL, label: tr('Tất cả nhà in') },
     ...printers.map((p) => ({
       value: String(p.id),
-      label: `${p.name}${p.status === 'RETIRED' ? tr(' (ngừng sử dụng)') : ''}`,
+      label: `${p.name}${p.status === 'RETIRED' ? tr(' (đã ngưng)') : ''}`,
     })),
   ];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{tr('Danh mục Lô in ấn chỉ')}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Lô in|nav')}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           {canEditCatalog ? (
@@ -350,9 +350,6 @@ export function PrintBatchesPage() {
                   <Printer />
                 </EmptyMedia>
                 <EmptyTitle>{tr('Chưa có lô in nào')}</EmptyTitle>
-                <EmptyDescription>
-                  {tr('Nhấn "Thêm lô in" để ghi nhận lô ấn chỉ đã hoàn thành từ nhà in.')}
-                </EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -421,7 +418,9 @@ export function PrintBatchesPage() {
                         {formatCurrency(batch.quantity * batch.unitCost, batch.currency)}
                       </TableCell>
                       <TableCell>
-                        <StatusBadge status={batch.status} />
+                        <StatusBadge status={batch.status}>
+                          {batch.status === 'COMPLETED' ? tr('Hoàn tất') : batch.status}
+                        </StatusBadge>
                       </TableCell>
                     </TableRow>
                   );
@@ -433,12 +432,12 @@ export function PrintBatchesPage() {
           {result ? (
             <>
               <StatusFooter
-                left={tr('Hiển thị {firstRow}–{lastRow} / {count} lô in', {
+                left={tr('Hiển thị {firstRow}-{lastRow} / {count} lô in', {
                   firstRow,
                   lastRow,
                   count: result.totalCount,
                 })}
-                right={<span>{tr('Tổng chi phí lọc')}: {formatCurrency(result.totalCost)}</span>}
+                right={<span>{tr('Tổng chi phí')}: {formatCurrency(result.totalCost)}</span>}
               />
               <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
                 <div className="flex items-center gap-3">
@@ -473,7 +472,7 @@ export function PrintBatchesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>{tr('Xóa lô in')} #{deleteTarget?.id}?</AlertDialogTitle>
             <AlertDialogDescription>
-              {tr('Thao tác này xóa vĩnh viễn lô in khỏi hệ thống. Nếu lô in đã được tham chiếu trong phiếu nhập kho, máy chủ sẽ từ chối xóa.')}
+              {tr('Không thể hoàn tác. Lô đã nhập kho thì không xóa được.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -483,7 +482,7 @@ export function PrintBatchesPage() {
               disabled={deleting}
               onClick={handleConfirmDelete}
             >
-              {tr('Xác nhận xóa')}
+              {tr('Xóa')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

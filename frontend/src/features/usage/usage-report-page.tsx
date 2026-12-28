@@ -142,7 +142,7 @@ export function UsageReportPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{tr('Báo cáo tình hình sử dụng ấn chỉ')}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Tình hình sử dụng ấn chỉ')}</h1>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <Button variant="outline" disabled={!isReady} onClick={() => window.print()}>
             <Printer data-icon="inline-start" />
@@ -192,7 +192,7 @@ export function UsageReportPage() {
           {renderGrid()}
           <StatusFooter
             left={tr(
-              'Số phát hành lấy từ khai báo phát sinh tạm thời, chưa phải số quyết toán. Ấn chỉ đang giao nhận và ấn chỉ đại lý chưa bán vẫn tính vào tồn của đơn vị giao.',
+              'Số phát hành lấy từ khai báo phát sinh, chưa quyết toán. Ấn chỉ đang giao nhận hoặc đại lý chưa bán vẫn tính cho đơn vị giao.',
             )}
           />
         </CardContent>

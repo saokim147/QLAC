@@ -159,7 +159,7 @@ export function AgentTransfersPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{tr('Ấn chỉ giao đại lý')}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Giao đại lý')}</h1>
         {mayTransfer ? (
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setSheet({ kind: 'transfer', direction: 'TO_AGENT', agent: null })}>

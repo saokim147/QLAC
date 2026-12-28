@@ -85,7 +85,7 @@ export function StockLinesEditor({ title, emptyText, templates, stock }: StockLi
                         aria-label={tr('Mẫu ấn chỉ dòng {line}', { line: index + 1 })}
                         className="w-full"
                       >
-                        <SelectValue placeholder={tr('Chọn mẫu ấn chỉ')} />
+                        <SelectValue placeholder={tr('Chọn mẫu')} />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
                         <SelectGroup>

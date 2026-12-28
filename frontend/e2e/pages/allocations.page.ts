@@ -17,7 +17,7 @@ export interface CreateAllocationInput {
 }
 
 export class AllocationsPage extends BasePage {
-  readonly heading = this.page.getByRole('heading', { name: 'Cấp phát & Xác nhận giao nhận' });
+  readonly heading = this.page.getByRole('heading', { name: 'Cấp phát' });
   readonly codeInput = this.input('Mã phiếu cấp phát *');
   readonly fromCustodianSelect = this.input('Đơn vị cấp');
   readonly toCustodianSelect = this.input('Cấp cho đơn vị');
@@ -55,31 +55,31 @@ export class AllocationsPage extends BasePage {
     return this.clickForResponse('Xác nhận đã nhận', 'POST', '/confirm');
   }
 
-  readonly allTab = this.page.getByRole('tab', { name: 'Tất cả phiếu cấp phát' });
-  readonly pendingTab = this.page.getByRole('tab', { name: /Chờ đơn vị tôi xác nhận/ });
+  readonly allTab = this.page.getByRole('tab', { name: 'Tất cả' });
+  readonly pendingTab = this.page.getByRole('tab', { name: /Cần xác nhận/ });
   readonly createButton = this.page.getByRole('button', { name: 'Lập phiếu cấp phát' });
   readonly statusFilterSelect = this.page.getByLabel('Lọc trạng thái cấp phát');
-  readonly sheetHeading = this.page.getByRole('heading', { name: 'Lập phiếu cấp phát ấn chỉ' });
+  readonly sheetHeading = this.page.getByRole('heading', { name: 'Lập phiếu cấp phát' });
   readonly allocationRows = this.page.getByTestId('allocation-level1-row');
   readonly level2Rows = this.page.getByTestId('allocation-level2-row');
   readonly level3Rows = this.page.getByTestId('allocation-level3-row');
   readonly adjustments = this.page.getByTestId('allocation-adjustment');
   readonly addLineButton = this.dialog.getByRole('button', { name: 'Thêm dòng' });
   readonly confirmAckButton = this.page.getByRole('button', { name: 'Xác nhận đã nhận' });
-  readonly confirmedByInput = this.page.getByLabel('Người xác nhận nhận *');
+  readonly confirmedByInput = this.page.getByLabel('Người nhận *');
 
   allocationRow(code: string): Locator {
     return this.allocationRows.filter({ hasText: code }).first();
   }
 
   confirmSheetHeading(code: string): Locator {
-    return this.page.getByRole('heading', { name: new RegExp(`Xác nhận nhận ấn chỉ — ${code}`) });
+    return this.page.getByRole('heading', { name: new RegExp(`Xác nhận nhận — ${code}`) });
   }
 
   async selectTab(tab: 'all' | 'pending' | 'confirmed'): Promise<void> {
     if (tab === 'confirmed') {
       await this.allTab.click();
-      await this.selectOption(this.statusFilterSelect, 'Đã xác nhận (CONFIRMED)');
+      await this.selectOption(this.statusFilterSelect, 'Đã xác nhận');
       return;
     }
 
@@ -135,7 +135,7 @@ export class AllocationsPage extends BasePage {
   async openAdjust(code: string): Promise<void> {
     await this.adjustButton(code).click();
     await expect(
-      this.page.getByRole('heading', { name: `Điều chỉnh phiếu cấp phát ${code}` }),
+      this.page.getByRole('heading', { name: `Điều chỉnh phiếu ${code}` }),
     ).toBeVisible();
   }
 

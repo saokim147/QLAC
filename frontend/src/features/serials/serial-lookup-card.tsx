@@ -41,8 +41,8 @@ export function SerialLookupCard({ templates, renderAction }: SerialLookupCardPr
       <CardContent className="flex flex-col gap-3">
         <form onSubmit={handleSubmit} className="flex max-w-md gap-2">
           <Input
-            aria-label={tr('Số seri cần tra cứu')}
-            placeholder={tr('Tra cứu số seri (VD: 250000150)')}
+            aria-label={tr('Số seri')}
+            placeholder={tr('Số seri')}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -54,7 +54,7 @@ export function SerialLookupCard({ templates, renderAction }: SerialLookupCardPr
         <ApiErrorBanner error={lookup.error} />
         {lookup.data?.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {tr('Không tìm thấy số seri {serial} trong các kho được xem.', { serial })}
+            {tr('Không tìm thấy seri {serial} trong các kho bạn xem được.', { serial })}
           </p>
         ) : null}
         {lookup.data?.map((match) => {

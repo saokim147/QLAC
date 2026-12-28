@@ -7,9 +7,9 @@ export const NOT_GRANTED = 'NONE';
 
 export const roleFormSchema = z.object({
   name: z.string().regex(/^[a-z][a-z0-9_]{2,49}$/, {
-    message: messageKey('Dùng 3–50 chữ thường không dấu, số hoặc dấu gạch dưới, bắt đầu bằng chữ.'),
+    message: messageKey('3-50 chữ thường không dấu, số hoặc gạch dưới, bắt đầu bằng chữ.'),
   }),
-  label: requiredText('Vui lòng nhập tên vai trò.').max(100, { message: messageKey('Tên vai trò tối đa 100 ký tự.') }),
+  label: requiredText('Nhập tên vai trò.').max(100, { message: messageKey('Tên vai trò tối đa 100 ký tự.') }),
   reaches: z.record(z.enum(PERMISSIONS), z.enum([NOT_GRANTED, ...REACHES])),
 });
 

@@ -6,7 +6,7 @@ import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -48,7 +48,7 @@ function UsersContent() {
   ];
   const statusItems = [
     { value: ALL, label: tr('Tất cả trạng thái') },
-    { value: 'true', label: tr('Đang hoạt động') },
+    { value: 'true', label: tr('Đang dùng') },
     { value: 'false', label: tr('Đã khóa') },
   ];
   const [searchInput, setSearchInput] = useState('');
@@ -90,7 +90,7 @@ function UsersContent() {
           <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
             <Input
               aria-label={tr('Tìm người dùng')}
-              placeholder={tr('Tên đăng nhập / Email / Họ tên...')}
+              placeholder={tr('Tên, email...')}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
             />
@@ -173,7 +173,6 @@ function UsersContent() {
                     <Users />
                   </EmptyMedia>
                   <EmptyTitle>{tr('Không có người dùng phù hợp')}</EmptyTitle>
-                  <EmptyDescription>{tr('Thay đổi điều kiện lọc để xem thêm người dùng.')}</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (

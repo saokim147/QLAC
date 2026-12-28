@@ -24,26 +24,26 @@ type DialogCopy = Record<'title' | 'description' | 'submit' | 'done', PlainMessa
 
 const COPY: Record<RecallDecision, DialogCopy> = {
   confirm: {
-    title: 'Xác nhận nhận lại ấn chỉ',
-    description: 'Toàn bộ ấn chỉ trong lần trả này sẽ vào tồn kho khả dụng của đơn vị bạn và phiếu được đóng.',
+    title: 'Xác nhận nhận lại',
+    description: 'Ấn chỉ sẽ vào kho của bạn và phiếu được đóng.',
     submit: 'Xác nhận đã nhận',
-    done: 'Đã nhận lại ấn chỉ theo phiếu',
+    done: 'Đã nhận lại phiếu',
   },
   'send-back': {
     title: 'Trả lại phiếu',
-    description: 'Dùng khi ấn chỉ nhận được không khớp bảng kê. Tồn kho về lại cấp dưới để họ nhập lại.',
+    description: 'Dùng khi ấn chỉ không khớp bảng kê. Cấp dưới sẽ nhập lại.',
     submit: 'Trả lại phiếu',
     done: 'Đã trả lại phiếu',
   },
   cancel: {
     title: 'Hủy phiếu thu hồi',
-    description: 'Phiếu đã hủy không mở lại được.',
+    description: 'Không thể hoàn tác.',
     submit: 'Hủy phiếu',
     done: 'Đã hủy phiếu',
   },
   reject: {
     title: 'Từ chối thu hồi',
-    description: 'Phiếu bị từ chối không mở lại được. Cấp trên phải lập phiếu mới nếu vẫn cần thu hồi.',
+    description: 'Không thể hoàn tác. Nếu vẫn cần, cấp trên phải lập phiếu mới.',
     submit: 'Từ chối',
     done: 'Đã từ chối phiếu',
   },
@@ -133,7 +133,7 @@ export function RecallDecisionDialog({
                 }}
                 aria-invalid={reasonMissing || undefined}
               />
-              {reasonMissing ? <FieldError>{tr('Vui lòng nhập lý do.')}</FieldError> : null}
+              {reasonMissing ? <FieldError>{tr('Nhập lý do.')}</FieldError> : null}
             </Field>
           ) : null}
 
