@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/select';
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetFooter,
   SheetHeader,
@@ -193,7 +194,7 @@ export function BatchFormSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-xl">
+      <SheetContent className="data-[side=right]:sm:max-w-xl">
         <SheetHeader>
           <SheetTitle>
             {editingBatch
@@ -204,78 +205,45 @@ export function BatchFormSheet({
           </SheetTitle>
         </SheetHeader>
 
-        <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate className="flex flex-1 flex-col gap-4 px-4 pb-4">
-          <ApiErrorBanner error={submitError} />
+        <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate className="flex min-h-0 flex-1 flex-col">
+          <SheetBody>
+            <ApiErrorBanner error={submitError} />
 
-          <FieldGroup>
-            <Field
-              data-invalid={Boolean(errors.templateId) || undefined}
-              data-disabled={readOnly || undefined}
-            >
-              <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
-              <Controller
-                control={form.control}
-                name="templateId"
-                render={({ field }) => (
-                  <Select
-                    items={templateItems}
-                    value={field.value}
-                    onValueChange={(v) => {
-                      const nextId = v ?? '';
-                      const tpl = templates.find((t) => String(t.id) === nextId);
-                      form.setValue(
-                        'quantityUnitId',
-                        tpl ? String(tpl.distributionUnitId) : form.getValues('quantityUnitId'),
-                      );
-                      if (tpl?.certificateDetail?.trackingMode !== 'SERIALIZED') {
-                        form.setValue('serialFrom', '');
-                        form.setValue('serialTo', '');
-                      }
-                      field.onChange(nextId);
-                    }}
-                    disabled={readOnly}
-                  >
-                    <SelectTrigger aria-label={tr('Mẫu ấn chỉ')} className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false}>
-                      <SelectGroup>
-                        {templateItems.map((i) => (
-                          <SelectItem key={i.value || 'empty'} value={i.value}>
-                            {i.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              {errors.templateId ? <FieldError>{errors.templateId.message}</FieldError> : null}
-            </Field>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FieldGroup>
               <Field
-                data-invalid={Boolean(errors.printerId) || undefined}
+                data-invalid={Boolean(errors.templateId) || undefined}
                 data-disabled={readOnly || undefined}
               >
-                <FieldLabel>{tr('Nhà in')} *</FieldLabel>
+                <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
                 <Controller
                   control={form.control}
-                  name="printerId"
+                  name="templateId"
                   render={({ field }) => (
                     <Select
-                      items={printerItems}
+                      items={templateItems}
                       value={field.value}
-                      onValueChange={(v) => v && field.onChange(v)}
+                      onValueChange={(v) => {
+                        const nextId = v ?? '';
+                        const tpl = templates.find((t) => String(t.id) === nextId);
+                        form.setValue(
+                          'quantityUnitId',
+                          tpl ? String(tpl.distributionUnitId) : form.getValues('quantityUnitId'),
+                        );
+                        if (tpl?.certificateDetail?.trackingMode !== 'SERIALIZED') {
+                          form.setValue('serialFrom', '');
+                          form.setValue('serialTo', '');
+                        }
+                        field.onChange(nextId);
+                      }}
                       disabled={readOnly}
                     >
-                      <SelectTrigger aria-label={tr('Nhà in')} className="w-full">
+                      <SelectTrigger aria-label={tr('Mẫu ấn chỉ')} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
                         <SelectGroup>
-                          {printerItems.map((i) => (
-                            <SelectItem key={i.value} value={i.value}>
+                          {templateItems.map((i) => (
+                            <SelectItem key={i.value || 'empty'} value={i.value}>
                               {i.label}
                             </SelectItem>
                           ))}
@@ -284,169 +252,204 @@ export function BatchFormSheet({
                     </Select>
                   )}
                 />
-                {errors.printerId ? <FieldError>{errors.printerId.message}</FieldError> : null}
+                {errors.templateId ? <FieldError>{errors.templateId.message}</FieldError> : null}
               </Field>
 
-              <Field
-                data-invalid={Boolean(errors.printedOn) || undefined}
-                data-disabled={readOnly || undefined}
-              >
-                <FieldLabel htmlFor="batch-printed-on">{tr('Ngày in')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="printedOn"
-                  render={({ field }) => (
-                    <DatePicker
-                      id="batch-printed-on"
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      disabled={readOnly}
-                      aria-invalid={Boolean(errors.printedOn) || undefined}
-                    />
-                  )}
-                />
-                {errors.printedOn ? <FieldError>{errors.printedOn.message}</FieldError> : null}
-              </Field>
-            </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  data-invalid={Boolean(errors.printerId) || undefined}
+                  data-disabled={readOnly || undefined}
+                >
+                  <FieldLabel>{tr('Nhà in')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="printerId"
+                    render={({ field }) => (
+                      <Select
+                        items={printerItems}
+                        value={field.value}
+                        onValueChange={(v) => v && field.onChange(v)}
+                        disabled={readOnly}
+                      >
+                        <SelectTrigger aria-label={tr('Nhà in')} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {printerItems.map((i) => (
+                              <SelectItem key={i.value} value={i.value}>
+                                {i.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.printerId ? <FieldError>{errors.printerId.message}</FieldError> : null}
+                </Field>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field
-                data-invalid={Boolean(errors.quantity) || undefined}
-                data-disabled={readOnly || undefined}
-              >
-                <FieldLabel htmlFor="batch-quantity">{tr('Số lượng')} *</FieldLabel>
-                <Input
-                  id="batch-quantity"
-                  type="number"
-                  min={1}
-                  {...form.register('quantity')}
-                  disabled={readOnly}
-                  aria-invalid={Boolean(errors.quantity) || undefined}
-                />
-                {errors.quantity ? <FieldError>{errors.quantity.message}</FieldError> : null}
-              </Field>
-
-              <Field
-                data-invalid={Boolean(errors.quantityUnitId) || undefined}
-                data-disabled={readOnly || undefined}
-              >
-                <FieldLabel>{tr('Đơn vị tính')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="quantityUnitId"
-                  render={({ field }) => (
-                    <Select
-                      items={unitItems}
-                      value={field.value}
-                      onValueChange={(v) => v && field.onChange(v)}
-                      disabled={readOnly}
-                    >
-                      <SelectTrigger aria-label={tr('Đơn vị tính')} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {unitItems.map((i) => (
-                            <SelectItem key={i.value} value={i.value}>
-                              {i.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.quantityUnitId ? (
-                  <FieldError>{errors.quantityUnitId.message}</FieldError>
-                ) : null}
-              </Field>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Field
-                className="sm:col-span-2"
-                data-invalid={Boolean(errors.unitCost) || undefined}
-                data-disabled={readOnly || undefined}
-              >
-                <FieldLabel htmlFor="batch-unit-cost">{tr('Đơn giá in')} *</FieldLabel>
-                <Input
-                  id="batch-unit-cost"
-                  type="number"
-                  min={0}
-                  step="any"
-                  {...form.register('unitCost')}
-                  disabled={readOnly}
-                  aria-invalid={Boolean(errors.unitCost) || undefined}
-                />
-                {errors.unitCost ? <FieldError>{errors.unitCost.message}</FieldError> : null}
-              </Field>
-
-              <Field
-                data-invalid={Boolean(errors.currency) || undefined}
-                data-disabled={readOnly || undefined}
-              >
-                <FieldLabel htmlFor="batch-currency">{tr('Tiền tệ')} *</FieldLabel>
-                <Input
-                  id="batch-currency"
-                  {...form.register('currency')}
-                  disabled={readOnly}
-                  aria-invalid={Boolean(errors.currency) || undefined}
-                  placeholder="VND"
-                />
-                {errors.currency ? <FieldError>{errors.currency.message}</FieldError> : null}
-              </Field>
-            </div>
-
-            {isSerialized ? (
-              <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3">
-                {schema ? (
-                  <p className="text-xs text-muted-foreground" data-testid="batch-schema-hint">
-                    {tr('Định dạng seri')}: <span className="font-mono font-medium">{describeSerialPattern(schema)}</span>
-                  </p>
-                ) : null}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field
-                    data-invalid={Boolean(errors.serialFrom) || undefined}
-                    data-disabled={readOnly || undefined}
-                  >
-                    <FieldLabel htmlFor="batch-serial-from">{tr('Từ seri')} *</FieldLabel>
-                    <Input
-                      id="batch-serial-from"
-                      {...form.register('serialFrom')}
-                      disabled={readOnly}
-                      aria-invalid={Boolean(errors.serialFrom) || undefined}
-                      placeholder={schema?.example ?? '250000001'}
-                    />
-                    {errors.serialFrom ? (
-                      <FieldError>{errors.serialFrom.message}</FieldError>
-                    ) : null}
-                  </Field>
-
-                  <Field
-                    data-invalid={Boolean(errors.serialTo) || undefined}
-                    data-disabled={readOnly || undefined}
-                  >
-                    <FieldLabel htmlFor="batch-serial-to">{tr('Đến seri')} *</FieldLabel>
-                    <Input
-                      id="batch-serial-to"
-                      {...form.register('serialTo')}
-                      disabled={readOnly}
-                      aria-invalid={Boolean(errors.serialTo) || undefined}
-                      placeholder={schema?.example ?? '250002000'}
-                    />
-                    {errors.serialTo ? <FieldError>{errors.serialTo.message}</FieldError> : null}
-                  </Field>
-                </div>
+                <Field
+                  data-invalid={Boolean(errors.printedOn) || undefined}
+                  data-disabled={readOnly || undefined}
+                >
+                  <FieldLabel htmlFor="batch-printed-on">{tr('Ngày in')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="printedOn"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="batch-printed-on"
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        disabled={readOnly}
+                        aria-invalid={Boolean(errors.printedOn) || undefined}
+                      />
+                    )}
+                  />
+                  {errors.printedOn ? <FieldError>{errors.printedOn.message}</FieldError> : null}
+                </Field>
               </div>
-            ) : (
-              <FieldDescription>
-                {tr('Mẫu theo số lượng không dùng dải seri.')}
-              </FieldDescription>
-            )}
-          </FieldGroup>
 
-          <SheetFooter className="mt-auto px-0 pt-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  data-invalid={Boolean(errors.quantity) || undefined}
+                  data-disabled={readOnly || undefined}
+                >
+                  <FieldLabel htmlFor="batch-quantity">{tr('Số lượng')} *</FieldLabel>
+                  <Input
+                    id="batch-quantity"
+                    type="number"
+                    min={1}
+                    {...form.register('quantity')}
+                    disabled={readOnly}
+                    aria-invalid={Boolean(errors.quantity) || undefined}
+                  />
+                  {errors.quantity ? <FieldError>{errors.quantity.message}</FieldError> : null}
+                </Field>
+
+                <Field
+                  data-invalid={Boolean(errors.quantityUnitId) || undefined}
+                  data-disabled={readOnly || undefined}
+                >
+                  <FieldLabel>{tr('Đơn vị tính')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="quantityUnitId"
+                    render={({ field }) => (
+                      <Select
+                        items={unitItems}
+                        value={field.value}
+                        onValueChange={(v) => v && field.onChange(v)}
+                        disabled={readOnly}
+                      >
+                        <SelectTrigger aria-label={tr('Đơn vị tính')} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {unitItems.map((i) => (
+                              <SelectItem key={i.value} value={i.value}>
+                                {i.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.quantityUnitId ? (
+                    <FieldError>{errors.quantityUnitId.message}</FieldError>
+                  ) : null}
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <Field
+                  className="sm:col-span-2"
+                  data-invalid={Boolean(errors.unitCost) || undefined}
+                  data-disabled={readOnly || undefined}
+                >
+                  <FieldLabel htmlFor="batch-unit-cost">{tr('Đơn giá in')} *</FieldLabel>
+                  <Input
+                    id="batch-unit-cost"
+                    type="number"
+                    min={0}
+                    step="any"
+                    {...form.register('unitCost')}
+                    disabled={readOnly}
+                    aria-invalid={Boolean(errors.unitCost) || undefined}
+                  />
+                  {errors.unitCost ? <FieldError>{errors.unitCost.message}</FieldError> : null}
+                </Field>
+
+                <Field
+                  data-invalid={Boolean(errors.currency) || undefined}
+                  data-disabled={readOnly || undefined}
+                >
+                  <FieldLabel htmlFor="batch-currency">{tr('Tiền tệ')} *</FieldLabel>
+                  <Input
+                    id="batch-currency"
+                    {...form.register('currency')}
+                    disabled={readOnly}
+                    aria-invalid={Boolean(errors.currency) || undefined}
+                    placeholder="VND"
+                  />
+                  {errors.currency ? <FieldError>{errors.currency.message}</FieldError> : null}
+                </Field>
+              </div>
+
+              {isSerialized ? (
+                <div className="flex flex-col gap-3 rounded-2xl bg-muted/60 p-3">
+                  {schema ? (
+                    <p className="text-xs text-muted-foreground" data-testid="batch-schema-hint">
+                      {tr('Định dạng seri')}: <span className="font-mono font-medium">{describeSerialPattern(schema)}</span>
+                    </p>
+                  ) : null}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field
+                      data-invalid={Boolean(errors.serialFrom) || undefined}
+                      data-disabled={readOnly || undefined}
+                    >
+                      <FieldLabel htmlFor="batch-serial-from">{tr('Từ seri')} *</FieldLabel>
+                      <Input
+                        id="batch-serial-from"
+                        {...form.register('serialFrom')}
+                        disabled={readOnly}
+                        aria-invalid={Boolean(errors.serialFrom) || undefined}
+                        placeholder={schema?.example ?? '250000001'}
+                      />
+                      {errors.serialFrom ? (
+                        <FieldError>{errors.serialFrom.message}</FieldError>
+                      ) : null}
+                    </Field>
+
+                    <Field
+                      data-invalid={Boolean(errors.serialTo) || undefined}
+                      data-disabled={readOnly || undefined}
+                    >
+                      <FieldLabel htmlFor="batch-serial-to">{tr('Đến seri')} *</FieldLabel>
+                      <Input
+                        id="batch-serial-to"
+                        {...form.register('serialTo')}
+                        disabled={readOnly}
+                        aria-invalid={Boolean(errors.serialTo) || undefined}
+                        placeholder={schema?.example ?? '250002000'}
+                      />
+                      {errors.serialTo ? <FieldError>{errors.serialTo.message}</FieldError> : null}
+                    </Field>
+                  </div>
+                </div>
+              ) : (
+                <FieldDescription>
+                  {tr('Mẫu theo số lượng không dùng dải seri.')}
+                </FieldDescription>
+              )}
+            </FieldGroup>
+          </SheetBody>
+
+          <SheetFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {readOnly ? tr('Đóng') : tr('Hủy')}
             </Button>
             {!readOnly ? (

@@ -33,7 +33,7 @@ export function UserCustodianEditor({ user }: { user: UserDetail }) {
     );
 
   return (
-    <section className="flex flex-col gap-3 rounded-md border p-3" data-testid="user-custodian-editor">
+    <section className="flex flex-col gap-3 rounded-2xl border p-3" data-testid="user-custodian-editor">
       <h3 className="text-sm font-medium">{tr('Gán đơn vị')}</h3>
       <ApiErrorBanner error={assign.error} />
       <div className="flex items-center justify-between gap-2">

@@ -67,7 +67,7 @@ export function StockLinesEditor({ title, emptyText, templates, stock }: StockLi
         const holdings = (stock?.holdings ?? []).filter((h) => h.templateId === template?.id);
 
         return (
-          <div key={field.id} className="flex flex-col gap-3 rounded-lg border bg-card p-3">
+          <div key={field.id} className="flex flex-col gap-3 rounded-2xl border bg-card p-3">
             <div className="flex items-start gap-3">
               <Field className="flex-1" data-invalid={Boolean(lineErrors?.templateId) || undefined}>
                 <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>

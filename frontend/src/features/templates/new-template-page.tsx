@@ -35,7 +35,7 @@ export function NewTemplatePage() {
             hasPrintBatches={false}
             hasReceivedStock={false}
             onClose={backToList}
-            footerClassName="sm:flex-row sm:justify-end"
+            layout="page"
           />
         </CardContent>
       </Card>

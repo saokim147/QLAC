@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select';
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetFooter,
   SheetHeader,
@@ -126,7 +127,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
+      <SheetContent className="data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle>{tr('Lập phiếu thu hồi')}</SheetTitle>
         </SheetHeader>
@@ -134,136 +135,45 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
         <form
           onSubmit={form.handleSubmit(handleValidSubmit)}
           noValidate
-          className="flex flex-1 flex-col gap-4 px-4 pb-4"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <ApiErrorBanner error={submitError} />
+          <SheetBody>
+            <ApiErrorBanner error={submitError} />
 
-          <FieldGroup>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(errors.code) || undefined}>
-                <FieldLabel htmlFor="recall-code">{tr('Mã phiếu thu hồi')} *</FieldLabel>
-                <Input
-                  id="recall-code"
-                  {...form.register('code')}
-                  aria-invalid={Boolean(errors.code) || undefined}
-                  placeholder={tr('VD: TH260001')}
-                />
-                {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
-              </Field>
+            <FieldGroup>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field data-invalid={Boolean(errors.code) || undefined}>
+                  <FieldLabel htmlFor="recall-code">{tr('Mã phiếu thu hồi')} *</FieldLabel>
+                  <Input
+                    id="recall-code"
+                    {...form.register('code')}
+                    aria-invalid={Boolean(errors.code) || undefined}
+                    placeholder={tr('VD: TH260001')}
+                  />
+                  {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
+                </Field>
 
-              <Field data-invalid={Boolean(errors.subordinateCustodianId) || undefined}>
-                <FieldLabel>{tr('Thu hồi từ đơn vị')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="subordinateCustodianId"
-                  render={({ field }) => (
-                    <Select
-                      items={subordinateItems}
-                      value={field.value}
-                      onValueChange={(v) => {
-                        if (!v || v === field.value) return;
-                        field.onChange(v);
-                        replace([EMPTY_LINE]);
-                      }}
-                    >
-                      <SelectTrigger aria-label={tr('Thu hồi từ đơn vị')} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {subordinateItems.map((i) => (
-                            <SelectItem key={i.value} value={i.value}>
-                              {i.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.subordinateCustodianId ? (
-                  <FieldError>{errors.subordinateCustodianId.message}</FieldError>
-                ) : null}
-              </Field>
-
-              <Field data-invalid={Boolean(errors.requestedOn) || undefined}>
-                <FieldLabel htmlFor="recall-requested-on">{tr('Ngày yêu cầu')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="requestedOn"
-                  render={({ field }) => (
-                    <DatePicker id="recall-requested-on" value={field.value} onValueChange={field.onChange} />
-                  )}
-                />
-                {errors.requestedOn ? <FieldError>{errors.requestedOn.message}</FieldError> : null}
-              </Field>
-
-              <Field data-invalid={Boolean(errors.dueOn) || undefined}>
-                <FieldLabel htmlFor="recall-due-on">{tr('Hạn trả')}</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="dueOn"
-                  render={({ field }) => (
-                    <DatePicker
-                      id="recall-due-on"
-                      placeholder={tr('Tùy chọn')}
-                      value={field.value}
-                      onValueChange={field.onChange}
-                    />
-                  )}
-                />
-                {errors.dueOn ? <FieldError>{errors.dueOn.message}</FieldError> : null}
-              </Field>
-            </div>
-
-            <Field data-invalid={Boolean(errors.reason) || undefined}>
-              <FieldLabel htmlFor="recall-reason">{tr('Lý do thu hồi')} *</FieldLabel>
-              <Input
-                id="recall-reason"
-                {...form.register('reason')}
-                aria-invalid={Boolean(errors.reason) || undefined}
-              />
-              {errors.reason ? <FieldError>{errors.reason.message}</FieldError> : null}
-            </Field>
-          </FieldGroup>
-
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">{tr('Ấn chỉ thu hồi')} ({fields.length})</h2>
-            <Button type="button" variant="outline" size="sm" onClick={() => append(EMPTY_LINE)}>
-              <Plus data-icon="inline-start" />
-              {tr('Thêm dòng')}
-            </Button>
-          </div>
-          {showsStock && stockQuery.data && templateItems.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{tr('Đơn vị không còn ấn chỉ khả dụng.')}</p>
-          ) : null}
-
-          {fields.map((field, index) => {
-            const lineErrors = errors.lines?.[index];
-            const template = templates.find((t) => String(t.id) === lines[index]?.templateId);
-            const unit =
-              template?.certificateDetail?.trackingMode === 'SERIALIZED'
-                ? tr('seri')
-                : getPackagingUnitName(template?.managementUnitId);
-            const alreadyRequested = template ? (requested.get(template.id) ?? 0) : 0;
-
-            return (
-              <div key={field.id} className="flex items-start gap-3 rounded-lg border bg-card p-3">
-                <Field className="flex-1" data-invalid={Boolean(lineErrors?.templateId) || undefined}>
-                  <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
+                <Field data-invalid={Boolean(errors.subordinateCustodianId) || undefined}>
+                  <FieldLabel>{tr('Thu hồi từ đơn vị')} *</FieldLabel>
                   <Controller
                     control={form.control}
-                    name={`lines.${index}.templateId`}
-                    render={({ field: lineField }) => (
-                      <Select items={templateItems} value={lineField.value} onValueChange={(v) => v && lineField.onChange(v)}>
-                        <SelectTrigger aria-label={tr('Mẫu ấn chỉ dòng {line}', {
-                          line: index + 1,
-                        })} className="w-full">
-                          <SelectValue placeholder={showsStock ? tr('Chọn mẫu') : tr('Chọn mẫu')} />
+                    name="subordinateCustodianId"
+                    render={({ field }) => (
+                      <Select
+                        items={subordinateItems}
+                        value={field.value}
+                        onValueChange={(v) => {
+                          if (!v || v === field.value) return;
+                          field.onChange(v);
+                          replace([EMPTY_LINE]);
+                        }}
+                      >
+                        <SelectTrigger aria-label={tr('Thu hồi từ đơn vị')} className="w-full">
+                          <SelectValue />
                         </SelectTrigger>
                         <SelectContent alignItemWithTrigger={false}>
                           <SelectGroup>
-                            {templateItems.map((i) => (
+                            {subordinateItems.map((i) => (
                               <SelectItem key={i.value} value={i.value}>
                                 {i.label}
                               </SelectItem>
@@ -273,50 +183,143 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
                       </Select>
                     )}
                   />
-                  {lineErrors?.templateId ? <FieldError>{lineErrors.templateId.message}</FieldError> : null}
-                </Field>
-
-                <Field className="w-56" data-invalid={Boolean(lineErrors?.quantity) || undefined}>
-                  <FieldLabel htmlFor={`recall-qty-${field.id}`}>
-                    {tr('Số lượng')}{template ? ` (${unit})` : ''} *
-                  </FieldLabel>
-                  <Input
-                    id={`recall-qty-${field.id}`}
-                    aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
-                    type="number"
-                    min={1}
-                    {...form.register(`lines.${index}.quantity`)}
-                    aria-invalid={Boolean(lineErrors?.quantity) || undefined}
-                  />
-                  {template && showsStock ? (
-                    <FieldDescription>
-                      {tr('Khả dụng')} {formatNumber(available.get(template.id) ?? 0)}
-                      {alreadyRequested > 0 ? tr(', phiếu khác đã yêu cầu {alreadyRequested}', {
-                        alreadyRequested: formatNumber(alreadyRequested),
-                      }) : ''}
-                    </FieldDescription>
+                  {errors.subordinateCustodianId ? (
+                    <FieldError>{errors.subordinateCustodianId.message}</FieldError>
                   ) : null}
-                  {lineErrors?.quantity ? <FieldError>{lineErrors.quantity.message}</FieldError> : null}
                 </Field>
 
-                {fields.length > 1 ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="mt-6"
-                    aria-label={tr('Xóa dòng {line}', { line: index + 1 })}
-                    onClick={() => remove(index)}
-                  >
-                    <Trash2 />
-                  </Button>
-                ) : null}
-              </div>
-            );
-          })}
+                <Field data-invalid={Boolean(errors.requestedOn) || undefined}>
+                  <FieldLabel htmlFor="recall-requested-on">{tr('Ngày yêu cầu')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="requestedOn"
+                    render={({ field }) => (
+                      <DatePicker id="recall-requested-on" value={field.value} onValueChange={field.onChange} />
+                    )}
+                  />
+                  {errors.requestedOn ? <FieldError>{errors.requestedOn.message}</FieldError> : null}
+                </Field>
 
-          <SheetFooter className="mt-auto px-0">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                <Field data-invalid={Boolean(errors.dueOn) || undefined}>
+                  <FieldLabel htmlFor="recall-due-on">{tr('Hạn trả')}</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="dueOn"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="recall-due-on"
+                        placeholder={tr('Tùy chọn')}
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      />
+                    )}
+                  />
+                  {errors.dueOn ? <FieldError>{errors.dueOn.message}</FieldError> : null}
+                </Field>
+              </div>
+
+              <Field data-invalid={Boolean(errors.reason) || undefined}>
+                <FieldLabel htmlFor="recall-reason">{tr('Lý do thu hồi')} *</FieldLabel>
+                <Input
+                  id="recall-reason"
+                  {...form.register('reason')}
+                  aria-invalid={Boolean(errors.reason) || undefined}
+                />
+                {errors.reason ? <FieldError>{errors.reason.message}</FieldError> : null}
+              </Field>
+            </FieldGroup>
+
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">{tr('Ấn chỉ thu hồi')} ({fields.length})</h2>
+              <Button type="button" variant="outline" size="sm" onClick={() => append(EMPTY_LINE)}>
+                <Plus data-icon="inline-start" />
+                {tr('Thêm dòng')}
+              </Button>
+            </div>
+            {showsStock && stockQuery.data && templateItems.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{tr('Đơn vị không còn ấn chỉ khả dụng.')}</p>
+            ) : null}
+
+            {fields.map((field, index) => {
+              const lineErrors = errors.lines?.[index];
+              const template = templates.find((t) => String(t.id) === lines[index]?.templateId);
+              const unit =
+                template?.certificateDetail?.trackingMode === 'SERIALIZED'
+                  ? tr('seri')
+                  : getPackagingUnitName(template?.managementUnitId);
+              const alreadyRequested = template ? (requested.get(template.id) ?? 0) : 0;
+
+              return (
+                <div key={field.id} className="flex items-start gap-3 rounded-2xl border bg-card p-3">
+                  <Field className="flex-1" data-invalid={Boolean(lineErrors?.templateId) || undefined}>
+                    <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
+                    <Controller
+                      control={form.control}
+                      name={`lines.${index}.templateId`}
+                      render={({ field: lineField }) => (
+                        <Select items={templateItems} value={lineField.value} onValueChange={(v) => v && lineField.onChange(v)}>
+                          <SelectTrigger aria-label={tr('Mẫu ấn chỉ dòng {line}', {
+                            line: index + 1,
+                          })} className="w-full">
+                            <SelectValue placeholder={showsStock ? tr('Chọn mẫu') : tr('Chọn mẫu')} />
+                          </SelectTrigger>
+                          <SelectContent alignItemWithTrigger={false}>
+                            <SelectGroup>
+                              {templateItems.map((i) => (
+                                <SelectItem key={i.value} value={i.value}>
+                                  {i.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {lineErrors?.templateId ? <FieldError>{lineErrors.templateId.message}</FieldError> : null}
+                  </Field>
+
+                  <Field className="w-56" data-invalid={Boolean(lineErrors?.quantity) || undefined}>
+                    <FieldLabel htmlFor={`recall-qty-${field.id}`}>
+                      {tr('Số lượng')}{template ? ` (${unit})` : ''} *
+                    </FieldLabel>
+                    <Input
+                      id={`recall-qty-${field.id}`}
+                      aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
+                      type="number"
+                      min={1}
+                      {...form.register(`lines.${index}.quantity`)}
+                      aria-invalid={Boolean(lineErrors?.quantity) || undefined}
+                    />
+                    {template && showsStock ? (
+                      <FieldDescription>
+                        {tr('Khả dụng')} {formatNumber(available.get(template.id) ?? 0)}
+                        {alreadyRequested > 0 ? tr(', phiếu khác đã yêu cầu {alreadyRequested}', {
+                          alreadyRequested: formatNumber(alreadyRequested),
+                        }) : ''}
+                      </FieldDescription>
+                    ) : null}
+                    {lineErrors?.quantity ? <FieldError>{lineErrors.quantity.message}</FieldError> : null}
+                  </Field>
+
+                  {fields.length > 1 ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="mt-6"
+                      aria-label={tr('Xóa dòng {line}', { line: index + 1 })}
+                      onClick={() => remove(index)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </SheetBody>
+
+          <SheetFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {tr('Hủy')}
             </Button>
             <Button type="submit" disabled={createMutation.isPending}>

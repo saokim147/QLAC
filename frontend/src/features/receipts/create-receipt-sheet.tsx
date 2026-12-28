@@ -27,6 +27,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -252,7 +253,7 @@ export function CreateReceiptSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-3xl">
+      <SheetContent className="data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle>{tr('Nhập kho mới')}</SheetTitle>
           <SheetDescription>
@@ -260,382 +261,384 @@ export function CreateReceiptSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate className="flex flex-1 flex-col gap-4 px-4 pb-4">
-          <ApiErrorBanner error={submitError} />
+        <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate className="flex min-h-0 flex-1 flex-col">
+          <SheetBody>
+            <ApiErrorBanner error={submitError} />
 
-          <FieldGroup>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(errors.code) || undefined}>
-                <FieldLabel htmlFor="receipt-code">{tr('Mã phiếu nhập')} *</FieldLabel>
-                <Input
-                  id="receipt-code"
-                  {...form.register('code')}
-                  aria-invalid={Boolean(errors.code) || undefined}
-                  placeholder={tr('VD: PN250001')}
-                />
-                {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
-              </Field>
+            <FieldGroup>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field data-invalid={Boolean(errors.code) || undefined}>
+                  <FieldLabel htmlFor="receipt-code">{tr('Mã phiếu nhập')} *</FieldLabel>
+                  <Input
+                    id="receipt-code"
+                    {...form.register('code')}
+                    aria-invalid={Boolean(errors.code) || undefined}
+                    placeholder={tr('VD: PN250001')}
+                  />
+                  {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
+                </Field>
 
-              <Field data-invalid={Boolean(errors.receivingCustodianId) || undefined}>
-                <FieldLabel>{tr('Đơn vị nhận')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="receivingCustodianId"
-                  render={({ field }) => (
-                    <Select
-                      items={custodianItems}
-                      value={field.value}
-                      onValueChange={(v) => v && field.onChange(v)}
-                    >
-                      <SelectTrigger aria-label={tr('Đơn vị nhận')} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {custodianItems.map((i) => (
-                            <SelectItem key={i.value} value={i.value}>
-                              {i.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.receivingCustodianId ? (
-                  <FieldError>{errors.receivingCustodianId.message}</FieldError>
-                ) : null}
-              </Field>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Field data-invalid={Boolean(errors.receivedOn) || undefined}>
-                <FieldLabel htmlFor="receipt-date">{tr('Ngày nhận')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="receivedOn"
-                  render={({ field }) => (
-                    <DatePicker
-                      id="receipt-date"
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      aria-invalid={Boolean(errors.receivedOn) || undefined}
-                    />
-                  )}
-                />
-                {errors.receivedOn ? <FieldError>{errors.receivedOn.message}</FieldError> : null}
-              </Field>
-
-              <Field data-invalid={Boolean(errors.recordedBy) || undefined}>
-                <FieldLabel htmlFor="receipt-recorded-by">{tr('Người ghi nhận')} *</FieldLabel>
-                <Input
-                  id="receipt-recorded-by"
-                  {...form.register('recordedBy')}
-                  aria-invalid={Boolean(errors.recordedBy) || undefined}
-                />
-                {errors.recordedBy ? <FieldError>{errors.recordedBy.message}</FieldError> : null}
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="receipt-attachment">{tr('Số chứng từ')}</FieldLabel>
-                <Input
-                  id="receipt-attachment"
-                  {...form.register('attachmentRef')}
-                  placeholder={tr('VD: BBGN-01/2025')}
-                />
-              </Field>
-            </div>
-          </FieldGroup>
-
-          <Separator />
-
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">{tr('Ấn chỉ nhập kho')} ({fields.length})</h2>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => append(createEmptyLineValues(activeTemplates))}
-            >
-              <Plus data-icon="inline-start" />
-              {tr('Thêm dòng')}
-            </Button>
-          </div>
-
-          <div className="flex flex-col gap-4">
-            {fields.map((field, index) => {
-              const line = lines[index];
-              const tpl = templateById.get(line?.templateId ?? '');
-              const isQty = tpl?.certificateDetail?.trackingMode === 'QUANTITY';
-              const isSerialized = tpl?.certificateDetail?.trackingMode === 'SERIALIZED';
-              const schema = getSerialSchema(tpl?.certificateDetail?.serialSchemaId);
-              const branchMismatch =
-                tpl?.ownershipScope === 'BRANCH_LOCKED' &&
-                tpl.ownerUnitId != null &&
-                String(tpl.ownerUnitId) !== receivingCustodianId;
-
-              const parsedRange =
-                isSerialized && schema && (line?.serialFrom || line?.serialTo)
-                  ? parseSerialRange(line.serialFrom, line.serialTo, schema)
-                  : null;
-              const divCheck =
-                parsedRange?.ok && line?.quantity
-                  ? checkSerialDivisibility(parsedRange.value.serialCount, Number(line.quantity))
-                  : null;
-
-              const lineErrors = errors.lines?.[index];
-
-              return (
-                <div
-                  key={field.id}
-                  data-testid={`receipt-line-${index}`}
-                  className="flex flex-col gap-3 rounded-lg border bg-card p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold">{tr('Dòng')} #{index + 1}</span>
-                      {tpl?.certificateDetail ? (
-                        <Badge variant="outline" className="text-xs">
-                          {tr(TRACKING_MODE_LABELS[tpl.certificateDetail.trackingMode])}
-                        </Badge>
-                      ) : null}
-                    </div>
-                    {fields.length > 1 ? (
-                      <Button type="button" variant="ghost" size="xs" onClick={() => remove(index)}>
-                        <Trash2 data-icon="inline-start" />
-                        {tr('Xóa dòng')}
-                      </Button>
-                    ) : null}
-                  </div>
-
-                  {branchMismatch && tpl ? (
-                    <Alert variant="destructive" data-testid={`branch-lock-warning-${index}`}>
-                      <AlertTriangle />
-                      <AlertTitle>{tr('Sai đơn vị nhận')}</AlertTitle>
-                      <AlertDescription>
-                        <Trans
-                          message="Chỉ {custodian} được nhập mẫu {code}."
-                          values={{
-                            code: tpl.code,
-                            custodian: <strong>{getCustodianShortLabel(tpl.ownerUnitId)}</strong>,
-                          }}
-                        />
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
-
-                  <FieldGroup>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <Field>
-                        <FieldLabel>{tr('Lô in')}</FieldLabel>
-                        <Controller
-                          control={form.control}
-                          name={`lines.${index}.printBatchId`}
-                          render={({ field: lineField }) => (
-                            <Select
-                              items={batchItems}
-                              value={lineField.value}
-                              onValueChange={(v) => handleSelectBatch(index, v ?? '')}
-                            >
-                              <SelectTrigger
-                                aria-label={tr('Lô in dòng {line}', { line: index + 1 })}
-                                className="w-full"
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent alignItemWithTrigger={false}>
-                                <SelectGroup>
-                                  {batchItems.map((i) => (
-                                    <SelectItem key={i.value || 'empty'} value={i.value}>
-                                      {i.label}
-                                    </SelectItem>
-                                  ))}
-                                </SelectGroup>
-                              </SelectContent>
-                            </Select>
-                          )}
-                        />
-                      </Field>
-
-                      <Field data-invalid={Boolean(lineErrors?.templateId) || undefined}>
-                        <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
-                        <Controller
-                          control={form.control}
-                          name={`lines.${index}.templateId`}
-                          render={({ field: lineField }) => (
-                            <Select
-                              items={templateItems}
-                              value={lineField.value}
-                              onValueChange={(v) => handleSelectTemplate(index, v ?? '')}
-                            >
-                              <SelectTrigger
-                                aria-label={tr('Mẫu ấn chỉ dòng {line}', { line: index + 1 })}
-                                className="w-full"
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent alignItemWithTrigger={false}>
-                                <SelectGroup>
-                                  {templateItems.map((i) => (
-                                    <SelectItem key={i.value || 'empty'} value={i.value}>
-                                      {i.label}
-                                    </SelectItem>
-                                  ))}
-                                </SelectGroup>
-                              </SelectContent>
-                            </Select>
-                          )}
-                        />
-                        {lineErrors?.templateId ? (
-                          <FieldError>{lineErrors.templateId.message}</FieldError>
-                        ) : null}
-                      </Field>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <Field data-invalid={Boolean(lineErrors?.quantity) || undefined}>
-                        <FieldLabel htmlFor={`receipt-qty-${field.id}`}>{tr('Số lượng')} *</FieldLabel>
-                        <Input
-                          id={`receipt-qty-${field.id}`}
-                          aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
-                          type="number"
-                          min={1}
-                          {...form.register(`lines.${index}.quantity`)}
-                          aria-invalid={Boolean(lineErrors?.quantity) || undefined}
-                        />
-                        {lineErrors?.quantity ? (
-                          <FieldError>{lineErrors.quantity.message}</FieldError>
-                        ) : null}
-                      </Field>
-
-                      <Field
-                        data-disabled={isQty || undefined}
-                        data-invalid={Boolean(lineErrors?.packagingUnitId) || undefined}
+                <Field data-invalid={Boolean(errors.receivingCustodianId) || undefined}>
+                  <FieldLabel>{tr('Đơn vị nhận')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="receivingCustodianId"
+                    render={({ field }) => (
+                      <Select
+                        items={custodianItems}
+                        value={field.value}
+                        onValueChange={(v) => v && field.onChange(v)}
                       >
-                        <FieldLabel>{tr('Đơn vị đóng gói')} *</FieldLabel>
-                        <Controller
-                          control={form.control}
-                          name={`lines.${index}.packagingUnitId`}
-                          render={({ field: lineField }) => (
-                            <Select
-                              items={unitItems}
-                              value={lineField.value}
-                              onValueChange={(v) => v && lineField.onChange(v)}
-                              disabled={isQty}
-                            >
-                              <SelectTrigger
-                                aria-label={tr('Đơn vị đóng gói dòng {line}', { line: index + 1 })}
-                                data-testid={`receipt-unit-${index}`}
-                                className="w-full"
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent alignItemWithTrigger={false}>
-                                <SelectGroup>
-                                  {unitItems.map((i) => (
-                                    <SelectItem key={i.value} value={i.value}>
-                                      {i.label}
-                                    </SelectItem>
-                                  ))}
-                                </SelectGroup>
-                              </SelectContent>
-                            </Select>
-                          )}
-                        />
-                        {isQty ? (
-                          <FieldDescription>{tr('Theo đơn vị quản lý của mẫu.')}</FieldDescription>
-                        ) : null}
-                        {lineErrors?.packagingUnitId ? (
-                          <FieldError>{lineErrors.packagingUnitId.message}</FieldError>
-                        ) : null}
-                      </Field>
+                        <SelectTrigger aria-label={tr('Đơn vị nhận')} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {custodianItems.map((i) => (
+                              <SelectItem key={i.value} value={i.value}>
+                                {i.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.receivingCustodianId ? (
+                    <FieldError>{errors.receivingCustodianId.message}</FieldError>
+                  ) : null}
+                </Field>
+              </div>
 
-                      <Field data-invalid={Boolean(lineErrors?.unitPrice) || undefined}>
-                        <FieldLabel htmlFor={`receipt-price-${field.id}`}>{tr('Đơn giá')} *</FieldLabel>
-                        <Input
-                          id={`receipt-price-${field.id}`}
-                          aria-label={tr('Đơn giá dòng {line}', { line: index + 1 })}
-                          type="number"
-                          min={0}
-                          step="any"
-                          {...form.register(`lines.${index}.unitPrice`)}
-                          aria-invalid={Boolean(lineErrors?.unitPrice) || undefined}
-                        />
-                        {lineErrors?.unitPrice ? (
-                          <FieldError>{lineErrors.unitPrice.message}</FieldError>
-                        ) : null}
-                      </Field>
-                    </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <Field data-invalid={Boolean(errors.receivedOn) || undefined}>
+                  <FieldLabel htmlFor="receipt-date">{tr('Ngày nhận')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="receivedOn"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="receipt-date"
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        aria-invalid={Boolean(errors.receivedOn) || undefined}
+                      />
+                    )}
+                  />
+                  {errors.receivedOn ? <FieldError>{errors.receivedOn.message}</FieldError> : null}
+                </Field>
 
-                    {isSerialized ? (
-                      <div className="flex flex-col gap-2 rounded-md bg-muted/40 p-2.5">
-                        {schema ? (
-                          <p className="text-xs text-muted-foreground">
-                            {tr('Quy cách seri')}:{' '}
-                            <span className="font-mono font-medium">
-                              {describeSerialPattern(schema)}
-                            </span>
-                          </p>
-                        ) : null}
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <Field data-invalid={Boolean(lineErrors?.serialFrom) || undefined}>
-                            <FieldLabel htmlFor={`receipt-sfrom-${field.id}`}>{tr('Từ seri')} *</FieldLabel>
-                            <Input
-                              id={`receipt-sfrom-${field.id}`}
-                              aria-label={tr('Từ seri dòng {line}', { line: index + 1 })}
-                              {...form.register(`lines.${index}.serialFrom`)}
-                              aria-invalid={Boolean(lineErrors?.serialFrom) || undefined}
-                              placeholder={schema?.example ?? '250000001'}
-                            />
-                            {lineErrors?.serialFrom ? (
-                              <FieldError>{lineErrors.serialFrom.message}</FieldError>
-                            ) : null}
-                          </Field>
+                <Field data-invalid={Boolean(errors.recordedBy) || undefined}>
+                  <FieldLabel htmlFor="receipt-recorded-by">{tr('Người ghi nhận')} *</FieldLabel>
+                  <Input
+                    id="receipt-recorded-by"
+                    {...form.register('recordedBy')}
+                    aria-invalid={Boolean(errors.recordedBy) || undefined}
+                  />
+                  {errors.recordedBy ? <FieldError>{errors.recordedBy.message}</FieldError> : null}
+                </Field>
 
-                          <Field data-invalid={Boolean(lineErrors?.serialTo) || undefined}>
-                            <FieldLabel htmlFor={`receipt-sto-${field.id}`}>{tr('Đến seri')} *</FieldLabel>
-                            <Input
-                              id={`receipt-sto-${field.id}`}
-                              aria-label={tr('Đến seri dòng {line}', { line: index + 1 })}
-                              {...form.register(`lines.${index}.serialTo`)}
-                              aria-invalid={Boolean(lineErrors?.serialTo) || undefined}
-                              placeholder={schema?.example ?? '250002000'}
-                            />
-                            {lineErrors?.serialTo ? (
-                              <FieldError>{lineErrors.serialTo.message}</FieldError>
-                            ) : null}
-                          </Field>
-                        </div>
+                <Field>
+                  <FieldLabel htmlFor="receipt-attachment">{tr('Số chứng từ')}</FieldLabel>
+                  <Input
+                    id="receipt-attachment"
+                    {...form.register('attachmentRef')}
+                    placeholder={tr('VD: BBGN-01/2025')}
+                  />
+                </Field>
+              </div>
+            </FieldGroup>
 
-                        {parsedRange && !parsedRange.ok ? (
-                          <p className="text-xs text-destructive">{parsedRange.error}</p>
-                        ) : null}
-                        {divCheck ? (
-                          <p
-                            className={
-                              divCheck.valid
-                                ? 'text-xs text-muted-foreground'
-                                : 'text-xs text-destructive'
-                            }
-                          >
-                            {divCheck.valid
-                              ? tr('Số seri: {count} tờ ({sheetsPerUnit} tờ / đơn vị).', {
-                                count: formatNumber(divCheck.serialCount),
-                                sheetsPerUnit: formatNumber(divCheck.sheetsPerUnit),
-                              })
-                              : divCheck.reason}
-                          </p>
+            <Separator />
+
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">{tr('Ấn chỉ nhập kho')} ({fields.length})</h2>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => append(createEmptyLineValues(activeTemplates))}
+              >
+                <Plus data-icon="inline-start" />
+                {tr('Thêm dòng')}
+              </Button>
+            </div>
+
+            <div className="flex flex-col gap-4">
+              {fields.map((field, index) => {
+                const line = lines[index];
+                const tpl = templateById.get(line?.templateId ?? '');
+                const isQty = tpl?.certificateDetail?.trackingMode === 'QUANTITY';
+                const isSerialized = tpl?.certificateDetail?.trackingMode === 'SERIALIZED';
+                const schema = getSerialSchema(tpl?.certificateDetail?.serialSchemaId);
+                const branchMismatch =
+                  tpl?.ownershipScope === 'BRANCH_LOCKED' &&
+                  tpl.ownerUnitId != null &&
+                  String(tpl.ownerUnitId) !== receivingCustodianId;
+
+                const parsedRange =
+                  isSerialized && schema && (line?.serialFrom || line?.serialTo)
+                    ? parseSerialRange(line.serialFrom, line.serialTo, schema)
+                    : null;
+                const divCheck =
+                  parsedRange?.ok && line?.quantity
+                    ? checkSerialDivisibility(parsedRange.value.serialCount, Number(line.quantity))
+                    : null;
+
+                const lineErrors = errors.lines?.[index];
+
+                return (
+                  <div
+                    key={field.id}
+                    data-testid={`receipt-line-${index}`}
+                    className="flex flex-col gap-3 rounded-2xl border bg-card p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold">{tr('Dòng')} #{index + 1}</span>
+                        {tpl?.certificateDetail ? (
+                          <Badge variant="outline" className="text-xs">
+                            {tr(TRACKING_MODE_LABELS[tpl.certificateDetail.trackingMode])}
+                          </Badge>
                         ) : null}
                       </div>
-                    ) : null}
-                  </FieldGroup>
-                </div>
-              );
-            })}
-          </div>
+                      {fields.length > 1 ? (
+                        <Button type="button" variant="ghost" size="xs" onClick={() => remove(index)}>
+                          <Trash2 data-icon="inline-start" />
+                          {tr('Xóa dòng')}
+                        </Button>
+                      ) : null}
+                    </div>
 
-          <SheetFooter className="mt-auto px-0 pt-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                    {branchMismatch && tpl ? (
+                      <Alert variant="destructive" data-testid={`branch-lock-warning-${index}`}>
+                        <AlertTriangle />
+                        <AlertTitle>{tr('Sai đơn vị nhận')}</AlertTitle>
+                        <AlertDescription>
+                          <Trans
+                            message="Chỉ {custodian} được nhập mẫu {code}."
+                            values={{
+                              code: tpl.code,
+                              custodian: <strong>{getCustodianShortLabel(tpl.ownerUnitId)}</strong>,
+                            }}
+                          />
+                        </AlertDescription>
+                      </Alert>
+                    ) : null}
+
+                    <FieldGroup>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <Field>
+                          <FieldLabel>{tr('Lô in')}</FieldLabel>
+                          <Controller
+                            control={form.control}
+                            name={`lines.${index}.printBatchId`}
+                            render={({ field: lineField }) => (
+                              <Select
+                                items={batchItems}
+                                value={lineField.value}
+                                onValueChange={(v) => handleSelectBatch(index, v ?? '')}
+                              >
+                                <SelectTrigger
+                                  aria-label={tr('Lô in dòng {line}', { line: index + 1 })}
+                                  className="w-full"
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent alignItemWithTrigger={false}>
+                                  <SelectGroup>
+                                    {batchItems.map((i) => (
+                                      <SelectItem key={i.value || 'empty'} value={i.value}>
+                                        {i.label}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                </SelectContent>
+                              </Select>
+                            )}
+                          />
+                        </Field>
+
+                        <Field data-invalid={Boolean(lineErrors?.templateId) || undefined}>
+                          <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
+                          <Controller
+                            control={form.control}
+                            name={`lines.${index}.templateId`}
+                            render={({ field: lineField }) => (
+                              <Select
+                                items={templateItems}
+                                value={lineField.value}
+                                onValueChange={(v) => handleSelectTemplate(index, v ?? '')}
+                              >
+                                <SelectTrigger
+                                  aria-label={tr('Mẫu ấn chỉ dòng {line}', { line: index + 1 })}
+                                  className="w-full"
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent alignItemWithTrigger={false}>
+                                  <SelectGroup>
+                                    {templateItems.map((i) => (
+                                      <SelectItem key={i.value || 'empty'} value={i.value}>
+                                        {i.label}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                </SelectContent>
+                              </Select>
+                            )}
+                          />
+                          {lineErrors?.templateId ? (
+                            <FieldError>{lineErrors.templateId.message}</FieldError>
+                          ) : null}
+                        </Field>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <Field data-invalid={Boolean(lineErrors?.quantity) || undefined}>
+                          <FieldLabel htmlFor={`receipt-qty-${field.id}`}>{tr('Số lượng')} *</FieldLabel>
+                          <Input
+                            id={`receipt-qty-${field.id}`}
+                            aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
+                            type="number"
+                            min={1}
+                            {...form.register(`lines.${index}.quantity`)}
+                            aria-invalid={Boolean(lineErrors?.quantity) || undefined}
+                          />
+                          {lineErrors?.quantity ? (
+                            <FieldError>{lineErrors.quantity.message}</FieldError>
+                          ) : null}
+                        </Field>
+
+                        <Field
+                          data-disabled={isQty || undefined}
+                          data-invalid={Boolean(lineErrors?.packagingUnitId) || undefined}
+                        >
+                          <FieldLabel>{tr('Đơn vị đóng gói')} *</FieldLabel>
+                          <Controller
+                            control={form.control}
+                            name={`lines.${index}.packagingUnitId`}
+                            render={({ field: lineField }) => (
+                              <Select
+                                items={unitItems}
+                                value={lineField.value}
+                                onValueChange={(v) => v && lineField.onChange(v)}
+                                disabled={isQty}
+                              >
+                                <SelectTrigger
+                                  aria-label={tr('Đơn vị đóng gói dòng {line}', { line: index + 1 })}
+                                  data-testid={`receipt-unit-${index}`}
+                                  className="w-full"
+                                >
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent alignItemWithTrigger={false}>
+                                  <SelectGroup>
+                                    {unitItems.map((i) => (
+                                      <SelectItem key={i.value} value={i.value}>
+                                        {i.label}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                </SelectContent>
+                              </Select>
+                            )}
+                          />
+                          {isQty ? (
+                            <FieldDescription>{tr('Theo đơn vị quản lý của mẫu.')}</FieldDescription>
+                          ) : null}
+                          {lineErrors?.packagingUnitId ? (
+                            <FieldError>{lineErrors.packagingUnitId.message}</FieldError>
+                          ) : null}
+                        </Field>
+
+                        <Field data-invalid={Boolean(lineErrors?.unitPrice) || undefined}>
+                          <FieldLabel htmlFor={`receipt-price-${field.id}`}>{tr('Đơn giá')} *</FieldLabel>
+                          <Input
+                            id={`receipt-price-${field.id}`}
+                            aria-label={tr('Đơn giá dòng {line}', { line: index + 1 })}
+                            type="number"
+                            min={0}
+                            step="any"
+                            {...form.register(`lines.${index}.unitPrice`)}
+                            aria-invalid={Boolean(lineErrors?.unitPrice) || undefined}
+                          />
+                          {lineErrors?.unitPrice ? (
+                            <FieldError>{lineErrors.unitPrice.message}</FieldError>
+                          ) : null}
+                        </Field>
+                      </div>
+
+                      {isSerialized ? (
+                        <div className="flex flex-col gap-2 rounded-xl bg-muted/60 p-3">
+                          {schema ? (
+                            <p className="text-xs text-muted-foreground">
+                              {tr('Quy cách seri')}:{' '}
+                              <span className="font-mono font-medium">
+                                {describeSerialPattern(schema)}
+                              </span>
+                            </p>
+                          ) : null}
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <Field data-invalid={Boolean(lineErrors?.serialFrom) || undefined}>
+                              <FieldLabel htmlFor={`receipt-sfrom-${field.id}`}>{tr('Từ seri')} *</FieldLabel>
+                              <Input
+                                id={`receipt-sfrom-${field.id}`}
+                                aria-label={tr('Từ seri dòng {line}', { line: index + 1 })}
+                                {...form.register(`lines.${index}.serialFrom`)}
+                                aria-invalid={Boolean(lineErrors?.serialFrom) || undefined}
+                                placeholder={schema?.example ?? '250000001'}
+                              />
+                              {lineErrors?.serialFrom ? (
+                                <FieldError>{lineErrors.serialFrom.message}</FieldError>
+                              ) : null}
+                            </Field>
+
+                            <Field data-invalid={Boolean(lineErrors?.serialTo) || undefined}>
+                              <FieldLabel htmlFor={`receipt-sto-${field.id}`}>{tr('Đến seri')} *</FieldLabel>
+                              <Input
+                                id={`receipt-sto-${field.id}`}
+                                aria-label={tr('Đến seri dòng {line}', { line: index + 1 })}
+                                {...form.register(`lines.${index}.serialTo`)}
+                                aria-invalid={Boolean(lineErrors?.serialTo) || undefined}
+                                placeholder={schema?.example ?? '250002000'}
+                              />
+                              {lineErrors?.serialTo ? (
+                                <FieldError>{lineErrors.serialTo.message}</FieldError>
+                              ) : null}
+                            </Field>
+                          </div>
+
+                          {parsedRange && !parsedRange.ok ? (
+                            <p className="text-xs text-destructive">{parsedRange.error}</p>
+                          ) : null}
+                          {divCheck ? (
+                            <p
+                              className={
+                                divCheck.valid
+                                  ? 'text-xs text-muted-foreground'
+                                  : 'text-xs text-destructive'
+                              }
+                            >
+                              {divCheck.valid
+                                ? tr('Số seri: {count} tờ ({sheetsPerUnit} tờ / đơn vị).', {
+                                  count: formatNumber(divCheck.serialCount),
+                                  sheetsPerUnit: formatNumber(divCheck.sheetsPerUnit),
+                                })
+                                : divCheck.reason}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </FieldGroup>
+                  </div>
+                );
+              })}
+            </div>
+          </SheetBody>
+
+          <SheetFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {tr('Hủy')}
             </Button>
             <Button type="submit" disabled={submitting}>

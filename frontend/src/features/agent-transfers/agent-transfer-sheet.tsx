@@ -16,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useCustodianStock, useRecordAgentTransfer } from '@/hooks/custody';
 import { useTranslate } from '@/i18n/translate';
@@ -105,7 +105,7 @@ export function AgentTransferSheet({
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
+      <SheetContent className="data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle>{tr(TRANSFER_DIRECTION_LABELS[direction])}</SheetTitle>
         </SheetHeader>
@@ -113,89 +113,91 @@ export function AgentTransferSheet({
         <form
           onSubmit={form.handleSubmit(handleValidSubmit)}
           noValidate
-          className="flex flex-1 flex-col gap-4 px-4 pb-4"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <ApiErrorBanner error={submitError ?? stockQuery.error} />
+          <SheetBody>
+            <ApiErrorBanner error={submitError ?? stockQuery.error} />
 
-          <FieldGroup>
-            <Field data-invalid={Boolean(errors.retailAgentId) || undefined}>
-              <FieldLabel htmlFor="transfer-agent">{tr('Đại lý')} *</FieldLabel>
-              {isToAgent ? (
-                <AgentPicker
-                  id="transfer-agent"
-                  custodianId={custodianId}
-                  value={agent}
-                  invalid={Boolean(errors.retailAgentId)}
-                  onChange={pickAgent}
-                />
-              ) : (
-                <Select
-                  items={agentItems}
-                  value={agent ? String(agent.id) : ''}
-                  onValueChange={(v) => {
-                    if (!v || v === String(agent?.id)) return;
-                    pickAgent(holdingAgents.find((a) => String(a.id) === v) ?? null);
-                  }}
-                >
-                  <SelectTrigger id="transfer-agent" aria-label={tr('Đại lý')} className="w-full">
-                    <SelectValue placeholder={tr('Chọn đại lý')} />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {agentItems.map((i) => (
-                        <SelectItem key={i.value} value={i.value}>
-                          {i.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              )}
-              {errors.retailAgentId ? <FieldError>{errors.retailAgentId.message}</FieldError> : null}
-            </Field>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(errors.code) || undefined}>
-                <FieldLabel htmlFor="transfer-code">{tr('Mã phiếu')} *</FieldLabel>
-                <Input
-                  id="transfer-code"
-                  placeholder={tr('VD: GDL260001')}
-                  {...form.register('code')}
-                  aria-invalid={Boolean(errors.code) || undefined}
-                />
-                {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
+            <FieldGroup>
+              <Field data-invalid={Boolean(errors.retailAgentId) || undefined}>
+                <FieldLabel htmlFor="transfer-agent">{tr('Đại lý')} *</FieldLabel>
+                {isToAgent ? (
+                  <AgentPicker
+                    id="transfer-agent"
+                    custodianId={custodianId}
+                    value={agent}
+                    invalid={Boolean(errors.retailAgentId)}
+                    onChange={pickAgent}
+                  />
+                ) : (
+                  <Select
+                    items={agentItems}
+                    value={agent ? String(agent.id) : ''}
+                    onValueChange={(v) => {
+                      if (!v || v === String(agent?.id)) return;
+                      pickAgent(holdingAgents.find((a) => String(a.id) === v) ?? null);
+                    }}
+                  >
+                    <SelectTrigger id="transfer-agent" aria-label={tr('Đại lý')} className="w-full">
+                      <SelectValue placeholder={tr('Chọn đại lý')} />
+                    </SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false}>
+                      <SelectGroup>
+                        {agentItems.map((i) => (
+                          <SelectItem key={i.value} value={i.value}>
+                            {i.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                )}
+                {errors.retailAgentId ? <FieldError>{errors.retailAgentId.message}</FieldError> : null}
               </Field>
 
-              <Field data-invalid={Boolean(errors.transferredOn) || undefined}>
-                <FieldLabel htmlFor="transfer-date">{tr('Ngày giao nhận')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="transferredOn"
-                  render={({ field }) => (
-                    <DatePicker id="transfer-date" value={field.value} onValueChange={field.onChange} />
-                  )}
-                />
-                {errors.transferredOn ? <FieldError>{errors.transferredOn.message}</FieldError> : null}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field data-invalid={Boolean(errors.code) || undefined}>
+                  <FieldLabel htmlFor="transfer-code">{tr('Mã phiếu')} *</FieldLabel>
+                  <Input
+                    id="transfer-code"
+                    placeholder={tr('VD: GDL260001')}
+                    {...form.register('code')}
+                    aria-invalid={Boolean(errors.code) || undefined}
+                  />
+                  {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
+                </Field>
+
+                <Field data-invalid={Boolean(errors.transferredOn) || undefined}>
+                  <FieldLabel htmlFor="transfer-date">{tr('Ngày giao nhận')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="transferredOn"
+                    render={({ field }) => (
+                      <DatePicker id="transfer-date" value={field.value} onValueChange={field.onChange} />
+                    )}
+                  />
+                  {errors.transferredOn ? <FieldError>{errors.transferredOn.message}</FieldError> : null}
+                </Field>
+              </div>
+
+              <Field>
+                <FieldLabel htmlFor="transfer-note">{tr('Ghi chú')}</FieldLabel>
+                <Input id="transfer-note" {...form.register('note')} />
               </Field>
-            </div>
+            </FieldGroup>
 
-            <Field>
-              <FieldLabel htmlFor="transfer-note">{tr('Ghi chú')}</FieldLabel>
-              <Input id="transfer-note" {...form.register('note')} />
-            </Field>
-          </FieldGroup>
+            <FormProvider {...form}>
+              <StockLinesEditor
+                title={tr('Ấn chỉ giao nhận')}
+                emptyText={isToAgent ? tr('Đơn vị không còn ấn chỉ khả dụng.') : tr('Đại lý này không còn giữ ấn chỉ.')}
+                templates={usableTemplates}
+                stock={free}
+              />
+            </FormProvider>
+          </SheetBody>
 
-          <FormProvider {...form}>
-            <StockLinesEditor
-              title={tr('Ấn chỉ giao nhận')}
-              emptyText={isToAgent ? tr('Đơn vị không còn ấn chỉ khả dụng.') : tr('Đại lý này không còn giữ ấn chỉ.')}
-              templates={usableTemplates}
-              stock={free}
-            />
-          </FormProvider>
-
-          <SheetFooter className="mt-auto px-0">
-            <Button type="button" variant="outline" onClick={onClose}>
+          <SheetFooter>
+            <Button type="button" variant="ghost" onClick={onClose}>
               {tr('Hủy')}
             </Button>
             <Button type="submit" disabled={mutation.isPending}>

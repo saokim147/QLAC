@@ -9,7 +9,7 @@ import { useTranslate } from '@/i18n/translate';
 import type { PublicationTemplate } from '@/types/catalog';
 import { TemplateForm, type TemplateFormProps } from './template-form';
 
-interface TemplateFormSheetProps extends Omit<TemplateFormProps, 'editingTemplate' | 'onClose'> {
+interface TemplateFormSheetProps extends Omit<TemplateFormProps, 'editingTemplate' | 'layout' | 'onClose'> {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingTemplate: PublicationTemplate | null;
@@ -20,7 +20,7 @@ export function TemplateFormSheet({ open, onOpenChange, editingTemplate, ...form
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
+      <SheetContent className="data-[side=right]:sm:max-w-2xl">
         {editingTemplate ? (
           <>
             <SheetHeader>
@@ -38,7 +38,7 @@ export function TemplateFormSheet({ open, onOpenChange, editingTemplate, ...form
               {...form}
               editingTemplate={editingTemplate}
               onClose={() => onOpenChange(false)}
-              className="px-4 pb-4"
+              layout="sheet"
             />
           </>
         ) : null}
