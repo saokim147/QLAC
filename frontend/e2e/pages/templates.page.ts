@@ -23,10 +23,13 @@ const TRACKING_LABELS = { SERIALIZED: 'Theo seri', QUANTITY: 'Theo số lượng
 const CONTENT_LABELS = { WITH_CONTENT: 'In sẵn', BLANK: 'Phôi trắng' };
 
 export class TemplatesPage extends BasePage {
+  readonly form = this.page.getByTestId('template-form');
+  readonly formCancelButton = this.form.getByRole('button', { name: 'Hủy' });
+  readonly imageDropzone = this.form.locator('input[type="file"]');
   readonly codeInput = this.input('Mã mẫu *');
   readonly codeField = this.fieldByLabel('Mã mẫu *');
   readonly codeError = this.fieldError('Mã mẫu *');
-  readonly createSubmitButton = this.dialog.getByRole('button', { name: 'Tạo mẫu' });
+  readonly createSubmitButton = this.form.getByRole('button', { name: 'Tạo mẫu' });
   readonly saveChangesButton = this.page.getByRole('button', { name: 'Lưu thay đổi' });
   readonly editButton = this.page.getByRole('button', { name: 'Sửa' });
   readonly trackingModeSelect = this.page.getByTestId('tpl-tracking-mode');
@@ -45,6 +48,15 @@ export class TemplatesPage extends BasePage {
   readonly footer = this.page.getByText(/^Hiển thị /);
   readonly pageSizeSelect = this.page.getByLabel('Số dòng mỗi trang');
   readonly pager = this.page.getByRole('navigation', { name: 'Chọn trang' });
+
+  protected override input(label: string): Locator {
+    return this.form.getByLabel(label, { exact: true });
+  }
+
+  override async cancel(): Promise<void> {
+    await this.formCancelButton.click();
+    await expect(this.form).toBeHidden();
+  }
 
   rowByCode(code: string): Locator {
     return this.rows.filter({ hasText: code }).first();
@@ -93,9 +105,9 @@ export class TemplatesPage extends BasePage {
       }
     }
 
-    await this.selectOption(this.dialog.getByTestId('tpl-tracking-mode'), TRACKING_LABELS[input.trackingMode]);
+    await this.selectOption(this.form.getByTestId('tpl-tracking-mode'), TRACKING_LABELS[input.trackingMode]);
     if (input.trackingMode === 'SERIALIZED' && input.serialSchemaLabel) {
-      await this.selectOption(this.dialog.getByTestId('tpl-serial-schema'), input.serialSchemaLabel);
+      await this.selectOption(this.form.getByTestId('tpl-serial-schema'), input.serialSchemaLabel);
     }
     if (input.plyCount != null) {
       await this.input('Số liên *').fill(String(input.plyCount));
@@ -117,7 +129,9 @@ export class TemplatesPage extends BasePage {
   }
 
   create(): Promise<Response> {
-    return this.clickForResponse('Tạo mẫu', 'POST', `${API_BASE}/catalog/certificate-templates`);
+    return this.waitForApi('POST', `${API_BASE}/catalog/certificate-templates`, () =>
+      this.createSubmitButton.click(),
+    );
   }
 
   async rename(code: string, name: string): Promise<Response> {

@@ -9,6 +9,7 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { ListPager } from '@/components/shared/list-pager';
@@ -85,6 +86,7 @@ export function CertificateTemplatesPage() {
   const tr = useTranslate();
   const canEditCatalog = useHasPermission('catalog.write');
   const canEditTemplate = useCanEditTemplate();
+  const navigate = useNavigate();
 
   const [filters, setFilters] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
   const [applied, setApplied] = useState<TemplateListFilters>(NO_TEMPLATE_FILTERS);
@@ -271,10 +273,7 @@ export function CertificateTemplatesPage() {
           {canEditCatalog ? (
             <>
               <Button
-                onClick={() => {
-                  setEditingTemplate(null);
-                  setSheetOpen(true);
-                }}
+                onClick={() => void navigate({ to: '/templates/new' })}
               >
                 <Plus data-icon="inline-start" />
                 {tr('Thêm mới')}
