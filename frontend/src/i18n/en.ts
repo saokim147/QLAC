@@ -256,9 +256,9 @@ export const en = {
   'QĐ ban hành & Duyệt': 'Decision & Approval',
   'Xem {count} hình ảnh của {code}': { one: 'View {count} image of {code}', other: 'View {count} images of {code}' },
   '{count} liên · {contentMode}': { one: '{count} ply · {contentMode}', other: '{count} plies · {contentMode}' },
-  'Hiển thị {firstRow}–{lastRow} / {count} mẫu ấn chỉ': {
-    one: 'Showing {firstRow}–{lastRow} of {count} certificate template',
-    other: 'Showing {firstRow}–{lastRow} of {count} certificate templates',
+  'Hiển thị {firstRow}-{lastRow} / {count} mẫu ấn chỉ': {
+    one: 'Showing {firstRow}-{lastRow} of {count} certificate template',
+    other: 'Showing {firstRow}-{lastRow} of {count} certificate templates',
   },
   'Đang hoạt động': 'Active',
   'Ngưng sử dụng mẫu ấn chỉ?': 'Retire this certificate template?',
@@ -575,9 +575,9 @@ export const en = {
   'Chưa có lô in nào': 'No print batches yet',
   'Nhấn "Thêm lô in" để ghi nhận lô ấn chỉ đã hoàn thành từ nhà in.':
     'Click "Add print batch" to record a batch completed by the printer.',
-  'Hiển thị {firstRow}–{lastRow} / {count} lô in': {
-    one: 'Showing {firstRow}–{lastRow} of {count} print batch',
-    other: 'Showing {firstRow}–{lastRow} of {count} print batches',
+  'Hiển thị {firstRow}-{lastRow} / {count} lô in': {
+    one: 'Showing {firstRow}-{lastRow} of {count} print batch',
+    other: 'Showing {firstRow}-{lastRow} of {count} print batches',
   },
   'Tổng chi phí lọc': 'Filtered total cost',
   'Xóa lô in': 'Delete print batch',

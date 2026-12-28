@@ -108,7 +108,7 @@ export class PrintBatchesPage extends BasePage {
   }
 
   async expectRows(from: number, to: number, total: number): Promise<void> {
-    await expect(this.footer).toHaveText(`Hiển thị ${from}–${to} / ${total} lô in`);
+    await expect(this.footer).toHaveText(`Hiển thị ${from}-${to} / ${total} lô in`);
     await expect(this.rows).toHaveCount(to - from + 1);
   }
 

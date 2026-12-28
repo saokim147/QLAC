@@ -571,7 +571,7 @@ export function CertificateTemplatesPage() {
             {result ? (
               <>
                 <StatusFooter
-                  left={tr('Hiển thị {firstRow}–{lastRow} / {count} mẫu ấn chỉ', {
+                  left={tr('Hiển thị {firstRow}-{lastRow} / {count} mẫu ấn chỉ', {
                     firstRow,
                     lastRow,
                     count: result.totalCount,

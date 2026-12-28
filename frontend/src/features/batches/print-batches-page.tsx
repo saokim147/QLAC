@@ -433,7 +433,7 @@ export function PrintBatchesPage() {
           {result ? (
             <>
               <StatusFooter
-                left={tr('Hiển thị {firstRow}–{lastRow} / {count} lô in', {
+                left={tr('Hiển thị {firstRow}-{lastRow} / {count} lô in', {
                   firstRow,
                   lastRow,
                   count: result.totalCount,

@@ -157,12 +157,12 @@ export class TemplatesPage extends BasePage {
   }
 
   async expectRows(from: number, to: number, total: number): Promise<void> {
-    await expect(this.footer).toHaveText(`Hiển thị ${from}–${to} / ${total} mẫu ấn chỉ`);
+    await expect(this.footer).toHaveText(`Hiển thị ${from}-${to} / ${total} mẫu ấn chỉ`);
   }
 
   async currentRange(): Promise<{ from: number; to: number; total: number }> {
     const text = await this.footer.innerText();
-    const match = /^Hiển thị (\d+)–(\d+) \/ (\d+)/.exec(text);
+    const match = /^Hiển thị (\d+)-(\d+) \/ (\d+)/.exec(text);
     if (!match) throw new Error(`Unexpected footer: ${text}`);
     const from = Number(match[1]);
     const to = Number(match[2]);
