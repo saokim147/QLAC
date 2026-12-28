@@ -183,6 +183,8 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     await receiptsPage.openCreate();
     await receiptsPage.templateSelect.click();
     await expect(receiptsPage.option(new RegExp(branchCode))).toHaveCount(0);
+    await receiptsPage.templateSelect.press('Escape');
+    await expect(receiptsPage.options).toHaveCount(0);
     await receiptsPage.cancel();
   });
 });

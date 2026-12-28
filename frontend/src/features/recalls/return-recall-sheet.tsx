@@ -11,6 +11,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input';
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -106,7 +107,7 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
+      <SheetContent className="data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle>{tr('Trả ấn chỉ')} — {recall.code}</SheetTitle>
           <SheetDescription>
@@ -121,193 +122,195 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
         <form
           onSubmit={form.handleSubmit(handleValidSubmit)}
           noValidate
-          className="flex flex-1 flex-col gap-4 px-4 pb-4"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <ApiErrorBanner error={submitError} />
-          {lastAttempt?.sentBackReason ? (
-            <p className="rounded-md border border-dashed p-2.5 text-sm">
-              {tr('Lần trả trước bị trả lại')}: <strong>{lastAttempt.sentBackReason}</strong>
-            </p>
-          ) : null}
+          <SheetBody>
+            <ApiErrorBanner error={submitError} />
+            {lastAttempt?.sentBackReason ? (
+              <p className="rounded-2xl bg-muted/60 p-3 text-sm">
+                {tr('Lần trả trước bị trả lại')}: <strong>{lastAttempt.sentBackReason}</strong>
+              </p>
+            ) : null}
 
-          <FieldGroup>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(errors.returnedOn) || undefined}>
-                <FieldLabel htmlFor="return-date">{tr('Ngày trả')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="returnedOn"
-                  render={({ field }) => (
-                    <DatePicker id="return-date" value={field.value} onValueChange={field.onChange} />
-                  )}
-                />
-                {errors.returnedOn ? <FieldError>{errors.returnedOn.message}</FieldError> : null}
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="return-schedule">{tr('Số bảng kê')}</FieldLabel>
-                <Input id="return-schedule" {...form.register('scheduleRef')} placeholder={tr('Tùy chọn')} />
-              </Field>
-            </div>
-          </FieldGroup>
+            <FieldGroup>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field data-invalid={Boolean(errors.returnedOn) || undefined}>
+                  <FieldLabel htmlFor="return-date">{tr('Ngày trả')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="returnedOn"
+                    render={({ field }) => (
+                      <DatePicker id="return-date" value={field.value} onValueChange={field.onChange} />
+                    )}
+                  />
+                  {errors.returnedOn ? <FieldError>{errors.returnedOn.message}</FieldError> : null}
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="return-schedule">{tr('Số bảng kê')}</FieldLabel>
+                  <Input id="return-schedule" {...form.register('scheduleRef')} placeholder={tr('Tùy chọn')} />
+                </Field>
+              </div>
+            </FieldGroup>
 
-          {errors.lines?.root ?? errors.lines?.message ? (
-            <FieldError>{errors.lines?.root?.message ?? errors.lines?.message}</FieldError>
-          ) : null}
+            {errors.lines?.root ?? errors.lines?.message ? (
+              <FieldError>{errors.lines?.root?.message ?? errors.lines?.message}</FieldError>
+            ) : null}
 
-          {recall.lines.map((requested) => {
-            const templateId = String(requested.templateId);
-            const template = templateById.get(templateId);
-            const serialized = template?.certificateDetail?.trackingMode === 'SERIALIZED';
-            const serialSchema = getSerialSchema(template?.certificateDetail?.serialSchemaId);
-            const unit = serialized ? tr('seri') : getPackagingUnitName(template?.managementUnitId);
-            const total = totals.get(templateId) ?? 0;
-            const holdings = (stockQuery.data?.serialHoldings ?? []).filter(
-              (h) => h.templateId === requested.templateId && h.status === 'AVAILABLE',
-            );
-            const balance = stockQuery.data?.quantityBalances.find((b) => b.templateId === requested.templateId);
-            const templateLines = fields
-              .map((field, index) => ({ field, index }))
-              .filter(({ index }) => values[index]?.templateId === templateId);
+            {recall.lines.map((requested) => {
+              const templateId = String(requested.templateId);
+              const template = templateById.get(templateId);
+              const serialized = template?.certificateDetail?.trackingMode === 'SERIALIZED';
+              const serialSchema = getSerialSchema(template?.certificateDetail?.serialSchemaId);
+              const unit = serialized ? tr('seri') : getPackagingUnitName(template?.managementUnitId);
+              const total = totals.get(templateId) ?? 0;
+              const holdings = (stockQuery.data?.serialHoldings ?? []).filter(
+                (h) => h.templateId === requested.templateId && h.status === 'AVAILABLE',
+              );
+              const balance = stockQuery.data?.quantityBalances.find((b) => b.templateId === requested.templateId);
+              const templateLines = fields
+                .map((field, index) => ({ field, index }))
+                .filter(({ index }) => values[index]?.templateId === templateId);
 
-            const fillRange = (holding: (typeof holdings)[number]) => {
-              if (!serialSchema) return;
-              const range = suggestReturnRange(holding, requested.quantity - total, serialSchema);
-              const empty = templateLines.find(({ index }) => !values[index].serialFrom && !values[index].serialTo);
-              if (empty) {
-                form.setValue(`lines.${empty.index}`, { ...values[empty.index], ...range });
-              } else {
-                append({ ...emptyLine(requested.templateId), ...range });
-              }
-            };
+              const fillRange = (holding: (typeof holdings)[number]) => {
+                if (!serialSchema) return;
+                const range = suggestReturnRange(holding, requested.quantity - total, serialSchema);
+                const empty = templateLines.find(({ index }) => !values[index].serialFrom && !values[index].serialTo);
+                if (empty) {
+                  form.setValue(`lines.${empty.index}`, { ...values[empty.index], ...range });
+                } else {
+                  append({ ...emptyLine(requested.templateId), ...range });
+                }
+              };
 
-            return (
-              <section key={requested.id} className="flex flex-col gap-3 rounded-lg border bg-card p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <h2 className="font-semibold">
-                    {template ? `${template.code} — ${template.name}` : `#${templateId}`}
-                  </h2>
-                  <span data-testid={`return-total-${templateId}`}>
-                    {tr('Trả')} {formatNumber(total)} / {formatNumber(requested.quantity)} {unit}
-                  </span>
-                </div>
+              return (
+                <section key={requested.id} className="flex flex-col gap-3 rounded-2xl border bg-card p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <h2 className="font-semibold">
+                      {template ? `${template.code} — ${template.name}` : `#${templateId}`}
+                    </h2>
+                    <span data-testid={`return-total-${templateId}`}>
+                      {tr('Trả')} {formatNumber(total)} / {formatNumber(requested.quantity)} {unit}
+                    </span>
+                  </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  {serialized ? (
-                    holdings.length === 0 ? (
-                      tr('Không còn dải seri khả dụng.')
-                    ) : (
-                      <>
-                        {tr('Dải khả dụng')}:
-                        {holdings.map((h) => (
-                          <Button
-                            key={h.id}
-                            type="button"
-                            size="xs"
-                            variant="secondary"
-                            disabled={total >= requested.quantity}
-                            onClick={() => fillRange(h)}
-                          >
-                            {h.serialFrom} → {h.serialTo} ({formatNumber(h.seqTo - h.seqFrom + 1)})
-                          </Button>
-                        ))}
-                      </>
-                    )
-                  ) : (
-                    tr('Khả dụng: {availableQuantity} {unit}', {
-                      availableQuantity: formatNumber(balance?.availableQuantity ?? 0),
-                      unit,
-                    })
-                  )}
-                </div>
-
-                {templateLines.map(({ field, index }) => {
-                  const lineErrors = errors.lines?.[index];
-                  return (
-                    <div key={field.id} className="flex items-start gap-3">
-                      {serialized ? (
-                        <>
-                          <Field data-invalid={Boolean(lineErrors?.serialFrom) || undefined}>
-                            <FieldLabel htmlFor={`return-from-${field.id}`}>{tr('Từ seri')} *</FieldLabel>
-                            <Input
-                              id={`return-from-${field.id}`}
-                              aria-label={tr('Từ seri dòng {line}', { line: index + 1 })}
-                              placeholder={serialSchema ? describeSerialPattern(serialSchema) : undefined}
-                              {...form.register(`lines.${index}.serialFrom`)}
-                              aria-invalid={Boolean(lineErrors?.serialFrom) || undefined}
-                            />
-                            {lineErrors?.serialFrom ? (
-                              <FieldError>{lineErrors.serialFrom.message}</FieldError>
-                            ) : null}
-                          </Field>
-                          <Field>
-                            <FieldLabel htmlFor={`return-to-${field.id}`}>{tr('Đến seri')} *</FieldLabel>
-                            <Input
-                              id={`return-to-${field.id}`}
-                              aria-label={tr('Đến seri dòng {line}', { line: index + 1 })}
-                              {...form.register(`lines.${index}.serialTo`)}
-                            />
-                          </Field>
-                        </>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    {serialized ? (
+                      holdings.length === 0 ? (
+                        tr('Không còn dải seri khả dụng.')
                       ) : (
-                        <Field data-invalid={Boolean(lineErrors?.quantity) || undefined}>
-                          <FieldLabel htmlFor={`return-qty-${field.id}`}>{tr('Số lượng trả')} ({unit}) *</FieldLabel>
-                          <Input
-                            id={`return-qty-${field.id}`}
-                            aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
-                            type="number"
-                            min={1}
-                            {...form.register(`lines.${index}.quantity`)}
-                            aria-invalid={Boolean(lineErrors?.quantity) || undefined}
-                          />
-                          {lineErrors?.quantity ? <FieldError>{lineErrors.quantity.message}</FieldError> : null}
-                        </Field>
-                      )}
-                      {fields.length > 1 ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="mt-6"
-                          aria-label={tr('Xóa dòng {line}', { line: index + 1 })}
-                          onClick={() => remove(index)}
-                        >
-                          <Trash2 />
-                        </Button>
-                      ) : null}
-                    </div>
-                  );
-                })}
+                        <>
+                          {tr('Dải khả dụng')}:
+                          {holdings.map((h) => (
+                            <Button
+                              key={h.id}
+                              type="button"
+                              size="xs"
+                              variant="secondary"
+                              disabled={total >= requested.quantity}
+                              onClick={() => fillRange(h)}
+                            >
+                              {h.serialFrom} → {h.serialTo} ({formatNumber(h.seqTo - h.seqFrom + 1)})
+                            </Button>
+                          ))}
+                        </>
+                      )
+                    ) : (
+                      tr('Khả dụng: {availableQuantity} {unit}', {
+                        availableQuantity: formatNumber(balance?.availableQuantity ?? 0),
+                        unit,
+                      })
+                    )}
+                  </div>
 
-                {serialized || templateLines.length === 0 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    className="self-start"
-                    onClick={() => append(emptyLine(requested.templateId))}
-                  >
-                    <Plus data-icon="inline-start" />
-                    {serialized ? tr('Thêm dải seri') : tr('Thêm dòng')}
-                  </Button>
-                ) : null}
-              </section>
-            );
-          })}
+                  {templateLines.map(({ field, index }) => {
+                    const lineErrors = errors.lines?.[index];
+                    return (
+                      <div key={field.id} className="flex items-start gap-3">
+                        {serialized ? (
+                          <>
+                            <Field data-invalid={Boolean(lineErrors?.serialFrom) || undefined}>
+                              <FieldLabel htmlFor={`return-from-${field.id}`}>{tr('Từ seri')} *</FieldLabel>
+                              <Input
+                                id={`return-from-${field.id}`}
+                                aria-label={tr('Từ seri dòng {line}', { line: index + 1 })}
+                                placeholder={serialSchema ? describeSerialPattern(serialSchema) : undefined}
+                                {...form.register(`lines.${index}.serialFrom`)}
+                                aria-invalid={Boolean(lineErrors?.serialFrom) || undefined}
+                              />
+                              {lineErrors?.serialFrom ? (
+                                <FieldError>{lineErrors.serialFrom.message}</FieldError>
+                              ) : null}
+                            </Field>
+                            <Field>
+                              <FieldLabel htmlFor={`return-to-${field.id}`}>{tr('Đến seri')} *</FieldLabel>
+                              <Input
+                                id={`return-to-${field.id}`}
+                                aria-label={tr('Đến seri dòng {line}', { line: index + 1 })}
+                                {...form.register(`lines.${index}.serialTo`)}
+                              />
+                            </Field>
+                          </>
+                        ) : (
+                          <Field data-invalid={Boolean(lineErrors?.quantity) || undefined}>
+                            <FieldLabel htmlFor={`return-qty-${field.id}`}>{tr('Số lượng trả')} ({unit}) *</FieldLabel>
+                            <Input
+                              id={`return-qty-${field.id}`}
+                              aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
+                              type="number"
+                              min={1}
+                              {...form.register(`lines.${index}.quantity`)}
+                              aria-invalid={Boolean(lineErrors?.quantity) || undefined}
+                            />
+                            {lineErrors?.quantity ? <FieldError>{lineErrors.quantity.message}</FieldError> : null}
+                          </Field>
+                        )}
+                        {fields.length > 1 ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="mt-6"
+                            aria-label={tr('Xóa dòng {line}', { line: index + 1 })}
+                            onClick={() => remove(index)}
+                          >
+                            <Trash2 />
+                          </Button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
 
-          {isShort ? (
-            <Field data-invalid={Boolean(errors.shortfallReason) || undefined}>
-              <FieldLabel htmlFor="return-shortfall">{tr('Lý do trả thiếu')} *</FieldLabel>
-              <Input
-                id="return-shortfall"
-                {...form.register('shortfallReason')}
-                aria-invalid={Boolean(errors.shortfallReason) || undefined}
-              />
-              {errors.shortfallReason ? <FieldError>{errors.shortfallReason.message}</FieldError> : null}
-            </Field>
-          ) : null}
+                  {serialized || templateLines.length === 0 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="self-start"
+                      onClick={() => append(emptyLine(requested.templateId))}
+                    >
+                      <Plus data-icon="inline-start" />
+                      {serialized ? tr('Thêm dải seri') : tr('Thêm dòng')}
+                    </Button>
+                  ) : null}
+                </section>
+              );
+            })}
 
-          <SheetFooter className="mt-auto px-0">
-            <Button type="button" variant="outline" onClick={onClose}>
+            {isShort ? (
+              <Field data-invalid={Boolean(errors.shortfallReason) || undefined}>
+                <FieldLabel htmlFor="return-shortfall">{tr('Lý do trả thiếu')} *</FieldLabel>
+                <Input
+                  id="return-shortfall"
+                  {...form.register('shortfallReason')}
+                  aria-invalid={Boolean(errors.shortfallReason) || undefined}
+                />
+                {errors.shortfallReason ? <FieldError>{errors.shortfallReason.message}</FieldError> : null}
+              </Field>
+            ) : null}
+          </SheetBody>
+
+          <SheetFooter>
+            <Button type="button" variant="ghost" onClick={onClose}>
               {tr('Hủy')}
             </Button>
             <Button type="submit" disabled={returnMutation.isPending}>

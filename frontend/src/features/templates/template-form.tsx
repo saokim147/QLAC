@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { Eye, ImagePlus, Lock, Trash2 } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { SheetBody, SheetFooter } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { getCertificateTemplate, getTemplateImageContentUrl } from '@/api/catalog';
 import { ApiClientError } from '@/api/client';
@@ -60,8 +61,7 @@ import { TemplateImageViewerDialog } from './template-image-viewer-dialog';
 
 export interface TemplateFormProps {
   onClose: () => void;
-  className?: string;
-  footerClassName?: string;
+  layout: 'page' | 'sheet';
   editingTemplate: PublicationTemplate | null;
   allTemplates: PublicationTemplate[];
   templatesLoading: boolean;
@@ -133,10 +133,22 @@ interface StagedTemplateImage {
   caption: string | null;
 }
 
+function PageBody({ children }: PropsWithChildren) {
+  return <div className="flex flex-col gap-4">{children}</div>;
+}
+
+function PageFooter({ children }: PropsWithChildren) {
+  return <div className="flex flex-col gap-2 pt-6 sm:flex-row sm:justify-end">{children}</div>;
+}
+
+const LAYOUT_PARTS = {
+  page: { Body: PageBody, Footer: PageFooter },
+  sheet: { Body: SheetBody, Footer: SheetFooter },
+};
+
 export function TemplateForm({
   onClose,
-  className,
-  footerClassName,
+  layout,
   editingTemplate,
   allTemplates,
   templatesLoading,
@@ -439,291 +451,175 @@ export function TemplateForm({
   };
 
   const plyCount = form.watch('plyCount');
+  const { Body, Footer } = LAYOUT_PARTS[layout];
 
   return (
     <>
-        <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate data-testid="template-form" className={cn('flex flex-1 flex-col gap-4', className)}>
-          <ApiErrorBanner error={submitError} />
+        <form onSubmit={form.handleSubmit(handleValidSubmit)} noValidate data-testid="template-form" className={cn('flex flex-1 flex-col', layout === 'sheet' && 'min-h-0')}>
+          <Body>
+            <ApiErrorBanner error={submitError} />
 
-          <FieldGroup>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Field
-                className="sm:col-span-2"
-                data-invalid={Boolean(errors.code) || undefined}
-                data-disabled={disabledAll || undefined}
-              >
-                <FieldLabel htmlFor="tpl-code">{tr('Mã mẫu')} *</FieldLabel>
-                <Input
-                  id="tpl-code"
-                  {...form.register('code')}
-                  disabled={disabledAll}
-                  aria-invalid={Boolean(errors.code) || undefined}
-                  placeholder={tr('VD: 67/2023M')}
-                />
-                {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
-              </Field>
-
-              <Field
-                data-invalid={Boolean(errors.version) || undefined}
-                data-disabled={disabledAll || undefined}
-              >
-                <FieldLabel htmlFor="tpl-version">{tr('Phiên bản')} *</FieldLabel>
-                <Input
-                  id="tpl-version"
-                  type="number"
-                  min={1}
-                  {...form.register('version')}
-                  disabled={disabledAll}
-                  aria-invalid={Boolean(errors.version) || undefined}
-                />
-                {errors.version ? <FieldError>{errors.version.message}</FieldError> : null}
-              </Field>
-            </div>
-
-            <Field
-              data-invalid={Boolean(errors.name) || undefined}
-              data-disabled={disabledAll || undefined}
-            >
-              <FieldLabel htmlFor="tpl-name">{tr('Tên mẫu')} *</FieldLabel>
-              <Input
-                id="tpl-name"
-                {...form.register('name')}
-                disabled={disabledAll}
-                aria-invalid={Boolean(errors.name) || undefined}
-                placeholder={tr('VD: BH TNDS xe mô tô')}
-              />
-              {errors.name ? <FieldError>{errors.name.message}</FieldError> : null}
-            </Field>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Field
-                data-invalid={Boolean(errors.promulgationDecision) || undefined}
-                data-disabled={disabledAll || undefined}
-              >
-                <FieldLabel htmlFor="tpl-decision">{tr('QĐ ban hành')} *</FieldLabel>
-                <Input
-                  id="tpl-decision"
-                  {...form.register('promulgationDecision')}
-                  disabled={disabledAll}
-                  aria-invalid={Boolean(errors.promulgationDecision) || undefined}
-                  placeholder={tr('VD: 67/2023')}
-                />
-                {errors.promulgationDecision ? (
-                  <FieldError>{errors.promulgationDecision.message}</FieldError>
-                ) : null}
-              </Field>
-
-              <Field
-                data-invalid={Boolean(errors.approvedAt) || undefined}
-                data-disabled={disabledAll || undefined}
-              >
-                <FieldLabel htmlFor="tpl-approved-at">{tr('Ngày duyệt')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="approvedAt"
-                  render={({ field }) => (
-                    <DatePicker
-                      id="tpl-approved-at"
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      disabled={disabledAll}
-                      aria-invalid={Boolean(errors.approvedAt) || undefined}
-                    />
-                  )}
-                />
-                {errors.approvedAt ? <FieldError>{errors.approvedAt.message}</FieldError> : null}
-              </Field>
-
-              <Field data-disabled={disabledAll || undefined}>
-                <FieldLabel htmlFor="tpl-approved-by">{tr('Người duyệt')}</FieldLabel>
-                <Input
-                  id="tpl-approved-by"
-                  {...form.register('approvedBy')}
-                  disabled={disabledAll}
-                  placeholder={tr('VD: Ban TGĐ')}
-                />
-              </Field>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Field data-disabled={disabledAll || undefined}>
-                <FieldLabel htmlFor="tpl-lob">{tr('Nghiệp vụ')}</FieldLabel>
-                <Input
-                  id="tpl-lob"
-                  {...form.register('lineOfBusiness')}
-                  disabled={disabledAll}
-                  placeholder={tr('VD: BH XeCG')}
-                />
-              </Field>
-
-              <Field data-disabled={disabledAll || undefined}>
-                <FieldLabel htmlFor="tpl-insured-obj">{tr('Đối tượng')}</FieldLabel>
-                <Input
-                  id="tpl-insured-obj"
-                  {...form.register('insuredObject')}
-                  disabled={disabledAll}
-                  placeholder={tr('VD: Xe máy')}
-                />
-              </Field>
-
-              <Field data-disabled={disabledAll || undefined}>
-                <FieldLabel htmlFor="tpl-product-ref">{tr('Mã sản phẩm')}</FieldLabel>
-                <Input
-                  id="tpl-product-ref"
-                  type="number"
-                  {...form.register('insuranceProductRef')}
-                  disabled={disabledAll}
-                  placeholder={tr('Tùy chọn')}
-                />
-                {errors.insuranceProductRef ? (
-                  <FieldError>{errors.insuranceProductRef.message}</FieldError>
-                ) : null}
-              </Field>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field
-                data-invalid={Boolean(errors.distributionUnitId) || undefined}
-                data-disabled={disabledAll || undefined}
-              >
-                <FieldLabel>{tr('Đơn vị phân phối')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="distributionUnitId"
-                  render={({ field }) => (
-                    <Select
-                      items={unitItems}
-                      value={field.value}
-                      onValueChange={(v) => {
-                        if (v) field.onChange(v);
-                      }}
-                      disabled={disabledAll}
-                    >
-                      <SelectTrigger aria-label={tr('Đơn vị phân phối')} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {unitItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.distributionUnitId ? (
-                  <FieldError>{errors.distributionUnitId.message}</FieldError>
-                ) : null}
-              </Field>
-
-              <Field
-                data-invalid={Boolean(errors.managementUnitId) || undefined}
-                data-disabled={disabledAll || undefined}
-              >
-                <FieldLabel>{tr('Đơn vị quản lý')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="managementUnitId"
-                  render={({ field }) => (
-                    <Select
-                      items={unitItems}
-                      value={field.value}
-                      onValueChange={(v) => {
-                        if (v) field.onChange(v);
-                      }}
-                      disabled={disabledAll}
-                    >
-                      <SelectTrigger aria-label={tr('Đơn vị quản lý')} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {unitItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.managementUnitId ? (
-                  <FieldError>{errors.managementUnitId.message}</FieldError>
-                ) : null}
-              </Field>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field
-                data-invalid={Boolean(errors.ownershipScope) || undefined}
-                data-disabled={disabledAll || undefined}
-              >
-                <FieldLabel>{tr('Phạm vi')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="ownershipScope"
-                  render={({ field }) => (
-                    <Select
-                      items={scopeItems}
-                      value={field.value}
-                      onValueChange={(v) => {
-                        if (v === 'HQ_SHARED' || v === 'BRANCH_LOCKED') {
-                          form.setValue(
-                            'ownerUnitId',
-                            v === 'HQ_SHARED' ? '' : form.getValues('ownerUnitId') || String(defaultOwnerId ?? ''),
-                          );
-                          field.onChange(v);
-                        }
-                      }}
-                      disabled={disabledAll}
-                    >
-                      <SelectTrigger aria-label={tr('Phạm vi')} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {scopeItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.ownershipScope ? (
-                  <FieldError>{errors.ownershipScope.message}</FieldError>
-                ) : null}
-              </Field>
-
-              {form.watch('ownershipScope') === 'BRANCH_LOCKED' ? (
+            <FieldGroup>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Field
-                  data-invalid={Boolean(errors.ownerUnitId) || undefined}
+                  className="sm:col-span-2"
+                  data-invalid={Boolean(errors.code) || undefined}
                   data-disabled={disabledAll || undefined}
                 >
-                  <FieldLabel>{tr('Đơn vị sở hữu')} *</FieldLabel>
+                  <FieldLabel htmlFor="tpl-code">{tr('Mã mẫu')} *</FieldLabel>
+                  <Input
+                    id="tpl-code"
+                    {...form.register('code')}
+                    disabled={disabledAll}
+                    aria-invalid={Boolean(errors.code) || undefined}
+                    placeholder={tr('VD: 67/2023M')}
+                  />
+                  {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
+                </Field>
+
+                <Field
+                  data-invalid={Boolean(errors.version) || undefined}
+                  data-disabled={disabledAll || undefined}
+                >
+                  <FieldLabel htmlFor="tpl-version">{tr('Phiên bản')} *</FieldLabel>
+                  <Input
+                    id="tpl-version"
+                    type="number"
+                    min={1}
+                    {...form.register('version')}
+                    disabled={disabledAll}
+                    aria-invalid={Boolean(errors.version) || undefined}
+                  />
+                  {errors.version ? <FieldError>{errors.version.message}</FieldError> : null}
+                </Field>
+              </div>
+
+              <Field
+                data-invalid={Boolean(errors.name) || undefined}
+                data-disabled={disabledAll || undefined}
+              >
+                <FieldLabel htmlFor="tpl-name">{tr('Tên mẫu')} *</FieldLabel>
+                <Input
+                  id="tpl-name"
+                  {...form.register('name')}
+                  disabled={disabledAll}
+                  aria-invalid={Boolean(errors.name) || undefined}
+                  placeholder={tr('VD: BH TNDS xe mô tô')}
+                />
+                {errors.name ? <FieldError>{errors.name.message}</FieldError> : null}
+              </Field>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <Field
+                  data-invalid={Boolean(errors.promulgationDecision) || undefined}
+                  data-disabled={disabledAll || undefined}
+                >
+                  <FieldLabel htmlFor="tpl-decision">{tr('QĐ ban hành')} *</FieldLabel>
+                  <Input
+                    id="tpl-decision"
+                    {...form.register('promulgationDecision')}
+                    disabled={disabledAll}
+                    aria-invalid={Boolean(errors.promulgationDecision) || undefined}
+                    placeholder={tr('VD: 67/2023')}
+                  />
+                  {errors.promulgationDecision ? (
+                    <FieldError>{errors.promulgationDecision.message}</FieldError>
+                  ) : null}
+                </Field>
+
+                <Field
+                  data-invalid={Boolean(errors.approvedAt) || undefined}
+                  data-disabled={disabledAll || undefined}
+                >
+                  <FieldLabel htmlFor="tpl-approved-at">{tr('Ngày duyệt')} *</FieldLabel>
                   <Controller
                     control={form.control}
-                    name="ownerUnitId"
+                    name="approvedAt"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="tpl-approved-at"
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        disabled={disabledAll}
+                        aria-invalid={Boolean(errors.approvedAt) || undefined}
+                      />
+                    )}
+                  />
+                  {errors.approvedAt ? <FieldError>{errors.approvedAt.message}</FieldError> : null}
+                </Field>
+
+                <Field data-disabled={disabledAll || undefined}>
+                  <FieldLabel htmlFor="tpl-approved-by">{tr('Người duyệt')}</FieldLabel>
+                  <Input
+                    id="tpl-approved-by"
+                    {...form.register('approvedBy')}
+                    disabled={disabledAll}
+                    placeholder={tr('VD: Ban TGĐ')}
+                  />
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <Field data-disabled={disabledAll || undefined}>
+                  <FieldLabel htmlFor="tpl-lob">{tr('Nghiệp vụ')}</FieldLabel>
+                  <Input
+                    id="tpl-lob"
+                    {...form.register('lineOfBusiness')}
+                    disabled={disabledAll}
+                    placeholder={tr('VD: BH XeCG')}
+                  />
+                </Field>
+
+                <Field data-disabled={disabledAll || undefined}>
+                  <FieldLabel htmlFor="tpl-insured-obj">{tr('Đối tượng')}</FieldLabel>
+                  <Input
+                    id="tpl-insured-obj"
+                    {...form.register('insuredObject')}
+                    disabled={disabledAll}
+                    placeholder={tr('VD: Xe máy')}
+                  />
+                </Field>
+
+                <Field data-disabled={disabledAll || undefined}>
+                  <FieldLabel htmlFor="tpl-product-ref">{tr('Mã sản phẩm')}</FieldLabel>
+                  <Input
+                    id="tpl-product-ref"
+                    type="number"
+                    {...form.register('insuranceProductRef')}
+                    disabled={disabledAll}
+                    placeholder={tr('Tùy chọn')}
+                  />
+                  {errors.insuranceProductRef ? (
+                    <FieldError>{errors.insuranceProductRef.message}</FieldError>
+                  ) : null}
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  data-invalid={Boolean(errors.distributionUnitId) || undefined}
+                  data-disabled={disabledAll || undefined}
+                >
+                  <FieldLabel>{tr('Đơn vị phân phối')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="distributionUnitId"
                     render={({ field }) => (
                       <Select
-                        items={ownerUnitItems}
+                        items={unitItems}
                         value={field.value}
-                        onValueChange={(v) => field.onChange(v ?? '')}
+                        onValueChange={(v) => {
+                          if (v) field.onChange(v);
+                        }}
                         disabled={disabledAll}
                       >
-                        <SelectTrigger aria-label={tr('Đơn vị sở hữu')} className="w-full">
+                        <SelectTrigger aria-label={tr('Đơn vị phân phối')} className="w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent alignItemWithTrigger={false}>
                           <SelectGroup>
-                            {ownerUnitItems.map((item) => (
-                              <SelectItem key={item.value || 'empty'} value={item.value}>
+                            {unitItems.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
                                 {item.label}
                               </SelectItem>
                             ))}
@@ -732,92 +628,303 @@ export function TemplateForm({
                       </Select>
                     )}
                   />
-                  {errors.ownerUnitId ? (
-                    <FieldError>{errors.ownerUnitId.message}</FieldError>
+                  {errors.distributionUnitId ? (
+                    <FieldError>{errors.distributionUnitId.message}</FieldError>
                   ) : null}
                 </Field>
-              ) : null}
-            </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field
-                data-invalid={Boolean(errors.trackingMode) || undefined}
-                data-disabled={serialConfigLocked || undefined}
-              >
-                <FieldLabel>{tr('Cách theo dõi')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="trackingMode"
-                  render={({ field }) => (
-                    <Select
-                      items={trackingItems}
-                      value={field.value}
-                      onValueChange={(v) => {
-                        if (v === 'SERIALIZED' || v === 'QUANTITY') {
-                          form.setValue(
-                            'serialSchemaId',
-                            v === 'QUANTITY' ? '' : form.getValues('serialSchemaId'),
-                          );
-                          field.onChange(v);
-                        }
-                      }}
-                      disabled={serialConfigLocked}
-                    >
-                      <SelectTrigger
-                        aria-label={tr('Cách theo dõi')}
-                        data-testid="tpl-tracking-mode"
-                        className="w-full"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {trackingItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {trackingInUse ? (
-                  <FieldDescription>
-                    {tr('Đã in hoặc nhập kho nên không đổi được.')}
-                  </FieldDescription>
-                ) : null}
-                {errors.trackingMode ? (
-                  <FieldError>{errors.trackingMode.message}</FieldError>
-                ) : null}
-              </Field>
-
-              {form.watch('trackingMode') === 'SERIALIZED' ? (
                 <Field
-                  data-invalid={Boolean(errors.serialSchemaId) || undefined}
-                  data-disabled={serialConfigLocked || undefined}
+                  data-invalid={Boolean(errors.managementUnitId) || undefined}
+                  data-disabled={disabledAll || undefined}
                 >
-                  <FieldLabel>Serial Schema *</FieldLabel>
+                  <FieldLabel>{tr('Đơn vị quản lý')} *</FieldLabel>
                   <Controller
                     control={form.control}
-                    name="serialSchemaId"
+                    name="managementUnitId"
                     render={({ field }) => (
                       <Select
-                        items={schemaItems}
+                        items={unitItems}
                         value={field.value}
-                        onValueChange={(v) => field.onChange(v ?? '')}
-                        disabled={serialConfigLocked || templatesLoading}
+                        onValueChange={(v) => {
+                          if (v) field.onChange(v);
+                        }}
+                        disabled={disabledAll}
+                      >
+                        <SelectTrigger aria-label={tr('Đơn vị quản lý')} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {unitItems.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.managementUnitId ? (
+                    <FieldError>{errors.managementUnitId.message}</FieldError>
+                  ) : null}
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  data-invalid={Boolean(errors.ownershipScope) || undefined}
+                  data-disabled={disabledAll || undefined}
+                >
+                  <FieldLabel>{tr('Phạm vi')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="ownershipScope"
+                    render={({ field }) => (
+                      <Select
+                        items={scopeItems}
+                        value={field.value}
+                        onValueChange={(v) => {
+                          if (v === 'HQ_SHARED' || v === 'BRANCH_LOCKED') {
+                            form.setValue(
+                              'ownerUnitId',
+                              v === 'HQ_SHARED' ? '' : form.getValues('ownerUnitId') || String(defaultOwnerId ?? ''),
+                            );
+                            field.onChange(v);
+                          }
+                        }}
+                        disabled={disabledAll}
+                      >
+                        <SelectTrigger aria-label={tr('Phạm vi')} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {scopeItems.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.ownershipScope ? (
+                    <FieldError>{errors.ownershipScope.message}</FieldError>
+                  ) : null}
+                </Field>
+
+                {form.watch('ownershipScope') === 'BRANCH_LOCKED' ? (
+                  <Field
+                    data-invalid={Boolean(errors.ownerUnitId) || undefined}
+                    data-disabled={disabledAll || undefined}
+                  >
+                    <FieldLabel>{tr('Đơn vị sở hữu')} *</FieldLabel>
+                    <Controller
+                      control={form.control}
+                      name="ownerUnitId"
+                      render={({ field }) => (
+                        <Select
+                          items={ownerUnitItems}
+                          value={field.value}
+                          onValueChange={(v) => field.onChange(v ?? '')}
+                          disabled={disabledAll}
+                        >
+                          <SelectTrigger aria-label={tr('Đơn vị sở hữu')} className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent alignItemWithTrigger={false}>
+                            <SelectGroup>
+                              {ownerUnitItems.map((item) => (
+                                <SelectItem key={item.value || 'empty'} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {errors.ownerUnitId ? (
+                      <FieldError>{errors.ownerUnitId.message}</FieldError>
+                    ) : null}
+                  </Field>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  data-invalid={Boolean(errors.trackingMode) || undefined}
+                  data-disabled={serialConfigLocked || undefined}
+                >
+                  <FieldLabel>{tr('Cách theo dõi')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="trackingMode"
+                    render={({ field }) => (
+                      <Select
+                        items={trackingItems}
+                        value={field.value}
+                        onValueChange={(v) => {
+                          if (v === 'SERIALIZED' || v === 'QUANTITY') {
+                            form.setValue(
+                              'serialSchemaId',
+                              v === 'QUANTITY' ? '' : form.getValues('serialSchemaId'),
+                            );
+                            field.onChange(v);
+                          }
+                        }}
+                        disabled={serialConfigLocked}
                       >
                         <SelectTrigger
-                          aria-label="Serial Schema"
-                          data-testid="tpl-serial-schema"
+                          aria-label={tr('Cách theo dõi')}
+                          data-testid="tpl-tracking-mode"
                           className="w-full"
                         >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent alignItemWithTrigger={false}>
                           <SelectGroup>
-                            {schemaItems.map((item) => (
+                            {trackingItems.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {trackingInUse ? (
+                    <FieldDescription>
+                      {tr('Đã in hoặc nhập kho nên không đổi được.')}
+                    </FieldDescription>
+                  ) : null}
+                  {errors.trackingMode ? (
+                    <FieldError>{errors.trackingMode.message}</FieldError>
+                  ) : null}
+                </Field>
+
+                {form.watch('trackingMode') === 'SERIALIZED' ? (
+                  <Field
+                    data-invalid={Boolean(errors.serialSchemaId) || undefined}
+                    data-disabled={serialConfigLocked || undefined}
+                  >
+                    <FieldLabel>Serial Schema *</FieldLabel>
+                    <Controller
+                      control={form.control}
+                      name="serialSchemaId"
+                      render={({ field }) => (
+                        <Select
+                          items={schemaItems}
+                          value={field.value}
+                          onValueChange={(v) => field.onChange(v ?? '')}
+                          disabled={serialConfigLocked || templatesLoading}
+                        >
+                          <SelectTrigger
+                            aria-label="Serial Schema"
+                            data-testid="tpl-serial-schema"
+                            className="w-full"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent alignItemWithTrigger={false}>
+                            <SelectGroup>
+                              {schemaItems.map((item) => (
+                                <SelectItem key={item.value || 'empty'} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {errors.serialSchemaId ? (
+                      <FieldError>{errors.serialSchemaId.message}</FieldError>
+                    ) : null}
+                  </Field>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <Field
+                  data-invalid={Boolean(errors.plyCount) || undefined}
+                  data-disabled={disabledAll || undefined}
+                >
+                  <FieldLabel htmlFor="tpl-ply-count">{tr('Số liên')} *</FieldLabel>
+                  <Input
+                    id="tpl-ply-count"
+                    type="number"
+                    min={1}
+                    {...form.register('plyCount')}
+                    disabled={disabledAll}
+                    aria-invalid={Boolean(errors.plyCount) || undefined}
+                  />
+                  {errors.plyCount ? <FieldError>{errors.plyCount.message}</FieldError> : null}
+                </Field>
+
+                <Field
+                  data-invalid={Boolean(errors.contentMode) || undefined}
+                  data-disabled={disabledAll || undefined}
+                >
+                  <FieldLabel>{tr('Nội dung')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="contentMode"
+                    render={({ field }) => (
+                      <Select
+                        items={contentItems}
+                        value={field.value}
+                        onValueChange={(v) => {
+                          if (v === 'WITH_CONTENT' || v === 'BLANK') {
+                            field.onChange(v);
+                          }
+                        }}
+                        disabled={disabledAll}
+                      >
+                        <SelectTrigger aria-label={tr('Nội dung')} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {contentItems.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.contentMode ? (
+                    <FieldError>{errors.contentMode.message}</FieldError>
+                  ) : null}
+                </Field>
+
+                <Field
+                  data-invalid={Boolean(errors.replacesTemplateId) || undefined}
+                  data-disabled={disabledAll || undefined}
+                >
+                  <FieldLabel>{tr('Thay thế mẫu')}</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="replacesTemplateId"
+                    render={({ field }) => (
+                      <Select
+                        items={replacementItems}
+                        value={field.value}
+                        onValueChange={(v) => field.onChange(v ?? '')}
+                        disabled={disabledAll}
+                      >
+                        <SelectTrigger aria-label={tr('Thay thế mẫu')} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {replacementItems.map((item) => (
                               <SelectItem key={item.value || 'empty'} value={item.value}>
                                 {item.label}
                               </SelectItem>
@@ -827,339 +934,247 @@ export function TemplateForm({
                       </Select>
                     )}
                   />
-                  {errors.serialSchemaId ? (
-                    <FieldError>{errors.serialSchemaId.message}</FieldError>
+                  {errors.replacesTemplateId ? (
+                    <FieldError>{errors.replacesTemplateId.message}</FieldError>
                   ) : null}
                 </Field>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Field
-                data-invalid={Boolean(errors.plyCount) || undefined}
-                data-disabled={disabledAll || undefined}
-              >
-                <FieldLabel htmlFor="tpl-ply-count">{tr('Số liên')} *</FieldLabel>
-                <Input
-                  id="tpl-ply-count"
-                  type="number"
-                  min={1}
-                  {...form.register('plyCount')}
-                  disabled={disabledAll}
-                  aria-invalid={Boolean(errors.plyCount) || undefined}
-                />
-                {errors.plyCount ? <FieldError>{errors.plyCount.message}</FieldError> : null}
-              </Field>
-
-              <Field
-                data-invalid={Boolean(errors.contentMode) || undefined}
-                data-disabled={disabledAll || undefined}
-              >
-                <FieldLabel>{tr('Nội dung')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="contentMode"
-                  render={({ field }) => (
-                    <Select
-                      items={contentItems}
-                      value={field.value}
-                      onValueChange={(v) => {
-                        if (v === 'WITH_CONTENT' || v === 'BLANK') {
-                          field.onChange(v);
-                        }
-                      }}
-                      disabled={disabledAll}
-                    >
-                      <SelectTrigger aria-label={tr('Nội dung')} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {contentItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.contentMode ? (
-                  <FieldError>{errors.contentMode.message}</FieldError>
-                ) : null}
-              </Field>
-
-              <Field
-                data-invalid={Boolean(errors.replacesTemplateId) || undefined}
-                data-disabled={disabledAll || undefined}
-              >
-                <FieldLabel>{tr('Thay thế mẫu')}</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="replacesTemplateId"
-                  render={({ field }) => (
-                    <Select
-                      items={replacementItems}
-                      value={field.value}
-                      onValueChange={(v) => field.onChange(v ?? '')}
-                      disabled={disabledAll}
-                    >
-                      <SelectTrigger aria-label={tr('Thay thế mẫu')} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {replacementItems.map((item) => (
-                            <SelectItem key={item.value || 'empty'} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.replacesTemplateId ? (
-                  <FieldError>{errors.replacesTemplateId.message}</FieldError>
-                ) : null}
-              </Field>
-            </div>
-          </FieldGroup>
-
-          <div className="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-medium">{tr('Hình ảnh')}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {tr('PNG, JPEG, WebP · tối đa 5 MB')}
-                </p>
               </div>
-              {imagesLocked ? (
-                <Badge variant="secondary" className="gap-1">
-                  <Lock className="size-3" />
-                  {isRetired
-                    ? tr('Đã ngưng')
-                    : hasPrintBatches
-                      ? tr('Khóa sau khi in')
-                      : tr('Chỉ xem')}
-                </Badge>
-              ) : null}
-            </div>
+            </FieldGroup>
 
-            <ApiErrorBanner error={imageError} />
-
-            {editingTemplate ? (
-              existingImages.length === 0 ? (
-                <p className="py-2 text-xs text-muted-foreground">
-                  {tr('Chưa có ảnh.')}
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {existingImages.map((img) => {
-                    const imgUrl = getTemplateImageContentUrl(editingTemplate.id, img.id);
-                    return (
-                      <div
-                        key={img.id}
-                        className="flex items-center gap-3 rounded-md border bg-background p-2"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setViewerImageId(img.id)}
-                          className="group relative size-14 shrink-0 overflow-hidden rounded border bg-muted"
-                          title={tr('Xem phóng to')}
-                        >
-                          <img
-                            src={imgUrl}
-                            alt={getTemplateImageLabel(img.kind, img.plyNumber)}
-                            className="size-full object-cover"
-                          />
-                          <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-                            <Eye className="size-4 text-white" />
-                          </span>
-                        </button>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <Badge variant="outline" className="text-[11px]">
-                              {getTemplateImageLabel(img.kind, img.plyNumber)}
-                            </Badge>
-                            <span className="text-[11px] text-muted-foreground">
-                              {formatImageByteSize(img.byteSize)}
-                            </span>
-                          </div>
-                          {img.caption ? (
-                            <p className="truncate text-xs font-medium">{img.caption}</p>
-                          ) : null}
-                          <p className="truncate text-[11px] text-muted-foreground">
-                            {img.fileName}
-                          </p>
-                        </div>
-                        {!imagesLocked ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={tr('Xóa ảnh {label}', {
-                              label: getTemplateImageLabel(img.kind, img.plyNumber),
-                            })}
-                            disabled={deletingImageId === img.id}
-                            onClick={() => void handleDeleteExistingImage(img.id)}
-                          >
-                            {deletingImageId === img.id ? (
-                              <Spinner />
-                            ) : (
-                              <Trash2 className="size-4 text-destructive" />
-                            )}
-                          </Button>
-                        ) : null}
-                      </div>
-                    );
-                  })}
+            <div className="flex flex-col gap-3 rounded-2xl border bg-muted/20 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-medium">{tr('Hình ảnh')}</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {tr('PNG, JPEG, WebP · tối đa 5 MB')}
+                  </p>
                 </div>
-              )
-            ) : stagedImages.length > 0 ? (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {stagedImages.map((img) => (
-                  <div
-                    key={img.localId}
-                    className="flex items-center gap-3 rounded-md border bg-background p-2"
-                  >
-                    <img
-                      src={img.previewUrl}
-                      alt={getTemplateImageLabel(img.kind, img.plyNumber)}
-                      className="size-14 shrink-0 rounded border object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <Badge variant="outline" className="text-[11px]">
-                          {getTemplateImageLabel(img.kind, img.plyNumber)}
-                        </Badge>
-                        <span className="text-[11px] text-muted-foreground">
-                          {formatImageByteSize(img.file.size)}
-                        </span>
+                {imagesLocked ? (
+                  <Badge variant="secondary" className="gap-1">
+                    <Lock className="size-3" />
+                    {isRetired
+                      ? tr('Đã ngưng')
+                      : hasPrintBatches
+                        ? tr('Khóa sau khi in')
+                        : tr('Chỉ xem')}
+                  </Badge>
+                ) : null}
+              </div>
+
+              <ApiErrorBanner error={imageError} />
+
+              {editingTemplate ? (
+                existingImages.length === 0 ? (
+                  <p className="py-2 text-xs text-muted-foreground">
+                    {tr('Chưa có ảnh.')}
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {existingImages.map((img) => {
+                      const imgUrl = getTemplateImageContentUrl(editingTemplate.id, img.id);
+                      return (
+                        <div
+                          key={img.id}
+                          className="flex items-center gap-3 rounded-xl border bg-background p-2"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setViewerImageId(img.id)}
+                            className="group relative size-14 shrink-0 overflow-hidden rounded border bg-muted"
+                            title={tr('Xem phóng to')}
+                          >
+                            <img
+                              src={imgUrl}
+                              alt={getTemplateImageLabel(img.kind, img.plyNumber)}
+                              className="size-full object-cover"
+                            />
+                            <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+                              <Eye className="size-4 text-white" />
+                            </span>
+                          </button>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <Badge variant="outline" className="text-[11px]">
+                                {getTemplateImageLabel(img.kind, img.plyNumber)}
+                              </Badge>
+                              <span className="text-[11px] text-muted-foreground">
+                                {formatImageByteSize(img.byteSize)}
+                              </span>
+                            </div>
+                            {img.caption ? (
+                              <p className="truncate text-xs font-medium">{img.caption}</p>
+                            ) : null}
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {img.fileName}
+                            </p>
+                          </div>
+                          {!imagesLocked ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={tr('Xóa ảnh {label}', {
+                                label: getTemplateImageLabel(img.kind, img.plyNumber),
+                              })}
+                              disabled={deletingImageId === img.id}
+                              onClick={() => void handleDeleteExistingImage(img.id)}
+                            >
+                              {deletingImageId === img.id ? (
+                                <Spinner />
+                              ) : (
+                                <Trash2 className="size-4 text-destructive" />
+                              )}
+                            </Button>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )
+              ) : stagedImages.length > 0 ? (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {stagedImages.map((img) => (
+                    <div
+                      key={img.localId}
+                      className="flex items-center gap-3 rounded-xl border bg-background p-2"
+                    >
+                      <img
+                        src={img.previewUrl}
+                        alt={getTemplateImageLabel(img.kind, img.plyNumber)}
+                        className="size-14 shrink-0 rounded border object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant="outline" className="text-[11px]">
+                            {getTemplateImageLabel(img.kind, img.plyNumber)}
+                          </Badge>
+                          <span className="text-[11px] text-muted-foreground">
+                            {formatImageByteSize(img.file.size)}
+                          </span>
+                        </div>
+                        {img.caption ? (
+                          <p className="truncate text-xs font-medium">{img.caption}</p>
+                        ) : null}
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {tr('{name} (chưa tải lên)', { name: img.file.name })}
+                        </p>
                       </div>
-                      {img.caption ? (
-                        <p className="truncate text-xs font-medium">{img.caption}</p>
-                      ) : null}
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        {tr('{name} (chưa tải lên)', { name: img.file.name })}
-                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={tr('Bỏ ảnh {name}', { name: img.file.name })}
+                        onClick={() => handleRemoveStagedImage(img.localId)}
+                      >
+                        <Trash2 className="size-4 text-destructive" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {!imagesLocked ? (
+                <div className="grid grid-cols-1 gap-2.5 border-t pt-3 sm:grid-cols-12">
+                  <div className={imgKind === 'PLY' ? 'sm:col-span-4' : 'sm:col-span-5'}>
+                    <Field>
+                      <FieldLabel>{tr('Loại ảnh')}</FieldLabel>
+                      <Select
+                        items={TEMPLATE_IMAGE_KIND_ITEMS.map((i) => ({
+                          value: i.value,
+                          label: tr(i.label),
+                        }))}
+                        value={imgKind}
+                        onValueChange={(v) => {
+                          if (
+                            v === 'FRONT' ||
+                            v === 'BACK' ||
+                            v === 'PLY' ||
+                            v === 'SPECIMEN'
+                          ) {
+                            setImgKind(v);
+                          }
+                        }}
+                      >
+                        <SelectTrigger aria-label={tr('Loại ảnh')} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {TEMPLATE_IMAGE_KIND_ITEMS.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {tr(item.label)}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  </div>
+
+                  {imgKind === 'PLY' ? (
+                    <div className="sm:col-span-2">
+                      <Field>
+                        <FieldLabel htmlFor="tpl-img-ply-number">{tr('Liên thứ')} *</FieldLabel>
+                        <Input
+                          id="tpl-img-ply-number"
+                          type="number"
+                          min={1}
+                          max={Math.max(1, Number(plyCount) || 1)}
+                          value={imgPlyNumber}
+                          onChange={(e) => setImgPlyNumber(e.target.value)}
+                        />
+                      </Field>
+                    </div>
+                  ) : null}
+
+                  <div className={imgKind === 'PLY' ? 'sm:col-span-6' : 'sm:col-span-7'}>
+                    <Field>
+                      <FieldLabel htmlFor="tpl-img-caption">{tr('Ghi chú')}</FieldLabel>
+                      <Input
+                        id="tpl-img-caption"
+                        value={imgCaption}
+                        onChange={(e) => setImgCaption(e.target.value)}
+                        placeholder={tr('VD: Bản kèm QĐ')}
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:col-span-12 sm:flex-row sm:items-end">
+                    <div className="flex-1">
+                      <Field>
+                        <FieldLabel htmlFor="tpl-img-file">{tr('Tệp ảnh')}</FieldLabel>
+                        <TemplateImageDropzone
+                          id="tpl-img-file"
+                          file={imgFile}
+                          onSelect={(file) => {
+                            setImageError(null);
+                            setImgFile(file);
+                          }}
+                          onReject={(message) => setImageError(new Error(message))}
+                        />
+                      </Field>
                     </div>
                     <Button
                       type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={tr('Bỏ ảnh {name}', { name: img.file.name })}
-                      onClick={() => handleRemoveStagedImage(img.localId)}
+                      variant="secondary"
+                      disabled={!imgFile || uploadingImage}
+                      onClick={() => void handleAddOrUploadImage()}
                     >
-                      <Trash2 className="size-4 text-destructive" />
+                      {uploadingImage ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <ImagePlus data-icon="inline-start" />
+                      )}
+                      {editingTemplate ? tr('Tải ảnh lên') : tr('Thêm ảnh')}
                     </Button>
                   </div>
-                ))}
-              </div>
-            ) : null}
-
-            {!imagesLocked ? (
-              <div className="grid grid-cols-1 gap-2.5 border-t pt-3 sm:grid-cols-12">
-                <div className={imgKind === 'PLY' ? 'sm:col-span-4' : 'sm:col-span-5'}>
-                  <Field>
-                    <FieldLabel>{tr('Loại ảnh')}</FieldLabel>
-                    <Select
-                      items={TEMPLATE_IMAGE_KIND_ITEMS.map((i) => ({
-                        value: i.value,
-                        label: tr(i.label),
-                      }))}
-                      value={imgKind}
-                      onValueChange={(v) => {
-                        if (
-                          v === 'FRONT' ||
-                          v === 'BACK' ||
-                          v === 'PLY' ||
-                          v === 'SPECIMEN'
-                        ) {
-                          setImgKind(v);
-                        }
-                      }}
-                    >
-                      <SelectTrigger aria-label={tr('Loại ảnh')} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {TEMPLATE_IMAGE_KIND_ITEMS.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {tr(item.label)}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
                 </div>
+              ) : null}
+            </div>
+          </Body>
 
-                {imgKind === 'PLY' ? (
-                  <div className="sm:col-span-2">
-                    <Field>
-                      <FieldLabel htmlFor="tpl-img-ply-number">{tr('Liên thứ')} *</FieldLabel>
-                      <Input
-                        id="tpl-img-ply-number"
-                        type="number"
-                        min={1}
-                        max={Math.max(1, Number(plyCount) || 1)}
-                        value={imgPlyNumber}
-                        onChange={(e) => setImgPlyNumber(e.target.value)}
-                      />
-                    </Field>
-                  </div>
-                ) : null}
-
-                <div className={imgKind === 'PLY' ? 'sm:col-span-6' : 'sm:col-span-7'}>
-                  <Field>
-                    <FieldLabel htmlFor="tpl-img-caption">{tr('Ghi chú')}</FieldLabel>
-                    <Input
-                      id="tpl-img-caption"
-                      value={imgCaption}
-                      onChange={(e) => setImgCaption(e.target.value)}
-                      placeholder={tr('VD: Bản kèm QĐ')}
-                    />
-                  </Field>
-                </div>
-
-                <div className="flex flex-col gap-2 sm:col-span-12 sm:flex-row sm:items-end">
-                  <div className="flex-1">
-                    <Field>
-                      <FieldLabel htmlFor="tpl-img-file">{tr('Tệp ảnh')}</FieldLabel>
-                      <TemplateImageDropzone
-                        id="tpl-img-file"
-                        file={imgFile}
-                        onSelect={(file) => {
-                          setImageError(null);
-                          setImgFile(file);
-                        }}
-                        onReject={(message) => setImageError(new Error(message))}
-                      />
-                    </Field>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={!imgFile || uploadingImage}
-                    onClick={() => void handleAddOrUploadImage()}
-                  >
-                    {uploadingImage ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : (
-                      <ImagePlus data-icon="inline-start" />
-                    )}
-                    {editingTemplate ? tr('Tải ảnh lên') : tr('Thêm ảnh')}
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          <div className={cn('mt-auto flex flex-col gap-2 pt-2', footerClassName)}>
-            <Button type="button" variant="outline" onClick={onClose}>
+          <Footer>
+            <Button type="button" variant={layout === 'sheet' ? 'ghost' : 'outline'} onClick={onClose}>
               {disabledAll ? tr('Đóng') : tr('Hủy')}
             </Button>
             {!disabledAll ? (
@@ -1168,7 +1183,7 @@ export function TemplateForm({
                 {editingTemplate ? tr('Lưu thay đổi') : tr('Tạo mẫu')}
               </Button>
             ) : null}
-          </div>
+          </Footer>
         </form>
       {editingTemplate ? (
         <TemplateImageViewerDialog

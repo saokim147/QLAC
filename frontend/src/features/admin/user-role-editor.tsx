@@ -39,7 +39,7 @@ export function UserRoleEditor({ user, roles }: { user: UserDetail; roles: reado
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-md border p-3" data-testid="user-role-editor">
+    <section className="flex flex-col gap-3 rounded-2xl border p-3" data-testid="user-role-editor">
       <h3 className="text-sm font-medium">{tr('Gán vai trò')}</h3>
 
       <ApiErrorBanner error={assign.error} />

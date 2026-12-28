@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select';
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -111,7 +112,7 @@ export function RecordDeclarationSheet({ custodianId, templates, prefill, onClos
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
+      <SheetContent className="data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle>{tr('Khai báo đã bán')}</SheetTitle>
           <SheetDescription>
@@ -122,140 +123,142 @@ export function RecordDeclarationSheet({ custodianId, templates, prefill, onClos
         <form
           onSubmit={form.handleSubmit(handleValidSubmit)}
           noValidate
-          className="flex flex-1 flex-col gap-4 px-4 pb-4"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <ApiErrorBanner error={submitError ?? stockQuery.error} />
+          <SheetBody>
+            <ApiErrorBanner error={submitError ?? stockQuery.error} />
 
-          <FieldGroup>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field data-invalid={Boolean(errors.holderCustodianId) || undefined}>
-                <FieldLabel>{tr('Đơn vị bán')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="holderCustodianId"
-                  render={({ field }) => (
-                    <Select
-                      items={holderItems}
-                      value={field.value}
-                      onValueChange={(v) => {
-                        if (!v || v === field.value) return;
-                        field.onChange(v);
-                        form.setValue('retailAgentId', SOLD_BY_UNIT);
-                        form.setValue('lines', [EMPTY_LINE]);
-                      }}
-                    >
-                      <SelectTrigger aria-label={tr('Đơn vị bán')} className="w-full">
-                        <SelectValue placeholder={tr('Chọn đơn vị bán')} />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {holderItems.map((i) => (
-                            <SelectItem key={i.value} value={i.value}>
-                              {i.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.holderCustodianId ? <FieldError>{errors.holderCustodianId.message}</FieldError> : null}
-              </Field>
+            <FieldGroup>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field data-invalid={Boolean(errors.holderCustodianId) || undefined}>
+                  <FieldLabel>{tr('Đơn vị bán')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="holderCustodianId"
+                    render={({ field }) => (
+                      <Select
+                        items={holderItems}
+                        value={field.value}
+                        onValueChange={(v) => {
+                          if (!v || v === field.value) return;
+                          field.onChange(v);
+                          form.setValue('retailAgentId', SOLD_BY_UNIT);
+                          form.setValue('lines', [EMPTY_LINE]);
+                        }}
+                      >
+                        <SelectTrigger aria-label={tr('Đơn vị bán')} className="w-full">
+                          <SelectValue placeholder={tr('Chọn đơn vị bán')} />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {holderItems.map((i) => (
+                              <SelectItem key={i.value} value={i.value}>
+                                {i.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.holderCustodianId ? <FieldError>{errors.holderCustodianId.message}</FieldError> : null}
+                </Field>
 
-              <Field data-invalid={Boolean(errors.retailAgentId) || undefined}>
-                <FieldLabel>{tr('Người bán')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="retailAgentId"
-                  render={({ field }) => (
-                    <Select
-                      items={sellerItems}
-                      value={field.value}
-                      onValueChange={(v) => {
-                        if (!v || v === field.value) return;
-                        field.onChange(v);
-                        form.setValue('lines', [EMPTY_LINE]);
-                      }}
-                    >
-                      <SelectTrigger aria-label={tr('Người bán')} className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {sellerItems.map((i) => (
-                            <SelectItem key={i.value} value={i.value}>
-                              {i.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.retailAgentId ? <FieldError>{errors.retailAgentId.message}</FieldError> : null}
-              </Field>
+                <Field data-invalid={Boolean(errors.retailAgentId) || undefined}>
+                  <FieldLabel>{tr('Người bán')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="retailAgentId"
+                    render={({ field }) => (
+                      <Select
+                        items={sellerItems}
+                        value={field.value}
+                        onValueChange={(v) => {
+                          if (!v || v === field.value) return;
+                          field.onChange(v);
+                          form.setValue('lines', [EMPTY_LINE]);
+                        }}
+                      >
+                        <SelectTrigger aria-label={tr('Người bán')} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {sellerItems.map((i) => (
+                              <SelectItem key={i.value} value={i.value}>
+                                {i.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.retailAgentId ? <FieldError>{errors.retailAgentId.message}</FieldError> : null}
+                </Field>
 
-              <Field data-invalid={Boolean(errors.source) || undefined}>
-                <FieldLabel>{tr('Nguồn tin')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="source"
-                  render={({ field }) => (
-                    <Select items={sourceItems} value={field.value} onValueChange={(v) => v && field.onChange(v)}>
-                      <SelectTrigger aria-label={tr('Nguồn tin')} className="w-full">
-                        <SelectValue placeholder={tr('Chọn nguồn tin')} />
-                      </SelectTrigger>
-                      <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                          {sourceItems.map((i) => (
-                            <SelectItem key={i.value} value={i.value}>
-                              {i.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.source ? <FieldError>{errors.source.message}</FieldError> : null}
-              </Field>
+                <Field data-invalid={Boolean(errors.source) || undefined}>
+                  <FieldLabel>{tr('Nguồn tin')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="source"
+                    render={({ field }) => (
+                      <Select items={sourceItems} value={field.value} onValueChange={(v) => v && field.onChange(v)}>
+                        <SelectTrigger aria-label={tr('Nguồn tin')} className="w-full">
+                          <SelectValue placeholder={tr('Chọn nguồn tin')} />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                          <SelectGroup>
+                            {sourceItems.map((i) => (
+                              <SelectItem key={i.value} value={i.value}>
+                                {i.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.source ? <FieldError>{errors.source.message}</FieldError> : null}
+                </Field>
 
-              <Field data-invalid={Boolean(errors.issuedOn) || undefined}>
-                <FieldLabel htmlFor="declaration-date">{tr('Ngày phát hành')} *</FieldLabel>
-                <Controller
-                  control={form.control}
-                  name="issuedOn"
-                  render={({ field }) => (
-                    <DatePicker id="declaration-date" value={field.value} onValueChange={field.onChange} />
-                  )}
-                />
-                {errors.issuedOn ? <FieldError>{errors.issuedOn.message}</FieldError> : null}
-              </Field>
+                <Field data-invalid={Boolean(errors.issuedOn) || undefined}>
+                  <FieldLabel htmlFor="declaration-date">{tr('Ngày phát hành')} *</FieldLabel>
+                  <Controller
+                    control={form.control}
+                    name="issuedOn"
+                    render={({ field }) => (
+                      <DatePicker id="declaration-date" value={field.value} onValueChange={field.onChange} />
+                    )}
+                  />
+                  {errors.issuedOn ? <FieldError>{errors.issuedOn.message}</FieldError> : null}
+                </Field>
 
-              <Field data-invalid={Boolean(errors.issuedTime) || undefined}>
-                <FieldLabel htmlFor="declaration-time">{tr('Giờ phát hành')} *</FieldLabel>
-                <Input
-                  id="declaration-time"
-                  type="time"
-                  {...form.register('issuedTime')}
-                  aria-invalid={Boolean(errors.issuedTime) || undefined}
-                />
-                {errors.issuedTime ? <FieldError>{errors.issuedTime.message}</FieldError> : null}
-              </Field>
-            </div>
-          </FieldGroup>
+                <Field data-invalid={Boolean(errors.issuedTime) || undefined}>
+                  <FieldLabel htmlFor="declaration-time">{tr('Giờ phát hành')} *</FieldLabel>
+                  <Input
+                    id="declaration-time"
+                    type="time"
+                    {...form.register('issuedTime')}
+                    aria-invalid={Boolean(errors.issuedTime) || undefined}
+                  />
+                  {errors.issuedTime ? <FieldError>{errors.issuedTime.message}</FieldError> : null}
+                </Field>
+              </div>
+            </FieldGroup>
 
-          <FormProvider {...form}>
-            <StockLinesEditor
-              title={tr('Ấn chỉ đã bán')}
-              emptyText={agentId ? tr('Đại lý này không còn giữ ấn chỉ.') : tr('Đơn vị bán không còn ấn chỉ khả dụng.')}
-              templates={templates}
-              stock={stockQuery.data ? free : null}
-            />
-          </FormProvider>
+            <FormProvider {...form}>
+              <StockLinesEditor
+                title={tr('Ấn chỉ đã bán')}
+                emptyText={agentId ? tr('Đại lý này không còn giữ ấn chỉ.') : tr('Đơn vị bán không còn ấn chỉ khả dụng.')}
+                templates={templates}
+                stock={stockQuery.data ? free : null}
+              />
+            </FormProvider>
+          </SheetBody>
 
-          <SheetFooter className="mt-auto px-0">
-            <Button type="button" variant="outline" onClick={onClose}>
+          <SheetFooter>
+            <Button type="button" variant="ghost" onClick={onClose}>
               {tr('Hủy')}
             </Button>
             <Button type="submit" disabled={recordMutation.isPending}>

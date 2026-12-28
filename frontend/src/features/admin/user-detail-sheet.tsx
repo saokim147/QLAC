@@ -4,6 +4,7 @@ import { StatusBadge } from '@/components/shared/status-badge';
 import { Badge } from '@/components/ui/badge';
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetHeader,
   SheetTitle,
@@ -40,14 +41,14 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
 
   return (
     <Sheet open={userId !== null} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-xl">
+      <SheetContent className="data-[side=right]:sm:max-w-xl">
         <SheetHeader>
           <SheetTitle>{user ? tr('Người dùng {username}', {
             username: user.username,
           }) : tr('Chi tiết người dùng')}</SheetTitle>
         </SheetHeader>
 
-        <div className="flex flex-col gap-4 px-4 pb-4">
+        <SheetBody>
           <ApiErrorBanner error={error ?? rolesError} />
           {isPending && userId !== null ? (
             <div className="flex flex-col gap-2">
@@ -116,7 +117,7 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
               {roles ? <UserRoleEditor key={user.id} user={user} roles={roles} /> : null}
             </>
           ) : null}
-        </div>
+        </SheetBody>
       </SheetContent>
     </Sheet>
   );
