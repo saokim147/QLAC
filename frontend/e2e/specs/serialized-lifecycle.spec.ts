@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { getSerialSchemaLabel } from '../../src/reference-data';
 import { AN_GIANG, HEADQUARTERS, serialSchema } from '../support/reference';
 
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
@@ -35,7 +34,7 @@ test.describe('Serialized certificate full lifecycle', () => {
       managementUnitLabel: 'Tờ',
       ownershipScope: 'HQ_SHARED',
       trackingMode: 'SERIALIZED',
-      serialSchemaLabel: getSerialSchemaLabel(serialSchema('25')),
+      serialSchemaLabel: serialSchema('25').example,
       plyCount: 2,
       contentMode: 'WITH_CONTENT',
     });

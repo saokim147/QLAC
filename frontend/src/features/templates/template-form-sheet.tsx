@@ -45,7 +45,6 @@ import {
 import {
   CUSTODIANS,
   HEADQUARTERS_ID,
-  getSerialSchemaLabel,
   PACKAGING_UNITS,
   SERIAL_SCHEMAS,
 } from '@/reference-data';
@@ -220,21 +219,21 @@ export function TemplateFormSheet({
   const serialConfigLocked = disabledAll || trackingInUse;
   const imagesLocked = disabledAll || (editingTemplate != null && hasPrintBatches);
 
-  const claimedSchemas = new Map<number, string>();
+  const claimedSchemas = new Set<number>();
   for (const tpl of allTemplates) {
     if (
       tpl.status === 'ACTIVE' &&
       tpl.id !== editingTemplate?.id &&
       tpl.certificateDetail?.serialSchemaId != null
     ) {
-      claimedSchemas.set(tpl.certificateDetail.serialSchemaId, `${tpl.code} v${tpl.version}`);
+      claimedSchemas.add(tpl.certificateDetail.serialSchemaId);
     }
   }
 
   const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
   const scopeItems = [
-    { value: 'HQ_SHARED', label: tr('Dùng chung toàn hệ thống (HQ_SHARED)') },
-    { value: 'BRANCH_LOCKED', label: tr('Khóa theo đơn vị (BRANCH_LOCKED)') },
+    { value: 'HQ_SHARED', label: tr('Dùng chung') },
+    { value: 'BRANCH_LOCKED', label: tr('Riêng đơn vị') },
   ].filter(
     (item) =>
       item.value === 'BRANCH_LOCKED' ||
@@ -242,35 +241,30 @@ export function TemplateFormSheet({
       editingTemplate?.ownershipScope === item.value,
   );
   const trackingItems = [
-    { value: 'SERIALIZED', label: tr('Quản lý theo Seri (SERIALIZED)') },
-    { value: 'QUANTITY', label: tr('Quản lý theo Số lượng (QUANTITY)') },
+    { value: 'SERIALIZED', label: tr('Theo seri') },
+    { value: 'QUANTITY', label: tr('Theo số lượng') },
   ];
   const contentItems = [
-    { value: 'WITH_CONTENT', label: tr('In sẵn nội dung (WITH_CONTENT)') },
-    { value: 'BLANK', label: tr('Phôi trắng (BLANK)') },
+    { value: 'WITH_CONTENT', label: tr('In sẵn') },
+    { value: 'BLANK', label: tr('Phôi trắng') },
   ];
   const defaultOwnerId = actionableIds.find((id) => id !== HEADQUARTERS_ID) ?? actionableIds[0];
   const ownerUnitItems = [
-    { value: '', label: tr('— Chọn đơn vị sở hữu —') },
+    { value: '', label: tr('Chọn đơn vị') },
     ...CUSTODIANS.filter((c) => actionableIds.includes(c.id) || c.id === editingTemplate?.ownerUnitId).map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const schemaItems = [
-    { value: '', label: tr('— Chọn Serial Schema —') },
-    ...SERIAL_SCHEMAS.map((s) => {
-      const claimedBy = claimedSchemas.get(s.id);
-      return {
-        value: String(s.id),
-        label: claimedBy
-          ? tr('{schema} — Đang dùng bởi {claimedBy}', { schema: getSerialSchemaLabel(s), claimedBy })
-          : getSerialSchemaLabel(s),
-      };
-    }),
+    { value: '', label: tr('Chọn schema') },
+    ...SERIAL_SCHEMAS.map((s) => ({
+      value: String(s.id),
+      label: claimedSchemas.has(s.id) ? tr('{schema} · đang dùng', { schema: s.example }) : s.example,
+    })),
   ];
   const replacementItems = [
-    { value: '', label: tr('— Không thay thế mẫu nào —') },
+    { value: '', label: tr('Không') },
     ...allTemplates
       .filter((t) => t.id !== editingTemplate?.id)
-      .map((t) => ({ value: String(t.id), label: `#${t.id} ${t.code} v${t.version} — ${t.name}` })),
+      .map((t) => ({ value: String(t.id), label: `${t.code} v${t.version} · ${t.name}` })),
   ];
 
   const handleValidSubmit = async (values: TemplateFormValues) => {
@@ -310,7 +304,7 @@ export function TemplateFormSheet({
     try {
       if (editingTemplate) {
         await updateMutation.mutateAsync({ id: editingTemplate.id, payload });
-        toast.success(tr('Đã cập nhật mẫu ấn chỉ {code}.', { code: payload.code }));
+        toast.success(tr('Đã cập nhật mẫu {code}.', { code: payload.code }));
       } else {
         const createdId = await createMutation.mutateAsync(payload);
         if (stagedImages.length > 0) {
@@ -333,21 +327,21 @@ export function TemplateFormSheet({
           clearStagedImages();
           if (failedCount > 0) {
             toast.warning(
-              tr('Đã tạo mẫu ấn chỉ {code}, nhưng {failedCount} hình ảnh tải lên thất bại. Bạn có thể mở lại mẫu để tải bổ sung.', {
+              tr('Đã tạo mẫu {code}, còn {failedCount} ảnh chưa tải lên được. Mở lại mẫu để tải tiếp.', {
                 code: payload.code,
                 failedCount,
               }),
             );
           } else {
             toast.success(
-              tr('Đã tạo mới mẫu ấn chỉ {code} kèm {count} hình ảnh.', {
+              tr('Đã tạo mẫu {code} kèm {count} ảnh.', {
                 code: payload.code,
                 count: stagedImages.length,
               }),
             );
           }
         } else {
-          toast.success(tr('Đã tạo mới mẫu ấn chỉ {code}.', { code: payload.code }));
+          toast.success(tr('Đã tạo mẫu {code}.', { code: payload.code }));
         }
       }
       onOpenChange(false);
@@ -365,7 +359,7 @@ export function TemplateFormSheet({
     const selected = e.target.files?.[0] ?? null;
     setImageError(null);
     if (selected && selected.size > MAX_TEMPLATE_IMAGE_BYTES) {
-      setImageError(new Error(tr('Dung lượng ảnh không được vượt quá 5 MB.')));
+      setImageError(new Error(tr('Ảnh tối đa 5 MB.')));
       e.target.value = '';
       setImgFile(null);
       return;
@@ -381,7 +375,7 @@ export function TemplateFormSheet({
     const parsedPly = imgKind === 'PLY' ? Number(imgPlyNumber) : null;
     if (imgKind === 'PLY') {
       if (!parsedPly || !Number.isInteger(parsedPly) || parsedPly < 1 || parsedPly > maxPly) {
-        setImageError(new Error(tr('Liên thứ phải là số nguyên từ 1 đến {maxPly}.', { maxPly })));
+        setImageError(new Error(tr('Nhập liên thứ từ 1 đến {maxPly}.', { maxPly })));
         return;
       }
     }
@@ -393,7 +387,7 @@ export function TemplateFormSheet({
     ) {
       setImageError(
         new Error(
-          tr('Mẫu đã có ảnh {label}. Vui lòng xóa ảnh cũ trước khi tải ảnh thay thế.', {
+          tr('Đã có ảnh {label}. Xóa ảnh cũ trước.', {
             label: getTemplateImageLabel(imgKind),
           }),
         ),
@@ -407,7 +401,7 @@ export function TemplateFormSheet({
     ) {
       setImageError(
         new Error(
-          tr('Mẫu đã có ảnh cho Liên {parsedPly}. Vui lòng xóa ảnh cũ trước khi tải ảnh thay thế.', { parsedPly }),
+          tr('Đã có ảnh liên {parsedPly}. Xóa ảnh cũ trước.', { parsedPly }),
         ),
       );
       return;
@@ -448,7 +442,7 @@ export function TemplateFormSheet({
       setImgFile(null);
       setImgCaption('');
       if (fileInputRef.current) fileInputRef.current.value = '';
-      toast.success(tr('Đã tải ảnh mẫu ấn chỉ lên.'));
+      toast.success(tr('Đã tải ảnh lên.'));
     } catch (err) {
       setImageError(err);
     } finally {
@@ -463,7 +457,7 @@ export function TemplateFormSheet({
     try {
       await deleteImageMutation.mutateAsync({ templateId: editingTemplate.id, imageId });
       setExistingImages((prev) => prev.filter((img) => img.id !== imageId));
-      toast.success(tr('Đã xóa ảnh mẫu ấn chỉ.'));
+      toast.success(tr('Đã xóa ảnh.'));
     } catch (err) {
       setImageError(err);
     } finally {
@@ -488,12 +482,12 @@ export function TemplateFormSheet({
           <SheetTitle>
             {editingTemplate
               ? disabledAll
-                ? tr('Xem chi tiết mẫu ấn chỉ #{id}', { id: editingTemplate.id })
+                ? tr('Mẫu ấn chỉ #{id}', { id: editingTemplate.id })
                 : tr('Sửa mẫu ấn chỉ #{id}', { id: editingTemplate.id })
-              : tr('Thêm mới mẫu ấn chỉ')}
+              : tr('Thêm mẫu ấn chỉ')}
           </SheetTitle>
           {isRetired ? (
-            <SheetDescription>{tr('Mẫu ấn chỉ đã ngưng sử dụng (RETIRED) — chỉ xem thông tin.')}</SheetDescription>
+            <SheetDescription>{tr('Đã ngưng sử dụng, chỉ xem.')}</SheetDescription>
           ) : null}
         </SheetHeader>
 
@@ -507,7 +501,7 @@ export function TemplateFormSheet({
                 data-invalid={Boolean(errors.code) || undefined}
                 data-disabled={disabledAll || undefined}
               >
-                <FieldLabel htmlFor="tpl-code">{tr('Mã mẫu ấn chỉ')} *</FieldLabel>
+                <FieldLabel htmlFor="tpl-code">{tr('Mã mẫu')} *</FieldLabel>
                 <Input
                   id="tpl-code"
                   {...form.register('code')}
@@ -539,13 +533,13 @@ export function TemplateFormSheet({
               data-invalid={Boolean(errors.name) || undefined}
               data-disabled={disabledAll || undefined}
             >
-              <FieldLabel htmlFor="tpl-name">{tr('Tên mẫu ấn chỉ')} *</FieldLabel>
+              <FieldLabel htmlFor="tpl-name">{tr('Tên mẫu')} *</FieldLabel>
               <Input
                 id="tpl-name"
                 {...form.register('name')}
                 disabled={disabledAll}
                 aria-invalid={Boolean(errors.name) || undefined}
-                placeholder={tr('VD: Giấy chứng nhận BH TNDS Xe mô tô')}
+                placeholder={tr('VD: BH TNDS xe mô tô')}
               />
               {errors.name ? <FieldError>{errors.name.message}</FieldError> : null}
             </Field>
@@ -555,13 +549,13 @@ export function TemplateFormSheet({
                 data-invalid={Boolean(errors.promulgationDecision) || undefined}
                 data-disabled={disabledAll || undefined}
               >
-                <FieldLabel htmlFor="tpl-decision">{tr('Quyết định ban hành')} *</FieldLabel>
+                <FieldLabel htmlFor="tpl-decision">{tr('QĐ ban hành')} *</FieldLabel>
                 <Input
                   id="tpl-decision"
                   {...form.register('promulgationDecision')}
                   disabled={disabledAll}
                   aria-invalid={Boolean(errors.promulgationDecision) || undefined}
-                  placeholder={tr('VD: QĐ 67/2023')}
+                  placeholder={tr('VD: 67/2023')}
                 />
                 {errors.promulgationDecision ? (
                   <FieldError>{errors.promulgationDecision.message}</FieldError>
@@ -602,27 +596,27 @@ export function TemplateFormSheet({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field data-disabled={disabledAll || undefined}>
-                <FieldLabel htmlFor="tpl-lob">{tr('Nghiệp vụ bảo hiểm')}</FieldLabel>
+                <FieldLabel htmlFor="tpl-lob">{tr('Nghiệp vụ')}</FieldLabel>
                 <Input
                   id="tpl-lob"
                   {...form.register('lineOfBusiness')}
                   disabled={disabledAll}
-                  placeholder={tr('VD: BH XeCG, BHCN')}
+                  placeholder={tr('VD: BH XeCG')}
                 />
               </Field>
 
               <Field data-disabled={disabledAll || undefined}>
-                <FieldLabel htmlFor="tpl-insured-obj">{tr('Đối tượng bảo hiểm')}</FieldLabel>
+                <FieldLabel htmlFor="tpl-insured-obj">{tr('Đối tượng')}</FieldLabel>
                 <Input
                   id="tpl-insured-obj"
                   {...form.register('insuredObject')}
                   disabled={disabledAll}
-                  placeholder={tr('VD: Xe gắn máy')}
+                  placeholder={tr('VD: Xe máy')}
                 />
               </Field>
 
               <Field data-disabled={disabledAll || undefined}>
-                <FieldLabel htmlFor="tpl-product-ref">{tr('Mã SP tham chiếu')}</FieldLabel>
+                <FieldLabel htmlFor="tpl-product-ref">{tr('Mã sản phẩm')}</FieldLabel>
                 <Input
                   id="tpl-product-ref"
                   type="number"
@@ -717,7 +711,7 @@ export function TemplateFormSheet({
                 data-invalid={Boolean(errors.ownershipScope) || undefined}
                 data-disabled={disabledAll || undefined}
               >
-                <FieldLabel>{tr('Phạm vi sở hữu')} *</FieldLabel>
+                <FieldLabel>{tr('Phạm vi')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="ownershipScope"
@@ -736,7 +730,7 @@ export function TemplateFormSheet({
                       }}
                       disabled={disabledAll}
                     >
-                      <SelectTrigger aria-label={tr('Phạm vi sở hữu')} className="w-full">
+                      <SelectTrigger aria-label={tr('Phạm vi')} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
@@ -839,7 +833,7 @@ export function TemplateFormSheet({
                 />
                 {trackingInUse ? (
                   <FieldDescription>
-                    {tr('Đã phát sinh lô in hoặc đã nhập kho — không thể thay đổi cách theo dõi hoặc Serial Schema.')}
+                    {tr('Đã in hoặc nhập kho nên không đổi được.')}
                   </FieldDescription>
                 ) : null}
                 {errors.trackingMode ? (
@@ -870,7 +864,7 @@ export function TemplateFormSheet({
                         >
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent alignItemWithTrigger={false}>
+                        <SelectContent alignItemWithTrigger={false} className="w-auto min-w-(--anchor-width)">
                           <SelectGroup>
                             {schemaItems.map((item) => (
                               <SelectItem key={item.value || 'empty'} value={item.value}>
@@ -910,7 +904,7 @@ export function TemplateFormSheet({
                 data-invalid={Boolean(errors.contentMode) || undefined}
                 data-disabled={disabledAll || undefined}
               >
-                <FieldLabel>{tr('Kiểu nội dung')} *</FieldLabel>
+                <FieldLabel>{tr('Nội dung')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="contentMode"
@@ -925,7 +919,7 @@ export function TemplateFormSheet({
                       }}
                       disabled={disabledAll}
                     >
-                      <SelectTrigger aria-label={tr('Kiểu nội dung')} className="w-full">
+                      <SelectTrigger aria-label={tr('Nội dung')} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
@@ -985,7 +979,7 @@ export function TemplateFormSheet({
           <div className="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-medium">{tr('Hình ảnh mẫu ấn chỉ')}</h3>
+                <h3 className="text-sm font-medium">{tr('Hình ảnh')}</h3>
                 <p className="text-xs text-muted-foreground">
                   {tr('PNG, JPEG, WebP · tối đa 5 MB')}
                 </p>
@@ -996,8 +990,8 @@ export function TemplateFormSheet({
                   {isRetired
                     ? tr('Đã ngưng sử dụng')
                     : hasPrintBatches
-                      ? tr('Đã khóa sau khi in')
-                      : tr('Chế độ chỉ xem')}
+                      ? tr('Khóa sau khi in')
+                      : tr('Chỉ xem')}
                 </Badge>
               ) : null}
             </div>
@@ -1007,7 +1001,7 @@ export function TemplateFormSheet({
             {editingTemplate ? (
               existingImages.length === 0 ? (
                 <p className="py-2 text-xs text-muted-foreground">
-                  {tr('Mẫu ấn chỉ này chưa có hình ảnh đính kèm.')}
+                  {tr('Chưa có ảnh.')}
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -1097,7 +1091,7 @@ export function TemplateFormSheet({
                         <p className="truncate text-xs font-medium">{img.caption}</p>
                       ) : null}
                       <p className="truncate text-[11px] text-muted-foreground">
-                        {tr('{name} (sẽ tải lên khi tạo mẫu)', { name: img.file.name })}
+                        {tr('{name} (chưa tải lên)', { name: img.file.name })}
                       </p>
                     </div>
                     <Button
@@ -1118,7 +1112,7 @@ export function TemplateFormSheet({
               <div className="grid grid-cols-1 gap-2.5 border-t pt-3 sm:grid-cols-12">
                 <div className={imgKind === 'PLY' ? 'sm:col-span-4' : 'sm:col-span-5'}>
                   <Field>
-                    <FieldLabel>{tr('Phân loại ảnh')}</FieldLabel>
+                    <FieldLabel>{tr('Loại ảnh')}</FieldLabel>
                     <Select
                       items={TEMPLATE_IMAGE_KIND_ITEMS.map((i) => ({
                         value: i.value,
@@ -1136,7 +1130,7 @@ export function TemplateFormSheet({
                         }
                       }}
                     >
-                      <SelectTrigger aria-label={tr('Phân loại ảnh')} className="w-full">
+                      <SelectTrigger aria-label={tr('Loại ảnh')} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
@@ -1170,12 +1164,12 @@ export function TemplateFormSheet({
 
                 <div className={imgKind === 'PLY' ? 'sm:col-span-6' : 'sm:col-span-7'}>
                   <Field>
-                    <FieldLabel htmlFor="tpl-img-caption">{tr('Ghi chú ảnh')}</FieldLabel>
+                    <FieldLabel htmlFor="tpl-img-caption">{tr('Ghi chú')}</FieldLabel>
                     <Input
                       id="tpl-img-caption"
                       value={imgCaption}
                       onChange={(e) => setImgCaption(e.target.value)}
-                      placeholder={tr('VD: Bản mẫu ban hành kèm QĐ')}
+                      placeholder={tr('VD: Bản kèm QĐ')}
                     />
                   </Field>
                 </div>
@@ -1183,7 +1177,7 @@ export function TemplateFormSheet({
                 <div className="flex flex-col gap-2 sm:col-span-12 sm:flex-row sm:items-end">
                   <div className="flex-1">
                     <Field>
-                      <FieldLabel htmlFor="tpl-img-file">{tr('Tệp hình ảnh')}</FieldLabel>
+                      <FieldLabel htmlFor="tpl-img-file">{tr('Tệp ảnh')}</FieldLabel>
                       <Input
                         ref={fileInputRef}
                         id="tpl-img-file"
@@ -1204,7 +1198,7 @@ export function TemplateFormSheet({
                     ) : (
                       <ImagePlus data-icon="inline-start" />
                     )}
-                    {editingTemplate ? tr('Tải ảnh lên') : tr('Đính kèm ảnh')}
+                    {editingTemplate ? tr('Tải ảnh lên') : tr('Thêm ảnh')}
                   </Button>
                 </div>
               </div>
@@ -1218,7 +1212,7 @@ export function TemplateFormSheet({
             {!disabledAll ? (
               <Button type="submit" disabled={submitting}>
                 {submitting ? <Spinner data-icon="inline-start" /> : null}
-                {editingTemplate ? tr('Lưu thay đổi') : tr('Tạo mẫu ấn chỉ')}
+                {editingTemplate ? tr('Lưu thay đổi') : tr('Tạo mẫu')}
               </Button>
             ) : null}
           </SheetFooter>

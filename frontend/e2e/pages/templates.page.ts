@@ -18,11 +18,15 @@ export interface CreateTemplateInput {
   contentMode?: 'WITH_CONTENT' | 'BLANK';
 }
 
+const SCOPE_LABELS = { HQ_SHARED: 'Dùng chung', BRANCH_LOCKED: 'Riêng đơn vị' };
+const TRACKING_LABELS = { SERIALIZED: 'Theo seri', QUANTITY: 'Theo số lượng' };
+const CONTENT_LABELS = { WITH_CONTENT: 'In sẵn', BLANK: 'Phôi trắng' };
+
 export class TemplatesPage extends BasePage {
-  readonly codeInput = this.input('Mã mẫu ấn chỉ *');
-  readonly codeField = this.fieldByLabel('Mã mẫu ấn chỉ *');
-  readonly codeError = this.fieldError('Mã mẫu ấn chỉ *');
-  readonly createSubmitButton = this.dialog.getByRole('button', { name: 'Tạo mẫu ấn chỉ' });
+  readonly codeInput = this.input('Mã mẫu *');
+  readonly codeField = this.fieldByLabel('Mã mẫu *');
+  readonly codeError = this.fieldError('Mã mẫu *');
+  readonly createSubmitButton = this.dialog.getByRole('button', { name: 'Tạo mẫu' });
   readonly saveChangesButton = this.page.getByRole('button', { name: 'Lưu thay đổi' });
   readonly editButton = this.page.getByRole('button', { name: 'Sửa' });
   readonly trackingModeSelect = this.page.getByTestId('tpl-tracking-mode');
@@ -31,7 +35,7 @@ export class TemplatesPage extends BasePage {
   readonly resetSearchButton = this.page.getByRole('button', { name: 'Tìm mới' });
   readonly sortByIdButton = this.page.getByRole('button', { name: 'ID', exact: true });
   readonly createButton = this.page.getByRole('button', { name: 'Thêm mới' });
-  readonly createSheetHeading = this.page.getByRole('heading', { name: 'Thêm mới mẫu ấn chỉ' });
+  readonly createSheetHeading = this.page.getByRole('heading', { name: 'Thêm mẫu ấn chỉ' });
   readonly retireButton = this.page.getByRole('button', { name: 'Ngưng sử dụng' });
   readonly retireConfirmHeading = this.page.getByRole('heading', {
     name: 'Ngưng sử dụng mẫu ấn chỉ?',
@@ -64,17 +68,17 @@ export class TemplatesPage extends BasePage {
   }
 
   async fillForm(input: CreateTemplateInput): Promise<void> {
-    await this.input('Mã mẫu ấn chỉ *').fill(input.code);
+    await this.input('Mã mẫu *').fill(input.code);
     if (input.version != null) {
       await this.input('Phiên bản *').fill(String(input.version));
     }
-    await this.input('Tên mẫu ấn chỉ *').fill(input.name);
-    await this.input('Quyết định ban hành *').fill(input.promulgationDecision);
+    await this.input('Tên mẫu *').fill(input.name);
+    await this.input('QĐ ban hành *').fill(input.promulgationDecision);
     if (input.lineOfBusiness !== undefined) {
-      await this.input('Nghiệp vụ bảo hiểm').fill(input.lineOfBusiness);
+      await this.input('Nghiệp vụ').fill(input.lineOfBusiness);
     }
     if (input.insuredObject !== undefined) {
-      await this.input('Đối tượng bảo hiểm').fill(input.insuredObject);
+      await this.input('Đối tượng').fill(input.insuredObject);
     }
     if (input.distributionUnitLabel) {
       await this.selectOption(this.input('Đơn vị phân phối'), input.distributionUnitLabel);
@@ -83,13 +87,13 @@ export class TemplatesPage extends BasePage {
       await this.selectOption(this.input('Đơn vị quản lý'), input.managementUnitLabel);
     }
     if (input.ownershipScope) {
-      await this.selectOption(this.input('Phạm vi sở hữu'), input.ownershipScope);
+      await this.selectOption(this.input('Phạm vi'), SCOPE_LABELS[input.ownershipScope]);
       if (input.ownershipScope === 'BRANCH_LOCKED' && input.ownerUnitLabel) {
         await this.selectOption(this.input('Đơn vị sở hữu'), input.ownerUnitLabel);
       }
     }
 
-    await this.selectOption(this.dialog.getByTestId('tpl-tracking-mode'), input.trackingMode);
+    await this.selectOption(this.dialog.getByTestId('tpl-tracking-mode'), TRACKING_LABELS[input.trackingMode]);
     if (input.trackingMode === 'SERIALIZED' && input.serialSchemaLabel) {
       await this.selectOption(this.dialog.getByTestId('tpl-serial-schema'), input.serialSchemaLabel);
     }
@@ -97,7 +101,7 @@ export class TemplatesPage extends BasePage {
       await this.input('Số liên *').fill(String(input.plyCount));
     }
     if (input.contentMode) {
-      await this.selectOption(this.input('Kiểu nội dung'), input.contentMode);
+      await this.selectOption(this.input('Nội dung'), CONTENT_LABELS[input.contentMode]);
     }
   }
 
@@ -113,12 +117,12 @@ export class TemplatesPage extends BasePage {
   }
 
   create(): Promise<Response> {
-    return this.clickForResponse('Tạo mẫu ấn chỉ', 'POST', `${API_BASE}/catalog/certificate-templates`);
+    return this.clickForResponse('Tạo mẫu', 'POST', `${API_BASE}/catalog/certificate-templates`);
   }
 
   async rename(code: string, name: string): Promise<Response> {
     await this.doubleClickRow(code);
-    await this.input('Tên mẫu ấn chỉ *').fill(name);
+    await this.input('Tên mẫu *').fill(name);
     return this.clickForResponse('Lưu thay đổi', 'PUT', `${API_BASE}/catalog/certificate-templates/`);
   }
 

@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { getSerialSchemaLabel } from '../../src/reference-data';
 import { AN_GIANG, HEADQUARTERS, serialSchema } from '../support/reference';
 
 const CONFLICT_HEADING = 'Xung đột dữ liệu nghiệp vụ (409)';
@@ -33,7 +32,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
       name: `Mẫu kiểm tra ${runTag}`,
       promulgationDecision: 'QĐ-VAL-01',
       trackingMode: 'SERIALIZED',
-      serialSchemaLabel: getSerialSchemaLabel(serialSchema('AC-')),
+      serialSchemaLabel: serialSchema('AC-').example,
       distributionUnitLabel: 'Quyển',
       managementUnitLabel: 'Tờ',
     });
@@ -70,7 +69,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
       name: 'Trùng serial schema',
       promulgationDecision: 'QĐ-VAL-02',
       trackingMode: 'SERIALIZED',
-      serialSchemaLabel: getSerialSchemaLabel(serialSchema('AC-')),
+      serialSchemaLabel: serialSchema('AC-').example,
     });
     expect((await templatesPage.create()).status()).toBe(409);
     await expect(templatesPage.apiErrorBanner).toContainText(CONFLICT_HEADING);

@@ -8,10 +8,10 @@ export const TEMPLATE_IMAGE_KIND_ITEMS: ReadonlyArray<{
   value: TemplateImageKind;
   label: PlainMessageKey;
 }> = [
-  { value: 'FRONT', label: 'Mặt trước (FRONT)' },
-  { value: 'BACK', label: 'Mặt sau (BACK)' },
-  { value: 'PLY', label: 'Theo liên (PLY)' },
-  { value: 'SPECIMEN', label: 'Mẫu đối chiếu / Phụ lục (SPECIMEN)' },
+  { value: 'FRONT', label: 'Mặt trước' },
+  { value: 'BACK', label: 'Mặt sau' },
+  { value: 'PLY', label: 'Theo liên' },
+  { value: 'SPECIMEN', label: 'Mẫu đối chiếu' },
 ];
 
 export function getTemplateImageLabel(kind: TemplateImageKind, plyNumber?: number | null): string {
