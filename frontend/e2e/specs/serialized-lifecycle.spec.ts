@@ -6,6 +6,7 @@ const parse = (text: string) => Number(text.replaceAll('.', ''));
 
 test.describe('Serialized certificate full lifecycle', () => {
   test('template -> print batch -> receipt auto-fill -> 3-way split allocation -> handover confirm -> adjacent merge', async ({
+    api,
     shell,
     templatesPage,
     batchesPage,
@@ -18,9 +19,6 @@ test.describe('Serialized certificate full lifecycle', () => {
   }) => {
     test.setTimeout(120_000);
     const tplCode = `67M-${runTag}`;
-    const receiptCode = `PN-${runTag}`;
-    const alloc1Code = `CP1-${runTag}`;
-    const alloc2Code = `CP2-${runTag}`;
 
     await shell.gotoRoute('templates');
     const templateId = await templatesPage.createTemplate({
@@ -51,11 +49,11 @@ test.describe('Serialized certificate full lifecycle', () => {
       serialFrom: '250000001',
       serialTo: '250002000',
     });
+    await expect(batchesPage.rowById(batchId)).toContainText('Chưa nhập kho');
 
     await shell.navigateViaSidebar('receipts');
     await receiptsPage.openCreate();
     await receiptsPage.fillReceiptForm({
-      code: receiptCode,
       attachmentRef: `BBGN-${runTag}`,
       lines: [{ printBatchId: batchId }],
     });
@@ -63,7 +61,7 @@ test.describe('Serialized certificate full lifecycle', () => {
     await expect(receiptsPage.serialToInput).toHaveValue('250002000');
     await expect(receiptsPage.quantityInput).toHaveValue('200');
 
-    expect((await receiptsPage.submit()).status()).toBe(201);
+    const { code: receiptCode } = await api.savedVoucher(await receiptsPage.submit());
     await expect(receiptsPage.receiptRow(receiptCode)).toBeVisible();
 
     await shell.navigateViaSidebar('stock');
@@ -79,13 +77,12 @@ test.describe('Serialized certificate full lifecycle', () => {
     await expect(allocationsPage.serialToInput).toHaveValue('250002000');
 
     await allocationsPage.fillAllocationForm({
-      code: alloc1Code,
       toCustodianLabel: AN_GIANG.shortLabel,
       lines: [
         { quantity: 20, packagingUnitLabel: 'Quyển', serialFrom: '250000101', serialTo: '250000300' },
       ],
     });
-    expect((await allocationsPage.submit()).status()).toBe(201);
+    const { code: alloc1Code } = await api.savedVoucher(await allocationsPage.submit());
 
     const alloc1 = allocationsPage.allocationRow(alloc1Code);
     await expect(alloc1).toContainText('Chờ xác nhận');
@@ -139,7 +136,6 @@ test.describe('Serialized certificate full lifecycle', () => {
     await shell.navigateViaSidebar('allocations');
     await allocationsPage.openCreate();
     await allocationsPage.fillAllocationForm({
-      code: alloc2Code,
       lines: [
         {
           templateCode: tplCode,
@@ -150,7 +146,7 @@ test.describe('Serialized certificate full lifecycle', () => {
         },
       ],
     });
-    expect((await allocationsPage.submit()).status()).toBe(201);
+    const { code: alloc2Code } = await api.savedVoucher(await allocationsPage.submit());
 
     await shell.setActiveUser('qldl.angiang');
     await shell.switchCustodian(AN_GIANG.shortLabel);

@@ -34,10 +34,10 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
         _serialId = await TemplateAsync("SERIALIZED", _serialSchemaId);
         _quantityId = await TemplateAsync("QUANTITY", null);
 
-        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), Headquarters, Day, null,
+        await InvokeAsync<long>(new RecordStockReceiptRequest(Headquarters, Day, null,
         [
-            new StockReceiptLineInput(_serialId, 100, _unitId, 1000m, null, Serial(1), Serial(100)),
-            new StockReceiptLineInput(_quantityId, 100, _unitId, 1000m),
+            new StockReceiptLineInput(_serialId, 100, _unitId, 1000m, await _database.AddPrintBatchAsync(_serialId, 100, Serial(1), Serial(100)), Serial(1), Serial(100)),
+            new StockReceiptLineInput(_quantityId, 100, _unitId, 1000m, await _database.AddPrintBatchAsync(_quantityId, 100)),
         ]));
         await TransferAsync(Headquarters, CompanyA, 1, 40, 50);
         await TransferAsync(CompanyA, DepartmentA, 1, 20, 30);
@@ -83,9 +83,9 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
         await AssertConflictAsync(() => DeclareAsync(CompanyA, DepartmentA, Range(5, 5)));
         await AssertConflictAsync(() => DeclareAsync(Headquarters, DepartmentA, new TemporaryDeclarationLineInput(_quantityId, 6)));
         await AssertConflictAsync(() => InvokeAsync<long>(new CreateAllocationRequest(
-            NextCode(), CompanyA, DepartmentA, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(30), Serial(30))])));
+            CompanyA, DepartmentA, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(30), Serial(30))])));
         await AssertConflictAsync(() => InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), CompanyA, DepartmentA, Day, "Dư tồn", [new RecallLineInput(_serialId, 1)])));
+            CompanyA, DepartmentA, Day, "Dư tồn", [new RecallLineInput(_serialId, 1)])));
 
         Assert.Equal("1-20 ISSUED", await SerialsAsync(DepartmentA));
         Assert.Equal((5, 0, 25), await BalanceAsync(DepartmentA));
@@ -95,7 +95,7 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     public async Task Stock_in_transit_cannot_be_declared_and_an_open_recall_cannot_take_back_what_was_sold()
     {
         Task<long> RecallAsync() => InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), CompanyA, DepartmentA, Day, "Dư tồn", [new RecallLineInput(_serialId, 10)]));
+            CompanyA, DepartmentA, Day, "Dư tồn", [new RecallLineInput(_serialId, 10)]));
         Task<bool> ReturnAsync(long recallId, int from, int to, string? shortfall) =>
             InvokeAsync<bool>(new ReturnRecall(recallId, new ReturnRecallRequest(
                 DepartmentA, Day, [new RecallReturnLineInput(_serialId, null, Serial(from), Serial(to))], null, shortfall)));
@@ -187,8 +187,8 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     {
         Assert.True(await InvokeAsync<bool>(new RetireCertificateTemplate(_serialId)));
         var otherId = await TemplateAsync("SERIALIZED", _serialSchemaId);
-        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), CompanyB, Day, null,
-            [new StockReceiptLineInput(otherId, 10, _unitId, 1000m, null, Serial(1), Serial(10))]));
+        await InvokeAsync<long>(new RecordStockReceiptRequest(CompanyB, Day, null,
+            [new StockReceiptLineInput(otherId, 10, _unitId, 1000m, await _database.AddPrintBatchAsync(otherId, 10, Serial(1), Serial(10)), Serial(1), Serial(10))]));
         var id = await DeclareAsync(CompanyA, DepartmentA, Range(5, 6));
 
         var matches = await InvokeAsync<SerialMatch[]>(new FindSerial($" {Serial(5)} "));
@@ -262,7 +262,7 @@ public class TemporaryDeclarationTests(ModuleTestHost host) : IClassFixture<Modu
     private async Task TransferAsync(
         long from, long to, int serialFrom, int serialTo, int quantity, DateTimeOffset? confirmedAt = null)
     {
-        var id = await InvokeAsync<long>(new CreateAllocationRequest(NextCode(), from, to, Day, null,
+        var id = await InvokeAsync<long>(new CreateAllocationRequest(from, to, Day, null,
         [
             new AllocationLineInput(_serialId, 1, _unitId, Serial(serialFrom), Serial(serialTo)),
             new AllocationLineInput(_quantityId, quantity, _unitId),

@@ -31,8 +31,8 @@ test('temporary declaration: find a serial -> declare it sold -> cancel', async 
   });
   trackTemplate(templateId);
   const line = { templateId, packagingUnitId: SHEET.id, quantity: 10, serialFrom: '250000101', serialTo: '250000110' };
-  await api.receiveStock({ code: `PN-${runTag}`, receivingCustodianId: HEADQUARTERS.id, receivedOn: '2026-01-15', lines: [{ ...line, unitPrice: 500 }] });
-  const allocationId = await api.allocateStock({ code: `CP-${runTag}`, fromCustodianId: HEADQUARTERS.id, toCustodianId: AN_GIANG.id, allocatedOn: '2026-01-16', lines: [line] });
+  await api.receiveStock({ receivingCustodianId: HEADQUARTERS.id, receivedOn: '2026-01-15', lines: [{ ...line, unitPrice: 500 }] });
+  const { id: allocationId } = await api.allocateStock({ fromCustodianId: HEADQUARTERS.id, toCustodianId: AN_GIANG.id, allocatedOn: '2026-01-16', lines: [line] });
   await api.confirmAllocation(allocationId, AN_GIANG.id);
 
   await shell.gotoRoute('temporary-declarations');

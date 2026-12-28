@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { catalogKeys } from '@/hooks/catalog';
 import {
   addAgencyContract,
   adjustAllocation,
@@ -9,7 +10,12 @@ import {
   createRecall,
   decideRecall,
   findSerial,
+  getAgentTransfer,
+  getAllocation,
+  getAllocationRequest,
   getCustodianStock,
+  getRecall,
+  getStockReceipt,
   getUsageReport,
   listAgentTransfers,
   listAllocationRequests,
@@ -90,6 +96,13 @@ export const custodyKeys = {
     ['custody', 'allocations', 'list', { fromCustodianId: null, toCustodianId: custodianId, status: 'PENDING_CONFIRMATION' }] as const,
 };
 
+async function savedCode(
+  save: Promise<number>,
+  load: (id: number) => Promise<{ code: string }>,
+): Promise<string> {
+  return load(await save).then((voucher) => voucher.code, () => '');
+}
+
 export function useStockReceipts() {
   return useQuery<StockReceipt[]>({
     queryKey: custodyKeys.stockReceipts,
@@ -169,9 +182,11 @@ export function useTemporaryDeclarations(filter: TemporaryDeclarationQueryFilter
 export function useRecordStockReceipt() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: RecordStockReceiptRequest) => recordStockReceipt(payload),
+    mutationFn: (payload: RecordStockReceiptRequest) =>
+      savedCode(recordStockReceipt(payload), getStockReceipt),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: custodyKeys.stockReceipts });
+      void queryClient.invalidateQueries({ queryKey: catalogKeys.printBatches });
       void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
     },
   });
@@ -190,7 +205,9 @@ function useAllocationMutation<TVariables, TResult>(mutationFn: (variables: TVar
 }
 
 export function useCreateAllocation() {
-  return useAllocationMutation((payload: CreateAllocationRequest) => createAllocation(payload));
+  return useAllocationMutation((payload: CreateAllocationRequest) =>
+    savedCode(createAllocation(payload), getAllocation),
+  );
 }
 
 export function useAdjustAllocation() {
@@ -206,7 +223,9 @@ export function useConfirmAllocation() {
 }
 
 export function useSubmitAllocationRequest() {
-  return useAllocationMutation((payload: SubmitAllocationRequest) => submitAllocationRequest(payload));
+  return useAllocationMutation((payload: SubmitAllocationRequest) =>
+    savedCode(submitAllocationRequest(payload), getAllocationRequest),
+  );
 }
 
 export function useCloseAllocationRequest() {
@@ -228,7 +247,9 @@ function useRecallMutation<TVariables, TResult>(mutationFn: (variables: TVariabl
 }
 
 export function useCreateRecall() {
-  return useRecallMutation((payload: CreateRecallRequest) => createRecall(payload));
+  return useRecallMutation((payload: CreateRecallRequest) =>
+    savedCode(createRecall(payload), getRecall),
+  );
 }
 
 export function useReturnRecall() {
@@ -275,7 +296,8 @@ export function useAgentTransfers(custodianId: number) {
 export function useRecordAgentTransfer() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: RecordAgentTransferRequest) => recordAgentTransfer(payload),
+    mutationFn: (payload: RecordAgentTransferRequest) =>
+      savedCode(recordAgentTransfer(payload), getAgentTransfer),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: custodyKeys.agentTransfers });
       void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });

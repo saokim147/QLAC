@@ -39,7 +39,7 @@ public class AgentTransferApiTests(ApiTestHost host) : IClassFixture<ApiTestHost
             "AT-API", 1, "Agent API", "QD-AT", new DateOnly(2026, 12, 1), "HQ_SHARED", unit.Id, unit.Id,
             "QUANTITY", 1, "BLANK"))).Data;
         Assert.Equal(HttpStatusCode.Created, (await _company.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            "PN-AT", CompanyA, Today, null, [new StockReceiptLineInput(_templateId, 20, unit.Id, 1000m)]))).Status);
+            CompanyA, Today, null, [new StockReceiptLineInput(_templateId, 20, unit.Id, 1000m, await _testDb.AddPrintBatchAsync(_templateId, 20))]))).Status);
         _agentId = (await _company.RegisterRetailAgentAsync(new RegisterRetailAgentRequest(
             "DL-1", "Trần Thị An", CompanyA, new AgencyContractInput("HD-1", Today)))).Data;
     }
@@ -56,7 +56,7 @@ public class AgentTransferApiTests(ApiTestHost host) : IClassFixture<ApiTestHost
     [Fact]
     public async Task Each_unit_hands_out_only_its_own_stock_and_headquarters_only_views_it()
     {
-        var created = await _company.RecordAgentTransferAsync(Slip("GDL-1", 5));
+        var created = await _company.RecordAgentTransferAsync(Slip(5));
         Assert.Equal((HttpStatusCode.Created, $"/api/v1/custody/agent-transfers/{created.Data}"), (created.Status, created.Location));
 
         var headquarters = ClientOf(TestActors.HqOfficer);
@@ -82,7 +82,7 @@ public class AgentTransferApiTests(ApiTestHost host) : IClassFixture<ApiTestHost
                 Assert.Equal(visible, transfers.Data.Count(t => t.Id == created.Data));
             }
 
-            Assert.Equal(write, (await client.RecordAgentTransferAsync(Slip("GDL-2", 1))).Status);
+            Assert.Equal(write, (await client.RecordAgentTransferAsync(Slip(1))).Status);
         }
 
         var slip = (await headquarters.GetAgentTransferAsync(created.Data)).Data;
@@ -95,15 +95,14 @@ public class AgentTransferApiTests(ApiTestHost host) : IClassFixture<ApiTestHost
     public async Task Errors_map_to_400_404_and_409()
     {
         var invalid = await _company.RecordAgentTransferAsync(new RecordAgentTransferRequest(
-            "", "X", CompanyA, 0, Today.AddDays(1), []));
+            "X", CompanyA, 0, Today.AddDays(1), []));
         Assert.Equal(HttpStatusCode.BadRequest, invalid.Status);
         Assert.Equal(
-            ["Code", "Direction", "Lines", "RetailAgentId", "TransferredOn"],
+            ["Direction", "Lines", "RetailAgentId", "TransferredOn"],
             invalid.Errors!.Select(e => e.Field).Distinct().Order(StringComparer.Ordinal).ToArray());
         Assert.Equal(HttpStatusCode.NotFound, (await _company.GetAgentTransferAsync(TestIds.Missing)).Status);
-        Assert.Equal(HttpStatusCode.Created, (await _company.RecordAgentTransferAsync(Slip("GDL-1", 1))).Status);
-        Assert.Equal(HttpStatusCode.Conflict, (await _company.RecordAgentTransferAsync(Slip("GDL-1", 1))).Status);
-        Assert.Equal(HttpStatusCode.Conflict, (await _company.RecordAgentTransferAsync(Slip("GDL-2", 20))).Status);
+        Assert.Equal(HttpStatusCode.Created, (await _company.RecordAgentTransferAsync(Slip(1))).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await _company.RecordAgentTransferAsync(Slip(20))).Status);
     }
 
     [Fact]
@@ -114,15 +113,15 @@ public class AgentTransferApiTests(ApiTestHost host) : IClassFixture<ApiTestHost
             new RecordTemporaryDeclarationRequest(CompanyA, CompanyA, DateTimeOffset.UtcNow, IssuanceSource.Fax,
                 [new TemporaryDeclarationLineInput(_templateId, 20)])));
 
-        var loser = await _company.RecordAgentTransferAsync(Slip("GDL-1", 20));
+        var loser = await _company.RecordAgentTransferAsync(Slip(20));
 
         Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Conflict), (winner.Status, loser.Status));
         Assert.Empty((await _company.ListAgentTransfersAsync()).Data);
         Assert.Empty((await _company.GetCustodianStockAsync(CompanyA)).Data.AgentBalances);
     }
 
-    private RecordAgentTransferRequest Slip(string code, int quantity) => new(
-        code, AgentTransferDirection.ToAgent, CompanyA, _agentId, Today, [new AgentTransferLineInput(_templateId, quantity)]);
+    private RecordAgentTransferRequest Slip(int quantity) => new(
+        AgentTransferDirection.ToAgent, CompanyA, _agentId, Today, [new AgentTransferLineInput(_templateId, quantity)]);
 
     private CustodyApiClient ClientOf(ActorContext actor) => new(Track(host.CreateActorClient(_testDb, actor)));
 

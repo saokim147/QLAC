@@ -28,10 +28,10 @@ public class AllocationAdjustmentTests(ModuleTestHost host) : IClassFixture<Modu
         _unitId = unit.Id;
         _serialId = await TemplateAsync("AJ-S", schema.Id);
         _quantityId = await TemplateAsync("AJ-Q", null);
-        await InvokeAsync<long>(new RecordStockReceiptRequest("PN-AJ", Headquarters, Day, null,
+        await InvokeAsync<long>(new RecordStockReceiptRequest(Headquarters, Day, null,
         [
-            new StockReceiptLineInput(_serialId, 30, _unitId, 1000m, null, Serial(1), Serial(30)),
-            new StockReceiptLineInput(_quantityId, 100, _unitId, 1000m),
+            new StockReceiptLineInput(_serialId, 30, _unitId, 1000m, await _database.AddPrintBatchAsync(_serialId, 30, Serial(1), Serial(30)), Serial(1), Serial(30)),
+            new StockReceiptLineInput(_quantityId, 100, _unitId, 1000m, await _database.AddPrintBatchAsync(_quantityId, 100)),
         ]));
     }
 
@@ -75,7 +75,7 @@ public class AllocationAdjustmentTests(ModuleTestHost host) : IClassFixture<Modu
     [Fact]
     public async Task Refused_adjustments_change_nothing()
     {
-        await InvokeAsync<long>(new CreateAllocationRequest("CP-OTHER", Headquarters, CompanyB, Day, null, [Serials(1, 5)]));
+        await InvokeAsync<long>(new CreateAllocationRequest(Headquarters, CompanyB, Day, null, [Serials(1, 5)]));
         var id = await AllocateAsync(Serials(11, 20), Units(90));
 
         async Task<string> ConflictAsync(AdjustAllocationRequest request) =>
@@ -119,7 +119,7 @@ public class AllocationAdjustmentTests(ModuleTestHost host) : IClassFixture<Modu
     private AllocationLineInput Units(int quantity) => new(_quantityId, quantity, _unitId);
 
     private Task<long> AllocateAsync(params AllocationLineInput[] lines) =>
-        InvokeAsync<long>(new CreateAllocationRequest("CP-AJ", Headquarters, CompanyA, Day, null, lines, "DL-OLD"));
+        InvokeAsync<long>(new CreateAllocationRequest(Headquarters, CompanyA, Day, null, lines, "DL-OLD"));
 
     private async Task AdjustAsync(long id, long to, string reason, params AllocationLineInput[] lines) =>
         Assert.True(await InvokeAsync<bool>(new AdjustAllocation(id, new(Headquarters, to, reason, lines, "DL-NEW"))));

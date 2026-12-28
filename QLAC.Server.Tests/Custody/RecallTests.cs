@@ -100,7 +100,7 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
         await StockAsync(serialId, 30, to: CompanyA, from: 1, count: 30);
         await StockAsync(quantityId, 10, to: CompanyA, count: 10);
         var recallId = await InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), Headquarters, CompanyA, Day, "Dư tồn", [new RecallLineInput(serialId, 20), new RecallLineInput(quantityId, 5)]));
+            Headquarters, CompanyA, Day, "Dư tồn", [new RecallLineInput(serialId, 20), new RecallLineInput(quantityId, 5)]));
 
         await ReturnAsync(recallId, CompanyA, Range(serialId, 1, 20), new RecallReturnLineInput(quantityId, 5));
         Assert.True(await InvokeAsync<bool>(new SendBackRecall(recallId, Headquarters, "Chỉ đếm được 15")));
@@ -279,7 +279,7 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
             new AllocationLineInput(serialId, 1, _unitId, Serial(1), Serial(10)),
             new AllocationLineInput(quantityId, 10, _unitId)));
         var recallId = await InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), Headquarters, CompanyA, Day, "Dư tồn", [new RecallLineInput(serialId, 10), new RecallLineInput(quantityId, 5)]));
+            Headquarters, CompanyA, Day, "Dư tồn", [new RecallLineInput(serialId, 10), new RecallLineInput(quantityId, 5)]));
         await ReturnAsync(recallId, CompanyA, Range(serialId, 11, 20), new RecallReturnLineInput(quantityId, 5));
 
         Assert.True(await InvokeAsync<bool>(new ConfirmRecall(recallId, Headquarters)));
@@ -320,7 +320,7 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
     public async Task Branch_locked_stock_comes_back_to_its_owner_but_no_higher()
     {
         var templateId = await QuantityTemplateAsync(ownerUnitId: CompanyA);
-        await InvokeAsync<long>(Receive(CompanyA, new StockReceiptLineInput(templateId, 20, _unitId, 1000m)));
+        await InvokeAsync<long>(Receive(CompanyA, new StockReceiptLineInput(templateId, 20, _unitId, 1000m, await _database.AddPrintBatchAsync(templateId, 20))));
         var allocationId = await InvokeAsync<long>(Allocate(CompanyA, DepartmentA, new AllocationLineInput(templateId, 10, _unitId)));
         Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, DepartmentA)));
 
@@ -453,16 +453,16 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
             trackingMode, 1, "BLANK", schemaId, ownerUnitId);
 
     private RecordStockReceiptRequest Receive(long custodianId, StockReceiptLineInput line) =>
-        new(NextCode(), custodianId, Day, null, [line]);
+        new(custodianId, Day, null, [line]);
 
     private CreateAllocationRequest Allocate(long from, long to, params AllocationLineInput[] lines) =>
-        new(NextCode(), from, to, Day, null, lines);
+        new(from, to, Day, null, lines);
 
     private async Task StockAsync(long templateId, int received, long? to, int? from = null, int count = 0)
     {
         var serialized = from is not null;
         await InvokeAsync<long>(Receive(Headquarters, new StockReceiptLineInput(
-            templateId, received, _unitId, 1000m, null,
+            templateId, received, _unitId, 1000m, await _database.AddPrintBatchAsync(templateId, received, serialized ? Serial(1) : null, serialized ? Serial(received) : null),
             serialized ? Serial(1) : null, serialized ? Serial(received) : null)));
         if (to is not { } custodianId)
         {
@@ -477,7 +477,7 @@ public class RecallTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, I
 
     private Task<long> RecallAsync(long superior, long subordinate, long templateId, int quantity) =>
         InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), superior, subordinate, Day, "Dư tồn", [new RecallLineInput(templateId, quantity)]));
+            superior, subordinate, Day, "Dư tồn", [new RecallLineInput(templateId, quantity)]));
 
     private Task ReturnAsync(long recallId, long custodianId, params RecallReturnLineInput[] lines) =>
         ReturnAsync(recallId, custodianId, null, lines);

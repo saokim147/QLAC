@@ -55,7 +55,6 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
   const form = useForm<RecallRequestFormValues>({
     resolver: zodResolver(recallRequestFormSchema),
     defaultValues: {
-      code: '',
       subordinateCustodianId: '',
       requestedOn: todayIsoDate(),
       dueOn: '',
@@ -71,7 +70,6 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
   useEffect(() => {
     if (!open) return;
     form.reset({
-      code: '',
       subordinateCustodianId: subordinates[0] ? String(subordinates[0].id) : '',
       requestedOn: todayIsoDate(),
       dueOn: '',
@@ -108,8 +106,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
   const handleValidSubmit = async (values: RecallRequestFormValues) => {
     setSubmitError(null);
     try {
-      await createMutation.mutateAsync({
-        code: values.code,
+      const code = await createMutation.mutateAsync({
         superiorCustodianId: superiorId,
         subordinateCustodianId: Number(values.subordinateCustodianId),
         requestedOn: values.requestedOn,
@@ -117,7 +114,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
         reason: values.reason,
         lines: values.lines.map((l) => ({ templateId: Number(l.templateId), quantity: Number(l.quantity) })),
       });
-      toast.success(tr('Đã gửi yêu cầu thu hồi {code}.', { code: values.code }));
+      toast.success(tr('Đã gửi yêu cầu thu hồi {code}.', { code }));
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);
@@ -142,17 +139,6 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
 
             <FieldGroup>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field data-invalid={Boolean(errors.code) || undefined}>
-                  <FieldLabel htmlFor="recall-code">{tr('Mã phiếu thu hồi')} *</FieldLabel>
-                  <Input
-                    id="recall-code"
-                    {...form.register('code')}
-                    aria-invalid={Boolean(errors.code) || undefined}
-                    placeholder={tr('VD: TH260001')}
-                  />
-                  {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
-                </Field>
-
                 <Field data-invalid={Boolean(errors.subordinateCustodianId) || undefined}>
                   <FieldLabel>{tr('Thu hồi từ đơn vị')} *</FieldLabel>
                   <Controller

@@ -12,14 +12,12 @@ export interface ReceiptLineFill {
 }
 
 export interface CreateReceiptInput {
-  code: string;
   receivingCustodianLabel?: string | RegExp;
   attachmentRef?: string;
   lines: ReceiptLineFill[];
 }
 
 export class StockReceiptsPage extends BasePage {
-  readonly codeInput = this.input('Mã phiếu nhập *');
   readonly custodianSelect = this.input('Đơn vị nhận');
   readonly templateSelect = this.input('Mẫu ấn chỉ dòng 1');
   readonly quantityInput = this.input('Số lượng dòng 1');
@@ -46,6 +44,7 @@ export class StockReceiptsPage extends BasePage {
   readonly sheetHeading = this.page.getByRole('heading', {
     name: 'Nhập kho mới',
   });
+  readonly savedToast = this.page.locator('[data-sonner-toast]').filter({ hasText: 'Đã lưu phiếu nhập' }).first();
   readonly receiptRows = this.page.getByTestId('receipt-level1-row');
   readonly level2Rows = this.page.getByTestId('receipt-level2-row');
   readonly level3Rows = this.page.getByTestId('receipt-level3-row');
@@ -61,7 +60,6 @@ export class StockReceiptsPage extends BasePage {
   }
 
   async fillReceiptForm(input: CreateReceiptInput): Promise<void> {
-    await this.input('Mã phiếu nhập *').fill(input.code);
     if (input.receivingCustodianLabel) {
       await this.selectOption(this.input('Đơn vị nhận'), input.receivingCustodianLabel);
     }

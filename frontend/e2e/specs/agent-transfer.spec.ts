@@ -33,7 +33,6 @@ test('agent stock: hand out -> declare part of it sold -> take back the rest', a
   });
   trackTemplate(templateId);
   await api.receiveStock({
-    code: `PN-${runTag}`,
     receivingCustodianId: AN_GIANG.id,
     receivedOn: '2026-01-15',
     lines: [{ templateId, packagingUnitId: SHEET.id, quantity: 10, serialFrom: '250000101', serialTo: '250000110', unitPrice: 500 }],
@@ -55,14 +54,13 @@ test('agent stock: hand out -> declare part of it sold -> take back the rest', a
   await expect(agentTransfersPage.dialog).toContainText('Chọn đại lý.');
   await agentTransfersPage.agentInput.fill(agentCode);
   await agentTransfersPage.pickAgent(agentCode);
-  await agentTransfersPage.codeInput.fill(`GDL-${runTag}`);
   await agentTransfersPage.fillSerials(tplCode, '250000101', '250000111');
   expect((await agentTransfersPage.submit('Giao cho đại lý')).status()).toBe(409);
   await agentTransfersPage.serialToInput.fill('250000106');
-  expect((await agentTransfersPage.submit('Giao cho đại lý')).status()).toBe(201);
+  const handOut = await api.savedVoucher(await agentTransfersPage.submit('Giao cho đại lý'));
   await expect(agentTransfersPage.dialog).toBeHidden();
   await expect(agentTransfersPage.held(agentCode)).toContainText('250000101 → 250000106');
-  await expect(agentTransfersPage.transfer(`GDL-${runTag}`)).toContainText('Giao cho đại lý');
+  await expect(agentTransfersPage.transfer(handOut.code)).toContainText('Giao cho đại lý');
 
   await agentTransfersPage.declareSoldButton(agentCode).click();
   await expect(declarationsPage.sellerInput).toContainText(agentCode);
@@ -73,11 +71,10 @@ test('agent stock: hand out -> declare part of it sold -> take back the rest', a
   await expect(agentTransfersPage.held(agentCode)).toContainText('250000103 → 250000106');
 
   await agentTransfersPage.takeBackButton(agentCode).click();
-  await agentTransfersPage.codeInput.fill(`NL-${runTag}`);
   await agentTransfersPage.fillSerials(tplCode, '250000105', '250000106');
-  expect((await agentTransfersPage.submit('Nhận lại')).status()).toBe(201);
+  const takeBack = await api.savedVoucher(await agentTransfersPage.submit('Nhận lại'));
   await expect(agentTransfersPage.held(agentCode)).toContainText('250000103 → 250000104');
-  await expect(agentTransfersPage.transfer(`NL-${runTag}`)).toContainText('Nhận lại từ đại lý');
+  await expect(agentTransfersPage.transfer(takeBack.code)).toContainText('Nhận lại từ đại lý');
 
   await shell.navigateViaSidebar('temporary-declarations');
   await expect(declarationsPage.row(tplCode)).toContainText(agentCode);

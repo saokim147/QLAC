@@ -10,7 +10,6 @@ namespace QLAC.Server.Modules.Custody.Commands;
 public sealed record RecallLineInput(long TemplateId, int Quantity);
 
 public sealed record CreateRecallRequest(
-    string Code,
     long SuperiorCustodianId,
     long SubordinateCustodianId,
     DateOnly RequestedOn,
@@ -22,7 +21,6 @@ public sealed class CreateRecallValidator : AbstractValidator<CreateRecallReques
 {
     public CreateRecallValidator()
     {
-        RuleFor(x => x.Code).NotEmpty();
         RuleFor(x => x.SuperiorCustodianId).GreaterThan(0);
         RuleFor(x => x.SubordinateCustodianId).GreaterThan(0);
         RuleFor(x => x.RequestedOn).NotEmpty();
@@ -70,10 +68,7 @@ public static class CreateRecallHandler
                 throw new CustodyConflictException("Only the direct superior can recall stock from this custodian.");
             }
 
-            if (await db.Recalls.AnyAsync(r => r.Code == command.Code, ct))
-            {
-                throw new CustodyConflictException($"Recall code '{command.Code}' is already in use.");
-            }
+            var code = await VoucherCodes.NextAsync(db, VoucherCodes.Recall, db.Recalls.Select(r => r.Code), ct);
 
             var hierarchy = await CustodianHierarchy.LoadAsync(db, ct);
             var stock = new CustodyStock(db);
@@ -107,7 +102,7 @@ public static class CreateRecallHandler
 
             var recall = new Recall
             {
-                Code = command.Code,
+                Code = code,
                 SuperiorCustodianId = command.SuperiorCustodianId,
                 SubordinateCustodianId = command.SubordinateCustodianId,
                 RequestedOn = command.RequestedOn,

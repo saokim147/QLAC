@@ -14,7 +14,6 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
 }) => {
   test.setTimeout(120_000);
   const tplCode = `DC-MAU-${runTag}`;
-  const code = `CPDC-${runTag}`;
 
   const templateId = await api.createTemplate({
     code: tplCode,
@@ -33,13 +32,11 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   trackTemplate(templateId);
   const line = { templateId, packagingUnitId: SHEET.id, serialFrom: '250000001' };
   await api.receiveStock({
-    code: `PNDC-${runTag}`,
     receivingCustodianId: HEADQUARTERS.id,
     receivedOn: '2026-01-15',
     lines: [{ ...line, quantity: 100, unitPrice: 500, serialTo: '250000100' }],
   });
-  const allocationId = await api.allocateStock({
-    code,
+  const { id: allocationId, code } = await api.allocateStock({
     fromCustodianId: HEADQUARTERS.id,
     toCustodianId: AN_GIANG.id,
     allocatedOn: '2026-01-16',

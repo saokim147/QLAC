@@ -1,4 +1,4 @@
-import type { TemplateStatus } from '@/types/catalog';
+import type { PrintBatchReceivingStatus, TemplateStatus } from '@/types/catalog';
 import type {
   AgencyContractStatus,
   AgentTransferDirection,
@@ -20,8 +20,8 @@ export type Status =
   | RecallStatus
   | TemporaryDeclarationStatus
   | TemplateStatus
+  | PrintBatchReceivingStatus
   | UserStatus
-  | 'COMPLETED'
   | 'OVERDUE';
 
 const GREEN = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
@@ -59,7 +59,10 @@ const STATUS_TONES = new Map<string, string>(Object.entries({
   UPCOMING: BLUE,
   EXPIRED: GREY,
   TERMINATED: RED,
-  COMPLETED: GREEN,
+
+  NOT_RECEIVED: GREY,
+  PARTIALLY_RECEIVED: AMBER,
+  FULLY_RECEIVED: GREEN,
 
   ENABLED: GREEN,
   LOCKED: RED,

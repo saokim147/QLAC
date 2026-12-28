@@ -80,6 +80,10 @@ internal sealed class ModuleTestDatabase : IAsyncDisposable
         await db.SaveChangesAsync();
     }
 
+    public Task<long> AddPrintBatchAsync(
+        long templateId, int quantity, string? serialFrom = null, string? serialTo = null) =>
+        _database.AddPrintBatchAsync(templateId, quantity, serialFrom, serialTo);
+
     public CatalogDbContext CreateCatalogContext() => new(_catalogOptions);
 
     public CustodyDbContext CreateCustodyContext() => new(_custodyOptions);

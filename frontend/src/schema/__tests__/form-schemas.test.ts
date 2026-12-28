@@ -198,14 +198,13 @@ describe('buildStockReceiptFormSchema', () => {
     line: Partial<StockReceiptFormValues['lines'][number]> = {},
   ): StockReceiptFormValues {
     return {
-      code: 'PN1',
       receivingCustodianId: '1',
       receivedOn: '2026-01-01',
       recordedBy: 'user',
       attachmentRef: '',
       lines: [
         {
-          printBatchId: '',
+          printBatchId: '1',
           templateId: '6',
           quantity: '10',
           packagingUnitId: '1',
@@ -221,6 +220,14 @@ describe('buildStockReceiptFormSchema', () => {
 
   it('accepts a divisible serialized line', () => {
     expect(schema.safeParse(receiptValues()).success).toBe(true);
+  });
+
+  it('rejects a missing print batch', () => {
+    const result = schema.safeParse(receiptValues({}, { printBatchId: '' }));
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0].path).toEqual(['lines', 0, 'printBatchId']);
+    }
   });
 
   it('flags a non-divisible range on the quantity field', () => {
@@ -257,7 +264,6 @@ describe('buildAllocationFormSchema', () => {
     line: Partial<AllocationFormValues['lines'][number]> = {},
   ): AllocationFormValues {
     return {
-      code: 'CP1',
       fromCustodianId: '1',
       toCustodianId: '2',
       allocatedOn: '2026-01-01',
@@ -390,7 +396,7 @@ describe('authFormSchema', () => {
 
 describe('allocationRequestFormSchema', () => {
   const line = { templateId: '6', quantity: '40' };
-  const values = { code: 'DN1', requestedOn: '2026-12-01', receivingAgentCode: '', note: '', lines: [line] };
+  const values = { requestedOn: '2026-12-01', receivingAgentCode: '', note: '', lines: [line] };
   const errorPaths = (overrides: Partial<typeof values>) =>
     allocationRequestFormSchema.safeParse({ ...values, ...overrides }).error?.issues.map((i) => i.path.join('.'));
 
@@ -399,7 +405,6 @@ describe('allocationRequestFormSchema', () => {
   });
 
   it.each([
-    ['a blank code', { code: ' ' }, 'code'],
     ['no lines', { lines: [] }, 'lines'],
     ['a quantity of 0', { lines: [{ ...line, quantity: '0' }] }, 'lines.0.quantity'],
     ['two lines for one template', { lines: [line, line] }, 'lines.1.templateId'],
@@ -413,7 +418,6 @@ describe('recall schemas', () => {
     result.error?.issues.map((i) => i.path.join('.')) ?? [];
 
   const request = {
-    code: 'TH1',
     subordinateCustodianId: '2',
     requestedOn: '2026-12-10',
     dueOn: '',
@@ -534,7 +538,6 @@ describe('agent transfer schema', () => {
     ['7', quantityTemplate],
   ]);
   const values: AgentTransferFormValues = {
-    code: ' GDL-1 ',
     retailAgentId: '5',
     transferredOn: '2026-01-10',
     note: '',
@@ -551,7 +554,6 @@ describe('agent transfer schema', () => {
   const [serialLine, quantityLine] = values.lines;
 
   it.each<[string, Partial<AgentTransferFormValues>, string]>([
-    ['a blank code', { code: ' ' }, 'code'],
     ['no agent', { retailAgentId: '' }, 'retailAgentId'],
     ['a future date', { transferredOn: '2999-01-01' }, 'transferredOn'],
     ['no lines', { lines: [] }, 'lines'],
@@ -564,7 +566,6 @@ describe('agent transfer schema', () => {
   it('sends serials or a quantity for each line', () => {
     const parsed = parse({});
     expect(parsed.success && toAgentTransferPayload(parsed.data, 'FROM_AGENT', 2, templateById)).toEqual({
-      code: 'GDL-1',
       direction: 'FROM_AGENT',
       custodianId: 2,
       retailAgentId: 5,

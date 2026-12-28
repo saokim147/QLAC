@@ -68,6 +68,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         var batch = model.Entity<PrintBatch>();
         batch.ToTable("print_batch");
         batch.Property(b => b.UnitCost).HasPrecision(19, 4);
+        batch.Ignore(b => b.Receiving);
         batch.HasOne<Printer>().WithMany().HasForeignKey(b => b.PrinterId).OnDelete(DeleteBehavior.Restrict);
         batch.HasOne<PublicationTemplate>().WithMany().HasForeignKey(b => b.TemplateId).OnDelete(DeleteBehavior.Restrict);
         batch.HasOne<PackagingUnit>().WithMany().HasForeignKey(b => b.QuantityUnitId).OnDelete(DeleteBehavior.Restrict);

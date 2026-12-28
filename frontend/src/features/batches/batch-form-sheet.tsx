@@ -58,6 +58,12 @@ interface BatchFormSheetProps {
   readOnly?: boolean;
 }
 
+function countingUnitId(template: PublicationTemplate): number {
+  return template.certificateDetail?.trackingMode === 'QUANTITY'
+    ? template.managementUnitId
+    : template.distributionUnitId;
+}
+
 function buildInitialValues(
   batch: PrintBatch | null,
   activeTemplates: PublicationTemplate[],
@@ -71,7 +77,7 @@ function buildInitialValues(
       printerId: defaultPrinter ? String(defaultPrinter.id) : '',
       printedOn: todayIsoDate(),
       quantity: '100',
-      quantityUnitId: defaultTpl ? String(defaultTpl.distributionUnitId) : '1',
+      quantityUnitId: defaultTpl ? String(countingUnitId(defaultTpl)) : '1',
       unitCost: '5000',
       currency: 'VND',
       serialFrom: '',
@@ -227,7 +233,7 @@ export function BatchFormSheet({
                         const tpl = templates.find((t) => String(t.id) === nextId);
                         form.setValue(
                           'quantityUnitId',
-                          tpl ? String(tpl.distributionUnitId) : form.getValues('quantityUnitId'),
+                          tpl ? String(countingUnitId(tpl)) : form.getValues('quantityUnitId'),
                         );
                         if (tpl?.certificateDetail?.trackingMode !== 'SERIALIZED') {
                           form.setValue('serialFrom', '');

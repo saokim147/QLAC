@@ -67,7 +67,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 SerialTo: "CERT-0100"));
 
             await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                Code: "PN260001",
                 ReceivingCustodianId: Headquarters,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "hq.accountant",
@@ -87,7 +86,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             leftAllocId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
-                Code: "CP-LEFT",
                 FromCustodianId: Headquarters,
                 ToCustodianId: CompanyA,
                 AllocatedOn: new DateOnly(2026, 12, 7),
@@ -105,7 +103,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
             Assert.True(await scope.InvokeAsync<bool>(new ConfirmAllocationReceipt(leftAllocId, CompanyA, "sales.dept.01")));
 
             rightAllocId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
-                Code: "CP-RIGHT",
                 FromCustodianId: Headquarters,
                 ToCustodianId: CompanyA,
                 AllocatedOn: new DateOnly(2026, 12, 7),
@@ -133,7 +130,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             bridgeAllocId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
-                Code: "CP-BRIDGE",
                 FromCustodianId: Headquarters,
                 ToCustodianId: CompanyA,
                 AllocatedOn: new DateOnly(2026, 12, 8),
@@ -205,7 +201,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 SerialSchemaId: schema.Id));
 
             await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                Code: "PN-ML-01",
                 ReceivingCustodianId: Headquarters,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "hq",
@@ -216,6 +211,7 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                         Quantity: 5,
                         PackagingUnitId: unitId,
                         UnitPrice: 1000m,
+                        PrintBatchId: await _database.AddPrintBatchAsync(templateId, 5, "ML-0001", "ML-0050"),
                         SerialFrom: "ML-0001",
                         SerialTo: "ML-0050"),
                     new StockReceiptLineInput(
@@ -223,6 +219,7 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                         Quantity: 5,
                         PackagingUnitId: unitId,
                         UnitPrice: 1000m,
+                        PrintBatchId: await _database.AddPrintBatchAsync(templateId, 5, "ML-0051", "ML-0100"),
                         SerialFrom: "ML-0051",
                         SerialTo: "ML-0100")
                 ]));
@@ -238,7 +235,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new CreateAllocationRequest(
-                Code: "CP-ML-OVERLAP",
                 FromCustodianId: Headquarters,
                 ToCustodianId: CompanyA,
                 AllocatedOn: new DateOnly(2026, 12, 7),
@@ -270,7 +266,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             allocationId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
-                Code: "CP-ML-VALID",
                 FromCustodianId: Headquarters,
                 ToCustodianId: CompanyA,
                 AllocatedOn: new DateOnly(2026, 12, 7),
@@ -361,7 +356,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                Code: "PN-WRONG-OWNER",
                 ReceivingCustodianId: CompanyB,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "other.branch",
@@ -379,7 +373,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<ValidationException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                Code: "PN-WRONG-UNIT",
                 ReceivingCustodianId: CompanyA,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "branch.clerk",
@@ -403,7 +396,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                Code: "PN-QTY-01",
                 ReceivingCustodianId: CompanyA,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "branch.clerk",
@@ -421,7 +413,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                Code: "PN-QTY-OVER",
                 ReceivingCustodianId: CompanyA,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "branch.clerk",
@@ -439,7 +430,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new CreateAllocationRequest(
-                Code: "CP-QTY-OVER",
                 FromCustodianId: CompanyA,
                 ToCustodianId: DepartmentA,
                 AllocatedOn: new DateOnly(2026, 12, 7),
@@ -456,7 +446,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             allocationId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
-                Code: "CP-QTY-01",
                 FromCustodianId: CompanyA,
                 ToCustodianId: DepartmentA,
                 AllocatedOn: new DateOnly(2026, 12, 7),
@@ -526,7 +515,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                Code: "PN-OUT-OF-BATCH",
                 ReceivingCustodianId: Headquarters,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "hq",
@@ -546,7 +534,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             await Assert.ThrowsAsync<ValidationException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                Code: "PN-BAD-RATIO",
                 ReceivingCustodianId: Headquarters,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "hq",
@@ -566,7 +553,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                Code: "PN-LOCK-01",
                 ReceivingCustodianId: Headquarters,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "hq",
@@ -583,7 +569,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 ]));
 
             lockedAllocationId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
-                Code: "CP-LOCK-01",
                 FromCustodianId: Headquarters,
                 ToCustodianId: CompanyA,
                 AllocatedOn: new DateOnly(2026, 12, 7),
@@ -603,7 +588,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var custodyDb = _database.CreateCustodyContext())
         {
             var failedAllocation = new CreateAllocationRequest(
-                Code: "CP-LOCK-FAIL",
                 FromCustodianId: Headquarters,
                 ToCustodianId: CompanyB,
                 AllocatedOn: new DateOnly(2026, 12, 7),
@@ -624,7 +608,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
             Assert.Empty(custodyDb.ChangeTracker.Entries());
 
             recoveredAllocationId = await CreateAllocationHandler.Handle(new CreateAllocationRequest(
-                Code: "CP-RECOVERED",
                 FromCustodianId: Headquarters,
                 ToCustodianId: CompanyB,
                 AllocatedOn: new DateOnly(2026, 12, 7),
@@ -663,7 +646,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
             Assert.True(await scope.InvokeAsync<bool>(new RetireCertificateTemplate(templateId)));
 
             await Assert.ThrowsAsync<CustodyConflictException>(() => scope.InvokeAsync<long>(new CreateAllocationRequest(
-                Code: "CP-RETIRED",
                 FromCustodianId: Headquarters,
                 ToCustodianId: CompanyA,
                 AllocatedOn: new DateOnly(2026, 12, 8),
@@ -682,7 +664,7 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             var allocations = await scope.InvokeAsync<Allocation[]>(new ListAllocations());
-            Assert.Equal(["CP-LOCK-01", "CP-RECOVERED"], allocations.Select(a => a.Code).ToArray());
+            Assert.Equal([lockedAllocationId, recoveredAllocationId], allocations.Select(a => a.Id).ToArray());
 
             var senderRemaining = Assert.Single((await scope.InvokeAsync<CustodianStock>(new GetCustodianStock(Headquarters))).SerialHoldings);
             Assert.Equal(("S-0021", "S-0030", "AVAILABLE"),
@@ -800,17 +782,15 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
                 SerialSchemaId: schema.Id));
 
             await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                Code: "PN-SP-01",
                 ReceivingCustodianId: Headquarters,
                 ReceivedOn: new DateOnly(2026, 12, 6),
                 RecordedBy: "hq",
-                Lines: [new StockReceiptLineInput(templateId, 3, unitId, 1000m, null, "SP-0001", "SP-0030")]));
+                Lines: [new StockReceiptLineInput(templateId, 3, unitId, 1000m, await _database.AddPrintBatchAsync(templateId, 3, "SP-0001", "SP-0030"), "SP-0001", "SP-0030")]));
         }
 
         await using (var scope = _database.CreateScope())
         {
             allocationId = await scope.InvokeAsync<long>(new CreateAllocationRequest(
-                Code: "CP-SP-01",
                 FromCustodianId: Headquarters,
                 ToCustodianId: CompanyA,
                 AllocatedOn: new DateOnly(2026, 12, 7),
@@ -865,12 +845,12 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await ReceiveAsync(CompanyA);
     }
 
-    private Task<long> ReceiveAsync(long custodianId) => InvokeAsync<long>(new RecordStockReceiptRequest(
-        $"PN-{custodianId}", custodianId, new DateOnly(2026, 12, 6), null,
-        [new StockReceiptLineInput(_hierarchyTemplateId, 100, _hierarchyUnitId, 500m)]));
+    private async Task<long> ReceiveAsync(long custodianId) => await InvokeAsync<long>(new RecordStockReceiptRequest(
+        custodianId, new DateOnly(2026, 12, 6), null,
+        [new StockReceiptLineInput(_hierarchyTemplateId, 100, _hierarchyUnitId, 500m, await _database.AddPrintBatchAsync(_hierarchyTemplateId, 100))]));
 
     private Task<long> AllocateAsync(long from, long to) => InvokeAsync<long>(new CreateAllocationRequest(
-        $"CP-{from}-{to}", from, to, new DateOnly(2026, 12, 7), null,
+        from, to, new DateOnly(2026, 12, 7), null,
         [new AllocationLineInput(_hierarchyTemplateId, 10, _hierarchyUnitId)]));
 
     private async Task<T> InvokeAsync<T>(object message)

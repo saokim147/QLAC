@@ -1,6 +1,7 @@
+import { format } from 'date-fns';
 import { expect, test } from '../fixtures';
 import type { CustodianStockPage } from '../pages/custodian-stock.page';
-import { BINH_DUONG, BINH_DUONG_DEPARTMENT } from '../support/reference';
+import { BINH_DUONG, BINH_DUONG_DEPARTMENT, SHEET } from '../support/reference';
 
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
 const parse = (text: string) => Number(text.replaceAll('.', ''));
@@ -20,6 +21,7 @@ async function expectBalance(
 
 test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
   test('hides serial fields, locks packaging unit to managementUnitId, sends null serials, and updates QuantityBalances', async ({
+    api,
     shell,
     templatesPage,
     receiptsPage,
@@ -30,8 +32,6 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
   }) => {
     test.setTimeout(120_000);
     const tplCode = `BHTN-${runTag}`;
-    const receiptCode = `PNQ-${runTag}`;
-    const allocCode = `CPQ-${runTag}`;
 
     await shell.gotoRoute('stock');
     await shell.switchCustodian(SENDER);
@@ -53,15 +53,24 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
       contentMode: 'WITH_CONTENT',
     });
     trackTemplate(templateId);
+    const printBatchId = await api.recordPrintBatch({
+      templateId,
+      printerId: await api.firstActivePrinterId(),
+      printedOn: format(new Date(), 'yyyy-MM-dd'),
+      quantity: 500,
+      quantityUnitId: SHEET.id,
+      unitCost: 1500,
+      currency: 'VND',
+    });
     await shell.setActiveUser('qldl.binhduong');
 
     await shell.navigateViaSidebar('receipts');
     await receiptsPage.openCreate();
     await receiptsPage.fillReceiptForm({
-      code: receiptCode,
       receivingCustodianLabel: SENDER,
-      lines: [{ templateCode: tplCode, quantity: 500, unitPrice: 1500 }],
+      lines: [{ printBatchId }],
     });
+    await expect(receiptsPage.quantityInput).toHaveValue('500');
     await expect(receiptsPage.serialFromInput).toHaveCount(0);
     await expect(receiptsPage.lineUnit(0)).toBeDisabled();
 
@@ -80,15 +89,13 @@ test.describe('Unserialized (QUANTITY) lifecycle and unit lock', () => {
     await shell.navigateViaSidebar('allocations');
     await allocationsPage.openCreate();
     await allocationsPage.fillAllocationForm({
-      code: allocCode,
       toCustodianLabel: RECIPIENT,
       lines: [{ templateCode: tplCode, quantity: 150 }],
     });
     await expect(allocationsPage.serialFromInput).toHaveCount(0);
     await expect(allocationsPage.lineUnit(0)).toBeDisabled();
 
-    const allocRes = await allocationsPage.submit();
-    expect(allocRes.status()).toBe(201);
+    const { code: allocCode } = await api.savedVoucher(await allocationsPage.submit());
 
     await shell.navigateViaSidebar('stock');
     await stockPage.selectTab('quantity');

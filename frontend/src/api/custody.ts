@@ -41,7 +41,6 @@ import type {
 function sanitizeStockReceiptPayload(input: RecordStockReceiptRequest): RecordStockReceiptRequest {
   return {
     ...input,
-    code: input.code.trim(),
     recordedBy: input.recordedBy.trim(),
     attachmentRef: normalizeOptionalString(input.attachmentRef),
     lines: input.lines.map((line) => ({
@@ -80,7 +79,6 @@ function sanitizeAllocationLines(lines: AllocationLineInput[]): AllocationLineIn
 function sanitizeAllocationPayload(input: CreateAllocationRequest): CreateAllocationRequest {
   return {
     ...input,
-    code: input.code.trim(),
     recordedBy: input.recordedBy.trim(),
     receivingAgentCode: normalizeOptionalString(input.receivingAgentCode),
     lines: sanitizeAllocationLines(input.lines),
@@ -146,6 +144,10 @@ export function listAllocationRequests(filter?: AllocationRequestQueryFilter) {
   });
 }
 
+export function getAllocationRequest(id: number) {
+  return request<AllocationRequest>({ url: `/custody/allocation-requests/${id}` });
+}
+
 export function submitAllocationRequest(payload: SubmitAllocationRequest) {
   return request<number>({
     url: '/custody/allocation-requests',
@@ -171,6 +173,10 @@ export function listRecalls(filter?: RecallQueryFilter) {
       status: filter?.status ?? undefined,
     },
   });
+}
+
+export function getRecall(id: number) {
+  return request<Recall>({ url: `/custody/recalls/${id}` });
 }
 
 export function createRecall(payload: CreateRecallRequest) {
@@ -218,6 +224,10 @@ export function cancelTemporaryDeclaration(id: number, payload: CancelTemporaryD
 
 export function listAgentTransfers(custodianId: number) {
   return request<AgentTransfer[]>({ url: '/custody/agent-transfers', params: { custodianId } });
+}
+
+export function getAgentTransfer(id: number) {
+  return request<AgentTransfer>({ url: `/custody/agent-transfers/${id}` });
 }
 
 export function recordAgentTransfer(payload: RecordAgentTransferRequest) {

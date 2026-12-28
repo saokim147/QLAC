@@ -13,4 +13,5 @@ public sealed class PrintBatch
     public string? SerialFrom { get; set; }
     public string? SerialTo { get; set; }
     public required string Status { get; set; }
+    public PrintBatchReceiving? Receiving { get; set; }
 }
