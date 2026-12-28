@@ -1369,6 +1369,7 @@ These drive the real app in a browser, against the real server, database and Key
 
 - **Address**: `http://localhost:5173`, or set `PLAYWRIGHT_BASE_URL`. Keycloak is expected at `http://localhost:8180`, or set `E2E_KEYCLOAK_URL`.
 - **CI stack**: `e2e/stack/compose.yml` starts PostgreSQL, MinIO, Keycloak and the published server, which also serves the built web app, on the default addresses above. Its data is thrown away with the containers. It uses host networking, so Docker Desktop needs that setting turned on.
+- **Time zone**: the browser runs in `Asia/Ho_Chi_Minh`, the zone the server uses to group stock movements by day. On a UTC runner, "today" in forms and reports would otherwise be the previous day from 00:00 to 07:00 Vietnam time.
 - **In CI**: two parallel jobs run half of the tests each, on their own stack (`--shard`). When one fails, its `browser-test-report-<n>` artifact holds the Playwright report, traces, videos and container logs for 7 days.
 - **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.
 - **Ids**: ids of created records come from the API response. Units, packaging units, printers and serial schemas are found by name in `support/reference.ts`.
