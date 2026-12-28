@@ -630,6 +630,7 @@ export function CertificateTemplatesPage() {
         onOpenChange={setSheetOpen}
         editingTemplate={editingTemplate}
         allTemplates={allTemplates}
+        templatesLoading={allTemplatesQuery.isPending}
         hasPrintBatches={editingTemplate ? batchTemplateIds.has(editingTemplate.id) : false}
         hasReceivedStock={editingTemplate ? receivedTemplateIds.has(editingTemplate.id) : false}
         readOnly={!canEditTemplate(editingTemplate ?? undefined) || editingTemplate?.status === 'RETIRED'}

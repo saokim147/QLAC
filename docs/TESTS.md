@@ -1464,8 +1464,8 @@ Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password 
 1. Submit an empty template form; expect an error on the code field.
 2. Create a serialized template using schema #6.
 3. Edit it and clear the code; expect a field error. Rename it instead; expect 204 and the new name in the list.
-4. Create a template with the same code and version; expect 409 and an "already in use" banner.
-5. Create one with the same serial schema; expect 409 with the form input kept.
+4. Create a template with the same code and version; expect 409, an "already in use" banner and the form input kept.
+5. Open the form again; expect schema #6 missing from the list and the unused #7 offered. Send a template with #6 through the API; expect 409.
 6. Record a print batch for `AC-00001`–`00100`, then an overlapping one; expect 409 for the second with the input kept.
 7. Edit the batch with currency `VN`; expect a field error. Change its price instead; expect 204.
 8. Create a second batch and delete it; expect 204 and the row gone.

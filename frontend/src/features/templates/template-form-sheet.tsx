@@ -71,6 +71,7 @@ interface TemplateFormSheetProps {
   onOpenChange: (open: boolean) => void;
   editingTemplate: PublicationTemplate | null;
   allTemplates: PublicationTemplate[];
+  templatesLoading: boolean;
   hasPrintBatches: boolean;
   hasReceivedStock: boolean;
   readOnly?: boolean;
@@ -97,7 +98,7 @@ function buildInitialValues(
       ownershipScope: editsShared ? 'HQ_SHARED' : 'BRANCH_LOCKED',
       ownerUnitId: editsShared ? '' : String(actionableIds[0] ?? ''),
       trackingMode: 'SERIALIZED',
-      serialSchemaId: '1',
+      serialSchemaId: '',
       plyCount: '2',
       contentMode: 'WITH_CONTENT',
       replacesTemplateId: '',
@@ -144,6 +145,7 @@ export function TemplateFormSheet({
   onOpenChange,
   editingTemplate,
   allTemplates,
+  templatesLoading,
   hasPrintBatches,
   hasReceivedStock,
   readOnly = false,
@@ -230,6 +232,10 @@ export function TemplateFormSheet({
     }
   }
 
+  const availableSchemas = SERIAL_SCHEMAS.filter(
+    (s) => !claimedSchemas.has(s.id) || s.id === editingTemplate?.certificateDetail?.serialSchemaId,
+  );
+
   const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
   const scopeItems = [
     { value: 'HQ_SHARED', label: tr('Dùng chung') },
@@ -254,11 +260,8 @@ export function TemplateFormSheet({
     ...CUSTODIANS.filter((c) => actionableIds.includes(c.id) || c.id === editingTemplate?.ownerUnitId).map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const schemaItems = [
-    { value: '', label: tr('Chọn schema') },
-    ...SERIAL_SCHEMAS.map((s) => ({
-      value: String(s.id),
-      label: claimedSchemas.has(s.id) ? tr('{schema} · đang dùng', { schema: s.example }) : s.example,
-    })),
+    { value: '', label: availableSchemas.length > 0 ? tr('Chọn schema') : tr('Hết schema trống') },
+    ...availableSchemas.map((s) => ({ value: String(s.id), label: s.example })),
   ];
   const replacementItems = [
     { value: '', label: tr('Không') },
@@ -805,7 +808,7 @@ export function TemplateFormSheet({
                         if (v === 'SERIALIZED' || v === 'QUANTITY') {
                           form.setValue(
                             'serialSchemaId',
-                            v === 'QUANTITY' ? '' : form.getValues('serialSchemaId') || '1',
+                            v === 'QUANTITY' ? '' : form.getValues('serialSchemaId'),
                           );
                           field.onChange(v);
                         }
@@ -855,7 +858,7 @@ export function TemplateFormSheet({
                         items={schemaItems}
                         value={field.value}
                         onValueChange={(v) => field.onChange(v ?? '')}
-                        disabled={serialConfigLocked}
+                        disabled={serialConfigLocked || templatesLoading}
                       >
                         <SelectTrigger
                           aria-label="Serial Schema"
@@ -864,7 +867,7 @@ export function TemplateFormSheet({
                         >
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent alignItemWithTrigger={false} className="w-auto min-w-(--anchor-width)">
+                        <SelectContent alignItemWithTrigger={false}>
                           <SelectGroup>
                             {schemaItems.map((item) => (
                               <SelectItem key={item.value || 'empty'} value={item.value}>

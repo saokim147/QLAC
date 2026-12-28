@@ -275,7 +275,7 @@ export const en = {
   'Phôi trắng': 'Blank',
   'Chọn đơn vị': 'Select a unit',
   'Chọn schema': 'Select a schema',
-  '{schema} · đang dùng': '{schema} · in use',
+  'Hết schema trống': 'No schema available',
   'Không': 'None',
   'Đã cập nhật mẫu {code}.': 'Template {code} updated.',
   'Đã tạo mẫu {code}, còn {failedCount} ảnh chưa tải lên được. Mở lại mẫu để tải tiếp.':
