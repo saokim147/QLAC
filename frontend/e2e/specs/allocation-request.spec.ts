@@ -86,7 +86,7 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
   await allocationsPage.quantityInput.fill('41');
   await allocationsPage.submitButton.click();
   await expect(allocationsPage.quantityError).toContainText('vượt quá 40');
-  await allocationsPage.serialToInput.fill('250000030');
+  await allocationsPage.refill(allocationsPage.serialToInput, '250000030');
   await allocationsPage.quantityInput.fill('30');
   expect((await allocationsPage.submit()).status()).toBe(201);
   await expect(requestsPage.row(code)).toHaveCount(0);

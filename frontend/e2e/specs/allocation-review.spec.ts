@@ -58,7 +58,7 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
   await agentsPage.contractNumberInput.fill(contractNumber);
   await agentsPage.saveButton.click();
   await expect(agentsPage.startsOnError).toBeVisible();
-  await agentsPage.contractNumberInput.fill('');
+  await agentsPage.refill(agentsPage.contractNumberInput, '');
   expect((await agentsPage.save()).status()).toBe(201);
   await expect(agentsPage.dialog).toBeHidden();
   await agentsPage.search(`Đại lý ${runTag}`);
