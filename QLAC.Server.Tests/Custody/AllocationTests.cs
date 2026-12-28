@@ -15,6 +15,8 @@ namespace QLAC.Server.Tests.Custody;
 public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost>, IAsyncLifetime
 {
     private ModuleTestDatabase _database = null!;
+    private long _hierarchyTemplateId;
+    private long _hierarchyUnitId;
 
     public async Task InitializeAsync() => _database = await host.CreateDatabaseAsync();
 
@@ -697,46 +699,61 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
     }
 
     [Fact]
-    public async Task Stock_goes_only_to_a_direct_subordinate_and_branch_locked_stock_stays_with_its_branch()
+    public async Task Stock_cannot_be_received_into_an_unknown_unit()
     {
-        var unit = new PackagingUnit { Name = "Sheet" };
-        await _database.SeedCatalogAsync(unit);
-        var templateId = await InvokeAsync<long>(new CreateCertificateTemplateRequest(
-            Code: "HIER",
-            Version: 1,
-            Name: "Hierarchy Certificate",
-            PromulgationDecision: "QD-HIER",
-            ApprovedAt: new DateOnly(2026, 12, 1),
-            OwnershipScope: "HQ_SHARED",
-            DistributionUnitId: unit.Id,
-            ManagementUnitId: unit.Id,
-            TrackingMode: "QUANTITY",
-            PlyCount: 1,
-            ContentMode: "BLANK"));
-        await ReceiveAsync(Headquarters);
-        await ReceiveAsync(CompanyA);
+        await StockHeadquartersAndCompanyAsync();
+
         var unknownReceiver = await Assert.ThrowsAsync<ValidationException>(() => ReceiveAsync(TestIds.Missing));
+
         Assert.Equal("ReceivingCustodianId", Assert.Single(unknownReceiver.Errors).PropertyName);
         Assert.Equal(new[] { Headquarters, CompanyA }.Order(), (await InvokeAsync<StockReceipt[]>(new ListStockReceipts())).Select(r => r.ReceivingCustodianId).Order());
+    }
 
-        foreach (var (from, to) in new (long, long)[] { (Headquarters, DepartmentA), (CompanyA, CompanyB), (CompanyA, Headquarters), (CompanyA, DepartmentB) })
-        {
-            await Assert.ThrowsAsync<CustodyConflictException>(() => AllocateAsync(from, to));
-        }
+    public static TheoryData<long, long> UnitsThatAreNotADirectSubordinate => new()
+    {
+        { Headquarters, DepartmentA },
+        { CompanyA, CompanyB },
+        { CompanyA, Headquarters },
+        { CompanyA, DepartmentB },
+    };
 
-        foreach (var (from, to, field) in new (long, long, string)[]
-        {
-            (TestIds.Missing, CompanyA, "FromCustodianId"),
-            (Headquarters, TestIds.Missing, "ToCustodianId"),
-        })
-        {
-            var error = await Assert.ThrowsAsync<ValidationException>(() => AllocateAsync(from, to));
-            Assert.Equal(field, Assert.Single(error.Errors).PropertyName);
-        }
+    [Theory]
+    [MemberData(nameof(UnitsThatAreNotADirectSubordinate))]
+    public async Task Stock_goes_only_to_a_direct_subordinate(long from, long to)
+    {
+        await StockHeadquartersAndCompanyAsync();
+
+        await Assert.ThrowsAsync<CustodyConflictException>(() => AllocateAsync(from, to));
+
+        Assert.Empty(await InvokeAsync<Allocation[]>(new ListAllocations()));
+    }
+
+    public static TheoryData<long, long, string> UnknownUnits => new()
+    {
+        { TestIds.Missing, CompanyA, "FromCustodianId" },
+        { Headquarters, TestIds.Missing, "ToCustodianId" },
+    };
+
+    [Theory]
+    [MemberData(nameof(UnknownUnits))]
+    public async Task Allocating_from_or_to_an_unknown_unit_names_the_field(long from, long to, string field)
+    {
+        await StockHeadquartersAndCompanyAsync();
+
+        var error = await Assert.ThrowsAsync<ValidationException>(() => AllocateAsync(from, to));
+
+        Assert.Equal(field, Assert.Single(error.Errors).PropertyName);
+        Assert.Empty(await InvokeAsync<Allocation[]>(new ListAllocations()));
+    }
+
+    [Fact]
+    public async Task Branch_locked_stock_stays_with_its_branch()
+    {
+        await StockHeadquartersAndCompanyAsync();
 
         await using (var db = _database.CreateCatalogContext())
         {
-            var template = await db.PublicationTemplates.SingleAsync(t => t.Id == templateId);
+            var template = await db.PublicationTemplates.SingleAsync(t => t.Id == _hierarchyTemplateId);
             (template.OwnershipScope, template.OwnerUnitId) = ("BRANCH_LOCKED", CompanyA);
             await db.SaveChangesAsync();
         }
@@ -748,20 +765,6 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await AllocateAsync(Headquarters, CompanyA);
         await AllocateAsync(CompanyA, DepartmentA);
         Assert.Equal(2, (await InvokeAsync<Allocation[]>(new ListAllocations())).Length);
-
-        Task<long> ReceiveAsync(long custodianId) => InvokeAsync<long>(new RecordStockReceiptRequest(
-            $"PN-{custodianId}", custodianId, new DateOnly(2026, 12, 6), null,
-            [new StockReceiptLineInput(templateId, 100, unit.Id, 500m)]));
-
-        Task<long> AllocateAsync(long from, long to) => InvokeAsync<long>(new CreateAllocationRequest(
-            $"CP-{from}-{to}", from, to, new DateOnly(2026, 12, 7), null,
-            [new AllocationLineInput(templateId, 10, unit.Id)]));
-
-        async Task<T> InvokeAsync<T>(object message)
-        {
-            await using var scope = _database.CreateScope();
-            return await scope.InvokeAsync<T>(message);
-        }
     }
 
     [Theory]
@@ -839,5 +842,40 @@ public class AllocationTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
 
         static string Ranges(IEnumerable<SerialHolding> holdings) =>
             string.Join(",", holdings.Select(h => $"{h.SerialFrom}..{h.SerialTo}"));
+    }
+
+    private async Task StockHeadquartersAndCompanyAsync()
+    {
+        var unit = new PackagingUnit { Name = "Sheet" };
+        await _database.SeedCatalogAsync(unit);
+        _hierarchyUnitId = unit.Id;
+        _hierarchyTemplateId = await InvokeAsync<long>(new CreateCertificateTemplateRequest(
+            Code: "HIER",
+            Version: 1,
+            Name: "Hierarchy Certificate",
+            PromulgationDecision: "QD-HIER",
+            ApprovedAt: new DateOnly(2026, 12, 1),
+            OwnershipScope: "HQ_SHARED",
+            DistributionUnitId: unit.Id,
+            ManagementUnitId: unit.Id,
+            TrackingMode: "QUANTITY",
+            PlyCount: 1,
+            ContentMode: "BLANK"));
+        await ReceiveAsync(Headquarters);
+        await ReceiveAsync(CompanyA);
+    }
+
+    private Task<long> ReceiveAsync(long custodianId) => InvokeAsync<long>(new RecordStockReceiptRequest(
+        $"PN-{custodianId}", custodianId, new DateOnly(2026, 12, 6), null,
+        [new StockReceiptLineInput(_hierarchyTemplateId, 100, _hierarchyUnitId, 500m)]));
+
+    private Task<long> AllocateAsync(long from, long to) => InvokeAsync<long>(new CreateAllocationRequest(
+        $"CP-{from}-{to}", from, to, new DateOnly(2026, 12, 7), null,
+        [new AllocationLineInput(_hierarchyTemplateId, 10, _hierarchyUnitId)]));
+
+    private async Task<T> InvokeAsync<T>(object message)
+    {
+        await using var scope = _database.CreateScope();
+        return await scope.InvokeAsync<T>(message);
     }
 }

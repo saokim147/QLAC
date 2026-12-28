@@ -24,7 +24,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
     }
 
     [Fact]
-    public async Task Anonymous_requests_to_business_endpoints_return_401_json_without_redirect_while_health_and_me_return_200()
+    public async Task Health_and_me_return_200_without_a_session()
     {
         using var anon = host.CreateAnonymousClient(_testDb);
 
@@ -35,26 +35,29 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);
         var meBody = await me.Content.ReadAsStringAsync();
         Assert.Contains("\"isAuthenticated\":false", meBody);
+    }
 
-        var endpoints = new[]
-        {
-            (HttpMethod.Get, "/api/v1/catalog/certificate-templates"),
-            (HttpMethod.Get, "/api/v1/catalog/print-batches"),
-            (HttpMethod.Get, "/api/v1/catalog/print-batches/all"),
-            (HttpMethod.Get, "/api/v1/custody/stock-receipts"),
-            (HttpMethod.Get, "/api/v1/custody/allocations"),
-            (HttpMethod.Get, "/api/v1/custody/allocation-requests"),
-            (HttpMethod.Get, $"/api/v1/custody/custodians/{Headquarters}/stock"),
-        };
+    public static TheoryData<string> BusinessEndpoints =>
+    [
+        "/api/v1/catalog/certificate-templates",
+        "/api/v1/catalog/print-batches",
+        "/api/v1/catalog/print-batches/all",
+        "/api/v1/custody/stock-receipts",
+        "/api/v1/custody/allocations",
+        "/api/v1/custody/allocation-requests",
+        $"/api/v1/custody/custodians/{Headquarters}/stock",
+    ];
 
-        foreach (var (method, path) in endpoints)
-        {
-            using var req = new HttpRequestMessage(method, path);
-            var res = await anon.SendAsync(req);
-            Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
-            var json = await res.Content.ReadAsStringAsync();
-            Assert.Contains("\"statusCode\":401", json);
-        }
+    [Theory]
+    [MemberData(nameof(BusinessEndpoints))]
+    public async Task Anonymous_requests_to_business_endpoints_return_401_json_without_redirect(string path)
+    {
+        using var anon = host.CreateAnonymousClient(_testDb);
+
+        var res = await anon.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
+        Assert.Contains("\"statusCode\":401", await res.Content.ReadAsStringAsync());
     }
 
     [Fact]

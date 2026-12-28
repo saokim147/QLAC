@@ -301,16 +301,23 @@ describe('buildAllocationFormSchema', () => {
     ).toEqual([['lines', 1, 'quantity']]);
   });
 
-  it('sends only to a direct subordinate', () => {
-    const errorPaths = (fromCustodianId: string, toCustodianId: string) =>
-      schema
-        .safeParse(allocationValues({ fromCustodianId, toCustodianId }))
-        .error?.issues.map((i) => i.path.join('.'));
+  const recipientErrors = (fromCustodianId: string, toCustodianId: string) =>
+    schema
+      .safeParse(allocationValues({ fromCustodianId, toCustodianId }))
+      .error?.issues.map((i) => i.path.join('.'));
 
-    expect(errorPaths('2', '101')).toBeUndefined();
-    for (const [from, to] of [['1', '1'], ['2', '3'], ['2', '1'], ['1', '101'], ['3', '101']]) {
-      expect(errorPaths(from, to), `#${from} to #${to}`).toEqual(['toCustodianId']);
-    }
+  it('sends to a direct subordinate', () => {
+    expect(recipientErrors('2', '101')).toBeUndefined();
+  });
+
+  it.each([
+    ['itself', '1', '1'],
+    ['a sibling', '2', '3'],
+    ['its superior', '2', '1'],
+    ['a grandchild', '1', '101'],
+    ["another branch's department", '3', '101'],
+  ])('does not send to %s', (_, from, to) => {
+    expect(recipientErrors(from, to)).toEqual(['toCustodianId']);
   });
 
   it('validates serial ranges per line like receipts', () => {
@@ -382,17 +389,22 @@ describe('authFormSchema', () => {
 });
 
 describe('allocationRequestFormSchema', () => {
-  it('needs a code, a positive quantity and one line per template', () => {
-    const line = { templateId: '6', quantity: '40' };
-    const values = { code: 'DN1', requestedOn: '2026-12-01', receivingAgentCode: '', note: '', lines: [line] };
-    const errorPaths = (overrides: Partial<typeof values>) =>
-      allocationRequestFormSchema.safeParse({ ...values, ...overrides }).error?.issues.map((i) => i.path.join('.'));
+  const line = { templateId: '6', quantity: '40' };
+  const values = { code: 'DN1', requestedOn: '2026-12-01', receivingAgentCode: '', note: '', lines: [line] };
+  const errorPaths = (overrides: Partial<typeof values>) =>
+    allocationRequestFormSchema.safeParse({ ...values, ...overrides }).error?.issues.map((i) => i.path.join('.'));
 
+  it('accepts a complete request', () => {
     expect(errorPaths({})).toBeUndefined();
-    expect(errorPaths({ code: ' ' })).toEqual(['code']);
-    expect(errorPaths({ lines: [] })).toEqual(['lines']);
-    expect(errorPaths({ lines: [{ ...line, quantity: '0' }] })).toEqual(['lines.0.quantity']);
-    expect(errorPaths({ lines: [line, line] })).toEqual(['lines.1.templateId']);
+  });
+
+  it.each([
+    ['a blank code', { code: ' ' }, 'code'],
+    ['no lines', { lines: [] }, 'lines'],
+    ['a quantity of 0', { lines: [{ ...line, quantity: '0' }] }, 'lines.0.quantity'],
+    ['two lines for one template', { lines: [line, line] }, 'lines.1.templateId'],
+  ])('rejects %s', (_, overrides, field) => {
+    expect(errorPaths(overrides)).toEqual([field]);
   });
 });
 
@@ -400,53 +412,64 @@ describe('recall schemas', () => {
   const messages = (result: { success: boolean; error?: { issues: Array<{ path: PropertyKey[] }> } }) =>
     result.error?.issues.map((i) => i.path.join('.')) ?? [];
 
-  it('needs a reason, one line per template and a due date after the request', () => {
-    const valid = {
-      code: 'TH1',
-      subordinateCustodianId: '2',
-      requestedOn: '2026-12-10',
-      dueOn: '',
-      reason: 'Dư tồn',
-      lines: [{ templateId: '6', quantity: '20' }],
-    };
-    expect(recallRequestFormSchema.safeParse(valid).success).toBe(true);
-    expect(messages(recallRequestFormSchema.safeParse({ ...valid, reason: ' ' }))).toEqual(['reason']);
-    expect(messages(recallRequestFormSchema.safeParse({ ...valid, dueOn: '2026-12-09' }))).toEqual(['dueOn']);
-    expect(
-      messages(recallRequestFormSchema.safeParse({ ...valid, lines: [...valid.lines, ...valid.lines] })),
-    ).toEqual(['lines.1.templateId']);
+  const request = {
+    code: 'TH1',
+    subordinateCustodianId: '2',
+    requestedOn: '2026-12-10',
+    dueOn: '',
+    reason: 'Dư tồn',
+    lines: [{ templateId: '6', quantity: '20' }],
+  };
+
+  it('accepts a complete recall request', () => {
+    expect(recallRequestFormSchema.safeParse(request).success).toBe(true);
   });
 
-  it('checks return lines, totals and the shortfall reason', () => {
-    const schema = buildRecallReturnFormSchema(
-      [
-        { id: 1, templateId: 6, quantity: 20 },
-        { id: 2, templateId: 7, quantity: 5 },
-      ],
-      new Map([
-        ['6', serializedTemplate],
-        ['7', quantityTemplate],
-      ]),
-    );
-    const parse = (serialFrom: string, serialTo: string, quantity: string, shortfallReason = '') => {
-      const values: RecallReturnFormValues = {
-        returnedOn: '2026-12-10',
-        scheduleRef: '',
-        shortfallReason,
-        lines: [
-          { templateId: '6', quantity: '', serialFrom, serialTo },
-          { templateId: '7', quantity, serialFrom: '', serialTo: '' },
-        ],
-      };
-      return messages(schema.safeParse(values));
-    };
+  it.each([
+    ['a blank reason', { reason: ' ' }, 'reason'],
+    ['a due date before the request date', { dueOn: '2026-12-09' }, 'dueOn'],
+    ['two lines for one template', { lines: [...request.lines, ...request.lines] }, 'lines.1.templateId'],
+  ])('rejects a recall request with %s', (_, overrides, field) => {
+    expect(messages(recallRequestFormSchema.safeParse({ ...request, ...overrides }))).toEqual([field]);
+  });
 
-    expect(parse('AC-00001', 'AC-00020', '5')).toEqual([]);
-    expect(parse('AC-00001', 'AC-00021', '5')).toEqual(['lines.0.serialFrom']);
-    expect(parse('AC-00001', 'AC-00020', '6')).toEqual(['lines.1.quantity']);
-    expect(parse('AC-00001', 'AC-00019', '5')).toEqual(['shortfallReason']);
-    expect(parse('AC-00001', 'AC-00019', '5', 'Mất 1 tờ')).toEqual([]);
-    expect(parse('XX-00001', 'AC-00020', '5', 'x')).toEqual(['lines.0.serialFrom']);
+  const returnSchema = buildRecallReturnFormSchema(
+    [
+      { id: 1, templateId: 6, quantity: 20 },
+      { id: 2, templateId: 7, quantity: 5 },
+    ],
+    new Map([
+      ['6', serializedTemplate],
+      ['7', quantityTemplate],
+    ]),
+  );
+  const returnErrors = (serialFrom: string, serialTo: string, quantity: string, shortfallReason: string) => {
+    const values: RecallReturnFormValues = {
+      returnedOn: '2026-12-10',
+      scheduleRef: '',
+      shortfallReason,
+      lines: [
+        { templateId: '6', quantity: '', serialFrom, serialTo },
+        { templateId: '7', quantity, serialFrom: '', serialTo: '' },
+      ],
+    };
+    return messages(returnSchema.safeParse(values));
+  };
+
+  it.each([
+    ['everything requested', 'AC-00001', 'AC-00020', '5', ''],
+    ['less with a reason', 'AC-00001', 'AC-00019', '5', 'Mất 1 tờ'],
+  ])('accepts returning %s', (_, from, to, quantity, reason) => {
+    expect(returnErrors(from, to, quantity, reason)).toEqual([]);
+  });
+
+  it.each([
+    ['more serials than requested', 'AC-00001', 'AC-00021', '5', '', 'lines.0.serialFrom'],
+    ['a larger quantity than requested', 'AC-00001', 'AC-00020', '6', '', 'lines.1.quantity'],
+    ['less without a reason', 'AC-00001', 'AC-00019', '5', '', 'shortfallReason'],
+    ['a wrong prefix', 'XX-00001', 'AC-00020', '5', 'x', 'lines.0.serialFrom'],
+  ])('rejects returning %s', (_, from, to, quantity, reason, field) => {
+    expect(returnErrors(from, to, quantity, reason)).toEqual([field]);
   });
 });
 
@@ -471,17 +494,23 @@ describe('temporary declaration schema', () => {
       .safeParse({ ...values, ...overrides })
       .error?.issues.map((i) => i.path.join('.'));
 
-  it('checks the unit, time, source and every line', () => {
-    const [serialLine, quantityLine] = values.lines;
+  const [serialLine, quantityLine] = values.lines;
+
+  it('accepts a complete declaration', () => {
     expect(errorPaths({})).toBeUndefined();
-    expect(errorPaths({ holderCustodianId: '' })).toEqual(['holderCustodianId']);
-    expect(errorPaths({ issuedTime: '' })).toEqual(['issuedTime']);
-    expect(errorPaths({ issuedOn: '2999-01-01' })).toEqual(['issuedTime']);
-    expect(errorPaths({ source: '' as 'FAX' })).toEqual(['source']);
-    expect(errorPaths({ lines: [] })).toEqual(['lines']);
-    expect(errorPaths({ lines: [{ ...serialLine, serialFrom: 'XX-1' }] })).toEqual(['lines.0.serialFrom']);
-    expect(errorPaths({ lines: [{ ...serialLine, serialTo: 'AC-00004' }] })).toEqual(['lines.0.serialFrom']);
-    expect(errorPaths({ lines: [{ ...quantityLine, quantity: '0' }] })).toEqual(['lines.0.quantity']);
+  });
+
+  it.each<[string, Partial<DeclarationFormValues>, string]>([
+    ['no unit', { holderCustodianId: '' }, 'holderCustodianId'],
+    ['no time', { issuedTime: '' }, 'issuedTime'],
+    ['a future date', { issuedOn: '2999-01-01' }, 'issuedTime'],
+    ['no source', { source: '' as 'FAX' }, 'source'],
+    ['no lines', { lines: [] }, 'lines'],
+    ['a wrong prefix', { lines: [{ ...serialLine, serialFrom: 'XX-1' }] }, 'lines.0.serialFrom'],
+    ['a reversed range', { lines: [{ ...serialLine, serialTo: 'AC-00004' }] }, 'lines.0.serialFrom'],
+    ['a quantity of 0', { lines: [{ ...quantityLine, quantity: '0' }] }, 'lines.0.quantity'],
+  ])('rejects a declaration with %s', (_, overrides, field) => {
+    expect(errorPaths(overrides)).toEqual([field]);
   });
 
   it('sends a single serial as a range of one and the local time as an instant', () => {
@@ -519,14 +548,17 @@ describe('agent transfer schema', () => {
   const errorPaths = (overrides: Partial<AgentTransferFormValues>) =>
     parse(overrides).error?.issues.map((i) => i.path.join('.'));
 
-  it('checks the code, agent, date and every line', () => {
-    const [serialLine, quantityLine] = values.lines;
-    expect(errorPaths({ code: ' ' })).toEqual(['code']);
-    expect(errorPaths({ retailAgentId: '' })).toEqual(['retailAgentId']);
-    expect(errorPaths({ transferredOn: '2999-01-01' })).toEqual(['transferredOn']);
-    expect(errorPaths({ lines: [] })).toEqual(['lines']);
-    expect(errorPaths({ lines: [{ ...serialLine, serialFrom: 'XX-1' }] })).toEqual(['lines.0.serialFrom']);
-    expect(errorPaths({ lines: [{ ...quantityLine, quantity: '1.5' }] })).toEqual(['lines.0.quantity']);
+  const [serialLine, quantityLine] = values.lines;
+
+  it.each<[string, Partial<AgentTransferFormValues>, string]>([
+    ['a blank code', { code: ' ' }, 'code'],
+    ['no agent', { retailAgentId: '' }, 'retailAgentId'],
+    ['a future date', { transferredOn: '2999-01-01' }, 'transferredOn'],
+    ['no lines', { lines: [] }, 'lines'],
+    ['a wrong prefix', { lines: [{ ...serialLine, serialFrom: 'XX-1' }] }, 'lines.0.serialFrom'],
+    ['a fractional quantity', { lines: [{ ...quantityLine, quantity: '1.5' }] }, 'lines.0.quantity'],
+  ])('rejects a transfer with %s', (_, overrides, field) => {
+    expect(errorPaths(overrides)).toEqual([field]);
   });
 
   it('sends serials or a quantity for each line', () => {
@@ -558,14 +590,23 @@ describe('agent and contract forms', () => {
   const errorPaths = (overrides: Partial<typeof agent>) =>
     agentFormSchema.safeParse({ ...agent, ...overrides }).error?.issues.map((i) => i.path.join('.'));
 
-  it('registers an agent without a contract, but not with half of one', () => {
+  it('registers an agent with or without a contract', () => {
     expect(agentFormSchema.parse(agent).code).toBe('DL-AG-01');
-    expect(errorPaths({ name: ' ' })).toEqual(['name']);
-    expect(errorPaths({ managingCustodianId: '' })).toEqual(['managingCustodianId']);
-    expect(errorPaths({ contractNumber: 'HD-1' })).toEqual(['startsOn']);
-    expect(errorPaths({ startsOn: '2026-01-01' })).toEqual(['contractNumber']);
-    expect(errorPaths({ contractNumber: 'HD-1', startsOn: '2026-01-02', endsOn: '2026-01-01' })).toEqual(['endsOn']);
     expect(errorPaths({ contractNumber: 'HD-1', startsOn: '2026-01-02', endsOn: '2026-01-02' })).toBeUndefined();
+  });
+
+  it.each([
+    ['a blank name', { name: ' ' }, 'name'],
+    ['no unit', { managingCustodianId: '' }, 'managingCustodianId'],
+    ['a contract number without a start date', { contractNumber: 'HD-1' }, 'startsOn'],
+    ['a start date without a contract number', { startsOn: '2026-01-01' }, 'contractNumber'],
+    [
+      'a contract that ends before it starts',
+      { contractNumber: 'HD-1', startsOn: '2026-01-02', endsOn: '2026-01-01' },
+      'endsOn',
+    ],
+  ])('rejects an agent with %s', (_, overrides, field) => {
+    expect(errorPaths(overrides)).toEqual([field]);
   });
 
   it('sends a contract without an end date as open-ended', () => {
@@ -573,17 +614,24 @@ describe('agent and contract forms', () => {
     expect(toContractPayload(values)).toEqual({ contractNumber: 'HD-1', startsOn: '2026-01-01', endsOn: null });
   });
 
-  it('ends a contract only within its period and with a reason', () => {
-    const errors = (endsOn: string | null, terminatedOn: string, reason = 'Nghỉ việc') =>
-      buildTerminationFormSchema({ startsOn: '2026-01-01', endsOn })
-        .safeParse({ terminatedOn, reason })
-        .error?.issues.map((i) => i.path.join('.'));
+  const terminationErrors = (endsOn: string | null, terminatedOn: string, reason: string) =>
+    buildTerminationFormSchema({ startsOn: '2026-01-01', endsOn })
+      .safeParse({ terminatedOn, reason })
+      .error?.issues.map((i) => i.path.join('.'));
 
-    expect(errors('2026-12-31', '2026-01-01')).toBeUndefined();
-    expect(errors('2026-12-31', '2026-12-31')).toBeUndefined();
-    expect(errors(null, '2030-01-01')).toBeUndefined();
-    expect(errors('2026-12-31', '2025-12-31')).toEqual(['terminatedOn']);
-    expect(errors('2026-12-31', '2027-01-01')).toEqual(['terminatedOn']);
-    expect(errors(null, '2026-06-01', ' ')).toEqual(['reason']);
+  it.each([
+    ['on its first day', '2026-12-31', '2026-01-01'],
+    ['on its last day', '2026-12-31', '2026-12-31'],
+    ['on any later day when it has no end date', null, '2030-01-01'],
+  ])('ends a contract %s', (_, endsOn, terminatedOn) => {
+    expect(terminationErrors(endsOn, terminatedOn, 'Nghỉ việc')).toBeUndefined();
+  });
+
+  it.each([
+    ['before its first day', '2026-12-31', '2025-12-31', 'Nghỉ việc', 'terminatedOn'],
+    ['after its last day', '2026-12-31', '2027-01-01', 'Nghỉ việc', 'terminatedOn'],
+    ['without a reason', null, '2026-06-01', ' ', 'reason'],
+  ])('does not end a contract %s', (_, endsOn, terminatedOn, reason, field) => {
+    expect(terminationErrors(endsOn, terminatedOn, reason)).toEqual([field]);
   });
 });

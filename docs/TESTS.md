@@ -93,12 +93,13 @@ Setup: one seeded database and one HTTP client shared by the class.
 
 Setup: a new seeded database per test; each client acts as a chosen test user.
 
-**`Anonymous_requests_to_business_endpoints_return_401_json_without_redirect_while_health_and_me_return_200`**
+**`Health_and_me_return_200_without_a_session`**
 1. Create a client with no user.
 2. GET `/health`; expect 200.
 3. GET `/auth/me`; expect 200 with `isAuthenticated: false`.
-4. GET templates, print batches, stock receipts, allocations and custodian #1's stock.
-5. Expect each to return 401 with a JSON body, not a redirect.
+
+**`Anonymous_requests_to_business_endpoints_return_401_json_without_redirect`** (7 cases: templates, print batches (paged and all), stock receipts, allocations, allocation requests, custodian #1's stock)
+1. GET the case's path with no user; expect 401 with a JSON body, not a redirect.
 
 **`Unonboarded_user_is_blocked_from_all_catalog_and_custody_endpoints_with_403`**
 1. Act as a signed-in user with no roles.
@@ -508,12 +509,20 @@ Setup: a new migrated database per test. Each test seeds its own units, printers
 9. Retire the template, then allocate 0021–0030; expect a conflict.
 10. Expect only the two valid allocations, with 0021–0030 in #1, 0011–0020 in #2 and 0001–0010 in #3.
 
-**`Stock_goes_only_to_a_direct_subordinate_and_branch_locked_stock_stays_with_its_branch`**
-1. Receive 100 units each into #1 and #2; expect success. Receive into a unit that is not in the hierarchy; expect a validation error and no receipt.
-2. Allocate to a grandchild, a sibling, the sender's own superior and another branch's department; expect conflicts.
-3. Allocate from that unknown unit, then to it; expect a validation error on that field.
-4. Lock the template to #2 while #1 still holds stock, then allocate from #1 to #3; expect a conflict naming line 1, and no allocation saved.
-5. Allocate from #1 to #2 and from #2 to #101; expect success.
+The next four tests start with 100 units of a quantity template in each of #1 and #2.
+
+**`Stock_cannot_be_received_into_an_unknown_unit`**
+1. Receive into a unit that is not in the hierarchy; expect a validation error and no receipt.
+
+**`Stock_goes_only_to_a_direct_subordinate`** (4 cases: grandchild, sibling, own superior, another branch's department)
+1. Allocate; expect a conflict and no allocation saved.
+
+**`Allocating_from_or_to_an_unknown_unit_names_the_field`** (2 cases: sender, recipient)
+1. Allocate; expect a validation error on that field and no allocation saved.
+
+**`Branch_locked_stock_stays_with_its_branch`**
+1. Lock the template to #2 while #1 still holds stock, then allocate from #1 to #3; expect a conflict naming line 1, and no allocation saved.
+2. Allocate from #1 to #2 and from #2 to #101; expect success.
 
 **`Allocating_part_of_a_holding_leaves_the_rest_available_and_moves_only_the_requested_serials`** (4 cases: start, middle, end, whole range)
 1. Receive `SP-0001`–`0030` into #1.
@@ -1079,18 +1088,25 @@ Setup: helpers build valid form values, and each test changes only what it check
 | Allocation | `accepts a valid allocation` | Validate a correct allocation; expect success. |
 | Allocation | `needs a reason only when adjusting` | Validate an adjustment with a blank reason; expect the error on the reason. Give one; expect success. |
 | Allocation | `gives no more serials than were requested, over all lines` | Answer a request for 100 serials with one line of 100; expect success. Add a line with one more; expect the error on that line's quantity. |
-| Allocation | `sends only to a direct subordinate` | Send from #2 to #101; expect success. Send to itself, a sibling, its superior, a grandchild or another branch's department; expect the error on the recipient. |
+| Allocation | `sends to a direct subordinate` | Send from #2 to #101; expect success. |
+| Allocation | `does not send to …` (5 cases) | Send to itself, a sibling, its superior, a grandchild or another branch's department; expect the error on the recipient. |
 | Allocation | `validates serial ranges per line like receipts` | Use a start serial with the wrong prefix; expect the error on that line's start serial. |
-| Allocation request | `needs a code, a positive quantity and one line per template` | Validate a correct request; expect success. Try a blank code, no lines, a quantity of 0, then two lines for one template; expect the error on that field. |
-| Recall request | `needs a reason, one line per template and a due date after the request` | Validate a correct request; expect success. Try a blank reason, a due date before the request date, then two lines for one template; expect the error on that field. |
-| Recall return | `checks return lines, totals and the shortfall reason` | Return the requested 20 serials and 5 units; expect success. Return more, less without a reason, or a wrong prefix; expect the error on that field. Return less with a reason; expect success. |
-| Temporary declaration | `checks the unit, time, source and every line` | Validate a correct declaration; expect success. Leave out the unit, time, source or lines, use a future date, a wrong prefix, a reversed range or a quantity of 0; expect the error on that field. |
+| Allocation request | `accepts a complete request` | Validate a correct request; expect success. |
+| Allocation request | `rejects …` (4 cases) | Try a blank code, no lines, a quantity of 0, or two lines for one template; expect the error on that field. |
+| Recall request | `accepts a complete recall request` | Validate a correct request; expect success. |
+| Recall request | `rejects a recall request with …` (3 cases) | Try a blank reason, a due date before the request date, or two lines for one template; expect the error on that field. |
+| Recall return | `accepts returning …` (2 cases) | Return the requested 20 serials and 5 units, or less with a reason; expect success. |
+| Recall return | `rejects returning …` (4 cases) | Return too many serials, too large a quantity, less without a reason, or a wrong prefix; expect the error on that field. |
+| Temporary declaration | `accepts a complete declaration` | Validate a correct declaration; expect success. |
+| Temporary declaration | `rejects a declaration with …` (8 cases) | Leave out the unit, time, source or lines, or use a future date, a wrong prefix, a reversed range or a quantity of 0; expect the error on that field. |
 | Temporary declaration | `sends a single serial as a range of one and the local time as an instant` | Build the request from a line with no end serial; expect the start serial used for both ends, and the local date and time sent in UTC. |
-| Agent transfer | `checks the code, agent, date and every line` | Leave out the code, agent or lines, use a future date, a wrong prefix or a quantity of 1.5; expect the error on that field. |
+| Agent transfer | `rejects a transfer with …` (6 cases) | Leave out the code, agent or lines, or use a future date, a wrong prefix or a quantity of 1.5; expect the error on that field. |
 | Agent transfer | `sends serials or a quantity for each line` | Build a take-back slip with one line of each kind; expect only serials on the first and only a quantity on the second. |
-| Agent | `registers an agent without a contract, but not with half of one` | Parse an agent with no contract; expect success and the code trimmed. Try a blank name, no unit, a contract number without a start date, the reverse, and an end before the start; expect the error on that field. |
+| Agent | `registers an agent with or without a contract` | Parse an agent with no contract; expect success and the code trimmed. Add a contract that starts and ends on the same day; expect success. |
+| Agent | `rejects an agent with …` (5 cases) | Try a blank name, no unit, a contract number without a start date, the reverse, or an end before the start; expect the error on that field. |
 | Contract | `sends a contract without an end date as open-ended` | Build the request with a blank end date; expect null. |
-| Contract termination | `ends a contract only within its period and with a reason` | End it on the first and last day; expect success. Try the day before, the day after and a blank reason; expect the error on that field. |
+| Contract termination | `ends a contract …` (3 cases) | End it on the first day, the last day, or any later day when it has no end date; expect success. |
+| Contract termination | `does not end a contract …` (3 cases) | Try the day before, the day after, or a blank reason; expect the error on that field. |
 | Login | `trims login username while preserving exact password characters` | Parse padded credentials; expect only the username trimmed. Try blank credentials; expect them rejected. |
 | Register | `validates registration fields and password confirmation match` | Parse a valid padded form; expect success. Try mismatched passwords; expect an error on the confirmation. Try a bad username, email and short password; expect an error on each. |
 
