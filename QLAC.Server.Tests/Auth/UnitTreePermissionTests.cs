@@ -51,9 +51,9 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
             .CreateTemplateAsync(new CreateCertificateTemplateRequest(
                 "TREE", 1, "Tree", "QD-TREE", new DateOnly(2026, 12, 1), "HQ_SHARED", _unitId, _unitId,
                 "SERIALIZED", 1, "BLANK", schemaId))).Data;
-        Assert.Equal(HttpStatusCode.Created, (await ReceiveAsync(_hq, "PN-TREE", Headquarters, 1, 100)).Status);
-        _toCompany = await TransferAsync(_hq, _company, "CP-TREE-2", Headquarters, CompanyA, 1, 50);
-        _toDepartment = await TransferAsync(_company, _department, "CP-TREE-101", CompanyA, DepartmentA, 1, 20);
+        Assert.Equal(HttpStatusCode.Created, (await ReceiveAsync(_hq, Headquarters, 1, 100)).Status);
+        _toCompany = await TransferAsync(_hq, _company, Headquarters, CompanyA, 1, 50);
+        _toDepartment = await TransferAsync(_company, _department, CompanyA, DepartmentA, 1, 20);
         await using var custody = _testDb.CreateCustodyContext();
         await custody.Allocations.ExecuteUpdateAsync(
             a => a.SetProperty(x => x.ConfirmedAt, new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero)));
@@ -93,15 +93,15 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
     [Fact]
     public async Task Headquarters_cannot_process_another_warehouse_but_admin_can()
     {
-        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(_hq, "PN-X", CompanyA, 101, 110)).Status);
-        Assert.Equal(HttpStatusCode.Forbidden, (await AllocateAsync(_hq, "CP-X", CompanyA, DepartmentA, 21, 25)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(_hq, CompanyA, 101, 110)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await AllocateAsync(_hq, CompanyA, DepartmentA, 21, 25)).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await DeclareAsync(_hq, Headquarters, CompanyA, 21)).Status);
-        Assert.Equal(HttpStatusCode.Forbidden, (await _hq.CreateRecallAsync(RecallOf("TH-X", CompanyA, DepartmentA, 1))).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _hq.CreateRecallAsync(RecallOf(CompanyA, DepartmentA, 1))).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await _hq.SubmitAllocationRequestAsync(
-            new SubmitAllocationRequest("DN-X", CompanyA, Day, [new AllocationRequestLineInput(_templateId, 1)]))).Status);
+            new SubmitAllocationRequest(CompanyA, Day, [new AllocationRequestLineInput(_templateId, 1)]))).Status);
 
-        Assert.Equal(HttpStatusCode.Created, (await ReceiveAsync(_admin, "PN-X", CompanyA, 101, 110)).Status);
-        Assert.Equal(HttpStatusCode.Created, (await AllocateAsync(_admin, "CP-X", CompanyA, DepartmentA, 21, 25)).Status);
+        Assert.Equal(HttpStatusCode.Created, (await ReceiveAsync(_admin, CompanyA, 101, 110)).Status);
+        Assert.Equal(HttpStatusCode.Created, (await AllocateAsync(_admin, CompanyA, DepartmentA, 21, 25)).Status);
         Assert.Equal(HttpStatusCode.Created, (await DeclareAsync(_admin, Headquarters, CompanyA, 26)).Status);
     }
 
@@ -111,7 +111,7 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
         foreach (var client in new[] { _hq, _admin })
         {
             var submitted = await client.SubmitAllocationRequestAsync(
-                new SubmitAllocationRequest("DN-HQ", Headquarters, Day, [new AllocationRequestLineInput(_templateId, 1)]));
+                new SubmitAllocationRequest(Headquarters, Day, [new AllocationRequestLineInput(_templateId, 1)]));
             Assert.Equal(HttpStatusCode.Conflict, submitted.Status);
         }
 
@@ -121,10 +121,10 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
     [Fact]
     public async Task Transfers_are_visible_to_both_sides_only()
     {
-        Assert.Equal(["CP-TREE-101", "CP-TREE-2"], await AllocationCodesAsync(_hq));
-        Assert.Equal(["CP-TREE-101", "CP-TREE-2"], await AllocationCodesAsync(_company));
-        Assert.Equal(["CP-TREE-101"], await AllocationCodesAsync(_department));
-        Assert.Empty(await AllocationCodesAsync(_otherCompany));
+        Assert.Equal([_toCompany, _toDepartment], await AllocationIdsAsync(_hq));
+        Assert.Equal([_toCompany, _toDepartment], await AllocationIdsAsync(_company));
+        Assert.Equal([_toDepartment], await AllocationIdsAsync(_department));
+        Assert.Empty(await AllocationIdsAsync(_otherCompany));
         Assert.Equal(HttpStatusCode.Forbidden, (await _department.GetAllocationAsync(_toCompany)).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await _otherCompany.GetAllocationAsync(_toDepartment)).Status);
         Assert.Empty((await _company.ListStockReceiptsAsync()).Data);
@@ -134,7 +134,7 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
     public async Task Requests_are_answered_by_the_superior_and_hidden_from_other_units()
     {
         var submitted = await _department.SubmitAllocationRequestAsync(
-            new SubmitAllocationRequest("DN-1", DepartmentA, Day, [new AllocationRequestLineInput(_templateId, 5)]));
+            new SubmitAllocationRequest(DepartmentA, Day, [new AllocationRequestLineInput(_templateId, 5)]));
         Assert.Equal(HttpStatusCode.Created, submitted.Status);
 
         Assert.Single((await _company.ListAllocationRequestsAsync()).Data);
@@ -151,14 +151,14 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
     [Fact]
     public async Task Recalls_need_the_unit_whose_turn_it_is_and_do_not_reveal_the_subordinate_stock()
     {
-        var tooMany = await _company.CreateRecallAsync(RecallOf("TH-1", CompanyA, DepartmentA, 21));
+        var tooMany = await _company.CreateRecallAsync(RecallOf(CompanyA, DepartmentA, 21));
         Assert.Equal(HttpStatusCode.Conflict, tooMany.Status);
         Assert.DoesNotContain("20", tooMany.Message);
-        var hqTooMany = await _hq.CreateRecallAsync(RecallOf("TH-2", Headquarters, CompanyA, 31));
+        var hqTooMany = await _hq.CreateRecallAsync(RecallOf(Headquarters, CompanyA, 31));
         Assert.Equal(HttpStatusCode.Conflict, hqTooMany.Status);
         Assert.Contains("has 30 available", hqTooMany.Message);
 
-        var created = await _company.CreateRecallAsync(RecallOf("TH-3", CompanyA, DepartmentA, 5));
+        var created = await _company.CreateRecallAsync(RecallOf(CompanyA, DepartmentA, 5));
         Assert.Equal(HttpStatusCode.Created, created.Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await _otherCompany.GetRecallAsync(created.Data)).Status);
         Assert.Empty((await _otherCompany.ListRecallsAsync()).Data);
@@ -232,27 +232,27 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
 
         Assert.Equal(HttpStatusCode.Forbidden, (await unassigned.GetCustodianStockAsync(Headquarters)).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await unassigned.ListAllocationsAsync()).Status);
-        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(unassigned, "PN-X", Headquarters, 101, 110)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(unassigned, Headquarters, 101, 110)).Status);
     }
 
     [Fact]
     public async Task A_view_permission_for_every_unit_opens_every_list_and_nothing_to_write()
     {
         Assert.Equal(HttpStatusCode.Created, (await DeclareAsync(_department, DepartmentA, DepartmentA, 1)).Status);
-        Assert.Equal(HttpStatusCode.Created, (await _company.CreateRecallAsync(RecallOf("TH-V", CompanyA, DepartmentA, 5))).Status);
+        Assert.Equal(HttpStatusCode.Created, (await _company.CreateRecallAsync(RecallOf(CompanyA, DepartmentA, 5))).Status);
         Assert.Equal(HttpStatusCode.Created, (await _department.SubmitAllocationRequestAsync(
-            new SubmitAllocationRequest("DN-V", DepartmentA, Day, [new AllocationRequestLineInput(_templateId, 5)]))).Status);
+            new SubmitAllocationRequest(DepartmentA, Day, [new AllocationRequestLineInput(_templateId, 5)]))).Status);
         var agent = await RegisterAsync(_department, "DL-V", DepartmentA);
         Assert.Equal(HttpStatusCode.NoContent, (await _department.AddAgencyContractAsync(
             agent.Data, new AgencyContractInput("HD-V", Day))).Status);
         Assert.Equal(HttpStatusCode.Created, (await _department.RecordAgentTransferAsync(new RecordAgentTransferRequest(
-            "GD-V", "TO_AGENT", DepartmentA, agent.Data, Day,
+            "TO_AGENT", DepartmentA, agent.Data, Day,
             [new AgentTransferLineInput(_templateId, null, Serial(2), Serial(3))]))).Status);
 
         var auditor = ClientOf(WithRoles(TestActors.CompanyBOperator,
             ("auditor", [new PermissionGrant(Permissions.StockView, Reach.All)])));
 
-        Assert.Equal(["CP-TREE-101", "CP-TREE-2"], await AllocationCodesAsync(auditor));
+        Assert.Equal([_toCompany, _toDepartment], await AllocationIdsAsync(auditor));
         Assert.Single((await auditor.ListStockReceiptsAsync()).Data);
         Assert.Single((await auditor.ListTemporaryDeclarationsAsync()).Data);
         Assert.Single((await auditor.ListRecallsAsync()).Data);
@@ -260,7 +260,7 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
         Assert.Single((await auditor.ListAgentTransfersAsync()).Data);
         Assert.Single((await auditor.ListRetailAgentsAsync()).Data.Items);
         Assert.Equal(HttpStatusCode.OK, (await auditor.GetCustodianStockAsync(DepartmentA)).Status);
-        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(auditor, "PN-V", CompanyB, 101, 110)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(auditor, CompanyB, 101, 110)).Status);
     }
 
     [Fact]
@@ -270,12 +270,13 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
             ("supervisor", [new PermissionGrant(Permissions.StockReceive, Reach.Below)]),
             ("seller", [new PermissionGrant(Permissions.SalesDeclare, Reach.Own)])));
 
-        Assert.Equal(HttpStatusCode.Created, (await ReceiveAsync(company, "PN-B", DepartmentA, 101, 110)).Status);
-        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(company, "PN-C", CompanyB, 111, 120)).Status);
-        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(company, "PN-D", Headquarters, 111, 120)).Status);
+        var received = await ReceiveAsync(company, DepartmentA, 101, 110);
+        Assert.Equal(HttpStatusCode.Created, received.Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(company, CompanyB, 111, 120)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ReceiveAsync(company, Headquarters, 111, 120)).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await DeclareAsync(company, CompanyA, DepartmentA, 1)).Status);
 
-        Assert.Equal("PN-B", Assert.Single((await company.ListStockReceiptsAsync()).Data).Code);
+        Assert.Equal(received.Data, Assert.Single((await company.ListStockReceiptsAsync()).Data).Id);
         Assert.Single((await company.FindSerialAsync("TREE-0001")).Data);
         Assert.Equal(HttpStatusCode.Forbidden, (await company.GetCustodianStockAsync(CompanyB)).Status);
         var rows = (await company.GetUsageReportAsync($"custodianId={CompanyA}&{Period}")).Data.Rows;
@@ -319,22 +320,22 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
 
     private static string Serial(int sequence) => $"TREE-{sequence:0000}";
 
-    private static async Task<string[]> AllocationCodesAsync(CustodyApiClient client) =>
-        [.. (await client.ListAllocationsAsync()).Data.Select(a => a.Code).Order(StringComparer.Ordinal)];
+    private static async Task<long[]> AllocationIdsAsync(CustodyApiClient client) =>
+        [.. (await client.ListAllocationsAsync()).Data.Select(a => a.Id).Order()];
 
     private static Task<ApiResult<long>> RegisterAsync(CustodyApiClient client, string code, long custodianId) =>
         client.RegisterRetailAgentAsync(new RegisterRetailAgentRequest(code, "An", custodianId));
 
-    private CreateRecallRequest RecallOf(string code, long superior, long subordinate, int quantity) =>
-        new(code, superior, subordinate, Day, "Dư tồn", [new RecallLineInput(_templateId, quantity)]);
+    private CreateRecallRequest RecallOf(long superior, long subordinate, int quantity) =>
+        new(superior, subordinate, Day, "Dư tồn", [new RecallLineInput(_templateId, quantity)]);
 
-    private Task<ApiResult<long>> ReceiveAsync(CustodyApiClient client, string code, long custodianId, int from, int to) =>
-        client.RecordStockReceiptAsync(new RecordStockReceiptRequest(code, custodianId, Day, null,
-            [new StockReceiptLineInput(_templateId, 1, _unitId, 1000m, null, Serial(from), Serial(to))]));
+    private async Task<ApiResult<long>> ReceiveAsync(CustodyApiClient client, long custodianId, int from, int to) =>
+        await client.RecordStockReceiptAsync(new RecordStockReceiptRequest(custodianId, Day, null,
+            [new StockReceiptLineInput(_templateId, 1, _unitId, 1000m, await _testDb.AddPrintBatchAsync(_templateId, 1, Serial(from), Serial(to)), Serial(from), Serial(to))]));
 
     private Task<ApiResult<long>> AllocateAsync(
-        CustodyApiClient client, string code, long from, long to, int serialFrom, int serialTo) =>
-        client.CreateAllocationAsync(new CreateAllocationRequest(code, from, to, Day, null,
+        CustodyApiClient client, long from, long to, int serialFrom, int serialTo) =>
+        client.CreateAllocationAsync(new CreateAllocationRequest(from, to, Day, null,
             [new AllocationLineInput(_templateId, 1, _unitId, Serial(serialFrom), Serial(serialTo))]));
 
     private Task<ApiResult<long>> DeclareAsync(CustodyApiClient client, long declaring, long holder, int sequence) =>
@@ -343,9 +344,9 @@ public sealed class UnitTreePermissionTests(ApiTestHost host) : IClassFixture<Ap
             [new TemporaryDeclarationLineInput(_templateId, null, Serial(sequence), Serial(sequence))]));
 
     private async Task<long> TransferAsync(
-        CustodyApiClient sender, CustodyApiClient recipient, string code, long from, long to, int serialFrom, int serialTo)
+        CustodyApiClient sender, CustodyApiClient recipient, long from, long to, int serialFrom, int serialTo)
     {
-        var created = await AllocateAsync(sender, code, from, to, serialFrom, serialTo);
+        var created = await AllocateAsync(sender, from, to, serialFrom, serialTo);
         Assert.Equal(HttpStatusCode.Created, created.Status);
         Assert.Equal(HttpStatusCode.NoContent, await recipient.ConfirmAllocationAsync(
             created.Data, new ConfirmAllocationReceiptRequest(to)));

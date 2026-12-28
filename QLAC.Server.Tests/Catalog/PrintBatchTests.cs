@@ -1,3 +1,4 @@
+using FluentValidation;
 using QLAC.Server.Modules.Catalog;
 using QLAC.Server.Modules.Catalog.Commands;
 using QLAC.Server.Modules.Catalog.Data;
@@ -71,7 +72,7 @@ public class PrintBatchTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using (var scope = _database.CreateScope())
         {
             await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-                "PN-01", Headquarters, new DateOnly(2026, 12, 12), null,
+                Headquarters, new DateOnly(2026, 12, 12), null,
                 [new StockReceiptLineInput(_templateId, 1, _unitId, 1, _originalId, "CERT-0001", "CERT-0001")]));
         }
 
@@ -98,7 +99,7 @@ public class PrintBatchTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
         await using var scope = _database.CreateScope();
         var receivedId = await scope.InvokeAsync<long>(Batch("CERT-0011", "CERT-0020", 10));
         await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
-            "PN-01", Headquarters, new DateOnly(2026, 12, 12), null,
+            Headquarters, new DateOnly(2026, 12, 12), null,
             [new StockReceiptLineInput(_templateId, 10, _unitId, 1, receivedId, "CERT-0011", "CERT-0020")]));
 
         Assert.True(await scope.InvokeAsync<bool>(
@@ -108,6 +109,74 @@ public class PrintBatchTests(ModuleTestHost host) : IClassFixture<ModuleTestHost
 
         Assert.True(await scope.InvokeAsync<bool>(new DeletePrintBatch(_originalId)));
         Assert.Equal(receivedId, Assert.Single(await scope.InvokeAsync<PrintBatch[]>(new ListPrintBatches())).Id);
+    }
+
+    [Fact]
+    public async Task Serialized_batch_shows_what_is_left_to_receive_until_all_of_it_is_in_stock()
+    {
+        Assert.Equal(("NOT_RECEIVED", 0L, "CERT-0001..CERT-0010"), await ReceivingAsync());
+
+        await ReceiveAsync("CERT-0004", "CERT-0006");
+        Assert.Equal(("PARTIALLY_RECEIVED", 3L, "CERT-0001..CERT-0003,CERT-0007..CERT-0010"), await ReceivingAsync());
+
+        await ReceiveAsync("CERT-0001", "CERT-0003");
+        await ReceiveAsync("CERT-0007", "CERT-0010");
+        Assert.Equal(("FULLY_RECEIVED", 10L, ""), await ReceivingAsync());
+
+        async Task ReceiveAsync(string from, string to)
+        {
+            await using var scope = _database.CreateScope();
+            await scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+                Headquarters, new DateOnly(2026, 12, 12), null,
+                [new StockReceiptLineInput(_templateId, 1, _unitId, 1, _originalId, from, to)]));
+        }
+
+        async Task<(string, long, string)> ReceivingAsync()
+        {
+            await using var scope = _database.CreateScope();
+            var receiving = Assert.Single(await scope.InvokeAsync<PrintBatch[]>(new ListPrintBatches())).Receiving!;
+            Assert.Equal(10, receiving.Total);
+            return (receiving.Status, receiving.Received,
+                string.Join(",", receiving.RemainingSerials.Select(r => $"{r.SerialFrom}..{r.SerialTo}")));
+        }
+    }
+
+    [Fact]
+    public async Task Quantity_batch_adds_up_its_receipts_and_ignores_those_of_other_batches()
+    {
+        await using var scope = _database.CreateScope();
+        var templateId = await scope.InvokeAsync<long>(new CreateCertificateTemplateRequest(
+            "Q", 1, "Quantity", "QD-02", new DateOnly(2026, 12, 10), "HQ_SHARED", _unitId, _unitId, "QUANTITY", 1, "BLANK"));
+        var batchId = await _database.AddPrintBatchAsync(templateId, 100);
+        var otherId = await _database.AddPrintBatchAsync(templateId, 100);
+
+        await ReceiveAsync(batchId, 30);
+        await ReceiveAsync(otherId, 100);
+        Assert.Equal(("PARTIALLY_RECEIVED", 30L), await ReceivingAsync(batchId));
+        Assert.Equal(("FULLY_RECEIVED", 100L), await ReceivingAsync(otherId));
+
+        await ReceiveAsync(batchId, 70);
+        Assert.Equal(("FULLY_RECEIVED", 100L), await ReceivingAsync(batchId));
+
+        Task<long> ReceiveAsync(long id, int quantity) => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+            Headquarters, new DateOnly(2026, 12, 12), null,
+            [new StockReceiptLineInput(templateId, quantity, _unitId, 1, id)]));
+
+        async Task<(string, long)> ReceivingAsync(long id)
+        {
+            var receiving = (await scope.InvokeAsync<PrintBatch>(new GetPrintBatch(id))).Receiving!;
+            return (receiving.Status, receiving.Received);
+        }
+    }
+
+    [Fact]
+    public async Task Receipt_without_a_print_batch_is_rejected()
+    {
+        await using var scope = _database.CreateScope();
+        var refusal = await Assert.ThrowsAsync<ValidationException>(() => scope.InvokeAsync<long>(new RecordStockReceiptRequest(
+            Headquarters, new DateOnly(2026, 12, 12), null,
+            [new StockReceiptLineInput(_templateId, 1, _unitId, 1, null, "CERT-0001", "CERT-0001")])));
+        Assert.Contains(refusal.Errors, e => e.PropertyName == "Lines[0].PrintBatchId");
     }
 
     private WritePrintBatchRequest Batch(string from, string to, int quantity) => new(

@@ -37,7 +37,6 @@ export interface StockReceiptLineInput {
 }
 
 export interface RecordStockReceiptRequest {
-  code: string;
   receivingCustodianId: number;
   receivedOn: string;
   recordedBy: string;
@@ -95,7 +94,6 @@ export interface AllocationLineInput {
 }
 
 export interface CreateAllocationRequest {
-  code: string;
   fromCustodianId: number;
   toCustodianId: number;
   allocatedOn: string;
@@ -152,7 +150,6 @@ export interface AllocationRequestLine {
 }
 
 export interface SubmitAllocationRequest {
-  code: string;
   requestingCustodianId: number;
   requestedOn: string;
   lines: Array<{ templateId: number; quantity: number }>;
@@ -221,7 +218,6 @@ export interface Recall {
 }
 
 export interface CreateRecallRequest {
-  code: string;
   superiorCustodianId: number;
   subordinateCustodianId: number;
   requestedOn: string;
@@ -325,7 +321,6 @@ export interface AgentTransfer {
 }
 
 export interface RecordAgentTransferRequest {
-  code: string;
   direction: AgentTransferDirection;
   custodianId: number;
   retailAgentId: number;

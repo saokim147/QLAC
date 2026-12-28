@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import { expect, test } from '../fixtures';
 import { AN_GIANG, BOOK, HEADQUARTERS, SHEET, serialSchema } from '../support/reference';
 
@@ -17,7 +18,6 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     const val1Code = `VAL1-${runTag}`;
     const val2Code = `VAL2-${runTag}`;
     const branchCode = `BR-${runTag}`;
-    const branchReceiptCode = `PNBR-${runTag}`;
 
     await shell.gotoRoute('templates');
 
@@ -155,21 +155,28 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
       managementUnitLabel: 'Tờ',
     });
     trackTemplate(branchId);
+    const branchBatchId = await api.recordPrintBatch({
+      templateId: branchId,
+      printerId: await api.firstActivePrinterId(),
+      printedOn: format(new Date(), 'yyyy-MM-dd'),
+      quantity: 10,
+      quantityUnitId: SHEET.id,
+      unitCost: 1000,
+      currency: 'VND',
+    });
 
     await shell.navigateViaSidebar('receipts');
     await receiptsPage.openCreate();
     await receiptsPage.fillReceiptForm({
-      code: branchReceiptCode,
       receivingCustodianLabel: HEADQUARTERS.shortLabel,
-      lines: [{ templateCode: branchCode, quantity: 10, unitPrice: 1000 }],
+      lines: [{ printBatchId: branchBatchId }],
     });
     await expect(receiptsPage.branchLockWarning(0)).toBeVisible();
     expect((await receiptsPage.submit()).status()).toBe(409);
     await expect(receiptsPage.apiErrorBanner).toContainText(CONFLICT_HEADING);
     await expect(receiptsPage.apiErrorBanner).toContainText('owner unit');
-    await expect(receiptsPage.codeInput).toHaveValue(branchReceiptCode);
+    await expect(receiptsPage.quantityInput).toHaveValue('10');
     await receiptsPage.cancel();
-    await expect(receiptsPage.receiptRow(branchReceiptCode)).toHaveCount(0);
 
     await shell.navigateViaSidebar('templates');
     await templatesPage.retireTemplate(branchCode);

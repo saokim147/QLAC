@@ -9,6 +9,7 @@ describe('getStatusTone', () => {
     ['allocation requests', ['REQUESTED', 'ALLOCATED', 'REJECTED', 'WITHDRAWN']],
     ['recalls', ['REQUESTED', 'RETURNED', 'CONFIRMED', 'CANCELLED', 'REJECTED', 'OVERDUE']],
     ['agency contracts', ['UPCOMING', 'ACTIVE', 'EXPIRED', 'TERMINATED']],
+    ['print batches', ['NOT_RECEIVED', 'PARTIALLY_RECEIVED', 'FULLY_RECEIVED']],
     ['templates', ['ACTIVE', 'RETIRED']],
     ['users', ['ENABLED', 'LOCKED', 'ONBOARDED', 'NOT_ONBOARDED', 'EMAIL_VERIFIED', 'EMAIL_UNVERIFIED']],
   ])('gives every status of %s its own colour', (_, statuses) => {

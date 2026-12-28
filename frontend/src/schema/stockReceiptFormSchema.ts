@@ -6,7 +6,6 @@ import { checkSerialDivisibility, parseSerialRange } from '@/utils/serial-range'
 import { idValue, isoDateText, nonNegativeNumberText, positiveIntText, requiredText } from './form-field';
 
 export const receiptHeaderSchema = z.object({
-  code: requiredText('Nhập mã phiếu nhập.'),
   receivingCustodianId: idValue('Chọn đơn vị nhận kho.'),
   receivedOn: isoDateText('Chọn ngày nhận.'),
   recordedBy: requiredText('Nhập người ghi nhận.'),
@@ -14,7 +13,7 @@ export const receiptHeaderSchema = z.object({
 });
 
 export const receiptLineSchema = z.object({
-  printBatchId: z.string(),
+  printBatchId: idValue('Chọn lô in.'),
   templateId: idValue('Chọn mẫu ấn chỉ.'),
   quantity: positiveIntText('Nhập số nguyên từ 1 trở lên.'),
   packagingUnitId: idValue('Chọn đơn vị đóng gói.'),

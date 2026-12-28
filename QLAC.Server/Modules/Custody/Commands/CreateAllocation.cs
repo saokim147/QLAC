@@ -25,7 +25,6 @@ public sealed record AllocationLineInput(
 }
 
 public sealed record CreateAllocationRequest(
-    string Code,
     long FromCustodianId,
     long ToCustodianId,
     DateOnly AllocatedOn,
@@ -36,7 +35,7 @@ public sealed record CreateAllocationRequest(
 {
     internal Allocation ToAllocation() => new()
     {
-        Code = Code,
+        Code = string.Empty,
         FromCustodianId = FromCustodianId,
         ToCustodianId = ToCustodianId,
         AllocationRequestId = AllocationRequestId,
@@ -66,7 +65,6 @@ public sealed class CreateAllocationValidator : AbstractValidator<CreateAllocati
 {
     public CreateAllocationValidator()
     {
-        RuleFor(x => x.Code).NotEmpty();
         RuleFor(x => x.FromCustodianId).GreaterThan(0);
         RuleFor(x => x.ToCustodianId)
             .GreaterThan(0)
@@ -115,10 +113,7 @@ public static class CreateAllocationHandler
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {
-            if (await db.Allocations.AnyAsync(a => a.Code == allocation.Code, ct))
-            {
-                throw new CustodyConflictException($"Allocation code '{allocation.Code}' is already in use.");
-            }
+            allocation.Code = await VoucherCodes.NextAsync(db, VoucherCodes.Allocation, db.Allocations.Select(a => a.Code), ct);
 
             if (allocation.AllocationRequestId is { } requestId)
             {

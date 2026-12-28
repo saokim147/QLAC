@@ -41,8 +41,8 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
             "RC-API", 1, "Recall API", "QD-RC", new DateOnly(2026, 12, 1), "HQ_SHARED", _unitId, _unitId,
             "QUANTITY", 1, "BLANK"))).Data;
         Assert.Equal(HttpStatusCode.Created, (await _hq.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            "PN-RC", Headquarters, Day, null, [new StockReceiptLineInput(_templateId, 100, _unitId, 1000m)]))).Status);
-        var allocation = await AllocateAsync("CP-RC", Headquarters, CompanyA, 60);
+            Headquarters, Day, null, [new StockReceiptLineInput(_templateId, 100, _unitId, 1000m, await _testDb.AddPrintBatchAsync(_templateId, 100))]))).Status);
+        var allocation = await AllocateAsync(Headquarters, CompanyA, 60);
         Assert.Equal(HttpStatusCode.NoContent, await _branch.ConfirmAllocationAsync(
             allocation.Data, new ConfirmAllocationReceiptRequest(CompanyA)));
     }
@@ -59,11 +59,11 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
     [Fact]
     public async Task Http_flow_stamps_the_signed_in_users_and_filters_the_list()
     {
-        var created = await CreateAsync("TH-01", 50);
+        var created = await CreateAsync(50);
         Assert.Equal(HttpStatusCode.Created, created.Status);
         Assert.Equal($"/api/v1/custody/recalls/{created.Data}", created.Location);
-        Assert.Equal("TH-01", Assert.Single((await _branch.ListRecallsAsync(
-            new ListRecalls(SubordinateCustodianId: CompanyA, Status: "REQUESTED"))).Data).Code);
+        Assert.Equal(created.Data, Assert.Single((await _branch.ListRecallsAsync(
+            new ListRecalls(SubordinateCustodianId: CompanyA, Status: "REQUESTED"))).Data).Id);
         Assert.Empty((await _hq.ListRecallsAsync(new ListRecalls(SuperiorCustodianId: CompanyA))).Data);
 
         Assert.Equal(HttpStatusCode.NoContent, (await _branch.RecallStepAsync(created.Data, "return", new
@@ -93,16 +93,15 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
     [Fact]
     public async Task Errors_map_to_400_404_and_409()
     {
-        var invalid = await _hq.CreateRecallAsync(new CreateRecallRequest("", Headquarters, CompanyA, Day, "", [], Day.AddDays(-1)));
+        var invalid = await _hq.CreateRecallAsync(new CreateRecallRequest(Headquarters, CompanyA, Day, "", [], Day.AddDays(-1)));
         Assert.Equal(HttpStatusCode.BadRequest, invalid.Status);
-        Assert.Superset(new HashSet<string> { "Code", "Reason", "Lines", "DueOn" },
+        Assert.Superset(new HashSet<string> { "Reason", "Lines", "DueOn" },
             invalid.Errors!.Select(e => e.Field).ToHashSet());
         Assert.Equal(HttpStatusCode.BadRequest, (await _hq.CreateRecallAsync(new CreateRecallRequest(
-            "TH-DUP", Headquarters, CompanyA, Day, "x", [new RecallLineInput(_templateId, 1), new RecallLineInput(_templateId, 1)]))).Status);
+            Headquarters, CompanyA, Day, "x", [new RecallLineInput(_templateId, 1), new RecallLineInput(_templateId, 1)]))).Status);
 
-        var id = (await CreateAsync("TH-01", 10)).Data;
-        Assert.Equal(HttpStatusCode.Conflict, (await CreateAsync("TH-01", 10)).Status);
-        Assert.Equal(HttpStatusCode.Conflict, (await CreateAsync("TH-02", 51)).Status);
+        var id = (await CreateAsync(10)).Data;
+        Assert.Equal(HttpStatusCode.Conflict, (await CreateAsync(51)).Status);
         Assert.Equal(HttpStatusCode.Conflict, (await _hq.RecallStepAsync(id, "confirm", new ConfirmRecallRequest(Headquarters))).Status);
         foreach (var step in new[] { "cancel", "reject", "send-back" })
         {
@@ -124,7 +123,7 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
     [Fact]
     public async Task Recall_endpoints_need_a_session_and_writes_need_custody_operator()
     {
-        var id = (await CreateAsync("TH-01", 10)).Data;
+        var id = (await CreateAsync(10)).Data;
         var anonymous = new CustodyApiClient(Track(host.CreateAnonymousClient(_testDb)));
         var newUser = new CustodyApiClient(Track(host.CreateActorClient(_testDb, TestActors.UnonboardedUser)));
         var editor = new CustodyApiClient(Track(host.CreateActorClient(_testDb, TestActors.HqOfficer with
@@ -140,7 +139,7 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
             (anonymous, HttpStatusCode.Unauthorized), (newUser, HttpStatusCode.Forbidden), (editor, HttpStatusCode.Forbidden),
         })
         {
-            Assert.Equal(expected, (await client.CreateRecallAsync(Request("TH-02", 1))).Status);
+            Assert.Equal(expected, (await client.CreateRecallAsync(Request(1))).Status);
             foreach (var step in new[] { "return", "confirm", "send-back", "cancel", "reject" })
             {
                 Assert.Equal(expected, (await client.RecallStepAsync(id, step, new RecallReasonRequest(Headquarters, "x"))).Status);
@@ -151,10 +150,10 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
     [Fact]
     public async Task Return_racing_an_allocation_of_the_same_stock_gets_409()
     {
-        var id = (await CreateAsync("TH-01", 60)).Data;
+        var id = (await CreateAsync(60)).Data;
 
         ApiResult<long> winner = null!;
-        host.CustodySaveRace.RunBeforeNextSave(async () => winner = await AllocateAsync("CP-B", CompanyA, DepartmentA, 60));
+        host.CustodySaveRace.RunBeforeNextSave(async () => winner = await AllocateAsync(CompanyA, DepartmentA, 60));
         var loser = await ReturnAsync(id, 60);
 
         Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Conflict), (winner.Status, loser.Status));
@@ -165,7 +164,7 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
     [Fact]
     public async Task Cancel_racing_a_return_gets_409_and_stock_stays_in_transit()
     {
-        var id = (await CreateAsync("TH-01", 60)).Data;
+        var id = (await CreateAsync(60)).Data;
 
         ApiResult<object> winner = null!;
         host.CustodySaveRace.RunBeforeNextSave(async () => winner = await ReturnAsync(id, 60));
@@ -182,13 +181,14 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
         Task<ApiResult<long>> second = null!;
         host.CustodySaveRace.RunBeforeNextSave(async () =>
         {
-            second = CreateAsync("TH-B", 40);
+            second = CreateAsync(40);
             Assert.NotSame(second, await Task.WhenAny(second, Task.Delay(TimeSpan.FromMilliseconds(500))));
         });
 
-        Assert.Equal(HttpStatusCode.Created, (await CreateAsync("TH-A", 40)).Status);
+        var first = await CreateAsync(40);
+        Assert.Equal(HttpStatusCode.Created, first.Status);
         Assert.Equal(HttpStatusCode.Conflict, (await second).Status);
-        Assert.Equal("TH-A", Assert.Single((await _hq.ListRecallsAsync()).Data).Code);
+        Assert.Equal(first.Data, Assert.Single((await _hq.ListRecallsAsync()).Data).Id);
     }
 
     private HttpClient Track(HttpClient client)
@@ -197,17 +197,17 @@ public class RecallApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAsy
         return client;
     }
 
-    private CreateRecallRequest Request(string code, int quantity) =>
-        new(code, Headquarters, CompanyA, Day, "Dư tồn", [new RecallLineInput(_templateId, quantity)]);
+    private CreateRecallRequest Request(int quantity) =>
+        new(Headquarters, CompanyA, Day, "Dư tồn", [new RecallLineInput(_templateId, quantity)]);
 
-    private Task<ApiResult<long>> CreateAsync(string code, int quantity) => _hq.CreateRecallAsync(Request(code, quantity));
+    private Task<ApiResult<long>> CreateAsync(int quantity) => _hq.CreateRecallAsync(Request(quantity));
 
     private Task<ApiResult<object>> ReturnAsync(long id, int quantity) => _branch.RecallStepAsync(
         id, "return", new ReturnRecallRequest(CompanyA, Day, [new RecallReturnLineInput(_templateId, quantity)]));
 
-    private Task<ApiResult<long>> AllocateAsync(string code, long from, long to, int quantity) =>
+    private Task<ApiResult<long>> AllocateAsync(long from, long to, int quantity) =>
         (from == Headquarters ? _hq : _branch).CreateAllocationAsync(new CreateAllocationRequest(
-            code, from, to, Day, null, [new AllocationLineInput(_templateId, quantity, _unitId)]));
+            from, to, Day, null, [new AllocationLineInput(_templateId, quantity, _unitId)]));
 
     private async Task AssertBalanceAsync(long custodianId, int available, int inTransit)
     {

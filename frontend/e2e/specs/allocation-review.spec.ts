@@ -17,7 +17,6 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
   const tplCode = `BC-MAU-${runTag}`;
   const agentCode = `DL-${runTag}`;
   const contractNumber = `HD-${runTag}`;
-  const requestCode = `DN-${runTag}`;
 
   const templateId = await api.createTemplate({
     code: tplCode,
@@ -35,12 +34,11 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
   trackTemplate(templateId);
   const line = { templateId, packagingUnitId: SHEET.id, quantity: 40 };
   await api.receiveStock({
-    code: `PN-${runTag}`,
     receivingCustodianId: HEADQUARTERS.id,
     receivedOn: '2026-01-15',
     lines: [{ ...line, quantity: 100, unitPrice: 500 }],
   });
-  const allocationId = await api.allocateStock({ code: `CP-${runTag}`, fromCustodianId: HEADQUARTERS.id, toCustodianId: AN_GIANG.id, allocatedOn: '2026-01-16', lines: [line] });
+  const { id: allocationId } = await api.allocateStock({ fromCustodianId: HEADQUARTERS.id, toCustodianId: AN_GIANG.id, allocatedOn: '2026-01-16', lines: [line] });
   await api.confirmAllocation(allocationId, AN_GIANG.id);
   await api.declareSold({
     declaringCustodianId: HEADQUARTERS.id,
@@ -73,7 +71,9 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
   await expect(requestsPage.receivingAgentInput).toHaveValue(agentCode);
   await expect(agentsPage.hint).toContainText('Chưa có hợp đồng còn hiệu lực');
   await requestsPage.cancel();
-  expect((await requestsPage.submit({ code: requestCode, agentCode, templateCode: tplCode, quantity: 5 })).status()).toBe(201);
+  const { code: requestCode } = await api.savedVoucher(
+    await requestsPage.submit({ agentCode, templateCode: tplCode, quantity: 5 }),
+  );
 
   await shell.navigateViaSidebar('agents');
   await agentsPage.search(agentCode);

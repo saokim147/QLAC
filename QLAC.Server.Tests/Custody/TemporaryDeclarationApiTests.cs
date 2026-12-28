@@ -42,9 +42,9 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
             "TD-API", 1, "Declaration API", "QD-TD", new DateOnly(2026, 12, 1), "HQ_SHARED", _unitId, _unitId,
             "SERIALIZED", 1, "BLANK", schemaId))).Data;
         Assert.Equal(HttpStatusCode.Created, (await _hq.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            "PN-TD", Headquarters, Day, null,
-            [new StockReceiptLineInput(_templateId, 20, _unitId, 1000m, null, Serial(1), Serial(20))]))).Status);
-        var allocation = await AllocateAsync("CP-TD", Headquarters, CompanyA, 1, 20);
+            Headquarters, Day, null,
+            [new StockReceiptLineInput(_templateId, 20, _unitId, 1000m, await _testDb.AddPrintBatchAsync(_templateId, 20, Serial(1), Serial(20)), Serial(1), Serial(20))]))).Status);
+        var allocation = await AllocateAsync(Headquarters, CompanyA, 1, 20);
         Assert.Equal(HttpStatusCode.NoContent, await _hq.ConfirmAllocationAsync(
             allocation.Data, new ConfirmAllocationReceiptRequest(CompanyA)));
         await using var custody = _testDb.CreateCustodyContext();
@@ -138,7 +138,7 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
     public async Task Declaring_a_serial_that_is_being_allocated_at_the_same_time_gets_409()
     {
         ApiResult<long> winner = null!;
-        host.CustodySaveRace.RunBeforeNextSave(async () => winner = await AllocateAsync("CP-RACE", CompanyA, DepartmentA, 5, 5));
+        host.CustodySaveRace.RunBeforeNextSave(async () => winner = await AllocateAsync(CompanyA, DepartmentA, 5, 5));
         var loser = await DeclareAsync(5, 5);
 
         Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Conflict), (winner.Status, loser.Status));
@@ -161,7 +161,7 @@ public class TemporaryDeclarationApiTests(ApiTestHost host) : IClassFixture<ApiT
     private Task<ApiResult<long>> DeclareAsync(int from, int to) =>
         _hq.RecordTemporaryDeclarationAsync(Request(from, to));
 
-    private Task<ApiResult<long>> AllocateAsync(string code, long from, long to, int serialFrom, int serialTo) =>
-        _hq.CreateAllocationAsync(new CreateAllocationRequest(code, from, to, Day, null,
+    private Task<ApiResult<long>> AllocateAsync(long from, long to, int serialFrom, int serialTo) =>
+        _hq.CreateAllocationAsync(new CreateAllocationRequest(from, to, Day, null,
             [new AllocationLineInput(_templateId, 1, _unitId, Serial(serialFrom), Serial(serialTo))]));
 }

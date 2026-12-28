@@ -33,10 +33,10 @@ public class UsageReportTests(ModuleTestHost host) : IClassFixture<ModuleTestHos
         _serialId = await TemplateAsync("SERIALIZED", schema.Id);
         _quantityId = await TemplateAsync("QUANTITY", null);
 
-        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), Headquarters, November1, null,
+        await InvokeAsync<long>(new RecordStockReceiptRequest(Headquarters, November1, null,
         [
-            new StockReceiptLineInput(_serialId, 10, _bookId, 1000m, null, Serial(1), Serial(100)),
-            new StockReceiptLineInput(_quantityId, 100, _bookId, 1000m),
+            new StockReceiptLineInput(_serialId, 10, _bookId, 1000m, await _database.AddPrintBatchAsync(_serialId, 10, Serial(1), Serial(100)), Serial(1), Serial(100)),
+            new StockReceiptLineInput(_quantityId, 100, _bookId, 1000m, await _database.AddPrintBatchAsync(_quantityId, 100)),
         ]));
         await TransferAsync(Headquarters, CompanyA, 1, 40, 50, VietnamTime(2026, 11, 30, 23, 30));
         await TransferAsync(CompanyA, DepartmentA, 1, 20, 30, VietnamTime(2026, 12, 1, 0, 30));
@@ -86,7 +86,7 @@ public class UsageReportTests(ModuleTestHost host) : IClassFixture<ModuleTestHos
         Assert.True(await InvokeAsync<bool>(new CancelTemporaryDeclaration(cancelledId, CompanyA, "Nhầm số")));
         await InvokeAsync<long>(Allocation(CompanyA, DepartmentA, 21, 22, 1));
 
-        var recallId = await InvokeAsync<long>(new CreateRecallRequest(NextCode(), CompanyA, DepartmentA, December1, "Dư tồn",
+        var recallId = await InvokeAsync<long>(new CreateRecallRequest(CompanyA, DepartmentA, December1, "Dư tồn",
             [new RecallLineInput(_serialId, 4), new RecallLineInput(_quantityId, 3)]));
         await ReturnAsync(recallId, 17);
         Assert.True(await InvokeAsync<bool>(new SendBackRecall(recallId, CompanyA, "Sai seri")));
@@ -141,7 +141,7 @@ public class UsageReportTests(ModuleTestHost host) : IClassFixture<ModuleTestHos
             _bookId, _bookId, trackingMode, 1, "BLANK", schemaId));
 
     private CreateAllocationRequest Allocation(long from, long to, int serialFrom, int serialTo, int quantity) =>
-        new(NextCode(), from, to, November1, null,
+        new(from, to, November1, null,
         [
             new AllocationLineInput(_serialId, 2, _bookId, Serial(serialFrom), Serial(serialTo)),
             new AllocationLineInput(_quantityId, quantity, _bookId),

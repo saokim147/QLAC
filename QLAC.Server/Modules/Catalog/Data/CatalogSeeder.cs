@@ -11,6 +11,7 @@ public static class CatalogSeeder
     private const long BookUnitId = 1;
     private const long SheetUnitId = 3;
     private const long BoxUnitId = 4;
+    private static readonly long[] MemberCompanyIds = [2, 3, 4];
 
     private static readonly (string Line, string InsuredObject, int? SerialSchemaId)[] Products =
     [
@@ -46,6 +47,7 @@ public static class CatalogSeeder
             var (line, insuredObject, schemaId) = Products[i];
             var schema = schemaId is { } id ? schemas[id] : null;
             var hq = i % 2 == 0;
+            var approvedAt = DateOnly.FromDateTime(faker.Date.Past(1, DateTime.Today.AddYears(-1)));
             var lineCode = line.Split(' ').Last()[..Math.Min(3, line.Split(' ').Last().Length)].ToUpperInvariant();
 
             templates.Add((new PublicationTemplate
@@ -57,12 +59,12 @@ public static class CatalogSeeder
                 LineOfBusiness = line,
                 InsuredObject = insuredObject,
                 InsuranceProductRef = 1000 + i,
-                PromulgationDecision = $"QĐ-{faker.Random.Int(100, 999)}/{faker.Date.Past(2).Year}/BH",
-                ApprovedAt = DateOnly.FromDateTime(faker.Date.Past(2)),
+                PromulgationDecision = $"QĐ-{faker.Random.Int(100, 999)}/{approvedAt.Year}/BH",
+                ApprovedAt = approvedAt,
                 ApprovedBy = faker.Name.FullName(),
                 Status = "ACTIVE",
                 OwnershipScope = hq ? "HQ_SHARED" : "BRANCH_LOCKED",
-                OwnerUnitId = hq ? null : faker.Random.Long(1, 20),
+                OwnerUnitId = hq ? null : MemberCompanyIds[i / 2 % MemberCompanyIds.Length],
                 DistributionUnitId = schema is null ? BoxUnitId : BookUnitId,
                 ManagementUnitId = SheetUnitId,
             }, schema));
@@ -98,7 +100,7 @@ public static class CatalogSeeder
                     PrinterId = faker.PickRandom(printerIds),
                     PrintedOn = DateOnly.FromDateTime(faker.Date.Past(1)),
                     Quantity = quantity,
-                    QuantityUnitId = template.DistributionUnitId,
+                    QuantityUnitId = schema is null ? template.ManagementUnitId : template.DistributionUnitId,
                     UnitCost = Math.Round(faker.Random.Decimal(300, 2500), 0),
                     Currency = "VND",
                     Status = "COMPLETED",

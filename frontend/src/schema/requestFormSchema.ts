@@ -1,10 +1,9 @@
 import { z } from 'zod';
-import { idValue, isoDateText, positiveIntText, requiredText } from './form-field';
+import { idValue, isoDateText, positiveIntText } from './form-field';
 import { translate, messageKey } from '@/i18n/translate';
 
 export const allocationRequestFormSchema = z
   .object({
-    code: requiredText('Nhập mã đề nghị.'),
     requestedOn: isoDateText('Chọn ngày đề nghị.'),
     receivingAgentCode: z.string(),
     note: z.string(),

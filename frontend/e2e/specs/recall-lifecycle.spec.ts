@@ -14,7 +14,6 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
 }) => {
   test.setTimeout(120_000);
   const tplCode = `TH-MAU-${runTag}`;
-  const code = `TH-${runTag}`;
 
   const templateId = await api.createTemplate({
     code: tplCode,
@@ -33,13 +32,11 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
   trackTemplate(templateId);
   const line = { templateId, packagingUnitId: SHEET.id, serialFrom: '250000001' };
   await api.receiveStock({
-    code: `PN-${runTag}`,
     receivingCustodianId: HEADQUARTERS.id,
     receivedOn: '2026-01-15',
     lines: [{ ...line, quantity: 100, unitPrice: 500, serialTo: '250000100' }],
   });
-  const allocationId = await api.allocateStock({
-    code: `CP-${runTag}`,
+  const { id: allocationId } = await api.allocateStock({
     fromCustodianId: HEADQUARTERS.id,
     toCustodianId: AN_GIANG.id,
     allocatedOn: '2026-01-16',
@@ -50,13 +47,12 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
   await shell.gotoRoute('recalls');
   await shell.switchCustodian(HQ);
   const created = await recallsPage.create({
-    code,
     fromLabel: BRANCH,
     templateCode: tplCode,
     quantity: 30,
     reason: 'Điều chuyển tồn',
   });
-  expect(created.status()).toBe(201);
+  const { code } = await api.savedVoucher(created);
   await expect(recallsPage.row(code)).toContainText('Chờ trả');
   await expect(recallsPage.cancelRecallButton(code)).toBeVisible();
   await expect(recallsPage.returnButton(code)).toHaveCount(0);

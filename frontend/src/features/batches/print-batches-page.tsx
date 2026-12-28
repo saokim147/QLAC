@@ -18,6 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { describeProgress, RECEIVING_STATUS_LABELS } from '@/features/batches/batch-receiving';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -171,6 +172,7 @@ export function PrintBatchesPage() {
         tr('Tiền tệ'),
         tr('Tổng chi phí'),
         tr('Trạng thái'),
+        tr('Đã nhập kho'),
       ],
       rows.map((b) => {
         const tpl = b.templateId != null ? templateById.get(b.templateId) : undefined;
@@ -187,7 +189,8 @@ export function PrintBatchesPage() {
           b.unitCost,
           b.currency,
           b.quantity * b.unitCost,
-          b.status,
+          b.receiving ? tr(RECEIVING_STATUS_LABELS[b.receiving.status]) : '',
+          b.receiving ? describeProgress(b, b.receiving.received) : '',
         ];
       }),
     );
@@ -418,9 +421,20 @@ export function PrintBatchesPage() {
                         {formatCurrency(batch.quantity * batch.unitCost, batch.currency)}
                       </TableCell>
                       <TableCell>
-                        <StatusBadge status={batch.status}>
-                          {batch.status === 'COMPLETED' ? tr('Hoàn tất') : batch.status}
-                        </StatusBadge>
+                        {batch.receiving ? (
+                          <div className="flex flex-col items-start gap-1">
+                            <StatusBadge status={batch.receiving.status}>
+                              {tr(RECEIVING_STATUS_LABELS[batch.receiving.status])}
+                            </StatusBadge>
+                            {batch.receiving.status === 'PARTIALLY_RECEIVED' ? (
+                              <span className="text-xs text-muted-foreground">
+                                {describeProgress(batch, batch.receiving.received)}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : (
+                          '—'
+                        )}
                       </TableCell>
                     </TableRow>
                   );

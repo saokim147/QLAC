@@ -17,8 +17,6 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     api,
   }) => {
     const tplCode = `INQ-${runTag}`;
-    const receiptCode = `PNI-${runTag}`;
-    const allocCode = `CP-${runTag}`;
 
     await shell.loginWithKeycloak('qldl.binhduong');
     const baseAvailable = parse(await stockPage.availableSerials.innerText());
@@ -42,8 +40,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     });
     trackTemplate(tplId);
 
-    await api.receiveStock({
-      code: receiptCode,
+    const { code: receiptCode } = await api.receiveStock({
       receivingCustodianId: BINH_DUONG.id,
       receivedOn: '2026-01-15',
       lines: [
@@ -101,8 +98,7 @@ test.describe('3-level grid rollup, serial containment, capability gating & UTF-
     expect(csv.text).toContain(tplCode);
     expect(csv.text).toContain('BM-00001');
 
-    await api.allocateStock({
-      code: allocCode,
+    const { code: allocCode } = await api.allocateStock({
       fromCustodianId: BINH_DUONG.id,
       toCustodianId: BINH_DUONG_DEPARTMENT.id,
       allocatedOn: '2026-01-15',

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
@@ -36,6 +36,12 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiClientError } from '@/api/client';
+import { describeProgress } from '@/features/batches/batch-receiving';
+import {
+  suggestQuantityLine,
+  suggestSerialLine,
+  suggestSerialTo,
+} from '@/features/receipts/receipt-suggestions';
 import { TRACKING_MODE_LABELS } from '@/features/templates/template-labels';
 import { useTranslate } from '@/i18n/translate';
 import { useActionableCustodians, useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
@@ -114,7 +120,6 @@ export function CreateReceiptSheet({
   const form = useForm<StockReceiptFormValues>({
     resolver: zodResolver(resolverSchema),
     defaultValues: {
-      code: '',
       receivingCustodianId: String(activeCustodianId),
       receivedOn: todayIsoDate(),
       recordedBy: activeUser,
@@ -127,13 +132,14 @@ export function CreateReceiptSheet({
   const lines = form.watch('lines');
   const receivingCustodianId = form.watch('receivingCustodianId');
 
+  const typedSerialToLines = useRef(new Set<string>());
+
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
 
   useEffect(() => {
     if (open) {
       form.reset({
-        code: '',
         receivingCustodianId: String(activeCustodianId),
         receivedOn: todayIsoDate(),
         recordedBy: activeUser,
@@ -155,11 +161,11 @@ export function CreateReceiptSheet({
     })),
   ];
   const batchItems = [
-    { value: '', label: tr('Không gắn lô') },
+    { value: '', label: tr('Chọn lô in') },
     ...batches
       .filter((b) => {
         const tpl = b.templateId != null ? templateById.get(String(b.templateId)) : undefined;
-        return !tpl || tpl.status === 'ACTIVE';
+        return tpl?.status === 'ACTIVE' && b.receiving?.status !== 'FULLY_RECEIVED';
       })
       .map((b) => {
         const tpl = b.templateId != null ? templateById.get(String(b.templateId)) : undefined;
@@ -169,7 +175,12 @@ export function CreateReceiptSheet({
           label: tr('Lô #{id} · {code} ({quantity}){range}', {
             id: b.id,
             code: tpl?.code ?? 'N/A',
-            quantity: formatNumber(b.quantity),
+            quantity:
+              b.receiving?.status === 'PARTIALLY_RECEIVED'
+                ? tr('còn {progress}', {
+                    progress: describeProgress(b, b.receiving.total - b.receiving.received),
+                  })
+                : formatNumber(b.quantity),
             range,
           }),
         };
@@ -188,22 +199,45 @@ export function CreateReceiptSheet({
     }
     const tpl = batch.templateId != null ? templateById.get(String(batch.templateId)) : undefined;
     const isQty = tpl?.certificateDetail?.trackingMode === 'QUANTITY';
+    const otherLines = form.getValues('lines').filter((_, i) => i !== index);
+    typedSerialToLines.current.delete(fields[index].id);
     updateLine(index, {
       printBatchId: batchIdStr,
       templateId: batch.templateId != null ? String(batch.templateId) : '',
-      quantity: String(batch.quantity),
       packagingUnitId: isQty && tpl ? String(tpl.managementUnitId) : String(batch.quantityUnitId),
       unitPrice: String(batch.unitCost),
-      serialFrom: isQty ? '' : (batch.serialFrom ?? ''),
-      serialTo: isQty ? '' : (batch.serialTo ?? ''),
+      ...(isQty
+        ? suggestQuantityLine(batch)
+        : suggestSerialLine(
+            batch,
+            otherLines.filter((l) => l.printBatchId === batchIdStr).map((l) => l.serialFrom),
+          )),
     });
+    form.clearErrors(`lines.${index}`);
+  };
+
+  const refreshSerialTo = (index: number) => {
+    const line = form.getValues(`lines.${index}`);
+    const batch = batchById.get(line.printBatchId);
+    const detail = templateById.get(line.templateId)?.certificateDetail;
+    const schema = getSerialSchema(detail?.serialSchemaId);
+    if (!batch || !schema || detail?.trackingMode !== 'SERIALIZED') return;
+    if (typedSerialToLines.current.has(fields[index].id)) return;
+    form.setValue(`lines.${index}.serialTo`, suggestSerialTo(batch, schema, line.serialFrom, line.quantity));
+  };
+
+  const rememberTypedSerialTo = (index: number, serialTo: string) => {
+    if (serialTo.trim() === '') typedSerialToLines.current.delete(fields[index].id);
+    else typedSerialToLines.current.add(fields[index].id);
   };
 
   const handleSelectTemplate = (index: number, templateIdStr: string) => {
     const tpl = templateById.get(templateIdStr);
     const isQty = tpl?.certificateDetail?.trackingMode === 'QUANTITY';
+    const batch = batchById.get(form.getValues(`lines.${index}.printBatchId`));
     updateLine(index, {
       templateId: templateIdStr,
+      printBatchId: batch && String(batch.templateId) === templateIdStr ? String(batch.id) : '',
       packagingUnitId: tpl
         ? String(isQty ? tpl.managementUnitId : tpl.distributionUnitId)
         : form.getValues(`lines.${index}.packagingUnitId`),
@@ -217,7 +251,6 @@ export function CreateReceiptSheet({
     setSubmitError(null);
 
     const payload: RecordStockReceiptRequest = {
-      code: values.code,
       receivingCustodianId: Number(values.receivingCustodianId),
       receivedOn: values.receivedOn,
       recordedBy: values.recordedBy,
@@ -238,8 +271,8 @@ export function CreateReceiptSheet({
     };
 
     try {
-      await recordStockReceipt.mutateAsync(payload);
-      toast.success(tr('Đã lưu phiếu nhập {code}.', { code: payload.code }));
+      const code = await recordStockReceipt.mutateAsync(payload);
+      toast.success(tr('Đã lưu phiếu nhập {code}.', { code }));
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);
@@ -267,17 +300,6 @@ export function CreateReceiptSheet({
 
             <FieldGroup>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field data-invalid={Boolean(errors.code) || undefined}>
-                  <FieldLabel htmlFor="receipt-code">{tr('Mã phiếu nhập')} *</FieldLabel>
-                  <Input
-                    id="receipt-code"
-                    {...form.register('code')}
-                    aria-invalid={Boolean(errors.code) || undefined}
-                    placeholder={tr('VD: PN250001')}
-                  />
-                  {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
-                </Field>
-
                 <Field data-invalid={Boolean(errors.receivingCustodianId) || undefined}>
                   <FieldLabel>{tr('Đơn vị nhận')} *</FieldLabel>
                   <Controller
@@ -386,6 +408,8 @@ export function CreateReceiptSheet({
                     : null;
 
                 const lineErrors = errors.lines?.[index];
+                const remainingSerials =
+                  batchById.get(line?.printBatchId ?? '')?.receiving?.remainingSerials ?? [];
 
                 return (
                   <div
@@ -428,8 +452,8 @@ export function CreateReceiptSheet({
 
                     <FieldGroup>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <Field>
-                          <FieldLabel>{tr('Lô in')}</FieldLabel>
+                        <Field data-invalid={Boolean(lineErrors?.printBatchId) || undefined}>
+                          <FieldLabel>{tr('Lô in')} *</FieldLabel>
                           <Controller
                             control={form.control}
                             name={`lines.${index}.printBatchId`}
@@ -457,6 +481,11 @@ export function CreateReceiptSheet({
                               </Select>
                             )}
                           />
+                          {lineErrors?.printBatchId ? (
+                            <FieldError>{lineErrors.printBatchId.message}</FieldError>
+                          ) : batchItems.length === 1 ? (
+                            <FieldDescription>{tr('Không còn lô in nào chờ nhập kho.')}</FieldDescription>
+                          ) : null}
                         </Field>
 
                         <Field data-invalid={Boolean(lineErrors?.templateId) || undefined}>
@@ -502,7 +531,7 @@ export function CreateReceiptSheet({
                             aria-label={tr('Số lượng dòng {line}', { line: index + 1 })}
                             type="number"
                             min={1}
-                            {...form.register(`lines.${index}.quantity`)}
+                            {...form.register(`lines.${index}.quantity`, { onChange: () => refreshSerialTo(index) })}
                             aria-invalid={Boolean(lineErrors?.quantity) || undefined}
                           />
                           {lineErrors?.quantity ? (
@@ -579,13 +608,23 @@ export function CreateReceiptSheet({
                               </span>
                             </p>
                           ) : null}
+                          {remainingSerials.length > 0 ? (
+                            <p className="text-xs text-muted-foreground">
+                              {tr('Chưa nhập')}:{' '}
+                              <span className="font-mono font-medium">
+                                {remainingSerials
+                                  .map((span) => `${span.serialFrom} → ${span.serialTo}`)
+                                  .join(', ')}
+                              </span>
+                            </p>
+                          ) : null}
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <Field data-invalid={Boolean(lineErrors?.serialFrom) || undefined}>
                               <FieldLabel htmlFor={`receipt-sfrom-${field.id}`}>{tr('Từ seri')} *</FieldLabel>
                               <Input
                                 id={`receipt-sfrom-${field.id}`}
                                 aria-label={tr('Từ seri dòng {line}', { line: index + 1 })}
-                                {...form.register(`lines.${index}.serialFrom`)}
+                                {...form.register(`lines.${index}.serialFrom`, { onChange: () => refreshSerialTo(index) })}
                                 aria-invalid={Boolean(lineErrors?.serialFrom) || undefined}
                                 placeholder={schema?.example ?? '250000001'}
                               />
@@ -599,7 +638,10 @@ export function CreateReceiptSheet({
                               <Input
                                 id={`receipt-sto-${field.id}`}
                                 aria-label={tr('Đến seri dòng {line}', { line: index + 1 })}
-                                {...form.register(`lines.${index}.serialTo`)}
+                                {...form.register(`lines.${index}.serialTo`, {
+                                  onChange: (event: ChangeEvent<HTMLInputElement>) =>
+                                    rememberTypedSerialTo(index, event.target.value),
+                                })}
                                 aria-invalid={Boolean(lineErrors?.serialTo) || undefined}
                                 placeholder={schema?.example ?? '250002000'}
                               />

@@ -49,11 +49,11 @@ describe('translate', () => {
       subordinateCustodianId: '2',
       requestedOn: '2026-01-01',
       dueOn: '',
-      reason: 'x',
+      reason: '',
       lines: [{ templateId: '1', quantity: '1' }],
     });
 
-    expect(result.error?.issues.map((issue) => translateIfKnown(issue.message))).toEqual(['Enter a recall code.']);
+    expect(result.error?.issues.map((issue) => translateIfKnown(issue.message))).toEqual(['Enter a recall reason.']);
     expect(translateIfKnown('Serial range overlaps.')).toBe('Serial range overlaps.');
   });
 

@@ -174,7 +174,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         Assert.Equal(HttpStatusCode.Forbidden, companyAOther.Status);
 
         var receipt = await hqCustody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            Code: "PN-AUTH-01",
             ReceivingCustodianId: Headquarters,
             ReceivedOn: new DateOnly(2026, 12, 2),
             RecordedBy: "spoofed.admin",
@@ -185,6 +184,7 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
                     Quantity: 5,
                     PackagingUnitId: unitId,
                     UnitPrice: 1000m,
+                    PrintBatchId: await _testDb.AddPrintBatchAsync(hqTemplateId, 5, "AUTH-0001", "AUTH-0050"),
                     SerialFrom: "AUTH-0001",
                     SerialTo: "AUTH-0050")
             ]));
@@ -193,7 +193,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         Assert.Equal(TestActors.HqOfficer.Username, loadedReceipt.Data.RecordedBy);
 
         var companyAIntoHq = await companyACustody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            Code: "PN-AUTH-BR2",
             ReceivingCustodianId: Headquarters,
             ReceivedOn: new DateOnly(2026, 12, 2),
             RecordedBy: TestActors.CompanyAOperator.Username,
@@ -204,13 +203,13 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
                     Quantity: 1,
                     PackagingUnitId: unitId,
                     UnitPrice: 1000m,
+                    PrintBatchId: await _testDb.AddPrintBatchAsync(hqTemplateId, 1, "AUTH-0051", "AUTH-0060"),
                     SerialFrom: "AUTH-0051",
                     SerialTo: "AUTH-0060")
             ]));
         Assert.Equal(HttpStatusCode.Forbidden, companyAIntoHq.Status);
 
         var allocationToCompany = await hqCustody.CreateAllocationAsync(new CreateAllocationRequest(
-            Code: "CP-AUTH-COMPANY",
             FromCustodianId: Headquarters,
             ToCustodianId: CompanyA,
             AllocatedOn: new DateOnly(2026, 12, 3),
@@ -245,7 +244,6 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
         Assert.Equal(HttpStatusCode.Forbidden, subCatalogAttempt.StatusCode);
 
         var allocationToDepartment = await companyACustody.CreateAllocationAsync(new CreateAllocationRequest(
-            Code: "CP-AUTH-DEPARTMENT",
             FromCustodianId: CompanyA,
             ToCustodianId: DepartmentA,
             AllocatedOn: new DateOnly(2026, 12, 4),
@@ -340,25 +338,23 @@ public sealed class EndpointAuthorizationTests(ApiTestHost host) : IClassFixture
 
         var adminCustody = new CustodyApiClient(adminClient);
         var adminReceipt = await adminCustody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            Code: "PN-ADM-3",
             ReceivingCustodianId: CompanyB,
             ReceivedOn: new DateOnly(2026, 12, 2),
             RecordedBy: "ignored",
-            Lines: [new StockReceiptLineInput(template.Data, 5, unitId, 1000m)]));
+            Lines: [new StockReceiptLineInput(template.Data, 5, unitId, 1000m, await _testDb.AddPrintBatchAsync(template.Data, 5))]));
         Assert.Equal(HttpStatusCode.Created, adminReceipt.Status);
 
         var companyAReceipt = await new CustodyApiClient(companyAClient).RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            Code: "PN-ADM-2",
             ReceivingCustodianId: CompanyA,
             ReceivedOn: new DateOnly(2026, 12, 2),
             RecordedBy: "ignored",
-            Lines: [new StockReceiptLineInput(sharedTemplate.Data, 2, unitId, 1000m)]));
+            Lines: [new StockReceiptLineInput(sharedTemplate.Data, 2, unitId, 1000m, await _testDb.AddPrintBatchAsync(sharedTemplate.Data, 2))]));
         Assert.Equal(HttpStatusCode.Created, companyAReceipt.Status);
 
         var adminReceipts = await adminCustody.ListStockReceiptsAsync();
         Assert.Equal(HttpStatusCode.OK, adminReceipts.Status);
-        Assert.Contains(adminReceipts.Data, r => r.Code == "PN-ADM-2" && r.ReceivingCustodianId == CompanyA);
-        Assert.Contains(adminReceipts.Data, r => r.Code == "PN-ADM-3" && r.ReceivingCustodianId == CompanyB);
+        Assert.Contains(adminReceipts.Data, r => r.Id == companyAReceipt.Data && r.ReceivingCustodianId == CompanyA);
+        Assert.Contains(adminReceipts.Data, r => r.Id == adminReceipt.Data && r.ReceivingCustodianId == CompanyB);
         Assert.Equal("admin", (await adminCustody.GetStockReceiptAsync(adminReceipt.Data)).Data.RecordedBy);
 
         var companyBStock = await adminCustody.GetCustodianStockAsync(CompanyB);

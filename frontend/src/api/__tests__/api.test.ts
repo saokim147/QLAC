@@ -213,7 +213,6 @@ describe('api client contract gotchas', () => {
     }));
 
     const id = await recordStockReceipt({
-      code: 'PN001',
       receivingCustodianId: 1,
       receivedOn: '2026-01-15',
       recordedBy: 'kt.tsc',
@@ -237,7 +236,6 @@ describe('api client contract gotchas', () => {
     expect((body.lines as Array<Record<string, unknown>>)[0].serialTo).toBeNull();
 
     await createAllocation({
-      code: 'CP001',
       fromCustodianId: 1,
       toCustodianId: 2,
       allocatedOn: '2026-01-16',
@@ -269,7 +267,6 @@ describe('api client contract gotchas', () => {
     });
 
     await submitAllocationRequest({
-      code: 'DN1',
       requestingCustodianId: 2,
       requestedOn: '2026-01-10',
       receivingAgentCode: '',

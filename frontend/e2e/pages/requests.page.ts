@@ -29,9 +29,8 @@ export class RequestsPage extends BasePage {
     return this.rows.filter({ hasText: code }).first();
   }
 
-  async submit(input: { code: string; agentCode: string; templateCode: string; quantity: number }): Promise<Response> {
+  async submit(input: { agentCode: string; templateCode: string; quantity: number }): Promise<Response> {
     await this.submitButton.click();
-    await this.input('Mã đề nghị *').fill(input.code);
     await this.input('Mã đại lý nhận').fill(input.agentCode);
     await this.selectOption(this.input('Mẫu ấn chỉ dòng 1'), new RegExp(input.templateCode));
     await this.input('Số lượng dòng 1').fill(String(input.quantity));

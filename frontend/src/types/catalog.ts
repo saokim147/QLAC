@@ -97,6 +97,22 @@ export interface PrintBatch {
   serialFrom: string | null;
   serialTo: string | null;
   status: string;
+  receiving: PrintBatchReceiving | null;
+}
+
+export type PrintBatchReceivingStatus = 'NOT_RECEIVED' | 'PARTIALLY_RECEIVED' | 'FULLY_RECEIVED';
+
+export interface SerialSpan {
+  serialFrom: string;
+  serialTo: string;
+  count: number;
+}
+
+export interface PrintBatchReceiving {
+  status: PrintBatchReceivingStatus;
+  received: number;
+  total: number;
+  remainingSerials: SerialSpan[];
 }
 
 export interface PrintBatchQuery {

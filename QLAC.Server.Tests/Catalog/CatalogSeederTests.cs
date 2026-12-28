@@ -31,6 +31,29 @@ public class CatalogSeederTests(ModuleTestHost host) : IClassFixture<ModuleTestH
     }
 
     [Fact]
+    public async Task Seeded_templates_and_print_batches_are_consistent()
+    {
+        await SeedAsync();
+
+        await using var reader = _database.CreateCatalogContext();
+        var templates = await reader.PublicationTemplates.Include(t => t.CertificateDetail).ToListAsync();
+        var owners = templates.Where(t => t.OwnershipScope == "BRANCH_LOCKED").Select(t => t.OwnerUnitId!.Value).ToList();
+        Assert.Contains(TestUnits.CompanyA, owners);
+        Assert.Subset(TestUnits.All.ToHashSet(), owners.ToHashSet());
+
+        foreach (var batch in await reader.PrintBatches.ToListAsync())
+        {
+            var template = templates.Single(t => t.Id == batch.TemplateId);
+            Assert.True(batch.PrintedOn >= template.ApprovedAt);
+            Assert.Contains($"/{template.ApprovedAt!.Value.Year}/", template.PromulgationDecision);
+            if (template.CertificateDetail!.TrackingMode == "QUANTITY")
+            {
+                Assert.Equal(template.ManagementUnitId, batch.QuantityUnitId);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Seeded_catalog_leaves_the_unused_serial_schemas_available()
     {
         await SeedAsync();
