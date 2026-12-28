@@ -67,10 +67,11 @@ export function usePrintBatchesPage(query: PrintBatchQuery) {
   });
 }
 
-export function useAllPrintBatches() {
+export function useAllPrintBatches(enabled = true) {
   return useQuery<PrintBatch[]>({
     queryKey: catalogKeys.allPrintBatches,
     queryFn: listAllPrintBatches,
+    enabled,
   });
 }
 
