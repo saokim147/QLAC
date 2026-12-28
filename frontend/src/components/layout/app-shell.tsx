@@ -1,23 +1,26 @@
 import type { ReactNode } from 'react';
 import {
-  ArrowLeftRight,
-  BadgeCheck,
-  ChartColumn,
+  type Icon,
+  ChartBarIcon,
+  ClipboardTextIcon,
+  FileTextIcon,
+  HandshakeIcon,
+  IdentificationCardIcon,
+  KeyReturnIcon,
+  PackageIcon,
+  PrinterIcon,
+  SealCheckIcon,
+  ShieldCheckIcon,
+  TruckIcon,
+  UsersIcon,
+  WarehouseIcon,
+} from '@phosphor-icons/react';
+import {
   Building2,
-  ClipboardList,
-  FileSpreadsheet,
-  Handshake,
-  IdCard,
   LogOut,
-  PackageCheck,
   PanelLeftClose,
   PanelLeftOpen,
-  Printer,
-  ShieldCheck,
   User,
-  Undo2,
-  Users,
-  Warehouse,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -71,7 +74,7 @@ interface AppShellProps {
 interface NavItem {
   route: AppRoute;
   label: string;
-  icon: typeof Warehouse;
+  icon: Icon;
   badgeCount?: number;
   badgeTestId?: string;
 }
@@ -90,7 +93,7 @@ function NavSection({ title, items, route, onNavigate }: NavSectionProps) {
         {title}
       </div>
       {items.map((item) => {
-        const Icon = item.icon;
+        const ItemIcon = item.icon;
         const active = route === item.route;
         return (
           <a
@@ -109,7 +112,7 @@ function NavSection({ title, items, route, onNavigate }: NavSectionProps) {
             )}
           >
             <span className="flex items-center gap-2 truncate">
-              <Icon className="size-4 shrink-0" />
+              <ItemIcon weight="fill" className="size-4 shrink-0" />
               <span className="truncate">{item.label}</span>
             </span>
             {item.badgeCount != null && item.badgeCount > 0 ? (
@@ -158,43 +161,43 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
   }));
 
   const custodyItems: NavItem[] = [
-    { route: 'stock', label: tr('Tồn kho'), icon: Warehouse },
-    { route: 'receipts', label: tr('Nhập kho|nav'), icon: PackageCheck },
+    { route: 'stock', label: tr('Tồn kho'), icon: WarehouseIcon },
+    { route: 'receipts', label: tr('Nhập kho|nav'), icon: PackageIcon },
     {
       route: 'allocation-requests',
       label: activeCustodianId === HEADQUARTERS_ID ? tr('Duyệt đề nghị') : tr('Đề nghị cấp'),
-      icon: ClipboardList,
+      icon: ClipboardTextIcon,
       badgeCount: pendingRequests?.length,
       badgeTestId: 'pending-request-badge',
     },
     {
       route: 'allocations',
       label: tr('Cấp phát|nav'),
-      icon: ArrowLeftRight,
+      icon: TruckIcon,
       badgeCount: pendingConfirmCount,
       badgeTestId: 'pending-confirm-badge',
     },
     {
       route: 'recalls',
       label: tr('Thu hồi'),
-      icon: Undo2,
+      icon: KeyReturnIcon,
       badgeCount: pendingRecalls.length,
       badgeTestId: 'pending-recall-badge',
     },
-    { route: 'agent-transfers', label: tr('Giao đại lý'), icon: Handshake },
-    { route: 'temporary-declarations', label: tr('Khai báo phát sinh'), icon: BadgeCheck },
-    { route: 'usage-report', label: tr('Tình hình sử dụng'), icon: ChartColumn },
-    { route: 'agents', label: tr('Đại lý & Hợp đồng'), icon: IdCard },
+    { route: 'agent-transfers', label: tr('Giao đại lý'), icon: HandshakeIcon },
+    { route: 'temporary-declarations', label: tr('Khai báo phát sinh'), icon: SealCheckIcon },
+    { route: 'usage-report', label: tr('Tình hình sử dụng'), icon: ChartBarIcon },
+    { route: 'agents', label: tr('Đại lý & Hợp đồng'), icon: IdentificationCardIcon },
   ];
 
   const catalogItems: NavItem[] = [
-    { route: 'templates', label: tr('Mẫu ấn chỉ|nav'), icon: FileSpreadsheet },
-    { route: 'print-batches', label: tr('Lô in|nav'), icon: Printer },
+    { route: 'templates', label: tr('Mẫu ấn chỉ|nav'), icon: FileTextIcon },
+    { route: 'print-batches', label: tr('Lô in|nav'), icon: PrinterIcon },
   ];
 
   const adminItems: NavItem[] = [
-    { route: 'admin-users', label: tr('Người dùng'), icon: Users },
-    { route: 'admin-roles', label: tr('Vai trò & Quyền'), icon: ShieldCheck },
+    { route: 'admin-users', label: tr('Người dùng'), icon: UsersIcon },
+    { route: 'admin-roles', label: tr('Vai trò & Quyền'), icon: ShieldCheckIcon },
   ];
 
   const sidebarToggleLabel = isSidebarHidden ? tr('Hiện menu') : tr('Ẩn menu');
