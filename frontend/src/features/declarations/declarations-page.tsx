@@ -155,7 +155,7 @@ export function DeclarationsPage() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>#</TableHead>
+            <TableHead>ID</TableHead>
             <TableHead>{tr('Thời gian phát hành')}</TableHead>
             <TableHead>{tr('Đơn vị bán')}</TableHead>
             <TableHead>{tr('Ấn chỉ đã bán')}</TableHead>

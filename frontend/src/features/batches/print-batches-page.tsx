@@ -384,7 +384,7 @@ export function PrintBatchesPage() {
                       }}
                       className={cn('cursor-pointer', selected && 'bg-muted/70')}
                     >
-                      <TableCell className="font-mono text-xs font-medium">#{batch.id}</TableCell>
+                      <TableCell className="font-mono text-xs font-medium">{batch.id}</TableCell>
                       <TableCell>
                         {tpl ? (
                           <div className="flex flex-col">

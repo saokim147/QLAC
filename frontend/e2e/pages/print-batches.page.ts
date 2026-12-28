@@ -26,6 +26,7 @@ export class PrintBatchesPage extends BasePage {
   readonly deleteButton = this.page.getByRole('button', { name: 'Xóa', exact: true });
   readonly deleteConfirmButton = this.page.getByRole('alertdialog').getByRole('button', { name: 'Xóa' });
   readonly rows = this.page.locator('tbody tr');
+  readonly idCells = this.rows.locator('td:first-child');
   readonly footer = this.page.getByText(/^Hiển thị /);
   readonly totalCost = this.page.getByText(/^Tổng chi phí: /);
   readonly pageSizeSelect = this.page.getByLabel('Số dòng mỗi trang');
@@ -37,9 +38,8 @@ export class PrintBatchesPage extends BasePage {
   }
 
   rowById(id: number): Locator {
-    return this.page
-      .getByRole('row')
-      .filter({ has: this.page.getByRole('cell', { name: `#${id}`, exact: true }) })
+    return this.rows
+      .filter({ has: this.page.locator('td:first-child', { hasText: new RegExp(`^${id}$`) }) })
       .first();
   }
 
