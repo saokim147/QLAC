@@ -57,6 +57,13 @@ export class BasePage {
     return this.fieldByLabel(label).locator('[data-slot="field-error"]');
   }
 
+  async refill(input: Locator, value: string): Promise<void> {
+    await expect(async () => {
+      await input.fill(value);
+      await expect(input).toHaveValue(value, { timeout: 500 });
+    }).toPass();
+  }
+
   protected async waitForApi(method: string, urlPart: string, action: () => Promise<void>): Promise<Response> {
     const [response] = await Promise.all([
       this.page.waitForResponse(
