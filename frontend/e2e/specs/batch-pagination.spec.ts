@@ -52,7 +52,7 @@ test.describe('Print batch list pagination', () => {
 
     await batchesPage.setPageSize(10);
     await batchesPage.expectRows(1, 10, 11);
-    await expect(batchesPage.rows.first()).toContainText(`#${newestId}`);
+    await expect(batchesPage.idCells.first()).toHaveText(String(newestId));
     await expect(batchesPage.rowById(oldestId)).toHaveCount(0);
     await expect(batchesPage.totalCost).toHaveText('Tổng chi phí: 550 VND');
 

@@ -157,7 +157,7 @@ export function StockReceiptsPage() {
           r.attachmentRef ?? '',
           tpl?.code ?? `#${l.templateId}`,
           tpl?.name ?? '',
-          l.printBatchId != null ? `#${l.printBatchId}` : '',
+          l.printBatchId ?? '',
           l.quantity,
           getPackagingUnitName(l.packagingUnitId),
           l.serialFrom ?? '',

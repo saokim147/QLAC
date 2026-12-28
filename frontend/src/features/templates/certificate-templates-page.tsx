@@ -483,7 +483,7 @@ export function CertificateTemplatesPage() {
                         }}
                         className={cn('cursor-pointer', selected && 'bg-muted/70')}
                       >
-                        <TableCell className="font-mono text-xs">#{tpl.id}</TableCell>
+                        <TableCell className="font-mono text-xs">{tpl.id}</TableCell>
                         <TableCell className="font-medium">{tpl.code}</TableCell>
                         <TableCell>v{tpl.version}</TableCell>
                         <TableCell className="max-w-64 truncate font-medium">{tpl.name}</TableCell>
