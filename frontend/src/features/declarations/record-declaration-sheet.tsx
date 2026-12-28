@@ -113,9 +113,9 @@ export function RecordDeclarationSheet({ custodianId, templates, prefill, onClos
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
-          <SheetTitle>{tr('Khai báo ấn chỉ đã bán')}</SheetTitle>
+          <SheetTitle>{tr('Khai báo đã bán')}</SheetTitle>
           <SheetDescription>
-            {tr('Ấn chỉ chuyển sang "Đã phát hành" và không còn cấp phát hay thu hồi được.')}
+            {tr('Ấn chỉ đã khai báo không cấp phát hay thu hồi được.')}
           </SheetDescription>
         </SheetHeader>
 

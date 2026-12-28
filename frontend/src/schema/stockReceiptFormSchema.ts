@@ -6,19 +6,19 @@ import { checkSerialDivisibility, parseSerialRange } from '@/utils/serial-range'
 import { idValue, isoDateText, nonNegativeNumberText, positiveIntText, requiredText } from './form-field';
 
 export const receiptHeaderSchema = z.object({
-  code: requiredText('Vui lòng nhập mã phiếu nhập.'),
-  receivingCustodianId: idValue('Vui lòng chọn đơn vị nhận kho.'),
-  receivedOn: isoDateText('Vui lòng chọn ngày nhận.'),
-  recordedBy: requiredText('Vui lòng nhập người ghi nhận.'),
+  code: requiredText('Nhập mã phiếu nhập.'),
+  receivingCustodianId: idValue('Chọn đơn vị nhận kho.'),
+  receivedOn: isoDateText('Chọn ngày nhận.'),
+  recordedBy: requiredText('Nhập người ghi nhận.'),
   attachmentRef: z.string(),
 });
 
 export const receiptLineSchema = z.object({
   printBatchId: z.string(),
-  templateId: idValue('Vui lòng chọn mẫu ấn chỉ.'),
-  quantity: positiveIntText('Số lượng phải là số nguyên lớn hơn 0.'),
-  packagingUnitId: idValue('Vui lòng chọn đơn vị đóng gói.'),
-  unitPrice: nonNegativeNumberText('Đơn giá phải là số không âm.'),
+  templateId: idValue('Chọn mẫu ấn chỉ.'),
+  quantity: positiveIntText('Nhập số nguyên từ 1 trở lên.'),
+  packagingUnitId: idValue('Chọn đơn vị đóng gói.'),
+  unitPrice: nonNegativeNumberText('Nhập đơn giá từ 0 trở lên.'),
   serialFrom: z.string(),
   serialTo: z.string(),
 });
@@ -41,7 +41,7 @@ export function buildStockReceiptFormSchema(templateById: Map<string, Publicatio
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['lines', index, 'serialFrom'],
-            message: translate('Mẫu quản lý theo seri phải nhập đầy đủ dải seri.'),
+            message: translate('Nhập đủ dải seri.'),
           });
           return;
         }
@@ -71,7 +71,7 @@ export function buildStockReceiptFormSchema(templateById: Map<string, Publicatio
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['lines', index, 'serialFrom'],
-            message: translate('Mẫu quản lý theo số lượng không sử dụng dải seri.'),
+            message: translate('Mẫu theo số lượng không dùng dải seri.'),
           });
         }
       }

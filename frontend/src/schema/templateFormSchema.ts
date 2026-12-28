@@ -9,40 +9,40 @@ import {
 import { translate, messageKey } from '@/i18n/translate';
 
 export const templateIdentitySchema = z.object({
-  code: requiredText('Vui lòng nhập mã mẫu ấn chỉ.'),
-  version: positiveIntText('Phiên bản phải là số nguyên lớn hơn 0.'),
-  name: requiredText('Vui lòng nhập tên mẫu ấn chỉ.'),
+  code: requiredText('Nhập mã mẫu.'),
+  version: positiveIntText('Nhập số nguyên từ 1 trở lên.'),
+  name: requiredText('Nhập tên mẫu.'),
 });
 
 export const templateIssuanceSchema = z.object({
-  promulgationDecision: requiredText('Vui lòng nhập quyết định ban hành.'),
-  approvedAt: isoDateText('Vui lòng chọn ngày duyệt.'),
+  promulgationDecision: requiredText('Nhập số QĐ.'),
+  approvedAt: isoDateText('Chọn ngày duyệt.'),
   approvedBy: z.string(),
 });
 
 export const templateClassificationSchema = z.object({
   lineOfBusiness: z.string(),
   insuredObject: z.string(),
-  insuranceProductRef: optionalPositiveIntText('Mã SP tham chiếu phải là số nguyên dương.'),
+  insuranceProductRef: optionalPositiveIntText('Nhập số nguyên từ 1 trở lên.'),
 });
 
 export const templateUnitsSchema = z.object({
-  distributionUnitId: idValue('Vui lòng chọn đơn vị phân phối.'),
-  managementUnitId: idValue('Vui lòng chọn đơn vị quản lý.'),
+  distributionUnitId: idValue('Chọn đơn vị phân phối.'),
+  managementUnitId: idValue('Chọn đơn vị quản lý.'),
 });
 
 export const templateScopeSchema = z.object({
   ownershipScope: z.enum(['HQ_SHARED', 'BRANCH_LOCKED'], {
-    message: messageKey('Vui lòng chọn phạm vi sở hữu.'),
+    message: messageKey('Chọn phạm vi.'),
   }),
   ownerUnitId: z.string(),
 });
 
 export const templateTrackingSchema = z.object({
-  trackingMode: z.enum(['SERIALIZED', 'QUANTITY'], { message: messageKey('Vui lòng chọn cách theo dõi.') }),
+  trackingMode: z.enum(['SERIALIZED', 'QUANTITY'], { message: messageKey('Chọn cách theo dõi.') }),
   serialSchemaId: z.string(),
-  plyCount: positiveIntText('Số liên phải là số nguyên lớn hơn 0.'),
-  contentMode: z.enum(['WITH_CONTENT', 'BLANK'], { message: messageKey('Vui lòng chọn kiểu nội dung.') }),
+  plyCount: positiveIntText('Nhập số nguyên từ 1 trở lên.'),
+  contentMode: z.enum(['WITH_CONTENT', 'BLANK'], { message: messageKey('Chọn nội dung.') }),
   replacesTemplateId: z.string(),
 });
 
@@ -57,14 +57,14 @@ export const templateFormSchema = templateIdentitySchema
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['ownerUnitId'],
-        message: translate('Mẫu khóa theo đơn vị phải chọn đơn vị sở hữu.'),
+        message: translate('Chọn đơn vị sở hữu.'),
       });
     }
     if (data.trackingMode === 'SERIALIZED' && data.serialSchemaId.trim() === '') {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['serialSchemaId'],
-        message: translate('Mẫu quản lý theo seri phải chọn Serial Schema.'),
+        message: translate('Chọn Serial Schema.'),
       });
     }
   });

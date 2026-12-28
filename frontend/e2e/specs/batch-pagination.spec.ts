@@ -54,12 +54,12 @@ test.describe('Print batch list pagination', () => {
     await batchesPage.expectRows(1, 10, 11);
     await expect(batchesPage.rows.first()).toContainText(`#${newestId}`);
     await expect(batchesPage.rowById(oldestId)).toHaveCount(0);
-    await expect(batchesPage.totalCost).toHaveText('Tổng chi phí lọc: 550 VND');
+    await expect(batchesPage.totalCost).toHaveText('Tổng chi phí: 550 VND');
 
     await batchesPage.nextPageButton.click();
     await batchesPage.expectRows(11, 11, 11);
     await expect(batchesPage.rowById(oldestId)).toBeVisible();
-    await expect(batchesPage.totalCost).toHaveText('Tổng chi phí lọc: 550 VND');
+    await expect(batchesPage.totalCost).toHaveText('Tổng chi phí: 550 VND');
 
     await page.reload();
     await batchesPage.expectRows(11, 11, 11);
@@ -74,6 +74,6 @@ test.describe('Print batch list pagination', () => {
     expect(deleted.status()).toBe(204);
     await batchesPage.expectRows(1, 10, 10);
     await expect(batchesPage.pager).toHaveCount(0);
-    await expect(batchesPage.totalCost).toHaveText('Tổng chi phí lọc: 500 VND');
+    await expect(batchesPage.totalCost).toHaveText('Tổng chi phí: 500 VND');
   });
 });

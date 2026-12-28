@@ -1,5 +1,4 @@
 import { expect, test } from '../fixtures';
-import { getSerialSchemaLabel } from '../../src/reference-data';
 import { AN_GIANG, HEADQUARTERS, serialSchema } from '../support/reference';
 
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
@@ -35,7 +34,7 @@ test.describe('Serialized certificate full lifecycle', () => {
       managementUnitLabel: 'Tờ',
       ownershipScope: 'HQ_SHARED',
       trackingMode: 'SERIALIZED',
-      serialSchemaLabel: getSerialSchemaLabel(serialSchema('25')),
+      serialSchemaLabel: serialSchema('25').example,
       plyCount: 2,
       contentMode: 'WITH_CONTENT',
     });
@@ -70,7 +69,7 @@ test.describe('Serialized certificate full lifecycle', () => {
     await shell.navigateViaSidebar('stock');
     await stockPage.filterByTemplate(tplCode);
     await expect(stockPage.holdingRows).toHaveCount(1);
-    await expect(stockPage.holdingRow('250000001', '250002000')).toContainText('AVAILABLE');
+    await expect(stockPage.holdingRow('250000001', '250002000')).toContainText('Khả dụng');
     const baseAvailable = parse(await stockPage.availableSerials.innerText());
     const baseInTransit = parse(await stockPage.inTransitSerials.innerText());
 
@@ -89,7 +88,7 @@ test.describe('Serialized certificate full lifecycle', () => {
     expect((await allocationsPage.submit()).status()).toBe(201);
 
     const alloc1 = allocationsPage.allocationRow(alloc1Code);
-    await expect(alloc1).toContainText('PENDING_CONFIRMATION');
+    await expect(alloc1).toContainText('Chờ xác nhận');
     await expect(allocationsPage.confirmButton(alloc1Code)).toHaveCount(0);
     await allocationsPage.expandAllocation(alloc1Code);
     const group = allocationsPage.level2Row(tplCode);
@@ -100,9 +99,9 @@ test.describe('Serialized certificate full lifecycle', () => {
     await shell.navigateViaSidebar('stock');
     await stockPage.filterByTemplate(tplCode);
     await expect(stockPage.holdingRows).toHaveCount(3);
-    await expect(stockPage.holdingRow('250000001', '250000100')).toContainText('AVAILABLE');
-    await expect(stockPage.holdingRow('250000101', '250000300')).toContainText('IN_TRANSIT');
-    await expect(stockPage.holdingRow('250000301', '250002000')).toContainText('AVAILABLE');
+    await expect(stockPage.holdingRow('250000001', '250000100')).toContainText('Khả dụng');
+    await expect(stockPage.holdingRow('250000101', '250000300')).toContainText('Đang giao nhận');
+    await expect(stockPage.holdingRow('250000301', '250002000')).toContainText('Khả dụng');
     await expect(stockPage.availableSerials).toHaveText(fmt(baseAvailable - 200));
     await expect(stockPage.inTransitSerials).toHaveText(fmt(baseInTransit + 200));
 
@@ -118,24 +117,24 @@ test.describe('Serialized certificate full lifecycle', () => {
 
     await allocationsPage.selectTab('all');
     const confirmed1 = allocationsPage.allocationRow(alloc1Code);
-    await expect(confirmed1).toContainText('CONFIRMED');
+    await expect(confirmed1).toContainText('Đã xác nhận');
     await expect(confirmed1).toContainText('Xác nhận: qldl.angiang');
     await expect(allocationsPage.confirmButton(alloc1Code)).toHaveCount(0);
 
     await shell.navigateViaSidebar('stock');
     await stockPage.filterByTemplate(tplCode);
     await expect(stockPage.holdingRows).toHaveCount(1);
-    await expect(stockPage.holdingRow('250000101', '250000300')).toContainText('AVAILABLE');
+    await expect(stockPage.holdingRow('250000101', '250000300')).toContainText('Khả dụng');
 
     await shell.setActiveUser('kt.tsc');
     await shell.switchCustodian(HEADQUARTERS.shortLabel);
     await stockPage.filterByTemplate(tplCode);
     await expect(stockPage.holdingRows).toHaveCount(2);
-    await expect(stockPage.holdingRows.filter({ hasText: 'IN_TRANSIT' })).toHaveCount(0);
+    await expect(stockPage.holdingRows.filter({ hasText: 'Đang giao nhận' })).toHaveCount(0);
     await expect(stockPage.availableSerials).toHaveText(fmt(baseAvailable - 200));
     await expect(stockPage.inTransitSerials).toHaveText(fmt(baseInTransit));
-    await expect(stockPage.holdingRow('250000001', '250000100')).toContainText('AVAILABLE');
-    await expect(stockPage.holdingRow('250000301', '250002000')).toContainText('AVAILABLE');
+    await expect(stockPage.holdingRow('250000001', '250000100')).toContainText('Khả dụng');
+    await expect(stockPage.holdingRow('250000301', '250002000')).toContainText('Khả dụng');
 
     await shell.navigateViaSidebar('allocations');
     await allocationsPage.openCreate();
@@ -163,6 +162,6 @@ test.describe('Serialized certificate full lifecycle', () => {
     await shell.navigateViaSidebar('stock');
     await stockPage.filterByTemplate(tplCode);
     await expect(stockPage.holdingRows).toHaveCount(1);
-    await expect(stockPage.holdingRow('250000101', '250000400')).toContainText('AVAILABLE');
+    await expect(stockPage.holdingRow('250000101', '250000400')).toContainText('Khả dụng');
   });
 });

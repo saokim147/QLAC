@@ -148,8 +148,8 @@ describe('templateFormSchema', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const messages = result.error.issues.map((i) => `${i.path.join('.')}:${i.message}`);
-      expect(messages).toContain('ownerUnitId:Mẫu khóa theo đơn vị phải chọn đơn vị sở hữu.');
-      expect(messages).toContain('serialSchemaId:Mẫu quản lý theo seri phải chọn Serial Schema.');
+      expect(messages).toContain('ownerUnitId:Chọn đơn vị sở hữu.');
+      expect(messages).toContain('serialSchemaId:Chọn Serial Schema.');
     }
   });
 

@@ -67,7 +67,7 @@ export function UserRoleEditor({ user, roles }: { user: UserDetail; roles: reado
 
       {user.roles.includes('admin') ? (
         <p className="text-xs text-muted-foreground">
-          {tr('Tài khoản đang giữ vai trò Quản trị; vai trò này được giữ nguyên khi lưu.')}
+          {tr('Vai trò Quản trị được giữ nguyên khi lưu.')}
         </p>
       ) : null}
 

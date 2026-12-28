@@ -47,7 +47,7 @@ export function TerminateContractDialog({ agent, contract, onClose }: TerminateC
         <DialogHeader>
           <DialogTitle>{tr('Chấm dứt hợp đồng {contract}', { contract: contract.contractNumber })}</DialogTitle>
           <DialogDescription>
-            {tr('Đại lý {agent} không còn được tính là có hợp đồng kể từ ngày chấm dứt. Không hoàn tác được.', {
+            {tr('Đại lý {agent} hết hợp đồng này từ ngày chấm dứt. Không thể hoàn tác.', {
               agent: `${agent.code} — ${agent.name}`,
             })}
           </DialogDescription>

@@ -25,8 +25,8 @@ export class RecallsPage extends BasePage {
     return this.clickForResponse('Xác nhận đã nhận', 'POST', '/confirm');
   }
 
-  readonly allTab = this.page.getByRole('tab', { name: 'Tất cả phiếu thu hồi' });
-  readonly pendingTab = this.page.getByRole('tab', { name: /Chờ đơn vị tôi xử lý/ });
+  readonly allTab = this.page.getByRole('tab', { name: 'Tất cả' });
+  readonly pendingTab = this.page.getByRole('tab', { name: /Cần xử lý/ });
   readonly createButton = this.page.getByRole('button', { name: 'Lập phiếu thu hồi' });
   readonly rows = this.page.getByTestId('recall-row');
   readonly returnAttempts = this.page.getByTestId('recall-return-attempt');
@@ -49,7 +49,7 @@ export class RecallsPage extends BasePage {
     await this.selectOption(this.input('Mẫu ấn chỉ dòng 1'), new RegExp(input.templateCode));
     await this.input('Số lượng dòng 1').fill(String(input.quantity));
     await this.input('Lý do thu hồi *').fill(input.reason);
-    return this.clickForResponse('Gửi yêu cầu thu hồi', 'POST', `${API_BASE}/custody/recalls`);
+    return this.clickForResponse('Gửi yêu cầu', 'POST', `${API_BASE}/custody/recalls`);
   }
 
   async openStep(code: string, buttonName: string): Promise<void> {

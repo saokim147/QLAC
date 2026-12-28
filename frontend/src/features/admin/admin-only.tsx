@@ -14,7 +14,7 @@ export function AdminOnly({ children }: { children: ReactNode }) {
           <ShieldAlert />
         </EmptyMedia>
         <EmptyTitle>{tr('Không có quyền truy cập')}</EmptyTitle>
-        <EmptyDescription>{tr('Chỉ tài khoản quản trị hệ thống mới xem được trang này.')}</EmptyDescription>
+        <EmptyDescription>{tr('Chỉ quản trị viên xem được trang này.')}</EmptyDescription>
       </EmptyHeader>
     </Empty>
   );

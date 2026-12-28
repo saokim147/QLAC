@@ -182,7 +182,7 @@ describe('api client contract gotchas', () => {
     useLanguageStore.getState().reset();
     await expect(deletePrintBatch(5)).rejects.toMatchObject({
       statusCode: 409,
-      message: 'Không thể sửa hoặc xóa lô in này vì ấn chỉ của lô đã được nhập kho.',
+      message: 'Lô đã nhập kho, không sửa hay xóa được.',
     });
 
     useLanguageStore.getState().switchLanguage('en');

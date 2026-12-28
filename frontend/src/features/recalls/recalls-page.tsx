@@ -6,7 +6,7 @@ import { StatusFooter } from '@/components/shared/status-footer';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -209,13 +209,8 @@ export function RecallsPage() {
               <Undo2 />
             </EmptyMedia>
             <EmptyTitle>
-              {tab === 'pending' ? tr('Không có phiếu chờ đơn vị bạn xử lý') : tr('Chưa có phiếu thu hồi nào')}
+              {tab === 'pending' ? tr('Không có phiếu cần xử lý') : tr('Chưa có phiếu thu hồi nào')}
             </EmptyTitle>
-            <EmptyDescription>
-              {tab === 'pending'
-                ? tr('Phiếu cần trả hoặc cần xác nhận nhận lại sẽ hiện ở đây.')
-                : tr('Cấp trên lập phiếu để lấy lại ấn chỉ chưa phát hành từ cấp dưới trực tiếp.')}
-            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       );
@@ -301,7 +296,7 @@ export function RecallsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{tr('Thu hồi ấn chỉ')}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Thu hồi')}</h1>
         <div className="flex flex-wrap items-center gap-2">
           {canCreate ? (
             <Button onClick={() => setCreateOpen(true)}>
@@ -320,8 +315,8 @@ export function RecallsPage() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v === 'pending' ? 'pending' : 'all')}>
         <TabsList>
-          <TabsTrigger value="all">{tr('Tất cả phiếu thu hồi')}</TabsTrigger>
-          <TabsTrigger value="pending">{tr('Chờ đơn vị tôi xử lý')} ({pendingQuery.data.length})</TabsTrigger>
+          <TabsTrigger value="all">{tr('Tất cả')}</TabsTrigger>
+          <TabsTrigger value="pending">{tr('Cần xử lý')} ({pendingQuery.data.length})</TabsTrigger>
         </TabsList>
       </Tabs>
 

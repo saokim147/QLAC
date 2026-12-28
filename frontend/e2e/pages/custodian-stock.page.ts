@@ -2,12 +2,12 @@ import type { Locator } from '@playwright/test';
 import { BasePage, type CsvDownloadResult } from './base.page';
 
 export class CustodianStockPage extends BasePage {
-  readonly heading = this.page.getByRole('heading', { name: 'Tồn kho đơn vị' });
+  readonly heading = this.page.getByRole('heading', { name: 'Tồn kho' });
   readonly availableSerials = this.kpi('available-serials');
   readonly inTransitSerials = this.kpi('intransit-serials');
   readonly availableQuantity = this.kpi('available-quantity');
-  readonly serialTab = this.page.getByRole('tab', { name: /Ấn chỉ quản lý theo Seri/ });
-  readonly quantityTab = this.page.getByRole('tab', { name: /Ấn chỉ quản lý theo Số lượng/ });
+  readonly serialTab = this.page.getByRole('tab', { name: /Theo seri/ });
+  readonly quantityTab = this.page.getByRole('tab', { name: /Theo số lượng/ });
   readonly serialSearchInput = this.page.getByLabel('Tìm theo số seri');
   readonly templateFilter = this.page.getByLabel('Lọc mẫu ấn chỉ tồn kho');
   readonly holdingRows = this.page.getByTestId('serial-holding-row');
@@ -47,7 +47,7 @@ export class CustodianStockPage extends BasePage {
 
   async clickAllocateRange(serialFrom: string, serialTo: string): Promise<void> {
     await this.holdingRow(serialFrom, serialTo)
-      .getByRole('button', { name: 'Cấp phát dải này' })
+      .getByRole('button', { name: 'Cấp phát' })
       .click();
   }
 

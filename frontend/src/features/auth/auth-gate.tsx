@@ -33,7 +33,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     return onUnauthorized(() => {
       if (user?.isAuthenticated) {
-        toast.error(tr('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'));
+        toast.error(tr('Phiên đã hết hạn. Hãy đăng nhập lại.'));
       }
       void queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY });
     });
@@ -81,7 +81,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-muted/30">
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
           <Spinner />
-          <span>{tr('Đang kiểm tra phiên đăng nhập...')}</span>
+          <span>{tr('Đang kiểm tra phiên...')}</span>
         </div>
       </div>
     );
@@ -100,7 +100,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </div>
             <CardTitle className="text-xl">{tr('QLAC — Quản lý Ấn chỉ Bảo hiểm')}</CardTitle>
             <CardDescription>
-              {tr('Đăng nhập bằng tài khoản Bảo Minh để truy cập danh mục mẫu ấn chỉ và tồn kho đơn vị.')}
+              {tr('Dùng tài khoản Bảo Minh của bạn.')}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
@@ -140,7 +140,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </div>
             <CardDescription>
               <Trans
-                message="Tài khoản {account} đã đăng nhập thành công nhưng chưa có đủ vai trò và đơn vị. Liên hệ quản trị viên để được phân quyền."
+                message="{account} chưa có đủ vai trò và đơn vị. Hãy liên hệ quản trị viên."
                 values={{
                   account: <strong className="text-foreground">{user.username ?? user.email}</strong>,
                 }}
@@ -192,7 +192,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               <div className="flex items-center justify-between border-t pt-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Clock className="size-3.5" />
-                  {tr('Hết hạn phiên làm việc')}
+                  {tr('Phiên hết hạn')}
                 </span>
                 <span>{formatDateTime(user.refreshTokenExpiresAt)}</span>
               </div>

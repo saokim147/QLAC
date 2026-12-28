@@ -32,7 +32,7 @@ export class DeclarationsPage extends BasePage {
 
   findSerial(serial: string): Promise<Response> {
     return this.waitForApi('GET', '/custody/serials', async () => {
-      await this.page.getByLabel('Số seri cần tra cứu').fill(serial);
+      await this.page.getByLabel('Số seri').fill(serial);
       await this.page.getByRole('button', { name: 'Tra cứu', exact: true }).click();
     });
   }

@@ -8,19 +8,19 @@ import { idValue, isoDateText, positiveIntText, requiredText } from './form-fiel
 import { sumLines } from './voucher-lines';
 
 export const allocationHeaderSchema = z.object({
-  code: requiredText('Vui lòng nhập mã phiếu cấp phát.'),
-  fromCustodianId: idValue('Vui lòng chọn đơn vị cấp.'),
-  toCustodianId: idValue('Vui lòng chọn đơn vị nhận.'),
-  allocatedOn: isoDateText('Vui lòng chọn ngày cấp phát.'),
-  recordedBy: requiredText('Vui lòng nhập người lập phiếu.'),
+  code: requiredText('Nhập mã phiếu cấp phát.'),
+  fromCustodianId: idValue('Chọn đơn vị cấp.'),
+  toCustodianId: idValue('Chọn đơn vị nhận.'),
+  allocatedOn: isoDateText('Chọn ngày cấp phát.'),
+  recordedBy: requiredText('Nhập người lập phiếu.'),
   receivingAgentCode: z.string(),
   reason: z.string(),
 });
 
 export const allocationLineSchema = z.object({
-  templateId: idValue('Vui lòng chọn mẫu ấn chỉ.'),
-  quantity: positiveIntText('Số lượng phải là số nguyên lớn hơn 0.'),
-  packagingUnitId: idValue('Vui lòng chọn đơn vị đóng gói.'),
+  templateId: idValue('Chọn mẫu ấn chỉ.'),
+  quantity: positiveIntText('Nhập số nguyên từ 1 trở lên.'),
+  packagingUnitId: idValue('Chọn đơn vị đóng gói.'),
   serialFrom: z.string(),
   serialTo: z.string(),
   multiRangeText: z.string(),
@@ -42,7 +42,7 @@ export function buildAllocationFormSchema(
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['reason'],
-        message: translate('Vui lòng nhập lý do điều chỉnh.'),
+        message: translate('Nhập lý do điều chỉnh.'),
       });
     }
 
@@ -79,7 +79,7 @@ export function buildAllocationFormSchema(
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['lines', index, 'serialFrom'],
-            message: translate('Mẫu quản lý theo seri phải nhập đầy đủ dải seri.'),
+            message: translate('Nhập đủ dải seri.'),
           });
           return;
         }
@@ -109,7 +109,7 @@ export function buildAllocationFormSchema(
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['lines', index, 'serialFrom'],
-            message: translate('Mẫu quản lý theo số lượng không sử dụng dải seri.'),
+            message: translate('Mẫu theo số lượng không dùng dải seri.'),
           });
         }
       }

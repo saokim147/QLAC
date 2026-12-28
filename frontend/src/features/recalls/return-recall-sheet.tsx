@@ -96,7 +96,7 @@ export function ReturnRecallSheet({ recall, onClose, templates }: ReturnRecallSh
           }),
         },
       });
-      toast.success(tr('Đã trả ấn chỉ theo phiếu {code}, chờ cấp trên xác nhận.', { code: recall.code }));
+      toast.success(tr('Đã trả phiếu {code}, chờ xác nhận.', { code: recall.code }));
       onClose();
     } catch (err) {
       setSubmitError(err);

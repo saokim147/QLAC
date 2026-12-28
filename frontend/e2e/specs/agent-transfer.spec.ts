@@ -52,7 +52,7 @@ test('agent stock: hand out -> declare part of it sold -> take back the rest', a
   await agentTransfersPage.agentInput.fill(uncontracted);
   await expect(agentTransfersPage.dialog).toContainText('Không có đại lý phù hợp còn hợp đồng hiệu lực.');
   await agentTransfersPage.handOutSubmitButton.click();
-  await expect(agentTransfersPage.dialog).toContainText('Vui lòng chọn đại lý.');
+  await expect(agentTransfersPage.dialog).toContainText('Chọn đại lý.');
   await agentTransfersPage.agentInput.fill(agentCode);
   await agentTransfersPage.pickAgent(agentCode);
   await agentTransfersPage.codeInput.fill(`GDL-${runTag}`);
@@ -91,5 +91,5 @@ test('agent stock: hand out -> declare part of it sold -> take back the rest', a
   await shell.navigateViaSidebar('stock');
   await stockPage.filterByTemplate(tplCode);
   await expect(stockPage.holdingRow('250000101', '250000104', tplCode)).toContainText(agentCode);
-  await expect(stockPage.holdingRow('250000105', '250000110', tplCode)).toContainText('AVAILABLE');
+  await expect(stockPage.holdingRow('250000105', '250000110', tplCode)).toContainText('Khả dụng');
 });

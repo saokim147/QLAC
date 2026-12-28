@@ -74,9 +74,9 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   await shell.navigateViaSidebar('stock');
   await stockPage.filterByTemplate(tplCode);
   await expect(stockPage.holdingRows).toHaveCount(3);
-  await expect(stockPage.holdingRow('250000001', '250000010', tplCode)).toContainText('AVAILABLE');
-  await expect(stockPage.holdingRow('250000011', '250000030', tplCode)).toContainText('IN_TRANSIT');
-  await expect(stockPage.holdingRow('250000031', '250000100', tplCode)).toContainText('AVAILABLE');
+  await expect(stockPage.holdingRow('250000001', '250000010', tplCode)).toContainText('Khả dụng');
+  await expect(stockPage.holdingRow('250000011', '250000030', tplCode)).toContainText('Đang giao nhận');
+  await expect(stockPage.holdingRow('250000031', '250000100', tplCode)).toContainText('Khả dụng');
 
   await shell.navigateViaSidebar('allocations');
   await shell.switchCustodian(BRANCH);
@@ -103,11 +103,11 @@ test('adjustment: correct a pending allocation -> stale confirmation refused -> 
   await shell.navigateViaSidebar('stock');
   await stockPage.filterByTemplate(tplCode);
   await expect(stockPage.holdingRows).toHaveCount(1);
-  await expect(stockPage.holdingRow('250000011', '250000025', tplCode)).toContainText('AVAILABLE');
+  await expect(stockPage.holdingRow('250000011', '250000025', tplCode)).toContainText('Khả dụng');
 
   await shell.navigateViaSidebar('allocations');
   await shell.switchCustodian(HQ);
   await allocationsPage.selectTab('all');
-  await expect(row).toContainText('CONFIRMED');
+  await expect(row).toContainText('Đã xác nhận');
   await expect(allocationsPage.adjustButton(code)).toHaveCount(0);
 });

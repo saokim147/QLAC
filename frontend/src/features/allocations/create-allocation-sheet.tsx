@@ -42,6 +42,7 @@ import {
 } from '@/hooks/auth';
 import { AgentCodeHint } from '@/features/agents/agent-code-hint';
 import { suggestReturnRange, sumAvailableStock } from '@/features/recalls/recall-helpers';
+import { TRACKING_MODE_LABELS } from '@/features/templates/template-labels';
 import { useAdjustAllocation, useCreateAllocation, useCustodianStock } from '@/hooks/custody';
 import { ApiClientError } from '@/api/client';
 import type { AllocateDraftPrefill } from '@/stores/workspace-store';
@@ -261,10 +262,10 @@ export function CreateAllocationSheet({
   }));
   const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
   const templateItems = [
-    { value: '', label: tr('— Chọn mẫu ấn chỉ —') },
+    { value: '', label: tr('Chọn mẫu') },
     ...activeTemplates.map((t) => ({
       value: String(t.id),
-      label: `${t.code} v${t.version} — ${t.name} (${t.certificateDetail?.trackingMode ?? ''})`,
+      label: `${t.code} v${t.version} — ${t.name}`,
     })),
   ];
 
@@ -371,13 +372,10 @@ export function CreateAllocationSheet({
             receivingAgentCode: payload.receivingAgentCode,
           },
         });
-        toast.success(tr('Đã điều chỉnh phiếu cấp phát {code} — chờ đơn vị nhận xác nhận.', { code: payload.code }));
+        toast.success(tr('Đã điều chỉnh phiếu {code}, chờ xác nhận.', { code: payload.code }));
       } else {
-        const id = await createMutation.mutateAsync(payload);
-        toast.success(tr('Đã lập phiếu cấp phát {code} (#{id}) — chờ đơn vị nhận xác nhận.', {
-          code: payload.code,
-          id,
-        }));
+        await createMutation.mutateAsync(payload);
+        toast.success(tr('Đã lập phiếu {code}, chờ xác nhận.', { code: payload.code }));
       }
       onOpenChange(false);
     } catch (err) {
@@ -396,15 +394,15 @@ export function CreateAllocationSheet({
         <SheetHeader>
           <SheetTitle>
             {adjusting
-              ? tr('Điều chỉnh phiếu cấp phát {code}', { code: adjusting.code })
+              ? tr('Điều chỉnh phiếu {code}', { code: adjusting.code })
               : answering
                 ? tr('Cấp phát theo đề nghị {code}', { code: answering.code })
-                : tr('Lập phiếu cấp phát ấn chỉ')}
+                : tr('Lập phiếu cấp phát')}
           </SheetTitle>
           <SheetDescription>
             {adjusting
-              ? tr('Sửa đơn vị nhận, mã đại lý hoặc ấn chỉ cho đúng thực tế bàn giao. Nội dung cũ được lưu lại trong phiếu.')
-              : tr('Khóa tồn kho khả dụng của đơn vị cấp sang trạng thái đang giao nhận (IN_TRANSIT) cho đến khi đơn vị nhận xác nhận.')}
+              ? tr('Nội dung cũ vẫn được lưu trong phiếu.')
+              : tr('Ấn chỉ được giữ lại đến khi đơn vị nhận xác nhận.')}
           </SheetDescription>
         </SheetHeader>
 
@@ -434,7 +432,7 @@ export function CreateAllocationSheet({
                           available: requesterStockQuery.data ? formatNumber(requesterStock.get(line.templateId) ?? 0) : '…',
                         })
                         : ''}
-                      {template?.status === 'ACTIVE' ? '' : tr(' — mẫu đã ngừng sử dụng, không cấp được')}
+                      {template?.status === 'ACTIVE' ? '' : tr(' - mẫu đã ngưng, không cấp được')}
                     </li>
                   );
                 })}
@@ -563,7 +561,7 @@ export function CreateAllocationSheet({
                 <Input
                   id="alloc-agent-code"
                   {...form.register('receivingAgentCode')}
-                  placeholder={tr('Tùy chọn (VD: DL-AG-01)')}
+                  placeholder={tr('VD: DL-AG-01')}
                 />
                 <AgentCodeHint
                   code={form.watch('receivingAgentCode')}
@@ -589,7 +587,7 @@ export function CreateAllocationSheet({
           <Separator />
 
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">{tr('Chi tiết dòng cấp phát')} ({fields.length})</h2>
+            <h2 className="text-sm font-semibold">{tr('Ấn chỉ cấp phát')} ({fields.length})</h2>
             <Button
               type="button"
               variant="outline"
@@ -645,7 +643,7 @@ export function CreateAllocationSheet({
                       <span className="text-xs font-semibold">{tr('Dòng')} #{index + 1}</span>
                       {tpl?.certificateDetail ? (
                         <Badge variant="outline" className="text-xs">
-                          {tpl.certificateDetail.trackingMode}
+                          {tr(TRACKING_MODE_LABELS[tpl.certificateDetail.trackingMode])}
                         </Badge>
                       ) : null}
                     </div>
@@ -696,15 +694,15 @@ export function CreateAllocationSheet({
                       <div className="flex flex-col gap-1.5 rounded-md border border-dashed bg-muted/30 p-2.5 text-xs">
                         <span className="font-medium text-muted-foreground">
                           {adjusting
-                            ? tr('Tồn kho khả dụng tại đơn vị cấp, gồm cả phần phiếu này đang giữ:')
-                            : tr('Tồn kho khả dụng tại đơn vị cấp:')}
+                            ? tr('Có thể cấp, gồm cả phần phiếu này đang giữ:')
+                            : tr('Có thể cấp:')}
                         </span>
                         {loadingStock ? (
                           <span className="text-muted-foreground">{tr('Đang tải tồn kho...')}</span>
                         ) : isSerialized ? (
                           availableHoldings.length === 0 ? (
                             <span className="text-muted-foreground">
-                              {tr('Không có dải seri AVAILABLE nào cho mẫu này.')}
+                              {tr('Không còn dải seri khả dụng.')}
                             </span>
                           ) : (
                             <div className="flex flex-wrap gap-1.5">
@@ -788,7 +786,7 @@ export function CreateAllocationSheet({
                           )}
                         />
                         {isQty ? (
-                          <FieldDescription>{tr('Khóa theo đơn vị quản lý của mẫu QUANTITY.')}</FieldDescription>
+                          <FieldDescription>{tr('Theo đơn vị quản lý của mẫu.')}</FieldDescription>
                         ) : null}
                         {lineErrors?.packagingUnitId ? (
                           <FieldError>{lineErrors.packagingUnitId.message}</FieldError>
@@ -857,7 +855,7 @@ export function CreateAllocationSheet({
 
                         <div className="flex flex-col gap-1.5 border-t pt-2">
                           <span className="text-xs text-muted-foreground">
-                            {tr('Tách nhanh nhiều dải (VD: 250000001-250000010, 250000021-250000030)')}
+                            {tr('Nhập nhiều dải cùng lúc')}
                           </span>
                           <div className="flex gap-2">
                             <Input

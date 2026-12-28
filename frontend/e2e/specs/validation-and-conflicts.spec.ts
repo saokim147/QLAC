@@ -1,8 +1,7 @@
 import { expect, test } from '../fixtures';
-import { getSerialSchemaLabel } from '../../src/reference-data';
-import { AN_GIANG, HEADQUARTERS, serialSchema } from '../support/reference';
+import { AN_GIANG, BOOK, HEADQUARTERS, SHEET, serialSchema } from '../support/reference';
 
-const CONFLICT_HEADING = 'Xung đột dữ liệu nghiệp vụ (409)';
+const CONFLICT_HEADING = 'Xung đột dữ liệu';
 
 test.describe('Backend 400/409 error contracts and mutation locks', () => {
   test('blocks invalid create/edit forms client-side, surfaces 409 conflicts, enforces post-print and retirement locks', async ({
@@ -12,6 +11,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     receiptsPage,
     runTag,
     trackTemplate,
+    api,
   }) => {
     test.setTimeout(90_000);
     const val1Code = `VAL1-${runTag}`;
@@ -33,7 +33,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
       name: `Mẫu kiểm tra ${runTag}`,
       promulgationDecision: 'QĐ-VAL-01',
       trackingMode: 'SERIALIZED',
-      serialSchemaLabel: getSerialSchemaLabel(serialSchema('AC-')),
+      serialSchemaLabel: serialSchema('AC-').example,
       distributionUnitLabel: 'Quyển',
       managementUnitLabel: 'Tờ',
     });
@@ -61,22 +61,32 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
     expect((await templatesPage.create()).status()).toBe(409);
     await expect(templatesPage.apiErrorBanner).toContainText(CONFLICT_HEADING);
     await expect(templatesPage.apiErrorBanner).toContainText('already in use');
+    await expect(templatesPage.codeInput).toHaveValue(val1Code);
     await templatesPage.cancel();
 
     await templatesPage.openCreate();
-    await templatesPage.fillForm({
-      code: val2Code,
-      version: 1,
-      name: 'Trùng serial schema',
-      promulgationDecision: 'QĐ-VAL-02',
-      trackingMode: 'SERIALIZED',
-      serialSchemaLabel: getSerialSchemaLabel(serialSchema('AC-')),
-    });
-    expect((await templatesPage.create()).status()).toBe(409);
-    await expect(templatesPage.apiErrorBanner).toContainText(CONFLICT_HEADING);
-    await expect(templatesPage.apiErrorBanner).toContainText('already used by an active');
-    await expect(templatesPage.codeInput).toHaveValue(val2Code);
+    await templatesPage.serialSchemaSelect.click();
+    await expect(templatesPage.option(serialSchema('BM-').example)).toBeVisible();
+    await expect(templatesPage.option(serialSchema('AC-').example)).toHaveCount(0);
+    await templatesPage.option(serialSchema('BM-').example).click();
     await templatesPage.cancel();
+
+    expect(
+      await api.createTemplateStatus({
+        code: val2Code,
+        version: 1,
+        name: 'Trùng serial schema',
+        promulgationDecision: 'QĐ-VAL-02',
+        approvedAt: '2026-01-01',
+        distributionUnitId: BOOK.id,
+        managementUnitId: SHEET.id,
+        ownershipScope: 'HQ_SHARED',
+        trackingMode: 'SERIALIZED',
+        serialSchemaId: serialSchema('AC-').id,
+        plyCount: 2,
+        contentMode: 'WITH_CONTENT',
+      }),
+    ).toBe(409);
 
     await shell.navigateViaSidebar('print-batches');
     const batchId = await batchesPage.createBatch({
@@ -163,7 +173,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
 
     await shell.navigateViaSidebar('templates');
     await templatesPage.retireTemplate(branchCode);
-    await expect(templatesPage.rowByCode(branchCode)).toContainText('RETIRED');
+    await expect(templatesPage.rowByCode(branchCode)).toContainText('Đã ngưng');
 
     await templatesPage.doubleClickRow(branchCode);
     await expect(templatesPage.saveChangesButton).toHaveCount(0);

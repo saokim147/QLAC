@@ -6,7 +6,7 @@ import { StatusFooter } from '@/components/shared/status-footer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { TRACKING_MODE_LABELS } from '@/features/templates/template-labels';
 import { useTranslate } from '@/i18n/translate';
 import { useCan, useViewableCustodians } from '@/hooks/auth';
 import { useAllCertificateTemplates, useAllPrintBatches } from '@/hooks/catalog';
@@ -191,18 +192,18 @@ export function StockReceiptsPage() {
   };
 
   const custodianItems = [
-    { value: 'ALL', label: tr('Tất cả đơn vị nhận') },
+    { value: 'ALL', label: tr('Tất cả đơn vị') },
     ...viewableCustodians.map((c) => ({ value: String(c.id), label: c.shortLabel })),
   ];
   const templateItems = [
-    { value: 'ALL', label: tr('Tất cả mẫu ấn chỉ') },
+    { value: 'ALL', label: tr('Tất cả mẫu') },
     ...templates.map((t) => ({ value: String(t.id), label: `${t.code} v${t.version} — ${t.name}` })),
   ];
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{tr('Nhận ấn chỉ (Nhập kho)')}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Nhập kho|nav')}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           {mayReceive ? (
@@ -228,7 +229,7 @@ export function StockReceiptsPage() {
           <div className="grid grid-cols-1 gap-3 md:grid-cols-6">
             <Input
               aria-label={tr('Tìm theo mã phiếu nhập')}
-              placeholder={tr('Mã phiếu (VD: PN250001)')}
+              placeholder={tr('Mã phiếu')}
               value={codeFilter}
               onChange={(e) => setCodeFilter(e.target.value)}
             />
@@ -302,9 +303,6 @@ export function StockReceiptsPage() {
                   <PackageCheck />
                 </EmptyMedia>
                 <EmptyTitle>{tr('Chưa có phiếu nhập kho')}</EmptyTitle>
-                <EmptyDescription>
-                  {tr('Nhấn "Nhập kho mới" để tiếp nhận ấn chỉ vào tồn kho đơn vị.')}
-                </EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -395,7 +393,7 @@ export function StockReceiptsPage() {
                                     {tpl ? ` — ${tpl.name}` : ''}{' '}
                                     {tpl?.certificateDetail ? (
                                       <Badge variant="outline" className="ml-1.5 text-xs">
-                                        {tpl.certificateDetail.trackingMode}
+                                        {tr(TRACKING_MODE_LABELS[tpl.certificateDetail.trackingMode])}
                                       </Badge>
                                     ) : null}
                                   </TableCell>
@@ -466,11 +464,11 @@ export function StockReceiptsPage() {
           )}
 
           <StatusFooter
-            left={tr('Hiển thị {shown} / {count} phiếu nhập kho', {
+            left={tr('Hiển thị {shown} / {count} phiếu', {
               shown: filteredReceipts.length,
               count: receipts.length,
             })}
-            right={<span>{tr('Tổng giá trị nhập')}: {formatCurrency(grandTotalAmount)}</span>}
+            right={<span>{tr('Tổng giá trị')}: {formatCurrency(grandTotalAmount)}</span>}
           />
         </CardContent>
       </Card>

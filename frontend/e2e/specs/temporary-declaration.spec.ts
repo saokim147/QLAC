@@ -63,8 +63,8 @@ test('temporary declaration: find a serial -> declare it sold -> cancel', async 
   await shell.navigateViaSidebar('stock');
   await shell.switchCustodian(BRANCH);
   await stockPage.filterByTemplate(tplCode);
-  await expect(stockPage.holdingRow('250000105', '250000105', tplCode)).toContainText('ISSUED');
-  await expect(stockPage.holdingRow('250000101', '250000104', tplCode)).toContainText('AVAILABLE');
+  await expect(stockPage.holdingRow('250000105', '250000105', tplCode)).toContainText('Đã phát hành');
+  await expect(stockPage.holdingRow('250000101', '250000104', tplCode)).toContainText('Khả dụng');
 
   await shell.navigateViaSidebar('temporary-declarations');
   await expect(declarationsPage.cancelDeclarationButton(tplCode)).toHaveCount(0);

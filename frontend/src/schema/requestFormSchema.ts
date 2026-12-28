@@ -4,15 +4,15 @@ import { translate, messageKey } from '@/i18n/translate';
 
 export const allocationRequestFormSchema = z
   .object({
-    code: requiredText('Vui lòng nhập mã đề nghị.'),
-    requestedOn: isoDateText('Vui lòng chọn ngày đề nghị.'),
+    code: requiredText('Nhập mã đề nghị.'),
+    requestedOn: isoDateText('Chọn ngày đề nghị.'),
     receivingAgentCode: z.string(),
     note: z.string(),
     lines: z
       .array(
         z.object({
-          templateId: idValue('Vui lòng chọn mẫu ấn chỉ.'),
-          quantity: positiveIntText('Số lượng phải là số nguyên lớn hơn 0.'),
+          templateId: idValue('Chọn mẫu ấn chỉ.'),
+          quantity: positiveIntText('Nhập số nguyên từ 1 trở lên.'),
         }),
       )
       .min(1, { message: messageKey('Đề nghị cần ít nhất một dòng.') }),

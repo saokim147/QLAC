@@ -7,17 +7,17 @@ import { checkStockLines, toStockLinePayload, type TemplateById } from './vouche
 export const SOLD_BY_UNIT = 'UNIT';
 
 const declarationBaseSchema = z.object({
-  holderCustodianId: idValue('Vui lòng chọn đơn vị bán.'),
+  holderCustodianId: idValue('Chọn đơn vị bán.'),
   retailAgentId: z.string(),
-  issuedOn: isoDateText('Vui lòng chọn ngày phát hành.'),
-  issuedTime: z.string().regex(/^\d{2}:\d{2}$/, { message: messageKey('Vui lòng nhập giờ phát hành.') }),
+  issuedOn: isoDateText('Chọn ngày phát hành.'),
+  issuedTime: z.string().regex(/^\d{2}:\d{2}$/, { message: messageKey('Nhập giờ phát hành.') }),
   source: z.enum(['PHONE', 'FAX', 'QUICK_REPORT'], {
-    errorMap: () => ({ message: messageKey('Vui lòng chọn nguồn tin.') }),
+    errorMap: () => ({ message: messageKey('Chọn nguồn tin.') }),
   }),
   lines: z
     .array(
       z.object({
-        templateId: idValue('Vui lòng chọn mẫu ấn chỉ.'),
+        templateId: idValue('Chọn mẫu ấn chỉ.'),
         quantity: z.string(),
         serialFrom: z.string().trim(),
         serialTo: z.string().trim(),

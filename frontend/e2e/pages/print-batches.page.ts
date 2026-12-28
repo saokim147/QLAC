@@ -13,21 +13,21 @@ export interface CreatePrintBatchInput {
 }
 
 export class PrintBatchesPage extends BasePage {
-  readonly heading = this.page.getByRole('heading', { name: 'Danh mục Lô in ấn chỉ' });
+  readonly heading = this.page.getByRole('heading', { name: 'Lô in' });
   readonly editButton = this.page.getByRole('button', { name: 'Sửa' });
   readonly deleteButtons = this.page.getByRole('button', { name: 'Xóa' });
   readonly serialFromInput = this.input('Từ seri *');
-  readonly currencyInput = this.input('Tiền tệ (3 ký tự) *');
-  readonly currencyField = this.fieldByLabel('Tiền tệ (3 ký tự) *');
-  readonly currencyError = this.fieldError('Tiền tệ (3 ký tự) *');
+  readonly currencyInput = this.input('Tiền tệ *');
+  readonly currencyField = this.fieldByLabel('Tiền tệ *');
+  readonly currencyError = this.fieldError('Tiền tệ *');
   readonly saveButton = this.dialog.getByRole('button', { name: 'Lưu lô in' });
   readonly createButton = this.page.getByRole('button', { name: 'Thêm lô in' });
-  readonly sheetHeading = this.page.getByRole('heading', { name: 'Thêm lô in ấn chỉ' });
+  readonly sheetHeading = this.page.getByRole('heading', { name: 'Thêm lô in' });
   readonly deleteButton = this.page.getByRole('button', { name: 'Xóa', exact: true });
-  readonly deleteConfirmButton = this.page.getByRole('button', { name: 'Xác nhận xóa' });
+  readonly deleteConfirmButton = this.page.getByRole('alertdialog').getByRole('button', { name: 'Xóa' });
   readonly rows = this.page.locator('tbody tr');
   readonly footer = this.page.getByText(/^Hiển thị /);
-  readonly totalCost = this.page.getByText(/^Tổng chi phí lọc: /);
+  readonly totalCost = this.page.getByText(/^Tổng chi phí: /);
   readonly pageSizeSelect = this.page.getByLabel('Số dòng mỗi trang');
   readonly templateFilter = this.page.getByLabel('Lọc theo mẫu ấn chỉ');
   readonly pager = this.page.getByRole('navigation', { name: 'Chọn trang' });
@@ -78,7 +78,7 @@ export class PrintBatchesPage extends BasePage {
     }
     await this.input('Đơn giá in *').fill(String(input.unitCost));
     if (input.currency !== undefined) {
-      await this.input('Tiền tệ (3 ký tự) *').fill(input.currency);
+      await this.input('Tiền tệ *').fill(input.currency);
     }
     if (input.serialFrom !== undefined) {
       await this.input('Từ seri *').fill(input.serialFrom);
@@ -89,7 +89,7 @@ export class PrintBatchesPage extends BasePage {
   }
 
   create(): Promise<Response> {
-    return this.clickForResponse('Ghi nhận lô in', 'POST', `${API_BASE}/catalog/print-batches`);
+    return this.clickForResponse('Thêm lô in', 'POST', `${API_BASE}/catalog/print-batches`);
   }
 
   async changeUnitCost(id: number, unitCost: number): Promise<Response> {
@@ -108,7 +108,7 @@ export class PrintBatchesPage extends BasePage {
   }
 
   async expectRows(from: number, to: number, total: number): Promise<void> {
-    await expect(this.footer).toHaveText(`Hiển thị ${from}–${to} / ${total} lô in`);
+    await expect(this.footer).toHaveText(`Hiển thị ${from}-${to} / ${total} lô in`);
     await expect(this.rows).toHaveCount(to - from + 1);
   }
 

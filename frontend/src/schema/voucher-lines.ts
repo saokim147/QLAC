@@ -49,7 +49,7 @@ export function checkStockLines(lines: readonly CountableLine[], templateById: T
       const parsed = schema ? parseSerialRange(line.serialFrom, line.serialTo || line.serialFrom, schema) : null;
       if (parsed && !parsed.ok) issue(index, 'serialFrom', parsed.error);
     } else if (line.templateId !== '' && countLine(line, undefined) === 0) {
-      issue(index, 'quantity', translate('Số lượng phải là số nguyên lớn hơn 0.'));
+      issue(index, 'quantity', translate('Nhập số nguyên từ 1 trở lên.'));
     }
   });
 }

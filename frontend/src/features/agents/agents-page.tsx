@@ -7,7 +7,7 @@ import { StatusBadge } from '@/components/shared/status-badge';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -94,7 +94,6 @@ export function AgentsPage() {
               <IdCard />
             </EmptyMedia>
             <EmptyTitle>{tr('Không có đại lý phù hợp')}</EmptyTitle>
-            <EmptyDescription>{tr('Thay đổi điều kiện lọc hoặc thêm đại lý mới.')}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       );
@@ -161,7 +160,7 @@ export function AgentsPage() {
         <CardHeader className="flex flex-wrap items-center gap-2">
           <Input
             aria-label={tr('Tìm đại lý')}
-            placeholder={tr('Mã, tên đại lý hoặc số hợp đồng...')}
+            placeholder={tr('Mã, tên, số hợp đồng...')}
             className="w-72"
             value={searchInput}
             onChange={(e) => filterBy(setSearchInput)(e.target.value)}

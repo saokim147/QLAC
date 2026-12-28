@@ -26,6 +26,7 @@ import { RequestsPage } from '@/features/requests/requests-page';
 import { RecallsPage } from '@/features/recalls/recalls-page';
 import { CustodianStockPage } from '@/features/stock/custodian-stock-page';
 import { CertificateTemplatesPage } from '@/features/templates/certificate-templates-page';
+import { NewTemplatePage } from '@/features/templates/new-template-page';
 import { UsageReportPage } from '@/features/usage/usage-report-page';
 import { parseUsageReportSearch } from '@/features/usage/usage-report-search';
 import { useTranslate } from '@/i18n/translate';
@@ -48,7 +49,7 @@ const VALID_ROUTES: Record<AppRoute, true> = {
 };
 
 function parseRoute(pathname: string): AppRoute {
-  const cleaned = pathname.replace(/^\//, '').split('?')[0];
+  const cleaned = pathname.split('/')[1] ?? '';
   return cleaned in VALID_ROUTES ? (cleaned as AppRoute) : 'stock';
 }
 
@@ -133,6 +134,12 @@ const templatesRoute = createRoute({
   component: CertificateTemplatesPage,
 });
 
+const newTemplateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/templates/new',
+  component: NewTemplatePage,
+});
+
 const printBatchesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/print-batches',
@@ -163,6 +170,7 @@ const routeTree = rootRoute.addChildren([
   usageReportRoute,
   agentsRoute,
   templatesRoute,
+  newTemplateRoute,
   printBatchesRoute,
   adminUsersRoute,
   adminRolesRoute,

@@ -79,7 +79,7 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
   await shell.navigateViaSidebar('stock');
   await stockPage.filterByTemplate(tplCode);
   const locked = stockPage.holdingRow('250000001', '250000020', tplCode);
-  await expect(locked).toContainText('IN_TRANSIT');
+  await expect(locked).toContainText('Đang giao nhận');
   await expect(locked).toContainText('Thu hồi #');
 
   await shell.navigateViaSidebar('recalls');
@@ -111,5 +111,5 @@ test('recall: request -> short return -> sent back -> full return -> confirm', a
   await shell.navigateViaSidebar('stock');
   await stockPage.filterByTemplate(tplCode);
   await expect(stockPage.holdingRows).toHaveCount(2);
-  await expect(stockPage.holdingRow('250000001', '250000030', tplCode)).toContainText('AVAILABLE');
+  await expect(stockPage.holdingRow('250000001', '250000030', tplCode)).toContainText('Khả dụng');
 });

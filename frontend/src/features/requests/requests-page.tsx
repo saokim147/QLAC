@@ -7,7 +7,7 @@ import { StatusBadge } from '@/components/shared/status-badge';
 import { StatusFooter } from '@/components/shared/status-footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -136,13 +136,8 @@ export function RequestsPage() {
               <ClipboardList />
             </EmptyMedia>
             <EmptyTitle>
-              {tab === 'pending' ? tr('Không có đề nghị nào chờ đơn vị bạn duyệt') : tr('Chưa có đề nghị cấp nào')}
+              {tab === 'pending' ? tr('Không có đề nghị cần duyệt') : tr('Chưa có đề nghị cấp nào')}
             </EmptyTitle>
-            <EmptyDescription>
-              {tab === 'pending'
-                ? tr('Đề nghị từ cấp dưới trực tiếp sẽ hiện ở đây.')
-                : tr('Cấp dưới gửi đề nghị khi cần thêm ấn chỉ từ cấp trên trực tiếp.')}
-            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       );
@@ -226,7 +221,7 @@ export function RequestsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold tracking-tight">
-          {superiorId === null ? tr('Duyệt đề nghị cấp') : tr('Đề nghị cấp ấn chỉ')}
+          {superiorId === null ? tr('Duyệt đề nghị') : tr('Đề nghị cấp')}
         </h1>
         {mayRequest && superiorId !== null ? (
           <Button onClick={() => setSubmitOpen(true)}>
@@ -240,8 +235,8 @@ export function RequestsPage() {
 
       <Tabs value={tab} onValueChange={(v) => setTab(v === 'pending' ? 'pending' : 'all')}>
         <TabsList>
-          <TabsTrigger value="all">{tr('Tất cả đề nghị')}</TabsTrigger>
-          <TabsTrigger value="pending">{tr('Chờ đơn vị tôi duyệt')} ({pendingQuery.data?.length ?? 0})</TabsTrigger>
+          <TabsTrigger value="all">{tr('Tất cả')}</TabsTrigger>
+          <TabsTrigger value="pending">{tr('Cần duyệt')} ({pendingQuery.data?.length ?? 0})</TabsTrigger>
         </TabsList>
       </Tabs>
 

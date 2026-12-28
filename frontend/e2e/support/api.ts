@@ -81,6 +81,15 @@ export class QlacApi {
     return this.createdId(await this.create('/catalog/certificate-templates', fields));
   }
 
+  async createTemplateStatus(fields: Record<string, unknown>): Promise<number> {
+    await this.ensureSession();
+    const res = await this.page.request.post(`${API_BASE}/catalog/certificate-templates`, {
+      data: fields,
+      headers: await this.csrfHeaders(),
+    });
+    return res.status();
+  }
+
   async retireTemplate(templateId: number): Promise<number> {
     const res = await this.page.request.delete(`${API_BASE}/catalog/certificate-templates/${templateId}`, {
       headers: await this.csrfHeaders(),

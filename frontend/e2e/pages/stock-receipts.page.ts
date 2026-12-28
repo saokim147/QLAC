@@ -20,7 +20,7 @@ export interface CreateReceiptInput {
 
 export class StockReceiptsPage extends BasePage {
   readonly codeInput = this.input('Mã phiếu nhập *');
-  readonly custodianSelect = this.input('Đơn vị nhận kho');
+  readonly custodianSelect = this.input('Đơn vị nhận');
   readonly templateSelect = this.input('Mẫu ấn chỉ dòng 1');
   readonly quantityInput = this.input('Số lượng dòng 1');
   readonly serialFromInput = this.input('Từ seri dòng 1');
@@ -44,7 +44,7 @@ export class StockReceiptsPage extends BasePage {
 
   readonly createButton = this.page.getByRole('button', { name: 'Nhập kho mới' });
   readonly sheetHeading = this.page.getByRole('heading', {
-    name: 'Ghi nhận phiếu nhập kho ấn chỉ',
+    name: 'Nhập kho mới',
   });
   readonly receiptRows = this.page.getByTestId('receipt-level1-row');
   readonly level2Rows = this.page.getByTestId('receipt-level2-row');
@@ -63,10 +63,10 @@ export class StockReceiptsPage extends BasePage {
   async fillReceiptForm(input: CreateReceiptInput): Promise<void> {
     await this.input('Mã phiếu nhập *').fill(input.code);
     if (input.receivingCustodianLabel) {
-      await this.selectOption(this.input('Đơn vị nhận kho'), input.receivingCustodianLabel);
+      await this.selectOption(this.input('Đơn vị nhận'), input.receivingCustodianLabel);
     }
     if (input.attachmentRef) {
-      await this.input('Số chứng từ đính kèm').fill(input.attachmentRef);
+      await this.input('Số chứng từ').fill(input.attachmentRef);
     }
 
     for (let i = 0; i < input.lines.length; i++) {
@@ -102,7 +102,7 @@ export class StockReceiptsPage extends BasePage {
   }
 
   submit(): Promise<Response> {
-    return this.clickForResponse('Ghi nhận nhập kho', 'POST', `${API_BASE}/custody/stock-receipts`);
+    return this.clickForResponse('Nhập kho', 'POST', `${API_BASE}/custody/stock-receipts`);
   }
 
   async expandReceipt(code: string): Promise<void> {

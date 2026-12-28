@@ -15,7 +15,7 @@ import { StatusFooter } from '@/components/shared/status-footer';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -235,8 +235,8 @@ export function AllocationsPage() {
   ];
   const statusItems = [
     { value: 'ALL', label: tr('Tất cả trạng thái') },
-    { value: 'PENDING_CONFIRMATION', label: tr('Chờ xác nhận (PENDING_CONFIRMATION)') },
-    { value: 'CONFIRMED', label: tr('Đã xác nhận (CONFIRMED)') },
+    { value: 'PENDING_CONFIRMATION', label: tr('Chờ xác nhận') },
+    { value: 'CONFIRMED', label: tr('Đã xác nhận') },
   ];
 
   const renderAdjustments = (alloc: Allocation) => (
@@ -293,18 +293,9 @@ export function AllocationsPage() {
             </EmptyMedia>
             <EmptyTitle>
               {modeTab === 'pending'
-                ? tr('Không có phiếu chờ đơn vị bạn xác nhận')
+                ? tr('Không có phiếu cần xác nhận')
                 : tr('Chưa có phiếu cấp phát nào')}
             </EmptyTitle>
-            <EmptyDescription>
-              {modeTab === 'pending'
-                ? tr('Đơn vị {custodian} hiện không có phiếu giao nhận nào đang chờ xác nhận.', {
-                  custodian: getCustodianShortLabel(activeCustodianId),
-                })
-                : canCreate
-                  ? tr('Nhấn "Lập phiếu cấp phát" để luân chuyển ấn chỉ sang đơn vị cấp dưới.')
-                  : tr('Các phiếu cấp phát sẽ hiện ở đây.')}
-            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       );
@@ -367,7 +358,9 @@ export function AllocationsPage() {
                     {alloc.receivingAgentCode || '—'}
                   </TableCell>
                   <TableCell>
-                    <StatusBadge status={alloc.status} />
+                    <StatusBadge status={alloc.status}>
+                      {alloc.status === 'CONFIRMED' ? tr('Đã xác nhận') : tr('Chờ xác nhận')}
+                    </StatusBadge>
                   </TableCell>
                   <TableCell className="text-xs">
                     <div className="flex flex-col">
@@ -485,7 +478,7 @@ export function AllocationsPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{tr('Cấp phát & Xác nhận giao nhận')}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{tr('Cấp phát|nav')}</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           {canCreate ? (
@@ -515,9 +508,9 @@ export function AllocationsPage() {
         }}
       >
         <TabsList>
-          <TabsTrigger value="all">{tr('Tất cả phiếu cấp phát')}</TabsTrigger>
+          <TabsTrigger value="all">{tr('Tất cả')}</TabsTrigger>
           <TabsTrigger value="pending">
-            {tr('Chờ đơn vị tôi xác nhận')} ({pendingConfirmCount})
+            {tr('Cần xác nhận')} ({pendingConfirmCount})
           </TabsTrigger>
         </TabsList>
 

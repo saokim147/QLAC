@@ -158,30 +158,30 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
   }));
 
   const custodyItems: NavItem[] = [
-    { route: 'stock', label: tr('Tồn kho đơn vị'), icon: Warehouse },
-    { route: 'receipts', label: tr('Nhận ấn chỉ (Nhập kho)'), icon: PackageCheck },
+    { route: 'stock', label: tr('Tồn kho'), icon: Warehouse },
+    { route: 'receipts', label: tr('Nhập kho|nav'), icon: PackageCheck },
     {
       route: 'allocation-requests',
-      label: activeCustodianId === HEADQUARTERS_ID ? tr('Duyệt đề nghị cấp') : tr('Đề nghị cấp ấn chỉ'),
+      label: activeCustodianId === HEADQUARTERS_ID ? tr('Duyệt đề nghị') : tr('Đề nghị cấp'),
       icon: ClipboardList,
       badgeCount: pendingRequests?.length,
       badgeTestId: 'pending-request-badge',
     },
     {
       route: 'allocations',
-      label: tr('Cấp phát & Xác nhận'),
+      label: tr('Cấp phát|nav'),
       icon: ArrowLeftRight,
       badgeCount: pendingConfirmCount,
       badgeTestId: 'pending-confirm-badge',
     },
     {
       route: 'recalls',
-      label: tr('Thu hồi ấn chỉ'),
+      label: tr('Thu hồi'),
       icon: Undo2,
       badgeCount: pendingRecalls.length,
       badgeTestId: 'pending-recall-badge',
     },
-    { route: 'agent-transfers', label: tr('Ấn chỉ giao đại lý'), icon: Handshake },
+    { route: 'agent-transfers', label: tr('Giao đại lý'), icon: Handshake },
     { route: 'temporary-declarations', label: tr('Khai báo phát sinh'), icon: BadgeCheck },
     { route: 'usage-report', label: tr('Tình hình sử dụng'), icon: ChartColumn },
     { route: 'agents', label: tr('Đại lý & Hợp đồng'), icon: IdCard },
@@ -189,7 +189,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
 
   const catalogItems: NavItem[] = [
     { route: 'templates', label: tr('Mẫu ấn chỉ|nav'), icon: FileSpreadsheet },
-    { route: 'print-batches', label: tr('Lô in ấn chỉ'), icon: Printer },
+    { route: 'print-batches', label: tr('Lô in|nav'), icon: Printer },
   ];
 
   const adminItems: NavItem[] = [
@@ -226,10 +226,6 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
             <NavSection title={tr('Quản trị hệ thống')} items={adminItems} route={route} onNavigate={onNavigate} />
           ) : null}
         </nav>
-
-        <div className="border-t p-3 text-xs text-muted-foreground">
-          Phase 0 &amp; 1 • Catalog + Custody
-        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
