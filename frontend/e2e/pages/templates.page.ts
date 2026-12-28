@@ -45,6 +45,7 @@ export class TemplatesPage extends BasePage {
   });
   readonly retireConfirmButton = this.page.getByRole('alertdialog').getByRole('button', { name: 'Ngưng sử dụng' });
   readonly rows = this.page.locator('tbody tr');
+  readonly idCells = this.rows.locator('td:first-child');
   readonly footer = this.page.getByText(/^Hiển thị /);
   readonly pageSizeSelect = this.page.getByLabel('Số dòng mỗi trang');
   readonly pager = this.page.getByRole('navigation', { name: 'Chọn trang' });
@@ -175,10 +176,9 @@ export class TemplatesPage extends BasePage {
   }
 
   async rowIds(): Promise<number[]> {
-    return (await this.rows.allInnerTexts()).map((text) => {
-      const match = /^#(\d+)/.exec(text);
-      if (!match) throw new Error(`Row without an id cell: ${text}`);
-      return Number(match[1]);
+    return (await this.idCells.allInnerTexts()).map((text) => {
+      if (!/^\d+$/.test(text)) throw new Error(`Not an id: ${text}`);
+      return Number(text);
     });
   }
 }
