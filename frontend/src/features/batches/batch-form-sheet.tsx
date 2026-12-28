@@ -133,6 +133,14 @@ export function BatchFormSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editingBatch]);
 
+  const defaultPrinterId = selectablePrinters[0]?.id;
+
+  useEffect(() => {
+    if (open && !editingBatch && defaultPrinterId != null && !form.getValues('printerId')) {
+      form.setValue('printerId', String(defaultPrinterId));
+    }
+  }, [open, editingBatch, defaultPrinterId, form]);
+
   const templateItems = [
     { value: '', label: tr('— Chọn mẫu ấn chỉ —') },
     ...selectableTemplates.map((t) => ({
