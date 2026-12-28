@@ -226,10 +226,6 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
             <NavSection title={tr('Quản trị hệ thống')} items={adminItems} route={route} onNavigate={onNavigate} />
           ) : null}
         </nav>
-
-        <div className="border-t p-3 text-xs text-muted-foreground">
-          Phase 0 &amp; 1 • Catalog + Custody
-        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
