@@ -45,6 +45,37 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
         await db.SaveChangesAsync();
     }
 
+    public async Task<long> AddPrintBatchAsync(
+        long templateId, int quantity, string? serialFrom = null, string? serialTo = null)
+    {
+        await using var db = CreateCatalogContext();
+        var unitId = await db.PublicationTemplates.Where(t => t.Id == templateId).Select(t => t.ManagementUnitId).SingleAsync();
+        var printer = await db.Printers.FirstOrDefaultAsync();
+        if (printer is null)
+        {
+            printer = new Printer { Name = "Batch printer", TaxCode = "0300000000" };
+            db.Add(printer);
+            await db.SaveChangesAsync();
+        }
+
+        var batch = new PrintBatch
+        {
+            TemplateId = templateId,
+            PrinterId = printer.Id,
+            PrintedOn = new DateOnly(2026, 12, 1),
+            Quantity = quantity,
+            QuantityUnitId = unitId,
+            UnitCost = 1000m,
+            Currency = "VND",
+            SerialFrom = serialFrom,
+            SerialTo = serialTo,
+            Status = "COMPLETED"
+        };
+        db.Add(batch);
+        await db.SaveChangesAsync();
+        return batch.Id;
+    }
+
     public static async Task<PostgresTestDatabase> CreateAsync()
     {
         var adminConnectionString = await MigratedTemplate.Value;

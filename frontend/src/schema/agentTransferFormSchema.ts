@@ -2,11 +2,10 @@ import { z } from 'zod';
 import { messageKey, translate } from '@/i18n/translate';
 import type { AgentTransferDirection, RecordAgentTransferRequest } from '@/types/custody';
 import { todayIsoDate } from '@/utils/date';
-import { idValue, isoDateText, requiredText } from './form-field';
+import { idValue, isoDateText } from './form-field';
 import { checkStockLines, toStockLinePayload, type TemplateById } from './voucher-lines';
 
 const agentTransferBaseSchema = z.object({
-  code: requiredText('Nhập mã phiếu.'),
   retailAgentId: idValue('Chọn đại lý.'),
   transferredOn: isoDateText('Chọn ngày giao nhận.'),
   note: z.string(),
@@ -44,7 +43,6 @@ export function toAgentTransferPayload(
   templateById: TemplateById,
 ): RecordAgentTransferRequest {
   return {
-    code: values.code,
     direction,
     custodianId,
     retailAgentId: Number(values.retailAgentId),

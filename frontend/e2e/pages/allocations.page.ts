@@ -10,7 +10,6 @@ export interface AllocationLineFill {
 }
 
 export interface CreateAllocationInput {
-  code: string;
   fromCustodianLabel?: string | RegExp;
   toCustodianLabel?: string | RegExp;
   lines: AllocationLineFill[];
@@ -18,7 +17,6 @@ export interface CreateAllocationInput {
 
 export class AllocationsPage extends BasePage {
   readonly heading = this.page.getByRole('heading', { name: 'Cấp phát' });
-  readonly codeInput = this.input('Mã phiếu cấp phát *');
   readonly fromCustodianSelect = this.input('Đơn vị cấp');
   readonly toCustodianSelect = this.input('Cấp cho đơn vị');
   readonly quantityInput = this.input('Số lượng dòng 1');
@@ -92,7 +90,6 @@ export class AllocationsPage extends BasePage {
   }
 
   async fillAllocationForm(input: CreateAllocationInput): Promise<void> {
-    await this.input('Mã phiếu cấp phát *').fill(input.code);
     if (input.fromCustodianLabel) {
       await this.selectOption(this.input('Đơn vị cấp'), input.fromCustodianLabel);
     }

@@ -58,6 +58,7 @@ QLAC dùng một cơ sở dữ liệu PostgreSQL tên là `Catalog`, mọi bản
 | [`serial_holding`](#serial_holding) | Custody | một dải seri đang được giữ | Tồn kho hiện tại |
 | [`quantity_balance`](#quantity_balance) | Custody | số lượng đang giữ, với ấn chỉ không seri | Tồn kho hiện tại |
 | [`agent_quantity_balance`](#agent_quantity_balance) | Custody | số lượng một đại lý đang giữ | Tồn kho hiện tại |
+| [`voucher_code_counter`](#voucher_code_counter) | Custody | số cuối cùng đã dùng của mỗi loại phiếu | |
 | [`access_role`](#access_role) | Identity | một vai trò do quản trị viên chỉnh sửa | |
 | [`access_role_permission`](#access_role_permission) | Identity | một quyền của một vai trò | |
 | [`access_change`](#access_change) | Identity | một lần thay đổi vai trò, hoặc thay đổi vai trò của người dùng | |
@@ -426,6 +427,7 @@ Một lô in (lần in). Bảng ghi nhận đã in gì và chi phí bao nhiêu. 
 
 - Dải seri của các lô in cùng một mẫu không được trùng nhau. Mã nguồn kiểm tra điều này; cơ sở dữ liệu không có ràng buộc.
 - Lô in mới không được dùng mẫu đã ngưng sử dụng.
+- Lô in chưa nhập, nhập một phần hay đã nhập đủ được tính từ các phiếu nhập kho, không lưu trong bảng.
 - Khi đã có dòng nhập kho trỏ đến lô in, không thể sửa hoặc xóa lô đó. Mã nguồn kiểm tra điều này và khóa dòng của lô in, nên phiếu nhập kho được lưu cùng lúc cũng được tính đến.
 
 ## Các bảng Custody
@@ -509,7 +511,7 @@ Phiếu nhập kho. Đây là cách duy nhất để đưa ấn chỉ mới vào
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | `id` | bigint | không | PK | Khóa tự sinh. |
-| `code` | text | không | UK | Mã phiếu, ví dụ `PN250001`. Duy nhất. |
+| `code` | text | không | UK | Mã phiếu, ví dụ `PN250001`. Duy nhất. Hệ thống tự tạo, xem [`voucher_code_counter`](#voucher_code_counter). |
 | `receiving_custodian_id` | bigint | không | ref → [`custodian`](#custodian) | Đơn vị nhập kho. |
 | `received_on` | date | không |  | Ngày nhập. |
 | `recorded_by` | text | không |  | Tên đăng nhập của người ghi nhận phiếu. |
@@ -523,7 +525,7 @@ Một dòng trên phiếu nhập kho. Một phiếu có thể có nhiều mẫu.
 |---|---|---|---|---|
 | `id` | bigint | không | PK | Khóa tự sinh. |
 | `stock_receipt_id` | bigint | không | FK → [`stock_receipt`](#stock_receipt) | Phiếu nhập kho chứa dòng này. |
-| `print_batch_id` | bigint | có | ref → [`print_batch`](#print_batch) | Lô in của số ấn chỉ này, nếu biết. |
+| `print_batch_id` | bigint | có | ref → [`print_batch`](#print_batch) | Lô in của số ấn chỉ này. Bắt buộc với phiếu nhập mới; các dòng cũ có thể để trống. |
 | `template_id` | bigint | không | ref → [`publication_template`](#publication_template) | Mẫu được nhập. |
 | `quantity` | integer | không |  | Số lượng tính theo `packaging_unit_id`. |
 | `packaging_unit_id` | bigint | không | ref → [`packaging_unit`](#packaging_unit) | Đơn vị tính của `quantity`. Với ấn chỉ quản lý theo số lượng, phải là đơn vị quản lý của mẫu. |
@@ -542,7 +544,7 @@ Một dòng trên phiếu nhập kho. Một phiếu có thể có nhiều mẫu.
 **Quy tắc**
 
 - Ràng buộc loại trừ `ex_stock_receipt_line_serials` ngăn việc nhập kho hai lần cùng một số seri của một mẫu, kể cả khi hai người nhập cùng lúc. Ràng buộc này cần extension `btree_gist`.
-- Khi có lô in, dải seri nhập phải nằm trong dải của lô. Với ấn chỉ quản lý theo số lượng, tổng số đã nhập từ một lô không được vượt quá số đã in.
+- Dải seri nhập phải nằm trong dải của lô. Với ấn chỉ quản lý theo số lượng, tổng số đã nhập từ một lô không được vượt quá số đã in.
 - Ấn chỉ khóa theo đơn vị (`BRANCH_LOCKED`) chỉ được nhập kho tại đơn vị sở hữu.
 
 ### Cấp phát (AC01)
@@ -640,7 +642,7 @@ Bảng đề nghị cấp ấn chỉ của cấp dưới. Đề nghị không gi
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | `id` | bigint | không | PK | Khóa tự sinh. |
-| `code` | text | không | UK | Mã đề nghị. Duy nhất. |
+| `code` | text | không | UK | Mã đề nghị, ví dụ `DN250001`. Duy nhất. Hệ thống tự tạo. |
 | `requesting_custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị đề nghị cấp. |
 | `superior_custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị phải trả lời. Lấy từ cấp trên của đơn vị đề nghị tại thời điểm gửi. |
 | `receiving_agent_code` | text | có |  | Mã đại lý sẽ nhận ấn chỉ. Nhập tự do. |
@@ -690,7 +692,7 @@ Phiếu cấp phát ấn chỉ từ cấp trên xuống cấp dưới trực ti�
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | `id` | bigint | không | PK | Khóa tự sinh. |
-| `code` | text | không | UK | Mã phiếu. Duy nhất. |
+| `code` | text | không | UK | Mã phiếu, ví dụ `CP250001`. Duy nhất. Hệ thống tự tạo. |
 | `from_custodian_id` | bigint | không | ref → [`custodian`](#custodian) | Đơn vị cấp. Phải là cấp trên trực tiếp của đơn vị nhận. |
 | `to_custodian_id` | bigint | không | ref → [`custodian`](#custodian) | Đơn vị nhận. |
 | `receiving_agent_code` | text | có |  | Mã đại lý sẽ nhận ấn chỉ. Nhập tự do. |
@@ -831,7 +833,7 @@ Phiếu thu hồi: cấp trên yêu cầu cấp dưới trực tiếp trả lạ
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | `id` | bigint | không | PK | Khóa tự sinh. |
-| `code` | text | không | UK | Mã phiếu. Duy nhất. |
+| `code` | text | không | UK | Mã phiếu, ví dụ `TH250001`. Duy nhất. Hệ thống tự tạo. |
 | `superior_custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị yêu cầu thu hồi. |
 | `subordinate_custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị phải trả lại. Phải là cấp dưới trực tiếp. |
 | `requested_on` | date | không |  | Ngày yêu cầu. |
@@ -1100,7 +1102,7 @@ erDiagram
 | Cột | Kiểu | Null | Khóa | Mô tả |
 |---|---|---|---|---|
 | `id` | bigint | không | PK | Khóa tự sinh. |
-| `code` | text | không | UK | Mã phiếu do người dùng nhập. |
+| `code` | text | không | UK | Mã phiếu, ví dụ `GDL250001`. Duy nhất. Hệ thống tự tạo. |
 | `direction` | text | không |  | `TO_AGENT` (giao cho đại lý) hoặc `FROM_AGENT` (nhận lại từ đại lý). |
 | `custodian_id` | bigint | không | FK → [`custodian`](#custodian) | Đơn vị có ấn chỉ được giao hoặc nhận lại. |
 | `retail_agent_id` | bigint | không | FK → [`retail_agent`](#retail_agent) | Đại lý nhận hoặc trả. |
@@ -1247,6 +1249,18 @@ Mỗi đại lý đang giữ bao nhiêu ấn chỉ chưa bán của một đơn 
 **Ràng buộc check**
 
 - `ck_agent_quantity_balance_non_negative`: số lượng không âm.
+
+### Số phiếu
+
+#### voucher_code_counter
+
+Số cuối cùng đã cấp cho mỗi loại phiếu trong từng năm. Hệ thống lấy số tiếp theo ngay khi lưu phiếu, nên hai người không bao giờ nhận cùng một mã và phiếu bị từ chối không làm nhảy số. Mã có dạng `PN250001`: tiền tố, hai số cuối của năm, số thứ tự.
+
+| Cột | Kiểu | Null | Khóa | Mô tả |
+|---|---|---|---|---|
+| `prefix` | text | không | PK | `PN` nhập kho, `CP` cấp phát, `DN` đề nghị, `TH` thu hồi, `GDL` giao đại lý. |
+| `year` | integer | không | PK | Năm theo giờ Việt Nam. |
+| `last_number` | integer | không |  | Số cuối cùng đã cấp. |
 
 ## Các bảng Identity
 
@@ -1427,6 +1441,7 @@ Mỗi module có các migration EF Core riêng, chạy khi máy chủ khởi đ�
 | `20261226192111_AddAccessRoles` | Identity | Thêm ba bảng vai trò, cùng hai vai trò trước đây cố định trong mã nguồn |
 | `20261226193825_AddPermissionReach` | Identity | Thêm `reach`: `BELOW` cho `agents.manage`, `OWN` cho các quyền còn lại, như trước đây |
 | `20261227060832_AddPrinterStatus` | Catalog | Thêm `printer.status` (`ACTIVE` hoặc `RETIRED`, mặc định `ACTIVE`) để ngưng sử dụng nhà in mềm |
+| `20261228155734_AddVoucherCodeCounter` | Custody | Thêm `voucher_code_counter` |
 
 Ở môi trường phát triển, hoặc khi `Seed:Enabled` là true, máy chủ còn nạp `scripts/seed-catalog-refs.sql` (đơn vị đóng gói, quy cách seri và nhà in). Nếu chưa có mẫu nào, máy chủ thêm các mẫu và lô in ví dụ.
 

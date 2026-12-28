@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Pagination;
 using QLAC.Server.Modules.Catalog.Data;
+using Wolverine;
 
 namespace QLAC.Server.Modules.Catalog.Queries;
 
@@ -24,6 +25,7 @@ public static class GetPrintBatchesPageHandler
     public static async Task<PrintBatchPage> Handle(
         PrintBatchQuery query,
         CatalogDbContext db,
+        IMessageBus bus,
         CancellationToken ct)
     {
         var batches = db.PrintBatches.AsNoTracking();
@@ -53,6 +55,7 @@ public static class GetPrintBatchesPageHandler
             .ToPagedListAsync(PagedQuery.Resolve(query.Page, query.PageSize), ct);
         var totalCost = await batches.SumAsync(x => x.Quantity * x.UnitCost, ct);
 
+        await PrintBatchReceivingReader.FillAsync(page.Items, db, bus, ct);
         return new PrintBatchPage(page.Items, page.Page, page.PageSize, page.TotalCount, totalCost);
     }
 }

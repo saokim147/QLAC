@@ -15,8 +15,8 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 | **Catalog** | Certificate Templates | Update | `PUT /api/catalog/certificate-templates/{id}` | `UpdateCertificateTemplate` (Command) | Cross-module Custody read via `IMessageBus`; tracking mode and serial schema lock after printing or receiving stock |
 | **Catalog** | Certificate Templates | Delete (Retire) | `DELETE /api/catalog/certificate-templates/{id}` | `RetireCertificateTemplate` (Command) | Soft-retire |
 | **Catalog** | Print Batches | Create | `POST /api/catalog/print-batches` | `WritePrintBatchRequest` (Command) | Dispatched via Wolverine (`IMessageBus`) |
-| **Catalog** | Print Batches | Read (Page) | `GET /api/catalog/print-batches?page&pageSize&templateId&printerId&printedFrom&printedTo` | `PrintBatchQuery` (Query) | Returns `PrintBatchPage`: a `PagedList<PrintBatch>`, newest first, plus `totalCost` of every filtered batch. Page size capped at 100 |
-| **Catalog** | Print Batches | Read (All) | `GET /api/catalog/print-batches/all` | `ListPrintBatches` (Query) | Unpaged, ordered by id, for dropdowns and client-side joins |
+| **Catalog** | Print Batches | Read (Page) | `GET /api/catalog/print-batches?page&pageSize&templateId&printerId&printedFrom&printedTo` | `PrintBatchQuery` (Query) | Each batch carries `receiving`: the status, how much is in stock and the serials left. Returns `PrintBatchPage`: a `PagedList<PrintBatch>`, newest first, plus `totalCost` of every filtered batch. Page size capped at 100 |
+| **Catalog** | Print Batches | Read (All) | `GET /api/catalog/print-batches/all` | `ListPrintBatches` (Query) | With `receiving`. Unpaged, ordered by id, for dropdowns and client-side joins |
 | **Catalog** | Print Batches | Read (By ID) | `GET /api/catalog/print-batches/{id}` | `GetPrintBatch` (Query) | Single print batch |
 | **Catalog** | Print Batches | Update | `PUT /api/catalog/print-batches/{id}` | `UpdatePrintBatch` (Command) | Dispatched via Wolverine (`IMessageBus`) |
 | **Catalog** | Print Batches | Delete | `DELETE /api/catalog/print-batches/{id}` | `DeletePrintBatch` (Command) | Hard delete |
@@ -26,7 +26,7 @@ All HTTP endpoints are mounted under `/api` in `QLAC.Server/Program.cs` via:
 | **Catalog** | Printers | Read (By ID) | `GET /api/catalog/printers/{id}` | `GetPrinter` (Query) | Single printer |
 | **Catalog** | Printers | Update | `PUT /api/catalog/printers/{id}` | `UpdatePrinter` (Command) | Headquarters (#1) `catalog.write` (or `admin`); refused once retired |
 | **Catalog** | Printers | Delete (Retire) | `DELETE /api/catalog/printers/{id}` | `RetirePrinter` (Command) | Soft-retire (`ACTIVE` → `RETIRED`); retired printers cannot be used on new print batches |
-| **Custody** | Stock Receipts | Create | `POST /api/custody/stock-receipts` | `RecordStockReceiptRequest` (Command) | Cross-module Catalog reads via `IMessageBus` |
+| **Custody** | Stock Receipts | Create | `POST /api/custody/stock-receipts` | `RecordStockReceiptRequest` (Command) | Every line names a print batch. The server makes the code, as for every voucher below. Cross-module Catalog reads via `IMessageBus` |
 | **Custody** | Stock Receipts | Read (List) | `GET /api/custody/stock-receipts` | `ListStockReceipts` (Query) | Includes lines |
 | **Custody** | Stock Receipts | Read (By ID) | `GET /api/custody/stock-receipts/{id}` | `GetStockReceipt` (Query) | Includes lines |
 | **Custody** | Stock Receipts | Update / Delete | — | — | Not implemented |

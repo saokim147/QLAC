@@ -60,7 +60,6 @@ export function AgentTransferSheet({
   const form = useForm<AgentTransferFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      code: '',
       retailAgentId: initialAgent ? String(initialAgent.id) : '',
       transferredOn: todayIsoDate(),
       note: '',
@@ -89,12 +88,12 @@ export function AgentTransferSheet({
   const handleValidSubmit = async (values: AgentTransferFormValues) => {
     setSubmitError(null);
     try {
-      await mutation.mutateAsync(toAgentTransferPayload(values, direction, custodianId, templateById));
-      const params = { agent: agent ? describeAgent(agent) : '' };
+      const code = await mutation.mutateAsync(toAgentTransferPayload(values, direction, custodianId, templateById));
+      const params = { code, agent: agent ? describeAgent(agent) : '' };
       toast.success(
         isToAgent
-          ? tr('Đã giao ấn chỉ cho đại lý {agent}.', params)
-          : tr('Đã nhận lại ấn chỉ từ đại lý {agent}.', params),
+          ? tr('Đã lưu phiếu {code}, giao cho đại lý {agent}.', params)
+          : tr('Đã lưu phiếu {code}, nhận lại từ đại lý {agent}.', params),
       );
       onClose();
     } catch (err) {
@@ -156,17 +155,6 @@ export function AgentTransferSheet({
               </Field>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field data-invalid={Boolean(errors.code) || undefined}>
-                  <FieldLabel htmlFor="transfer-code">{tr('Mã phiếu')} *</FieldLabel>
-                  <Input
-                    id="transfer-code"
-                    placeholder={tr('VD: GDL260001')}
-                    {...form.register('code')}
-                    aria-invalid={Boolean(errors.code) || undefined}
-                  />
-                  {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
-                </Field>
-
                 <Field data-invalid={Boolean(errors.transferredOn) || undefined}>
                   <FieldLabel htmlFor="transfer-date">{tr('Ngày giao nhận')} *</FieldLabel>
                   <Controller

@@ -10,7 +10,6 @@ namespace QLAC.Server.Modules.Custody.Commands;
 public sealed record AllocationRequestLineInput(long TemplateId, int Quantity);
 
 public sealed record SubmitAllocationRequest(
-    string Code,
     long RequestingCustodianId,
     DateOnly RequestedOn,
     IReadOnlyList<AllocationRequestLineInput> Lines,
@@ -21,7 +20,6 @@ public sealed class SubmitAllocationRequestValidator : AbstractValidator<SubmitA
 {
     public SubmitAllocationRequestValidator()
     {
-        RuleFor(x => x.Code).NotEmpty();
         RuleFor(x => x.RequestingCustodianId).GreaterThan(0);
         RuleFor(x => x.RequestedOn).NotEmpty();
         RuleFor(x => x.Lines).NotEmpty();
@@ -78,14 +76,12 @@ public static class SubmitAllocationRequestHandler
             }
         }
 
-        if (await db.AllocationRequests.AnyAsync(r => r.Code == command.Code, ct))
-        {
-            throw new CustodyConflictException($"Allocation request code '{command.Code}' is already in use.");
-        }
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var code = await VoucherCodes.NextAsync(db, VoucherCodes.AllocationRequest, db.AllocationRequests.Select(r => r.Code), ct);
 
         var request = new AllocationRequest
         {
-            Code = command.Code,
+            Code = code,
             RequestingCustodianId = requester.Id,
             SuperiorCustodianId = superiorId,
             ReceivingAgentCode = command.ReceivingAgentCode,
@@ -98,6 +94,7 @@ public static class SubmitAllocationRequestHandler
         };
         db.AllocationRequests.Add(request);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return request.Id;
     }
 }

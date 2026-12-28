@@ -37,14 +37,12 @@ export class RecallsPage extends BasePage {
   }
 
   async create(input: {
-    code: string;
     fromLabel: string;
     templateCode: string;
     quantity: number;
     reason: string;
   }): Promise<Response> {
     await this.createButton.click();
-    await this.input('Mã phiếu thu hồi *').fill(input.code);
     await this.selectOption(this.input('Thu hồi từ đơn vị'), input.fromLabel);
     await this.selectOption(this.input('Mẫu ấn chỉ dòng 1'), new RegExp(input.templateCode));
     await this.input('Số lượng dòng 1').fill(String(input.quantity));

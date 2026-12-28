@@ -177,7 +177,6 @@ export function CreateAllocationSheet({
   const form = useForm<AllocationFormValues>({
     resolver: zodResolver(resolverSchema),
     defaultValues: {
-      code: '',
       fromCustodianId: String(activeCustodianId),
       toCustodianId: pickDefaultRecipient(activeCustodianId),
       allocatedOn: todayIsoDate(),
@@ -213,7 +212,6 @@ export function CreateAllocationSheet({
   useEffect(() => {
     if (open && adjusting) {
       form.reset({
-        code: adjusting.code,
         fromCustodianId: String(adjusting.fromCustodianId),
         toCustodianId: String(adjusting.toCustodianId),
         allocatedOn: adjusting.allocatedOn,
@@ -227,7 +225,6 @@ export function CreateAllocationSheet({
     } else if (open) {
       const initialFrom = answering?.superiorCustodianId ?? prefill?.fromCustodianId ?? activeCustodianId;
       form.reset({
-        code: '',
         fromCustodianId: String(initialFrom),
         toCustodianId: answering ? String(answering.requestingCustodianId) : pickDefaultRecipient(initialFrom),
         allocatedOn: todayIsoDate(),
@@ -341,7 +338,6 @@ export function CreateAllocationSheet({
     setSubmitError(null);
 
     const payload: CreateAllocationRequest = {
-      code: values.code,
       fromCustodianId: Number(values.fromCustodianId),
       toCustodianId: Number(values.toCustodianId),
       allocatedOn: values.allocatedOn,
@@ -373,10 +369,10 @@ export function CreateAllocationSheet({
             receivingAgentCode: payload.receivingAgentCode,
           },
         });
-        toast.success(tr('Đã điều chỉnh phiếu {code}, chờ xác nhận.', { code: payload.code }));
+        toast.success(tr('Đã điều chỉnh phiếu {code}, chờ xác nhận.', { code: adjusting.code }));
       } else {
-        await createMutation.mutateAsync(payload);
-        toast.success(tr('Đã lập phiếu {code}, chờ xác nhận.', { code: payload.code }));
+        const code = await createMutation.mutateAsync(payload);
+        toast.success(tr('Đã lập phiếu {code}, chờ xác nhận.', { code }));
       }
       onOpenChange(false);
     } catch (err) {
@@ -444,18 +440,6 @@ export function CreateAllocationSheet({
 
             <FieldGroup>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Field data-invalid={Boolean(errors.code) || undefined}>
-                  <FieldLabel htmlFor="alloc-code">{tr('Mã phiếu cấp phát')} *</FieldLabel>
-                  <Input
-                    id="alloc-code"
-                    {...form.register('code')}
-                    readOnly={adjusting !== null}
-                    aria-invalid={Boolean(errors.code) || undefined}
-                    placeholder={tr('VD: CP250001')}
-                  />
-                  {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
-                </Field>
-
                 <Field data-invalid={Boolean(errors.fromCustodianId) || undefined}>
                   <FieldLabel>{tr('Đơn vị cấp')} *</FieldLabel>
                   <Controller

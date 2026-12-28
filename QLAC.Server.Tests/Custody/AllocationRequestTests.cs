@@ -30,11 +30,11 @@ public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleT
         _serialId = await TemplateAsync("RQ-S", schema.Id);
         _quantityId = await TemplateAsync("RQ-Q");
         _otherId = await TemplateAsync("RQ-O");
-        await InvokeAsync<long>(new RecordStockReceiptRequest("PN-RQ", Headquarters, Day, null,
+        await InvokeAsync<long>(new RecordStockReceiptRequest(Headquarters, Day, null,
         [
-            new StockReceiptLineInput(_serialId, 100, _unitId, 1000m, null, Serial(1), Serial(100)),
-            new StockReceiptLineInput(_quantityId, 100, _unitId, 1000m),
-            new StockReceiptLineInput(_otherId, 100, _unitId, 1000m),
+            new StockReceiptLineInput(_serialId, 100, _unitId, 1000m, await _database.AddPrintBatchAsync(_serialId, 100, Serial(1), Serial(100)), Serial(1), Serial(100)),
+            new StockReceiptLineInput(_quantityId, 100, _unitId, 1000m, await _database.AddPrintBatchAsync(_quantityId, 100)),
+            new StockReceiptLineInput(_otherId, 100, _unitId, 1000m, await _database.AddPrintBatchAsync(_otherId, 100)),
         ]));
     }
 
@@ -49,13 +49,13 @@ public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleT
     [Fact]
     public async Task Superior_allocates_what_was_asked_or_less_and_the_request_closes()
     {
-        var id = await SubmitAsync("DN-1", CompanyA, (_serialId, 40), (_quantityId, 30));
+        var id = await SubmitAsync(CompanyA, (_serialId, 40), (_quantityId, 30));
         var open = await GetAsync(id);
         Assert.Equal((Headquarters, "REQUESTED", "system", "DL-01", null),
             (open.SuperiorCustodianId, open.Status, open.RequestedBy, open.ReceivingAgentCode, open.ClosedBy));
         Assert.Equal((100, 0), await BalanceAsync(Headquarters));
 
-        var allocationId = await AllocateAsync("CP-1", CompanyA, id,
+        var allocationId = await AllocateAsync(CompanyA, id,
             Serials(1, 20), new(_serialId, 2, _unitId, Serial(41), Serial(60)), Units(_quantityId, 20));
 
         var closed = await GetAsync(id);
@@ -64,7 +64,7 @@ public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleT
         Assert.Equal((80, 20), await BalanceAsync(Headquarters));
         Assert.Equal(id, (await InvokeAsync<Allocation?>(new GetAllocation(allocationId)))!.AllocationRequestId);
 
-        await ConflictAsync(() => AllocateAsync("CP-2", CompanyA, id, Units(_quantityId, 1)));
+        await ConflictAsync(() => AllocateAsync(CompanyA, id, Units(_quantityId, 1)));
         await ConflictAsync(() => InvokeAsync<bool>(new RejectAllocationRequest(id, Headquarters, "x")));
         await ConflictAsync(() => InvokeAsync<bool>(new WithdrawAllocationRequest(id, CompanyA, "x")));
         Assert.True(await InvokeAsync<bool>(new ConfirmAllocationReceipt(allocationId, CompanyA)));
@@ -73,30 +73,30 @@ public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleT
     [Fact]
     public async Task Allocation_that_does_not_answer_the_request_is_refused_and_leaves_it_open()
     {
-        var id = await SubmitAsync("DN-1", CompanyA, (_serialId, 40), (_quantityId, 30));
+        var id = await SubmitAsync(CompanyA, (_serialId, 40), (_quantityId, 30));
 
         Assert.Equal("Line 1: this template was not requested.",
-            await ConflictAsync(() => AllocateAsync("CP-1", CompanyA, id, Units(_otherId, 1))));
+            await ConflictAsync(() => AllocateAsync(CompanyA, id, Units(_otherId, 1))));
         Assert.Equal("Line 2: 41 allocated, but only 40 requested.",
-            await ConflictAsync(() => AllocateAsync("CP-1", CompanyA, id, Serials(1, 40), Serials(51, 51))));
-        await ConflictAsync(() => AllocateAsync("CP-1", CompanyB, id, Units(_quantityId, 1)));
+            await ConflictAsync(() => AllocateAsync(CompanyA, id, Serials(1, 40), Serials(51, 51))));
+        await ConflictAsync(() => AllocateAsync(CompanyB, id, Units(_quantityId, 1)));
         Assert.Equal("AllocationRequestId", Assert.Single((await Assert.ThrowsAsync<ValidationException>(
-            () => AllocateAsync("CP-1", CompanyA, TestIds.Missing, Units(_quantityId, 1)))).Errors).PropertyName);
+            () => AllocateAsync(CompanyA, TestIds.Missing, Units(_quantityId, 1)))).Errors).PropertyName);
 
-        await AllocateAsync("CP-DIRECT", CompanyB, null, Units(_quantityId, 90));
-        await ConflictAsync(() => AllocateAsync("CP-1", CompanyA, id, Units(_quantityId, 20)));
+        var directId = await AllocateAsync(CompanyB, null, Units(_quantityId, 90));
+        await ConflictAsync(() => AllocateAsync(CompanyA, id, Units(_quantityId, 20)));
 
         var request = await GetAsync(id);
         Assert.Equal(("REQUESTED", null, null), (request.Status, request.ClosedBy, request.Allocation));
-        Assert.Equal("CP-DIRECT", Assert.Single(await InvokeAsync<Allocation[]>(new ListAllocations())).Code);
+        Assert.Equal(directId, Assert.Single(await InvokeAsync<Allocation[]>(new ListAllocations())).Id);
         Assert.Equal((10, 90), await BalanceAsync(Headquarters));
     }
 
     [Fact]
     public async Task Adjustment_keeps_the_custodian_that_asked_but_records_what_was_really_given()
     {
-        var id = await SubmitAsync("DN-1", CompanyA, (_quantityId, 30));
-        var allocationId = await AllocateAsync("CP-1", CompanyA, id, Units(_quantityId, 30));
+        var id = await SubmitAsync(CompanyA, (_quantityId, 30));
+        var allocationId = await AllocateAsync(CompanyA, id, Units(_quantityId, 30));
 
         await ConflictAsync(() => InvokeAsync<bool>(new AdjustAllocation(allocationId, new(Headquarters, CompanyB, "Đổi đơn vị", [Units(_quantityId, 30)]))));
         Assert.True(await InvokeAsync<bool>(new AdjustAllocation(allocationId, new(Headquarters, CompanyA, "Giao thừa 5", [Units(_quantityId, 35)]))));
@@ -108,8 +108,8 @@ public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleT
     [Fact]
     public async Task Open_request_can_be_rejected_by_the_superior_or_withdrawn_by_the_requester()
     {
-        var rejected = await SubmitAsync("DN-1", DepartmentA, (_quantityId, 5));
-        var withdrawn = await SubmitAsync("DN-2", DepartmentA, (_quantityId, 5));
+        var rejected = await SubmitAsync(DepartmentA, (_quantityId, 5));
+        var withdrawn = await SubmitAsync(DepartmentA, (_quantityId, 5));
 
         await ConflictAsync(() => InvokeAsync<bool>(new RejectAllocationRequest(rejected, Headquarters, "x")));
         await ConflictAsync(() => InvokeAsync<bool>(new WithdrawAllocationRequest(rejected, CompanyA, "x")));
@@ -134,23 +134,20 @@ public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleT
     {
         var lockedId = await TemplateAsync("RQ-B", ownerUnitId: CompanyA);
         Assert.True(await InvokeAsync<bool>(new RetireCertificateTemplate(_otherId)));
-        await SubmitAsync("DN-1", CompanyA, (_quantityId, 1));
 
-        async Task<string> InvalidAsync(string code, long from, params (long, int)[] lines) => Assert.Single(
-            (await Assert.ThrowsAsync<ValidationException>(() => SubmitAsync(code, from, lines))).Errors).PropertyName;
+        async Task<string> InvalidAsync(long from, params (long, int)[] lines) => Assert.Single(
+            (await Assert.ThrowsAsync<ValidationException>(() => SubmitAsync(from, lines))).Errors).PropertyName;
 
-        Assert.Equal("Code", await InvalidAsync("", CompanyA, (_quantityId, 1)));
-        Assert.Equal("RequestingCustodianId", await InvalidAsync("DN-2", TestIds.Missing, (_quantityId, 1)));
-        Assert.Equal("Lines", await InvalidAsync("DN-2", CompanyA));
-        Assert.Equal("Lines", await InvalidAsync("DN-2", CompanyA, (_quantityId, 1), (_quantityId, 2)));
-        Assert.Equal("Lines[0].Quantity", await InvalidAsync("DN-2", CompanyA, (_quantityId, 0)));
-        Assert.Equal("Lines[1].TemplateId", await InvalidAsync("DN-2", CompanyA, (_quantityId, 1), (TestIds.Missing, 1)));
+        Assert.Equal("RequestingCustodianId", await InvalidAsync(TestIds.Missing, (_quantityId, 1)));
+        Assert.Equal("Lines", await InvalidAsync(CompanyA));
+        Assert.Equal("Lines", await InvalidAsync(CompanyA, (_quantityId, 1), (_quantityId, 2)));
+        Assert.Equal("Lines[0].Quantity", await InvalidAsync(CompanyA, (_quantityId, 0)));
+        Assert.Equal("Lines[1].TemplateId", await InvalidAsync(CompanyA, (_quantityId, 1), (TestIds.Missing, 1)));
 
-        await ConflictAsync(() => SubmitAsync("DN-1", CompanyA, (_quantityId, 1)));
-        await ConflictAsync(() => SubmitAsync("DN-2", Headquarters, (_quantityId, 1)));
-        await ConflictAsync(() => SubmitAsync("DN-2", CompanyA, (_otherId, 1)));
-        await ConflictAsync(() => SubmitAsync("DN-2", CompanyB, (lockedId, 1)));
-        await SubmitAsync("DN-2", DepartmentA, (lockedId, 1));
+        await ConflictAsync(() => SubmitAsync(Headquarters, (_quantityId, 1)));
+        await ConflictAsync(() => SubmitAsync(CompanyA, (_otherId, 1)));
+        await ConflictAsync(() => SubmitAsync(CompanyB, (lockedId, 1)));
+        await SubmitAsync(DepartmentA, (lockedId, 1));
     }
 
     private static string Serial(int sequence) => $"RQ-{sequence:0000}";
@@ -160,12 +157,12 @@ public class AllocationRequestTests(ModuleTestHost host) : IClassFixture<ModuleT
 
     private AllocationLineInput Units(long templateId, int quantity) => new(templateId, quantity, _unitId);
 
-    private Task<long> SubmitAsync(string code, long from, params (long TemplateId, int Quantity)[] lines) =>
+    private Task<long> SubmitAsync(long from, params (long TemplateId, int Quantity)[] lines) =>
         InvokeAsync<long>(new SubmitAllocationRequest(
-            code, from, Day, [.. lines.Select(l => new AllocationRequestLineInput(l.TemplateId, l.Quantity))], "DL-01"));
+            from, Day, [.. lines.Select(l => new AllocationRequestLineInput(l.TemplateId, l.Quantity))], "DL-01"));
 
-    private Task<long> AllocateAsync(string code, long to, long? requestId, params AllocationLineInput[] lines) =>
-        InvokeAsync<long>(new CreateAllocationRequest(code, Headquarters, to, Day, null, lines, null, requestId));
+    private Task<long> AllocateAsync(long to, long? requestId, params AllocationLineInput[] lines) =>
+        InvokeAsync<long>(new CreateAllocationRequest(Headquarters, to, Day, null, lines, null, requestId));
 
     private async Task<AllocationRequest> GetAsync(long id) =>
         (await InvokeAsync<AllocationRequest?>(new GetAllocationRequest(id)))!;

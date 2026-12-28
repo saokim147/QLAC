@@ -9,7 +9,6 @@ import { countLine, sumLines } from './voucher-lines';
 
 export const recallRequestFormSchema = z
   .object({
-    code: requiredText('Nhập mã phiếu thu hồi.'),
     subordinateCustodianId: idValue('Chọn đơn vị cấp dưới.'),
     requestedOn: isoDateText('Chọn ngày yêu cầu.'),
     dueOn: z.string(),

@@ -8,7 +8,6 @@ import { idValue, isoDateText, positiveIntText, requiredText } from './form-fiel
 import { sumLines } from './voucher-lines';
 
 export const allocationHeaderSchema = z.object({
-  code: requiredText('Nhập mã phiếu cấp phát.'),
   fromCustodianId: idValue('Chọn đơn vị cấp.'),
   toCustodianId: idValue('Chọn đơn vị nhận.'),
   allocatedOn: isoDateText('Chọn ngày cấp phát.'),

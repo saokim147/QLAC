@@ -79,6 +79,10 @@ public sealed class CustodyDbContext(DbContextOptions<CustodyDbContext> options)
         adjustment.HasMany(x => x.PreviousLines).WithOne().HasForeignKey(l => l.AllocationAdjustmentId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<AllocationAdjustmentLine>().ToTable("allocation_adjustment_line");
 
+        var codeCounter = model.Entity<VoucherCodeCounter>();
+        codeCounter.ToTable("voucher_code_counter");
+        codeCounter.HasKey(c => new { c.Prefix, c.Year });
+
         var custodian = model.Entity<Custodian>();
         custodian.ToTable("custodian");
         custodian.Property(c => c.Id).ValueGeneratedNever();

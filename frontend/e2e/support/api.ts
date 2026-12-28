@@ -1,4 +1,4 @@
-import { expect, type APIResponse, type Page } from '@playwright/test';
+import { expect, type APIResponse, type Page, type Response } from '@playwright/test';
 import { API_BASE, idFromEnvelope } from '../pages/base.page';
 
 interface StockLine {
@@ -10,14 +10,12 @@ interface StockLine {
 }
 
 interface StockReceipt {
-  code: string;
   receivingCustodianId: number;
   receivedOn: string;
-  lines: (StockLine & { unitPrice: number })[];
+  lines: (StockLine & { unitPrice: number; printBatchId?: number })[];
 }
 
 interface Allocation {
-  code: string;
   fromCustodianId: number;
   toCustodianId: number;
   allocatedOn: string;
@@ -56,6 +54,13 @@ interface PrintBatch {
   quantityUnitId: number;
   unitCost: number;
   currency: string;
+  serialFrom?: string;
+  serialTo?: string;
+}
+
+export interface SavedVoucher {
+  id: number;
+  code: string;
 }
 
 export interface CurrentUser {
@@ -120,12 +125,25 @@ export class QlacApi {
     return printer.id;
   }
 
-  async receiveStock(receipt: StockReceipt): Promise<void> {
-    await this.create('/custody/stock-receipts', receipt);
+  async receiveStock(receipt: StockReceipt): Promise<SavedVoucher> {
+    const lines = [];
+    for (const line of receipt.lines) {
+      const printBatchId = line.printBatchId ?? (await this.printBatchFor(line, receipt.receivedOn));
+      lines.push({ ...line, printBatchId });
+    }
+    return this.savedVoucher(await this.create('/custody/stock-receipts', { ...receipt, lines }));
   }
 
-  async allocateStock(allocation: Allocation): Promise<number> {
-    return this.createdId(await this.create('/custody/allocations', allocation));
+  async allocateStock(allocation: Allocation): Promise<SavedVoucher> {
+    return this.savedVoucher(await this.create('/custody/allocations', allocation));
+  }
+
+  async savedVoucher(response: APIResponse | Response): Promise<SavedVoucher> {
+    expect(response.status(), await response.text()).toBe(201);
+    const location = response.headers()['location'];
+    const res = await this.page.request.get(location);
+    expect(res.ok(), `GET ${location}`).toBe(true);
+    return ((await res.json()) as { data: SavedVoucher }).data;
   }
 
   async confirmAllocation(allocationId: number, confirmedByCustodianId: number): Promise<void> {
@@ -173,6 +191,20 @@ export class QlacApi {
 
   async roleMatrixStatus(): Promise<number> {
     return this.status('/admin/roles');
+  }
+
+  private async printBatchFor(line: StockLine & { unitPrice: number }, printedOn: string): Promise<number> {
+    return this.recordPrintBatch({
+      templateId: line.templateId,
+      printerId: await this.firstActivePrinterId(),
+      printedOn,
+      quantity: line.quantity,
+      quantityUnitId: line.packagingUnitId,
+      unitCost: line.unitPrice,
+      currency: 'VND',
+      serialFrom: line.serialFrom,
+      serialTo: line.serialTo,
+    });
   }
 
   private async status(path: string): Promise<number> {

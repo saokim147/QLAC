@@ -309,11 +309,10 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         using var receiptReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/custody/stock-receipts")
         {
             Content = JsonContent.Create(new RecordStockReceiptRequest(
-                Code: "PN-KC-01",
                 ReceivingCustodianId: CompanyA,
                 ReceivedOn: new DateOnly(2026, 12, 5),
                 RecordedBy: null,
-                Lines: [new StockReceiptLineInput(tplId, 5, unitId, 1000m)])),
+                Lines: [new StockReceiptLineInput(tplId, 5, unitId, 1000m, await _testDb.AddPrintBatchAsync(tplId, 5))])),
         };
         receiptReq.Headers.Add("X-CSRF-TOKEN", onboardedMe.CsrfToken!);
         var receiptRes = await appClient.SendAsync(receiptReq);

@@ -58,6 +58,7 @@ QLAC uses one PostgreSQL database, named `Catalog`, with all tables in the `publ
 | [`serial_holding`](#serial_holding) | Custody | a range of serials held now | Current stock |
 | [`quantity_balance`](#quantity_balance) | Custody | a count held now, for stock without serials | Current stock |
 | [`agent_quantity_balance`](#agent_quantity_balance) | Custody | a count held now by an agent | Current stock |
+| [`voucher_code_counter`](#voucher_code_counter) | Custody | the last number used for each kind of voucher | |
 | [`access_role`](#access_role) | Identity | a role that administrators edit | |
 | [`access_role_permission`](#access_role_permission) | Identity | a permission a role holds | |
 | [`access_change`](#access_change) | Identity | a change to a role or to the roles of a user | |
@@ -426,6 +427,7 @@ One production run (*lần in*). It records what was printed and what it cost. I
 
 - Serial ranges of the same template cannot overlap between batches. The code checks this; the database has no constraint for it.
 - A new batch cannot use a retired template.
+- Whether a batch is not, partly or fully received is worked out from its receipts and never stored.
 - Once a stock receipt line points to a batch, the batch cannot be edited or deleted. The code checks this and locks the batch row, so a receipt saved at the same moment is seen too.
 
 ## Custody tables
@@ -509,7 +511,7 @@ The intake voucher (*phiếu nhập kho*). This is the only way new stock enters
 | Column | Type | Null | Key | Description |
 |---|---|---|---|---|
 | `id` | bigint | no | PK | Surrogate key. |
-| `code` | text | no | UK | Voucher number, for example `PN250001`. Unique. |
+| `code` | text | no | UK | Voucher number, for example `PN250001`. Unique. Made by the server, see [`voucher_code_counter`](#voucher_code_counter). |
 | `receiving_custodian_id` | bigint | no | ref → [`custodian`](#custodian) | Unit whose warehouse receives the stock. |
 | `received_on` | date | no |  | Receipt date. |
 | `recorded_by` | text | no |  | Username of the person who recorded it. |
@@ -523,7 +525,7 @@ One item on the receipt. A receipt can hold several templates.
 |---|---|---|---|---|
 | `id` | bigint | no | PK | Surrogate key. |
 | `stock_receipt_id` | bigint | no | FK → [`stock_receipt`](#stock_receipt) | Parent receipt. |
-| `print_batch_id` | bigint | yes | ref → [`print_batch`](#print_batch) | Print batch the stock came from, if known. |
+| `print_batch_id` | bigint | yes | ref → [`print_batch`](#print_batch) | Print batch the stock came from. Required for new receipts; older rows can be null. |
 | `template_id` | bigint | no | ref → [`publication_template`](#publication_template) | Template received. |
 | `quantity` | integer | no |  | Number of `packaging_unit_id` units. |
 | `packaging_unit_id` | bigint | no | ref → [`packaging_unit`](#packaging_unit) | Unit of `quantity`. For quantity-tracked stock it must be the template's management unit. |
@@ -542,7 +544,7 @@ One item on the receipt. A receipt can hold several templates.
 **Rules**
 
 - The exclusion constraint `ex_stock_receipt_line_serials` stops the same serial of a template from being received twice, even by two people at the same moment. It needs the `btree_gist` extension.
-- When a print batch is given, serials must fall inside the batch range. For quantity-tracked stock, the total received from a batch cannot exceed what was printed.
+- Serials must fall inside the batch range. For quantity-tracked stock, the total received from a batch cannot exceed what was printed.
 - Branch-locked stock can only be received by its owner unit.
 
 ### Allocation (AC01)
@@ -640,7 +642,7 @@ A subordinate's request for stock (*bảng đề nghị cấp ấn chỉ*). It r
 | Column | Type | Null | Key | Description |
 |---|---|---|---|---|
 | `id` | bigint | no | PK | Surrogate key. |
-| `code` | text | no | UK | Request number. Unique. |
+| `code` | text | no | UK | Request number, for example `DN250001`. Unique. Made by the server. |
 | `requesting_custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit asking for stock. |
 | `superior_custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit that must answer. Copied from the requester's parent when the request is made. |
 | `receiving_agent_code` | text | yes |  | Code of the agent who will get the stock. Free text. |
@@ -690,7 +692,7 @@ A transfer from a superior to its direct subordinate (*cấp phát ấn chỉ*).
 | Column | Type | Null | Key | Description |
 |---|---|---|---|---|
 | `id` | bigint | no | PK | Surrogate key. |
-| `code` | text | no | UK | Voucher number. Unique. |
+| `code` | text | no | UK | Voucher number, for example `CP250001`. Unique. Made by the server. |
 | `from_custodian_id` | bigint | no | ref → [`custodian`](#custodian) | Giving unit. Must be the direct superior of the receiver. |
 | `to_custodian_id` | bigint | no | ref → [`custodian`](#custodian) | Receiving unit. |
 | `receiving_agent_code` | text | yes |  | Code of the agent who will get the stock. Free text. |
@@ -831,7 +833,7 @@ A superior's demand that a direct subordinate send stock back (*thu hồi ấn c
 | Column | Type | Null | Key | Description |
 |---|---|---|---|---|
 | `id` | bigint | no | PK | Surrogate key. |
-| `code` | text | no | UK | Voucher number. Unique. |
+| `code` | text | no | UK | Voucher number, for example `TH250001`. Unique. Made by the server. |
 | `superior_custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit asking for the stock back. |
 | `subordinate_custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit that must return it. Must be a direct subordinate. |
 | `requested_on` | date | no |  | Date on the recall. |
@@ -1100,7 +1102,7 @@ Certificates a unit handed to one of its agents, or took back from it. Agents do
 | Column | Type | Null | Key | Description |
 |---|---|---|---|---|
 | `id` | bigint | no | PK | Surrogate key. |
-| `code` | text | no | UK | Voucher code typed by the user. |
+| `code` | text | no | UK | Voucher number, for example `GDL250001`. Unique. Made by the server. |
 | `direction` | text | no |  | `TO_AGENT` or `FROM_AGENT`. |
 | `custodian_id` | bigint | no | FK → [`custodian`](#custodian) | Unit whose stock moves. |
 | `retail_agent_id` | bigint | no | FK → [`retail_agent`](#retail_agent) | Agent on the other side. |
@@ -1247,6 +1249,18 @@ How much of a unit's quantity-tracked stock each agent holds unsold. One row per
 **Checks**
 
 - `ck_agent_quantity_balance_non_negative`: the count does not go below zero.
+
+### Voucher numbers
+
+#### voucher_code_counter
+
+The last number given to each kind of voucher in each year. The server takes the next number while saving a voucher, so two people never get the same code and a refused voucher leaves no gap. Codes look like `PN250001`: prefix, two-digit year, number.
+
+| Column | Type | Null | Key | Description |
+|---|---|---|---|---|
+| `prefix` | text | no | PK | `PN` receipt, `CP` allocation, `DN` request, `TH` recall, `GDL` agent transfer. |
+| `year` | integer | no | PK | Year in Vietnam time. |
+| `last_number` | integer | no |  | Last number given. |
 
 ## Identity tables
 
@@ -1427,6 +1441,7 @@ Each module has its own EF Core migrations, applied when the server starts: Cata
 | `20261226192111_AddAccessRoles` | Identity | Added the three role tables, with the two roles that were fixed in code before |
 | `20261226193825_AddPermissionReach` | Identity | Added `reach`: `BELOW` for `agents.manage`, `OWN` for the rest, as before |
 | `20261227060832_AddPrinterStatus` | Catalog | Added `printer.status` (`ACTIVE` or `RETIRED`, default `ACTIVE`) for soft-retiring printers |
+| `20261228155734_AddVoucherCodeCounter` | Custody | Added `voucher_code_counter` |
 
 In development, or when `Seed:Enabled` is true, the server also loads `scripts/seed-catalog-refs.sql` (units, serial schemas and printers). If there are no templates yet, it adds sample templates and print batches.
 

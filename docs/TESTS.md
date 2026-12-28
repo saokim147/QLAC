@@ -4,10 +4,10 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 174 methods (221 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 108 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 187 methods (244 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 118 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on pushes to any branch except `main`, when `infra/` or the workflows changed |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 19 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 21 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
 
 ```bash
 # Backend
@@ -287,6 +287,11 @@ Setup: a new migrated, empty database per test.
 2. For serial schemas 1, 6 and 7, create a serialized template and record a print batch on it.
 3. Expect no conflict: the seed data does not occupy these schemas.
 
+**`Seeded_templates_and_print_batches_are_consistent`**
+1. Run the seeder.
+2. Expect every locked template to belong to a real unit, and its decision number to carry the year it was approved.
+3. Expect no batch printed before its template was approved, and batches of quantity templates counted in the management unit.
+
 ### 1.5 Template list API (`Catalog/CertificateTemplateApiTests.cs`)
 
 Setup: a new seeded database per test. Tests create `ZZPAGE-*` templates and search for `zzpage` to exclude seed data.
@@ -373,6 +378,18 @@ Setup: a serialized template with one print batch covering `CERT-0001`–`CERT-0
 **`Batch_without_received_stock_can_be_edited_and_deleted_while_another_batch_is_in_stock`**
 1. Record a second batch of the same template and receive it.
 2. Edit the first batch, then delete it; expect both to work and only the second batch to remain.
+
+**`Serialized_batch_shows_what_is_left_to_receive_until_all_of_it_is_in_stock`**
+1. List the batch; expect `NOT_RECEIVED` with the whole range left.
+2. Receive 0004–0006; expect `PARTIALLY_RECEIVED`, 3 of 10, with two ranges left.
+3. Receive the rest; expect `FULLY_RECEIVED` with nothing left.
+
+**`Quantity_batch_adds_up_its_receipts_and_ignores_those_of_other_batches`**
+1. Record two batches of 100 for one quantity template. Receive 30 of the first and all of the second; expect one partly and one fully received.
+2. Receive the other 70; expect the first fully received too.
+
+**`Receipt_without_a_print_batch_is_rejected`**
+1. Receive a serial without naming a batch; expect a validation error on that line's `PrintBatchId`.
 
 ### 1.8 Print batch list API (`Catalog/PrintBatchApiTests.cs`)
 
@@ -544,11 +561,11 @@ Setup: a new seeded database per test, plus a unit, a printer and an `API-0001` 
 
 **`Http_endpoints_map_fluent_validation_conflicts_and_missing_resources_to_api_responses`**
 1. Create a template.
-2. Post a receipt with no code and no lines; expect 400 with errors on `Code` and `Lines`.
+2. Post a receipt with no unit and no lines; expect 400 with errors on `ReceivingCustodianId` and `Lines`.
 3. Post an allocation from #1 to #1 with only a start serial; expect 400 with errors on `ToCustodianId` and `SerialFrom`.
 4. Confirm an unknown allocation with custodian 0; expect 400.
 5. Post an adjustment with no sender, reason or lines; expect 400 on those fields. Read an unknown receipt and allocation, and adjust and confirm an unknown allocation; expect 404 each time.
-6. Post a valid receipt, then another with the same code; expect 201 then 409.
+6. Post a valid receipt; expect 201.
 7. Allocate serials #1 does not hold; expect 409.
 8. List allocations; expect none.
 
@@ -557,8 +574,8 @@ Setup: a new seeded database per test, plus a unit, a printer and an `API-0001` 
 Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP request after the first one has read stock but before it saves, so each race happens the same way every run.
 
 **`Racing_quantity_allocations_let_one_win_and_keep_the_total_balance`**
-1. Receive 100 into #1, then race two allocations of 60.
-2. Expect one 201 and one 409 asking the user to reload, with 40 available and 60 in transit.
+1. Receive 100 into #1, then start a second allocation of 60 while the first is being saved; expect it to wait for its number.
+2. Expect one 201 and one 409, with 40 available and 60 in transit.
 
 **`Racing_allocations_of_the_same_serials_let_only_one_win`**
 1. Race two allocations of `RC-0011`–`0020`; expect one 201 and one 409, and the range in transit once.
@@ -588,6 +605,10 @@ Setup: a new seeded database per test. `SaveRaceInterceptor` runs a second HTTP 
 **`Racing_receipts_of_overlapping_serials_let_only_one_win`**
 1. Race receipts of `RC-0001`–`0010` and `RC-0010`–`0019`; expect one 201 and one 409 naming the overlap, with 0001–0010 in stock once.
 2. Receive 0011–0020; expect 201, because ranges may touch.
+
+**`Racing_receipts_of_one_print_batch_never_exceed_its_quantity`**
+1. Start a receipt of 60 from a batch of 100 while another receipt of 60 is being saved; expect it to wait.
+2. Expect 201 for the first, 409 naming the batch quantity for the second, and 60 in stock.
 
 **`Changing_a_print_batch_waits_for_a_running_receipt_of_its_stock_and_is_refused`** (2 cases: `edit`, `delete`)
 1. Start receiving 60 of a batch of 100, and change the batch before the receipt is saved; expect the change to wait.
@@ -657,7 +678,7 @@ Setup: a new migrated database per test, using the seeded hierarchy 1 → 2 → 
 
 **`Tracking_settings_lock_once_stock_is_received_so_an_open_recall_can_still_be_confirmed`**
 1. Change a template's serial schema and change it back before any stock arrives; expect both to work.
-2. Receive 30 serials without a print batch, move them to #2, then request and return 10.
+2. Receive 30 serials, move them to #2, then request and return 10.
 3. Change the tracking mode, then the serial schema; expect `CatalogConflictException` both times.
 4. Rename the template; expect it to work.
 5. Confirm the recall; expect #1 to hold 1–10.
@@ -676,7 +697,7 @@ Setup: a new seeded database per test with a quantity template, 40 units at #1 a
 
 **`Errors_map_to_400_404_and_409`**
 1. Send missing fields, a due date before the request date, or two lines for one template; expect 400.
-2. Reuse a code, request too much, or confirm too early; expect 409.
+2. Request too much or confirm too early; expect 409.
 3. Send a blank reason; expect 400. Use an unknown id on every route; expect 404.
 
 **`Recall_endpoints_need_a_session_and_writes_need_custody_operator`**
@@ -752,8 +773,8 @@ Setup: a new migrated database per test, with serials 1–100 of one template an
 3. Filter the list by superior, requester and status.
 
 **`Invalid_requests_are_refused`**
-1. Leave out the code or lines, repeat a template, ask for 0, or use an unknown custodian or template; expect a validation error on that field.
-2. Reuse a code, ask as headquarters, or ask for a retired template or one locked to another unit; expect conflicts. Ask from below the owner unit; expect success.
+1. Leave out the lines, repeat a template, ask for 0, or use an unknown custodian or template; expect a validation error on that field.
+2. Ask as headquarters, or ask for a retired template or one locked to another unit; expect conflicts. Ask from below the owner unit; expect success.
 
 ### 1.18 Temporary declarations (`Custody/TemporaryDeclarationTests.cs`)
 
@@ -909,8 +930,8 @@ Setup: a new seeded database per test. #2 holds 20 units and manages one agent u
 3. Expect the slip to name its recorder and agent, and the stock to show 14 available and 6 with the agent.
 
 **`Errors_map_to_400_404_and_409`**
-1. Send an invalid slip; expect 400 naming five fields. Read an unknown slip; expect 404.
-2. Reuse a code, then hand out more than is left; expect 409.
+1. Send an invalid slip; expect 400 naming four fields. Read an unknown slip; expect 404.
+2. Hand out more than is left; expect 409.
 
 **`Selling_the_last_units_while_handing_them_out_gets_409`**
 1. Declare all 20 units sold just before a slip for the same units is saved.
@@ -921,6 +942,23 @@ Setup: a new seeded database per test. #2 holds 20 units and manages one agent u
 **`Removing_the_sales_officer_keeps_the_unit_only_while_data_refers_to_it`** (2 cases)
 1. Go back to the migration before unit 201 was removed, with or without an agent under that unit, then migrate again.
 2. Expect the unit gone when nothing refers to it, and kept otherwise.
+
+### 1.21d Voucher codes (`Custody/VoucherCodeTests.cs`)
+
+Setup: a new migrated database per test with a quantity template and a print batch of 1000.
+
+**`Each_kind_of_voucher_numbers_itself`**
+1. Record two receipts, then one allocation, request, agent transfer and recall.
+2. Expect `PN`, `CP`, `DN`, `GDL` and `TH` codes with the current year, each kind counting from 0001.
+
+**`Numbering_skips_a_code_typed_before_codes_were_automatic`**
+1. Insert a receipt that already uses this year's first code, then record one; expect the second code.
+
+**`A_refused_voucher_leaves_no_gap_in_the_numbering`**
+1. Allocate more than the stock; expect a conflict. Allocate again within it; expect the first code.
+
+**`Receipts_recorded_at_the_same_time_get_different_codes`**
+1. Record five receipts at once; expect codes 0001 to 0005, each used once.
 
 ### 1.22 Paging (`Pagination/PagedListTests.cs`)
 
@@ -1084,6 +1122,7 @@ Setup: helpers build valid form values, and each test changes only what it check
 | Receipt | `accepts a divisible serialized line` | Validate 100 serials as 10 units; expect success. |
 | Receipt | `flags a non-divisible range on the quantity field` | Validate 100 serials as 7 units; expect the error on that line's quantity. |
 | Receipt | `requires serials for SERIALIZED lines and forbids them for QUANTITY lines` | Omit serials on a serialized line, then add them to a quantity line; expect both rejected. |
+| Receipt | `rejects a missing print batch` | Leave out the batch on a line; expect the error on that line's batch. |
 | Receipt | `rejects an empty line array` | Validate a receipt with no lines; expect it rejected. |
 | Allocation | `accepts a valid allocation` | Validate a correct allocation; expect success. |
 | Allocation | `needs a reason only when adjusting` | Validate an adjustment with a blank reason; expect the error on the reason. Give one; expect success. |
@@ -1092,7 +1131,7 @@ Setup: helpers build valid form values, and each test changes only what it check
 | Allocation | `does not send to …` (5 cases) | Send to itself, a sibling, its superior, a grandchild or another branch's department; expect the error on the recipient. |
 | Allocation | `validates serial ranges per line like receipts` | Use a start serial with the wrong prefix; expect the error on that line's start serial. |
 | Allocation request | `accepts a complete request` | Validate a correct request; expect success. |
-| Allocation request | `rejects …` (4 cases) | Try a blank code, no lines, a quantity of 0, or two lines for one template; expect the error on that field. |
+| Allocation request | `rejects …` (3 cases) | Try no lines, a quantity of 0, or two lines for one template; expect the error on that field. |
 | Recall request | `accepts a complete recall request` | Validate a correct request; expect success. |
 | Recall request | `rejects a recall request with …` (3 cases) | Try a blank reason, a due date before the request date, or two lines for one template; expect the error on that field. |
 | Recall return | `accepts returning …` (2 cases) | Return the requested 20 serials and 5 units, or less with a reason; expect success. |
@@ -1100,7 +1139,7 @@ Setup: helpers build valid form values, and each test changes only what it check
 | Temporary declaration | `accepts a complete declaration` | Validate a correct declaration; expect success. |
 | Temporary declaration | `rejects a declaration with …` (8 cases) | Leave out the unit, time, source or lines, or use a future date, a wrong prefix, a reversed range or a quantity of 0; expect the error on that field. |
 | Temporary declaration | `sends a single serial as a range of one and the local time as an instant` | Build the request from a line with no end serial; expect the start serial used for both ends, and the local date and time sent in UTC. |
-| Agent transfer | `rejects a transfer with …` (6 cases) | Leave out the code, agent or lines, or use a future date, a wrong prefix or a quantity of 1.5; expect the error on that field. |
+| Agent transfer | `rejects a transfer with …` (5 cases) | Leave out the agent or lines, or use a future date, a wrong prefix or a quantity of 1.5; expect the error on that field. |
 | Agent transfer | `sends serials or a quantity for each line` | Build a take-back slip with one line of each kind; expect only serials on the first and only a quantity on the second. |
 | Agent | `registers an agent with or without a contract` | Parse an agent with no contract; expect success and the code trimmed. Add a contract that starts and ends on the same day; expect success. |
 | Agent | `rejects an agent with …` (5 cases) | Try a blank name, no unit, a contract number without a start date, the reverse, or an end before the start; expect the error on that field. |
@@ -1208,7 +1247,7 @@ These keep the frontend consistent with the server's `SerialNumberCodec.cs`.
 
 ### 2.11 Status colours (`src/utils/__tests__/status-tone.test.ts`)
 
-**`gives every status of … its own colour`** (holdings, temporary declarations, allocations, allocation requests, recalls, agency contracts, templates, users)
+**`gives every status of … its own colour`** (holdings, print batches, temporary declarations, allocations, allocation requests, recalls, agency contracts, templates, users)
 1. Look up the colour of every status in the group; expect no two to match.
 
 **`shows an unknown server status in grey`**
@@ -1240,7 +1279,7 @@ Setup: the language is reset to Vietnamese before each test.
 | `shows the English text and tells apart meanings that share a Vietnamese word` | Switch to English; expect `Từ chối` to give the action "Reject" and the status "Rejected". |
 | `picks the English singular or plural from the count` | Translate a line count of 1, 0 and 12; expect "1 line", "0 lines" and "12 lines". |
 | `keeps the same placeholders in every English message` | Compare the placeholders of every key and its English text; expect them to match. |
-| `translates form schema messages and leaves server messages unchanged` | Validate a recall without a code in English; expect the English error. Pass a server message; expect it unchanged. |
+| `translates form schema messages and leaves server messages unchanged` | Validate a recall without a reason in English; expect the English error. Pass a server message; expect it unchanged. |
 | `switches number formats and helper messages with the language` | Format 1234567; expect `1.234.567`, then `1,234,567` in English. Parse a reversed serial range; expect the English error. |
 
 ### 2.14 Usage report search (`src/features/usage/__tests__/usage-report-search.test.ts`)
@@ -1284,7 +1323,18 @@ Setup: the store is reset before each test.
 - **`keeps the reach of every permission a role holds and leaves out the rest`**: two permissions go into the form and come back unchanged; the others show as not granted.
 - **`refuses a role code Keycloak or the server would not accept`**: codes that are too short, or have capitals, accents, a leading digit or a dash, fail on the code field.
 
-### 2.19 Theme store (`src/stores/__tests__/theme-store.test.ts`)
+### 2.19 Receipt suggestions (`src/features/receipts/__tests__/receipt-suggestions.test.ts`)
+
+| Test | Steps and expected result |
+|---|---|
+| `fills the first range still to receive` | Pick a batch with two ranges left; expect the first range and its number of units. |
+| `moves on to the next range when another line already uses the first` | Pick the same batch on a second line; expect the second range. |
+| `leaves the quantity blank when the range is not a whole number of units` | Leave 15 serials of units of 10; expect the range without a quantity. |
+| `fills the quantity still to receive` | Pick a batch of 100 with 30 received; expect 70. |
+| `works out the last serial from the first serial and the quantity` | Give a first serial and 2 units of 10; expect the serial 20 places in. |
+| `suggests nothing when …` (3 cases) | Give input that cannot be received in full; expect a blank end serial. |
+
+### 2.20 Theme store (`src/stores/__tests__/theme-store.test.ts`)
 
 Setup: the store is reset to light before each test.
 
@@ -1313,9 +1363,11 @@ These drive the real app in a browser, against the real server, database and Key
 - **Ids**: ids of created records come from the API response. Units, packaging units, printers and serial schemas are found by name in `support/reference.ts`.
 - **Unique codes**: `runTag` adds a random suffix to codes and to the names of registered users and new roles, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
 - **Login**: tests that open a page without logging in are signed in as `qlac.system`. Seeded users share the password `Qlac@123`.
-- **Timeout**: 45 s per test; the quantity, serialized, recall, adjustment, request, review, declaration and agent stock tests allow 120 s, and the validation test 90 s.
+- **Timeout**: 45 s per test; the quantity, serialized, recall, adjustment, request, review, declaration and agent stock tests allow 120 s, and the validation and print batch receiving tests 90 s.
 - **Cleanup**: templates passed to `trackTemplate` are retired after the test, even if it fails. Receipts and allocations remain.
 - **Browser errors**: a passing test fails if the page threw an uncaught exception.
+- **Voucher codes**: the server makes them, so tests read the code of a saved voucher with `api.savedVoucher(...)`.
+- **Print batches**: `api.receiveStock` records a print batch for each line that names none.
 - **Page objects**: `e2e/pages/` holds the clicks and form filling for each screen.
 
 ### 3.1 Login and handover (`auth-and-user-journeys.spec.ts`)
@@ -1391,7 +1443,7 @@ These drive the real app in a browser, against the real server, database and Key
 **`hides serial fields, locks packaging unit to managementUnitId, sends null serials, and updates QuantityBalances`**
 1. As the system user, switch to custodian #3 and note the available quantity.
 2. Create a shared quantity template in the UI, then switch to user `qldl.binhduong`.
-3. Fill in a receipt for 500; expect no serial fields and a locked packaging unit.
+3. Record a print batch of 500 and pick it on a receipt; expect the quantity filled in, no serial fields and a locked packaging unit.
 4. Submit; expect 201 with null serials in the request.
 5. On the stock page, expect 500 available, 0 in transit, 500 in total.
 6. Allocate 150 to #102, again with no serial fields and a locked unit; expect 201.
@@ -1435,7 +1487,7 @@ These drive the real app in a browser, against the real server, database and Key
 
 **`template -> print batch -> receipt auto-fill -> 3-way split allocation -> handover confirm -> adjacent merge`**
 1. Create a serialized template using schema #1.
-2. Record a print batch of 200 books, serials `250000001`–`250002000`.
+2. Record a print batch of 200 books, serials `250000001`–`250002000`; expect "Chưa nhập kho".
 3. Start a receipt and pick that batch; expect the serials and quantity to fill in. Submit; expect 201.
 4. On the stock page, expect one available range. Note the totals.
 5. Click "Cấp phát" on the range; expect the allocation form with the range filled in.
@@ -1507,7 +1559,7 @@ Setup: creates the `e2e.admin` account in Keycloak if needed, sets its password 
 7. Edit the batch with currency `VN`; expect a field error. Change its price instead; expect 204.
 8. Create a second batch and delete it; expect 204 and the row gone.
 9. Open the template again; expect tracking mode and serial schema to be locked, because it has been printed.
-10. Create a template locked to #2 and receive it into #1; expect a warning, then 409, and no receipt saved.
+10. Create a template locked to #2 with a print batch and receive it into #1; expect a warning, then 409, and no receipt saved.
 11. Retire that template; expect "Đã ngưng", a read-only sheet, and no option for it on a new receipt.
 
 ---
@@ -1541,3 +1593,12 @@ When you add, rename or change a test, update its entry here and the counts in t
 4. Click "Khai báo đã bán" on that row; expect the seller and first serial filled in. Declare two serials; expect the agent to keep `250000103`–`250000106`.
 5. Take back the last two; expect 201 and `250000103`–`250000104` left with the agent.
 6. Find `250000103`; expect it with the agent. Cancel the declaration; expect 204, and `250000101`–`250000104` with the agent on the stock page.
+
+### 3.17 Print batch receiving (`print-batch-receiving.spec.ts`)
+
+**`receives a print batch in two parts, suggests the remaining serials and creates the receipt codes`** (90 s timeout)
+1. Through the API, record a batch of 100 serials; expect "Chưa nhập kho" in the batch list.
+2. Pick it on a receipt; expect the whole range. Change the quantity to 40; expect the end serial to follow.
+3. Type another end serial, then change the quantity to 30; expect the typed serial kept. Submit; expect 201 and a `PN` code in the message.
+4. In the batch list, expect "Nhập một phần" and 30/100.
+5. Start another receipt for the batch; expect the remaining 70 serials filled in. Submit; expect "Đã nhập đủ" in the list.

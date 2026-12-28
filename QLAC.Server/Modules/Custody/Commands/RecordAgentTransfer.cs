@@ -16,7 +16,6 @@ public sealed record AgentTransferLineInput(
     string? SerialTo = null);
 
 public sealed record RecordAgentTransferRequest(
-    string Code,
     string Direction,
     long CustodianId,
     long RetailAgentId,
@@ -28,7 +27,6 @@ public sealed class RecordAgentTransferValidator : AbstractValidator<RecordAgent
 {
     public RecordAgentTransferValidator()
     {
-        RuleFor(x => x.Code).NotEmpty();
         RuleFor(x => x.Direction)
             .Must(direction => AgentTransferDirection.All.Contains(direction))
             .WithMessage("Direction must be TO_AGENT or FROM_AGENT.");
@@ -101,11 +99,7 @@ public static class RecordAgentTransferHandler
                 await EnsureMayReceiveAsync(db, agent, command, ct);
             }
 
-            var code = command.Code.Trim();
-            if (await db.AgentTransfers.AnyAsync(t => t.Code == code, ct))
-            {
-                throw new CustodyConflictException($"Transfer code '{code}' is already in use.");
-            }
+            var code = await VoucherCodes.NextAsync(db, VoucherCodes.AgentTransfer, db.AgentTransfers.Select(t => t.Code), ct);
 
             var transfer = new AgentTransfer
             {

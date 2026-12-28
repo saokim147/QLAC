@@ -20,7 +20,6 @@ public sealed record StockReceiptLineInput(
     string? SerialTo = null);
 
 public sealed record RecordStockReceiptRequest(
-    string Code,
     long ReceivingCustodianId,
     DateOnly ReceivedOn,
     string? RecordedBy,
@@ -29,7 +28,7 @@ public sealed record RecordStockReceiptRequest(
 {
     internal StockReceipt ToReceipt() => new()
     {
-        Code = Code,
+        Code = string.Empty,
         ReceivingCustodianId = ReceivingCustodianId,
         ReceivedOn = ReceivedOn,
         RecordedBy = RecordedBy ?? string.Empty,
@@ -55,7 +54,7 @@ public sealed class StockReceiptLineInputValidator : AbstractValidator<StockRece
         RuleFor(x => x.Quantity).GreaterThan(0);
         RuleFor(x => x.PackagingUnitId).GreaterThan(0);
         RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0);
-        RuleFor(x => x.PrintBatchId).GreaterThan(0).When(x => x.PrintBatchId is not null);
+        RuleFor(x => x.PrintBatchId).NotNull().GreaterThan(0);
         RuleFor(x => x)
             .Must(x => (x.SerialFrom is null) == (x.SerialTo is null))
             .WithName(nameof(StockReceiptLineInput.SerialFrom))
@@ -67,7 +66,6 @@ public sealed class RecordStockReceiptValidator : AbstractValidator<RecordStockR
 {
     public RecordStockReceiptValidator()
     {
-        RuleFor(x => x.Code).NotEmpty();
         RuleFor(x => x.ReceivingCustodianId).GreaterThan(0);
         RuleFor(x => x.ReceivedOn).NotEmpty();
         RuleFor(x => x.Lines).NotEmpty();
@@ -108,7 +106,13 @@ public static class RecordStockReceiptHandler
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var templates = new Dictionary<long, CatalogTemplateSnapshot>();
-        var batchQuantities = new Dictionary<long, int>();
+        var batches = new Dictionary<long, PrintBatch>();
+        foreach (var batchId in receipt.Lines.Select(l => l.PrintBatchId).OfType<long>().Distinct().Order())
+        {
+            await PrintBatchLock.ForReceiptAsync(db.Database, batchId, ct);
+            batches[batchId] = await bus.InvokeAsync<PrintBatch?>(new GetPrintBatch(batchId), ct)
+                ?? throw VoucherLineRules.Invalid(nameof(StockReceiptLine.PrintBatchId), "Unknown print batch.");
+        }
 
         foreach (var line in receipt.Lines)
         {
@@ -137,18 +141,15 @@ public static class RecordStockReceiptHandler
                 throw new CustodyConflictException("Branch-locked template stock can only be received by its owner unit.");
             }
 
-            PrintBatch? batch = null;
-            if (line.PrintBatchId is { } batchId)
+            if (line.PrintBatchId is not { } printBatchId)
             {
-                await PrintBatchLock.ForReceiptAsync(db.Database, batchId, ct);
-                batch = await bus.InvokeAsync<PrintBatch?>(new GetPrintBatch(batchId), ct)
-                    ?? throw VoucherLineRules.Invalid(nameof(line.PrintBatchId), "Unknown print batch.");
-                if (batch.TemplateId != line.TemplateId)
-                {
-                    throw new CustodyConflictException("Print batch belongs to a different template.");
-                }
+                throw VoucherLineRules.Invalid(nameof(line.PrintBatchId), "Choose the print batch the stock comes from.");
+            }
 
-                batchQuantities[batchId] = batch.Quantity;
+            var batch = batches[printBatchId];
+            if (batch.TemplateId != line.TemplateId)
+            {
+                throw new CustodyConflictException("Print batch belongs to a different template.");
             }
 
             if (VoucherLineRules.IsSerialized(template))
@@ -158,15 +159,12 @@ public static class RecordStockReceiptHandler
 
                 var (seqFrom, seqTo, count) = VoucherLineRules.ParseValidatedRange(
                     line.SerialFrom, line.SerialTo, line.Quantity, schema);
-                if (batch is not null)
+                if (!SerialNumberCodec.TryParseSequence(batch.SerialFrom, schema, out var batchFrom) ||
+                    !SerialNumberCodec.TryParseSequence(batch.SerialTo, schema, out var batchTo) ||
+                    seqFrom < batchFrom ||
+                    seqTo > batchTo)
                 {
-                    if (!SerialNumberCodec.TryParseSequence(batch.SerialFrom, schema, out var batchFrom) ||
-                        !SerialNumberCodec.TryParseSequence(batch.SerialTo, schema, out var batchTo) ||
-                        seqFrom < batchFrom ||
-                        seqTo > batchTo)
-                    {
-                        throw new CustodyConflictException("Receipt serial range falls outside the print batch serial range.");
-                    }
+                    throw new CustodyConflictException("Receipt serial range falls outside the print batch serial range.");
                 }
 
                 line.SeqFrom = seqFrom;
@@ -199,10 +197,7 @@ public static class RecordStockReceiptHandler
 
         try
         {
-            if (await db.StockReceipts.AnyAsync(r => r.Code == receipt.Code, ct))
-            {
-                throw new CustodyConflictException($"Stock receipt code '{receipt.Code}' is already in use.");
-            }
+            receipt.Code = await VoucherCodes.NextAsync(db, VoucherCodes.StockReceipt, db.StockReceipts.Select(r => r.Code), ct);
 
             foreach (var line in receipt.Lines)
             {
@@ -227,7 +222,7 @@ public static class RecordStockReceiptHandler
                     var requestedInReceipt = receipt.Lines
                         .Where(x => x.PrintBatchId == batchId)
                         .Sum(x => x.Quantity);
-                    if (alreadyReceived + requestedInReceipt > batchQuantities[batchId])
+                    if (alreadyReceived + requestedInReceipt > batches[batchId].Quantity)
                     {
                         throw new CustodyConflictException("Received quantity exceeds the print batch quantity.");
                     }

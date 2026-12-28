@@ -3,7 +3,6 @@ import { BasePage } from './base.page';
 
 export class AgentTransfersPage extends BasePage {
   readonly agentInput = this.input('Đại lý *');
-  readonly codeInput = this.input('Mã phiếu *');
   readonly serialToInput = this.input('Đến seri dòng 1');
   readonly handOutSubmitButton = this.dialog.getByRole('button', { name: 'Giao cho đại lý' });
 

@@ -33,10 +33,10 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
         (_unitId, _serialSchemaId) = (unit.Id, schema.Id);
         _serialId = await TemplateAsync("SERIALIZED", _serialSchemaId);
         _quantityId = await TemplateAsync("QUANTITY", null);
-        await InvokeAsync<long>(new RecordStockReceiptRequest(NextCode(), CompanyA, Day, null,
+        await InvokeAsync<long>(new RecordStockReceiptRequest(CompanyA, Day, null,
         [
-            new StockReceiptLineInput(_serialId, 20, _unitId, 1000m, null, Serial(1), Serial(20)),
-            new StockReceiptLineInput(_quantityId, 30, _unitId, 1000m),
+            new StockReceiptLineInput(_serialId, 20, _unitId, 1000m, await _database.AddPrintBatchAsync(_serialId, 20, Serial(1), Serial(20)), Serial(1), Serial(20)),
+            new StockReceiptLineInput(_quantityId, 30, _unitId, 1000m, await _database.AddPrintBatchAsync(_quantityId, 30)),
         ]));
         _agentId = await AgentAsync(CompanyA);
         _otherAgentId = await AgentAsync(CompanyA);
@@ -112,9 +112,9 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
         await AssertConflictAsync(() => DeclareAsync(_otherAgentId, Declared(1, 1)));
         await AssertConflictAsync(() => DeclareAsync(_agentId, Declared(11, 11)));
         await AssertConflictAsync(() => InvokeAsync<long>(new CreateAllocationRequest(
-            NextCode(), CompanyA, DepartmentA, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(1), Serial(1))])));
+            CompanyA, DepartmentA, Day, null, [new AllocationLineInput(_serialId, 1, _unitId, Serial(1), Serial(1))])));
         await AssertConflictAsync(() => InvokeAsync<long>(new CreateRecallRequest(
-            NextCode(), Headquarters, CompanyA, Day, "Dư tồn", [new RecallLineInput(_serialId, 11)])));
+            Headquarters, CompanyA, Day, "Dư tồn", [new RecallLineInput(_serialId, 11)])));
 
         Assert.Equal($"1-10 WITH_AGENT {_agentId},11-20 AVAILABLE ", await SerialsAsync());
         Assert.Equal((5, 0), await BalanceAsync());
@@ -207,9 +207,9 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
         await InvalidAsync("RetailAgentId", () => HandOutAsync(TestIds.Missing, Range(1, 1)));
         await InvalidAsync("RetailAgentId", () => DeclareAsync(TestIds.Missing, Declared(1, 1)));
         await InvalidAsync("Direction", () => InvokeAsync<long>(new RecordAgentTransferRequest(
-            NextCode(), "SIDEWAYS", CompanyA, _agentId, Day, [Range(1, 1)])));
+            "SIDEWAYS", CompanyA, _agentId, Day, [Range(1, 1)])));
         await InvalidAsync("TransferredOn", () => InvokeAsync<long>(new RecordAgentTransferRequest(
-            NextCode(), AgentTransferDirection.ToAgent, CompanyA, _agentId, VietnamTime.Today.AddDays(1), [Range(1, 1)])));
+            AgentTransferDirection.ToAgent, CompanyA, _agentId, VietnamTime.Today.AddDays(1), [Range(1, 1)])));
         await AssertConflictAsync(() => HandOutAsync(_agentId, Range(1, 5), Range(5, 6)));
         await AssertConflictAsync(() => HandOutAsync(_agentId, Range(1, 5), Range(20, 21)));
 
@@ -244,10 +244,10 @@ public class AgentTransferTests(ModuleTestHost host) : IClassFixture<ModuleTestH
             NextCode(), "An", custodianId, new AgencyContractInput(NextCode(), Day.AddDays(-30))));
 
     private Task<long> HandOutAsync(long agentId, params AgentTransferLineInput[] lines) =>
-        InvokeAsync<long>(new RecordAgentTransferRequest(NextCode(), AgentTransferDirection.ToAgent, CompanyA, agentId, Day, lines));
+        InvokeAsync<long>(new RecordAgentTransferRequest(AgentTransferDirection.ToAgent, CompanyA, agentId, Day, lines));
 
     private Task<long> TakeBackAsync(long agentId, params AgentTransferLineInput[] lines) =>
-        InvokeAsync<long>(new RecordAgentTransferRequest(NextCode(), AgentTransferDirection.FromAgent, CompanyA, agentId, Day, lines));
+        InvokeAsync<long>(new RecordAgentTransferRequest(AgentTransferDirection.FromAgent, CompanyA, agentId, Day, lines));
 
     private Task<long> DeclareAsync(long? agentId, params TemporaryDeclarationLineInput[] lines) =>
         InvokeAsync<long>(new RecordTemporaryDeclarationRequest(CompanyA, CompanyA, IssuedAt, IssuanceSource.Phone, lines, agentId));

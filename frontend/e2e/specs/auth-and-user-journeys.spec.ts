@@ -58,8 +58,6 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     api,
   }) => {
     const tplCode = `SSO-${runTag}`;
-    const receiptCode = `PN-SSO-${runTag}`;
-    const allocCode = `CP-SSO-${runTag}`;
 
     await shell.loginWithKeycloak('kt.tsc');
 
@@ -83,14 +81,12 @@ test.describe('OIDC Authorization Code + PKCE with Keycloakify React Theme, Self
     trackTemplate(tplId);
 
     await api.receiveStock({
-      code: receiptCode,
       receivingCustodianId: HEADQUARTERS.id,
       receivedOn: '2026-01-15',
       lines: [{ templateId: tplId, quantity: 10, packagingUnitId: SHEET.id, unitPrice: 500 }],
     });
 
-    await api.allocateStock({
-      code: allocCode,
+    const { code: allocCode } = await api.allocateStock({
       fromCustodianId: HEADQUARTERS.id,
       toCustodianId: AN_GIANG.id,
       allocatedOn: '2026-01-16',

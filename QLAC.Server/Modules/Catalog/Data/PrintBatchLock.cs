@@ -9,5 +9,5 @@ internal static class PrintBatchLock
         database.ExecuteSqlAsync($"SELECT 1 FROM print_batch WHERE id = {id} FOR UPDATE", ct);
 
     public static Task ForReceiptAsync(DatabaseFacade database, long id, CancellationToken ct) =>
-        database.ExecuteSqlAsync($"SELECT 1 FROM print_batch WHERE id = {id} FOR SHARE", ct);
+        database.ExecuteSqlAsync($"SELECT 1 FROM print_batch WHERE id = {id} FOR UPDATE", ct);
 }

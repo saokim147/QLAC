@@ -48,7 +48,6 @@ interface SubmitRequestSheetProps {
 
 const EMPTY_LINE = { templateId: '', quantity: '' };
 const emptyForm = (): AllocationRequestFormValues => ({
-  code: '',
   requestedOn: todayIsoDate(),
   receivingAgentCode: '',
   note: '',
@@ -88,8 +87,7 @@ export function SubmitRequestSheet({
   const handleValidSubmit = async (values: AllocationRequestFormValues) => {
     setSubmitError(null);
     try {
-      await submitMutation.mutateAsync({
-        code: values.code,
+      const code = await submitMutation.mutateAsync({
         requestingCustodianId: custodianId,
         requestedOn: values.requestedOn,
         receivingAgentCode: values.receivingAgentCode,
@@ -97,7 +95,7 @@ export function SubmitRequestSheet({
         lines: values.lines.map((l) => ({ templateId: Number(l.templateId), quantity: Number(l.quantity) })),
       });
       toast.success(tr('Đã gửi đề nghị {code} đến {superior}.', {
-        code: values.code,
+        code,
         superior: getCustodianShortLabel(superiorId),
       }));
       onOpenChange(false);
@@ -129,17 +127,6 @@ export function SubmitRequestSheet({
 
             <FieldGroup>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Field data-invalid={Boolean(errors.code) || undefined}>
-                  <FieldLabel htmlFor="request-code">{tr('Mã đề nghị')} *</FieldLabel>
-                  <Input
-                    id="request-code"
-                    {...form.register('code')}
-                    aria-invalid={Boolean(errors.code) || undefined}
-                    placeholder={tr('VD: DN260001')}
-                  />
-                  {errors.code ? <FieldError>{errors.code.message}</FieldError> : null}
-                </Field>
-
                 <Field data-invalid={Boolean(errors.requestedOn) || undefined}>
                   <FieldLabel htmlFor="request-date">{tr('Ngày đề nghị')} *</FieldLabel>
                   <Controller

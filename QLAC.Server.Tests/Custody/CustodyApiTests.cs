@@ -17,6 +17,8 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
     private CatalogApiClient _catalog = null!;
     private CustodyApiClient _custody = null!;
 
+    private static readonly string Year = DateTime.UtcNow.AddHours(7).ToString("yy");
+
     public async Task InitializeAsync()
     {
         _testDb = await PostgresTestDatabase.CreateSeededAsync();
@@ -69,7 +71,6 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
         var batchId = batch.Data;
 
         var receipt = await _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            Code: "PN-API-01",
             ReceivingCustodianId: Headquarters,
             ReceivedOn: new DateOnly(2026, 12, 6),
             RecordedBy: "hq.user",
@@ -90,25 +91,24 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
         Assert.Equal($"/api/v1/custody/stock-receipts/{receiptId}", receipt.Location);
 
         var getReceipt = await _custody.GetStockReceiptAsync(receiptId);
-        Assert.Equal("PN-API-01", getReceipt.Data.Code);
+        Assert.Equal($"PN{Year}0001", getReceipt.Data.Code);
         Assert.Equal(50, Assert.Single(getReceipt.Data.Lines).SerialCount);
 
         var request = await _custody.SubmitAllocationRequestAsync(new SubmitAllocationRequest(
-            "DN-API-01", CompanyA, new DateOnly(2026, 12, 6), [new AllocationRequestLineInput(templateId, 40)], "AG-99", "Gấp"));
+            CompanyA, new DateOnly(2026, 12, 6), [new AllocationRequestLineInput(templateId, 40)], "AG-99", "Gấp"));
         Assert.Equal(HttpStatusCode.Created, request.Status);
         Assert.Equal($"/api/v1/custody/allocation-requests/{request.Data}", request.Location);
         var refused = await _custody.SubmitAllocationRequestAsync(new SubmitAllocationRequest(
-            "DN-API-02", CompanyA, new DateOnly(2026, 12, 6), [new AllocationRequestLineInput(templateId, 5)]));
+            CompanyA, new DateOnly(2026, 12, 6), [new AllocationRequestLineInput(templateId, 5)]));
         Assert.Equal(HttpStatusCode.NoContent,
             (await _custody.CloseAllocationRequestAsync(refused.Data, "reject", new(Headquarters, "Chưa quyết toán"))).Status);
         Assert.Equal(HttpStatusCode.Conflict,
             (await _custody.CloseAllocationRequestAsync(refused.Data, "withdraw", new(CompanyA, "x"))).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await _custody.CloseAllocationRequestAsync(TestIds.Missing, "reject", new(Headquarters, "x"))).Status);
-        Assert.Equal("DN-API-01", Assert.Single((await _custody.ListAllocationRequestsAsync(
+        Assert.Equal($"DN{Year}0001", Assert.Single((await _custody.ListAllocationRequestsAsync(
             new ListAllocationRequests(SuperiorCustodianId: Headquarters, Status: "REQUESTED"))).Data).Code);
 
         var allocation = await _custody.CreateAllocationAsync(new CreateAllocationRequest(
-            Code: "CP-API-01",
             AllocationRequestId: request.Data,
             FromCustodianId: Headquarters,
             ToCustodianId: CompanyA,
@@ -132,7 +132,7 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
         var pendingForRecipient = (await _custody.ListAllocationsAsync(
             new ListAllocations(ToCustodianId: CompanyA, Status: "PENDING_CONFIRMATION"))).Data;
         var pendingItem = Assert.Single(pendingForRecipient);
-        Assert.Equal((allocationId, "CP-API-01", "AG-99"),
+        Assert.Equal((allocationId, $"CP{Year}0001", "AG-99"),
             (pendingItem.Id, pendingItem.Code, pendingItem.ReceivingAgentCode));
 
         var confirmedBefore = (await _custody.ListAllocationsAsync(
@@ -182,17 +182,15 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
         var templateId = template.Data;
 
         var badReceipt = await _custody.RecordStockReceiptAsync(new RecordStockReceiptRequest(
-            Code: "",
             ReceivingCustodianId: 0,
             ReceivedOn: new DateOnly(2026, 12, 6),
             RecordedBy: "",
             Lines: []));
         Assert.Equal(HttpStatusCode.BadRequest, badReceipt.Status);
-        Assert.Contains(badReceipt.Errors!, e => e.Field == "Code");
+        Assert.Contains(badReceipt.Errors!, e => e.Field == "ReceivingCustodianId");
         Assert.Contains(badReceipt.Errors!, e => e.Field == "Lines");
 
         var badAlloc = await _custody.CreateAllocationAsync(new CreateAllocationRequest(
-            Code: "CP-BAD",
             FromCustodianId: Headquarters,
             ToCustodianId: Headquarters,
             AllocatedOn: new DateOnly(2026, 12, 7),
@@ -228,7 +226,6 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
             new ConfirmAllocationReceiptRequest(ConfirmedByCustodianId: CompanyA, ConfirmedBy: "user.2")));
 
         var validReceipt = new RecordStockReceiptRequest(
-            Code: "PN-UNIQ-01",
             ReceivingCustodianId: Headquarters,
             ReceivedOn: new DateOnly(2026, 12, 6),
             RecordedBy: "hq",
@@ -239,28 +236,13 @@ public class CustodyApiTests(ApiTestHost host) : IClassFixture<ApiTestHost>, IAs
                     Quantity: 1,
                     PackagingUnitId: unitId,
                     UnitPrice: 100m,
+                    PrintBatchId: await _testDb.AddPrintBatchAsync(templateId, 1, "API-0001", "API-0010"),
                     SerialFrom: "API-0001",
                     SerialTo: "API-0010")
             ]);
         Assert.Equal(HttpStatusCode.Created, (await _custody.RecordStockReceiptAsync(validReceipt)).Status);
 
-        var dupCode = await _custody.RecordStockReceiptAsync(validReceipt with
-        {
-            Lines =
-            [
-                new StockReceiptLineInput(
-                    TemplateId: templateId,
-                    Quantity: 1,
-                    PackagingUnitId: unitId,
-                    UnitPrice: 100m,
-                    SerialFrom: "API-0011",
-                    SerialTo: "API-0020")
-            ]
-        });
-        Assert.Equal(HttpStatusCode.Conflict, dupCode.Status);
-
         var unownedAlloc = await _custody.CreateAllocationAsync(new CreateAllocationRequest(
-            Code: "CP-UNOWNED",
             FromCustodianId: Headquarters,
             ToCustodianId: CompanyA,
             AllocatedOn: new DateOnly(2026, 12, 7),
