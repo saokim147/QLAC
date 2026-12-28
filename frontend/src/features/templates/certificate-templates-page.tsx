@@ -546,14 +546,9 @@ export function CertificateTemplatesPage() {
                             : '—'}
                         </TableCell>
                         <TableCell className="text-xs">
-                          <div className="flex flex-col">
-                            <span>{tr(OWNERSHIP_SCOPE_LABELS[tpl.ownershipScope])}</span>
-                            {tpl.ownerUnitId != null ? (
-                              <span className="text-muted-foreground">
-                                {getCustodianShortLabel(tpl.ownerUnitId)}
-                              </span>
-                            ) : null}
-                          </div>
+                          {tpl.ownershipScope === 'BRANCH_LOCKED' && tpl.ownerUnitId != null
+                            ? getCustodianShortLabel(tpl.ownerUnitId)
+                            : tr(OWNERSHIP_SCOPE_LABELS[tpl.ownershipScope])}
                         </TableCell>
                         <TableCell className="text-xs">
                           <div className="flex flex-col">
