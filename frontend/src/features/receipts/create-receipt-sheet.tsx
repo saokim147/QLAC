@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiClientError } from '@/api/client';
+import { TRACKING_MODE_LABELS } from '@/features/templates/template-labels';
 import { useTranslate } from '@/i18n/translate';
 import { useActionableCustodians, useActiveCustodianId, useActiveUsername } from '@/hooks/auth';
 import { useRecordStockReceipt } from '@/hooks/custody';
@@ -146,14 +147,14 @@ export function CreateReceiptSheet({
   const custodianItems = useActionableCustodians('stock.receive').map((c) => ({ value: String(c.id), label: c.shortLabel }));
   const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
   const templateItems = [
-    { value: '', label: tr('— Chọn mẫu ấn chỉ —') },
+    { value: '', label: tr('Chọn mẫu') },
     ...activeTemplates.map((t) => ({
       value: String(t.id),
-      label: `${t.code} v${t.version} — ${t.name} (${t.certificateDetail?.trackingMode ?? ''})`,
+      label: `${t.code} v${t.version} — ${t.name}`,
     })),
   ];
   const batchItems = [
-    { value: '', label: tr('— Không liên kết lô in —') },
+    { value: '', label: tr('Không gắn lô') },
     ...batches
       .filter((b) => {
         const tpl = b.templateId != null ? templateById.get(String(b.templateId)) : undefined;
@@ -236,8 +237,8 @@ export function CreateReceiptSheet({
     };
 
     try {
-      const id = await recordStockReceipt.mutateAsync(payload);
-      toast.success(tr('Đã ghi nhận phiếu nhập kho {code} (#{id}).', { code: payload.code, id }));
+      await recordStockReceipt.mutateAsync(payload);
+      toast.success(tr('Đã lưu phiếu nhập {code}.', { code: payload.code }));
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);
@@ -253,9 +254,9 @@ export function CreateReceiptSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-3xl">
         <SheetHeader>
-          <SheetTitle>{tr('Ghi nhận phiếu nhập kho ấn chỉ')}</SheetTitle>
+          <SheetTitle>{tr('Nhập kho mới')}</SheetTitle>
           <SheetDescription>
-            {tr('Phiếu nhập kho sau khi ghi nhận là bất biến và cộng thẳng vào tồn kho khả dụng của đơn vị nhận.')}
+            {tr('Phiếu đã lưu không sửa được.')}
           </SheetDescription>
         </SheetHeader>
 
@@ -276,7 +277,7 @@ export function CreateReceiptSheet({
               </Field>
 
               <Field data-invalid={Boolean(errors.receivingCustodianId) || undefined}>
-                <FieldLabel>{tr('Đơn vị nhận kho')} *</FieldLabel>
+                <FieldLabel>{tr('Đơn vị nhận')} *</FieldLabel>
                 <Controller
                   control={form.control}
                   name="receivingCustodianId"
@@ -286,7 +287,7 @@ export function CreateReceiptSheet({
                       value={field.value}
                       onValueChange={(v) => v && field.onChange(v)}
                     >
-                      <SelectTrigger aria-label={tr('Đơn vị nhận kho')} className="w-full">
+                      <SelectTrigger aria-label={tr('Đơn vị nhận')} className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent alignItemWithTrigger={false}>
@@ -336,7 +337,7 @@ export function CreateReceiptSheet({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="receipt-attachment">{tr('Số chứng từ đính kèm')}</FieldLabel>
+                <FieldLabel htmlFor="receipt-attachment">{tr('Số chứng từ')}</FieldLabel>
                 <Input
                   id="receipt-attachment"
                   {...form.register('attachmentRef')}
@@ -349,7 +350,7 @@ export function CreateReceiptSheet({
           <Separator />
 
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">{tr('Chi tiết dòng nhập')} ({fields.length})</h2>
+            <h2 className="text-sm font-semibold">{tr('Ấn chỉ nhập kho')} ({fields.length})</h2>
             <Button
               type="button"
               variant="outline"
@@ -395,7 +396,7 @@ export function CreateReceiptSheet({
                       <span className="text-xs font-semibold">{tr('Dòng')} #{index + 1}</span>
                       {tpl?.certificateDetail ? (
                         <Badge variant="outline" className="text-xs">
-                          {tpl.certificateDetail.trackingMode}
+                          {tr(TRACKING_MODE_LABELS[tpl.certificateDetail.trackingMode])}
                         </Badge>
                       ) : null}
                     </div>
@@ -410,10 +411,10 @@ export function CreateReceiptSheet({
                   {branchMismatch && tpl ? (
                     <Alert variant="destructive" data-testid={`branch-lock-warning-${index}`}>
                       <AlertTriangle />
-                      <AlertTitle>{tr('Cảnh báo khóa đơn vị (BRANCH_LOCKED)')}</AlertTitle>
+                      <AlertTitle>{tr('Sai đơn vị nhận')}</AlertTitle>
                       <AlertDescription>
                         <Trans
-                          message="Mẫu {code} chỉ được nhập kho bởi {custodian}. Máy chủ sẽ từ chối nếu nhập cho đơn vị khác."
+                          message="Chỉ {custodian} được nhập mẫu {code}."
                           values={{
                             code: tpl.code,
                             custodian: <strong>{getCustodianShortLabel(tpl.ownerUnitId)}</strong>,
@@ -426,7 +427,7 @@ export function CreateReceiptSheet({
                   <FieldGroup>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field>
-                        <FieldLabel>{tr('Chọn từ Lô in (tự động điền)')}</FieldLabel>
+                        <FieldLabel>{tr('Lô in')}</FieldLabel>
                         <Controller
                           control={form.control}
                           name={`lines.${index}.printBatchId`}
@@ -542,7 +543,7 @@ export function CreateReceiptSheet({
                           )}
                         />
                         {isQty ? (
-                          <FieldDescription>{tr('Khóa theo đơn vị quản lý của mẫu QUANTITY.')}</FieldDescription>
+                          <FieldDescription>{tr('Theo đơn vị quản lý của mẫu.')}</FieldDescription>
                         ) : null}
                         {lineErrors?.packagingUnitId ? (
                           <FieldError>{lineErrors.packagingUnitId.message}</FieldError>
@@ -639,7 +640,7 @@ export function CreateReceiptSheet({
             </Button>
             <Button type="submit" disabled={submitting}>
               {submitting ? <Spinner data-icon="inline-start" /> : null}
-              {tr('Ghi nhận nhập kho')}
+              {tr('Nhập kho')}
             </Button>
           </SheetFooter>
         </form>

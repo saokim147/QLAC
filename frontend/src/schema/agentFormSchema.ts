@@ -4,8 +4,8 @@ import type { AgencyContract } from '@/types/custody';
 import { idValue, isoDateText, requiredText } from './form-field';
 
 const contractFields = {
-  contractNumber: requiredText('Vui lòng nhập số hợp đồng.'),
-  startsOn: isoDateText('Vui lòng chọn ngày bắt đầu hiệu lực.'),
+  contractNumber: requiredText('Nhập số hợp đồng.'),
+  startsOn: isoDateText('Chọn ngày bắt đầu hiệu lực.'),
   endsOn: z.string(),
 };
 
@@ -22,9 +22,9 @@ export const contractFormSchema = z.object(contractFields).refine(endsAfterStart
 export type ContractFormValues = z.infer<typeof contractFormSchema>;
 
 const agentFields = {
-  code: requiredText('Vui lòng nhập mã đại lý.'),
-  name: requiredText('Vui lòng nhập tên đại lý.'),
-  managingCustodianId: idValue('Vui lòng chọn đơn vị quản lý đại lý.'),
+  code: requiredText('Nhập mã đại lý.'),
+  name: requiredText('Nhập tên đại lý.'),
+  managingCustodianId: idValue('Chọn đơn vị quản lý đại lý.'),
 };
 
 export const agentFormSchema = z
@@ -45,11 +45,11 @@ export const toContractPayload = (values: ContractFormValues) => ({
 
 export const buildTerminationFormSchema = (contract: Pick<AgencyContract, 'startsOn' | 'endsOn'>) =>
   z.object({
-    terminatedOn: isoDateText('Vui lòng chọn ngày chấm dứt.').refine(
+    terminatedOn: isoDateText('Chọn ngày chấm dứt.').refine(
       (day) => day >= contract.startsOn && (contract.endsOn === null || day <= contract.endsOn),
       { message: messageKey('Ngày chấm dứt phải nằm trong thời hạn hợp đồng.') },
     ),
-    reason: requiredText('Vui lòng nhập lý do.'),
+    reason: requiredText('Nhập lý do.'),
   });
 
 export type TerminationFormValues = z.infer<ReturnType<typeof buildTerminationFormSchema>>;

@@ -18,7 +18,7 @@ export interface CreateTemplateInput {
   contentMode?: 'WITH_CONTENT' | 'BLANK';
 }
 
-const SCOPE_LABELS = { HQ_SHARED: 'Dùng chung', BRANCH_LOCKED: 'Riêng đơn vị' };
+const SCOPE_LABELS = { HQ_SHARED: 'Dùng chung', BRANCH_LOCKED: 'Chỉ đơn vị' };
 const TRACKING_LABELS = { SERIALIZED: 'Theo seri', QUANTITY: 'Theo số lượng' };
 const CONTENT_LABELS = { WITH_CONTENT: 'In sẵn', BLANK: 'Phôi trắng' };
 
@@ -34,16 +34,16 @@ export class TemplatesPage extends BasePage {
   readonly editButton = this.page.getByRole('button', { name: 'Sửa' });
   readonly trackingModeSelect = this.page.getByTestId('tpl-tracking-mode');
   readonly serialSchemaSelect = this.page.getByTestId('tpl-serial-schema');
-  readonly searchInput = this.page.getByLabel('Tìm theo mã hoặc tên mẫu');
+  readonly searchInput = this.page.getByLabel('Tìm mẫu');
   readonly resetSearchButton = this.page.getByRole('button', { name: 'Tìm mới' });
   readonly sortByIdButton = this.page.getByRole('button', { name: 'ID', exact: true });
   readonly createButton = this.page.getByRole('button', { name: 'Thêm mới' });
   readonly createSheetHeading = this.page.getByRole('heading', { name: 'Thêm mẫu ấn chỉ' });
   readonly retireButton = this.page.getByRole('button', { name: 'Ngưng sử dụng' });
   readonly retireConfirmHeading = this.page.getByRole('heading', {
-    name: 'Ngưng sử dụng mẫu ấn chỉ?',
+    name: 'Ngưng sử dụng mẫu?',
   });
-  readonly retireConfirmButton = this.page.getByRole('button', { name: 'Xác nhận ngưng sử dụng' });
+  readonly retireConfirmButton = this.page.getByRole('alertdialog').getByRole('button', { name: 'Ngưng sử dụng' });
   readonly rows = this.page.locator('tbody tr');
   readonly footer = this.page.getByText(/^Hiển thị /);
   readonly pageSizeSelect = this.page.getByLabel('Số dòng mỗi trang');
@@ -157,7 +157,7 @@ export class TemplatesPage extends BasePage {
   }
 
   async expectRows(from: number, to: number, total: number): Promise<void> {
-    await expect(this.footer).toHaveText(`Hiển thị ${from}-${to} / ${total} mẫu ấn chỉ`);
+    await expect(this.footer).toHaveText(`Hiển thị ${from}-${to} / ${total} mẫu`);
   }
 
   async currentRange(): Promise<{ from: number; to: number; total: number }> {

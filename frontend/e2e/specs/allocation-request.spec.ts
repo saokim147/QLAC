@@ -108,5 +108,5 @@ test('allocation request: ask -> reject one -> allocate less than asked -> confi
   await allocationsPage.confirmAllocation(allocationCode);
   await shell.navigateViaSidebar('stock');
   await stockPage.filterByTemplate(tplCode);
-  await expect(stockPage.holdingRow('250000001', '250000030', tplCode)).toContainText('AVAILABLE');
+  await expect(stockPage.holdingRow('250000001', '250000030', tplCode)).toContainText('Khả dụng');
 });

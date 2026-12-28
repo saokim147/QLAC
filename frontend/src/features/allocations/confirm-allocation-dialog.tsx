@@ -68,7 +68,7 @@ export function ConfirmAllocationDialog({
           expectedAdjustments: allocation.adjustments.length,
         },
       });
-      toast.success(tr('Đã xác nhận nhận phiếu cấp phát {code}.', { code: allocation.code }));
+      toast.success(tr('Đã nhận phiếu {code}.', { code: allocation.code }));
       onOpenChange(false);
     } catch (err) {
       setSubmitError(err);
@@ -84,9 +84,9 @@ export function ConfirmAllocationDialog({
     <Dialog open={Boolean(allocation)} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{tr('Xác nhận nhận ấn chỉ')} — {allocation?.code}</DialogTitle>
+          <DialogTitle>{tr('Xác nhận nhận')} — {allocation?.code}</DialogTitle>
           <DialogDescription>
-            {tr('Chuyển toàn bộ ấn chỉ từ trạng thái đang vận chuyển (IN_TRANSIT) sang tồn kho khả dụng (AVAILABLE) của đơn vị nhận.')}
+            {tr('Ấn chỉ sẽ vào kho của đơn vị nhận.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -123,7 +123,7 @@ export function ConfirmAllocationDialog({
                 </div>
               ) : null}
               <div className="mt-1 flex flex-col gap-1 border-t pt-2">
-                <span className="font-medium">{tr('Chi tiết ấn chỉ bàn giao')}:</span>
+                <span className="font-medium">{tr('Ấn chỉ bàn giao')}:</span>
                 {allocation.lines.map((line) => {
                   const tpl = templateById.get(line.templateId);
                   return (
@@ -145,7 +145,7 @@ export function ConfirmAllocationDialog({
 
             <FieldGroup>
               <Field data-invalid={Boolean(fieldErrors.confirmedBy) || undefined}>
-                <FieldLabel htmlFor="confirm-by-input">{tr('Người xác nhận nhận')} *</FieldLabel>
+                <FieldLabel htmlFor="confirm-by-input">{tr('Người nhận')} *</FieldLabel>
                 <Input
                   id="confirm-by-input"
                   value={confirmedBy}

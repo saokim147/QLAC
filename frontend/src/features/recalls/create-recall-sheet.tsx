@@ -20,7 +20,6 @@ import {
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
@@ -29,7 +28,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslate } from '@/i18n/translate';
 import { useActiveCustodianId, useViewableCustodians } from '@/hooks/auth';
 import { useCreateRecall, useCustodianStock, useRecalls } from '@/hooks/custody';
-import { getCustodianShortLabel, getPackagingUnitName, getSubordinates } from '@/reference-data';
+import { getPackagingUnitName, getSubordinates } from '@/reference-data';
 import { recallRequestFormSchema, type RecallRequestFormValues } from '@/schema/recallFormSchema';
 import type { PublicationTemplate } from '@/types/catalog';
 import { todayIsoDate } from '@/utils/date';
@@ -101,7 +100,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
     .filter((t) => !showsStock || available.has(t.id))
     .map((t) => ({
       value: String(t.id),
-      label: `${t.code} v${t.version} — ${t.name}${t.status === 'ACTIVE' ? '' : tr(' (ngừng sử dụng)')}`,
+      label: `${t.code} v${t.version} — ${t.name}${t.status === 'ACTIVE' ? '' : tr(' (đã ngưng)')}`,
     }));
   const subordinateItems = subordinates.map((c) => ({ value: String(c.id), label: c.shortLabel }));
 
@@ -129,12 +128,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex w-full flex-col overflow-y-auto data-[side=right]:sm:max-w-2xl">
         <SheetHeader>
-          <SheetTitle>{tr('Lập phiếu thu hồi ấn chỉ')}</SheetTitle>
-          <SheetDescription>
-            {tr('{superior} yêu cầu đơn vị cấp dưới trực tiếp trả lại ấn chỉ chưa phát hành. Tồn kho chỉ thay đổi khi cấp dưới trả.', {
-              superior: getCustodianShortLabel(superiorId),
-            })}
-          </SheetDescription>
+          <SheetTitle>{tr('Lập phiếu thu hồi')}</SheetTitle>
         </SheetHeader>
 
         <form
@@ -234,14 +228,14 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
           </FieldGroup>
 
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">{tr('Ấn chỉ cần thu hồi')} ({fields.length})</h2>
+            <h2 className="text-sm font-semibold">{tr('Ấn chỉ thu hồi')} ({fields.length})</h2>
             <Button type="button" variant="outline" size="sm" onClick={() => append(EMPTY_LINE)}>
               <Plus data-icon="inline-start" />
               {tr('Thêm dòng')}
             </Button>
           </div>
           {showsStock && stockQuery.data && templateItems.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{tr('Đơn vị này không còn ấn chỉ khả dụng để thu hồi.')}</p>
+            <p className="text-sm text-muted-foreground">{tr('Đơn vị không còn ấn chỉ khả dụng.')}</p>
           ) : null}
 
           {fields.map((field, index) => {
@@ -265,7 +259,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
                         <SelectTrigger aria-label={tr('Mẫu ấn chỉ dòng {line}', {
                           line: index + 1,
                         })} className="w-full">
-                          <SelectValue placeholder={showsStock ? tr('Chọn mẫu đang tồn kho') : tr('Chọn mẫu ấn chỉ')} />
+                          <SelectValue placeholder={showsStock ? tr('Chọn mẫu') : tr('Chọn mẫu')} />
                         </SelectTrigger>
                         <SelectContent alignItemWithTrigger={false}>
                           <SelectGroup>
@@ -327,7 +321,7 @@ export function CreateRecallSheet({ open, onOpenChange, templates }: CreateRecal
             </Button>
             <Button type="submit" disabled={createMutation.isPending}>
               {createMutation.isPending ? <Spinner data-icon="inline-start" /> : null}
-              {tr('Gửi yêu cầu thu hồi')}
+              {tr('Gửi yêu cầu')}
             </Button>
           </SheetFooter>
         </form>

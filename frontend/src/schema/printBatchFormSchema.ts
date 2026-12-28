@@ -11,13 +11,13 @@ import {
 } from './form-field';
 
 export const printBatchFormBaseSchema = z.object({
-  templateId: idValue('Vui lòng chọn mẫu ấn chỉ.'),
-  printerId: idValue('Vui lòng chọn nhà in.'),
-  printedOn: isoDateText('Vui lòng chọn ngày in.'),
-  quantity: positiveIntText('Số lượng phải là số nguyên lớn hơn 0.'),
-  quantityUnitId: idValue('Vui lòng chọn đơn vị tính.'),
-  unitCost: nonNegativeNumberText('Đơn giá in phải là số không âm.'),
-  currency: z.string().trim().length(3, { message: messageKey('Tiền tệ phải đúng 3 ký tự (VD: VND).') }),
+  templateId: idValue('Chọn mẫu ấn chỉ.'),
+  printerId: idValue('Chọn nhà in.'),
+  printedOn: isoDateText('Chọn ngày in.'),
+  quantity: positiveIntText('Nhập số nguyên từ 1 trở lên.'),
+  quantityUnitId: idValue('Chọn đơn vị tính.'),
+  unitCost: nonNegativeNumberText('Nhập đơn giá từ 0 trở lên.'),
+  currency: z.string().trim().length(3, { message: messageKey('Nhập đúng 3 ký tự (VD: VND).') }),
   serialFrom: z.string(),
   serialTo: z.string(),
 });
@@ -36,7 +36,7 @@ export function buildPrintBatchFormSchema(templates: readonly PublicationTemplat
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['serialFrom'],
-        message: translate('Mẫu quản lý theo seri phải nhập đầy đủ dải seri.'),
+        message: translate('Nhập đủ dải seri.'),
       });
       return;
     }

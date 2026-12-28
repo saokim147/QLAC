@@ -18,8 +18,8 @@ export class RequestsPage extends BasePage {
     return this.page.getByRole('link', { name: `Xem tình hình sử dụng của ${unitLabel}` });
   }
 
-  readonly pendingTab = this.page.getByRole('tab', { name: /Chờ đơn vị tôi duyệt/ });
-  readonly allTab = this.page.getByRole('tab', { name: 'Tất cả đề nghị' });
+  readonly pendingTab = this.page.getByRole('tab', { name: /Cần duyệt/ });
+  readonly allTab = this.page.getByRole('tab', { name: 'Tất cả' });
   readonly submitButton = this.page.getByRole('button', { name: 'Lập đề nghị' });
   readonly rows = this.page.getByTestId('request-row');
   readonly details = this.page.getByTestId('request-detail-row');

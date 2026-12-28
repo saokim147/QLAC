@@ -215,7 +215,7 @@ export function TemplateForm({
   const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
   const scopeItems = [
     { value: 'HQ_SHARED', label: tr('Dùng chung') },
-    { value: 'BRANCH_LOCKED', label: tr('Riêng đơn vị') },
+    { value: 'BRANCH_LOCKED', label: tr('Chỉ đơn vị') },
   ].filter(
     (item) =>
       item.value === 'BRANCH_LOCKED' ||
@@ -939,7 +939,7 @@ export function TemplateForm({
                 <Badge variant="secondary" className="gap-1">
                   <Lock className="size-3" />
                   {isRetired
-                    ? tr('Đã ngưng sử dụng')
+                    ? tr('Đã ngưng')
                     : hasPrintBatches
                       ? tr('Khóa sau khi in')
                       : tr('Chỉ xem')}

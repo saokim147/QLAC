@@ -72,7 +72,7 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                 </Row>
                 <Row label={tr('Trạng thái')}>
                   <StatusBadge status={user.enabled ? 'ENABLED' : 'LOCKED'}>
-                    {user.enabled ? tr('Đang hoạt động') : tr('Đã khóa')}
+                    {user.enabled ? tr('Đang dùng') : tr('Đã khóa')}
                   </StatusBadge>
                 </Row>
                 <Row label={tr('Vai trò')}>
@@ -102,7 +102,7 @@ export function UserDetailSheet({ userId, onOpenChange }: UserDetailSheetProps) 
                     </div>
                   ))}
                 </Row>
-                <Row label={tr('Yêu cầu cần thực hiện')}>
+                <Row label={tr('Việc cần làm')}>
                   {user.requiredActions.length > 0 ? user.requiredActions.join(', ') : '—'}
                 </Row>
                 <Row label={tr('Ngày tạo')}>

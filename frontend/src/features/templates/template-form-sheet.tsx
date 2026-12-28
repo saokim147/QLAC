@@ -30,7 +30,7 @@ export function TemplateFormSheet({ open, onOpenChange, editingTemplate, ...form
                   : tr('Sửa mẫu ấn chỉ #{id}', { id: editingTemplate.id })}
               </SheetTitle>
               {editingTemplate.status === 'RETIRED' ? (
-                <SheetDescription>{tr('Đã ngưng sử dụng, chỉ xem.')}</SheetDescription>
+                <SheetDescription>{tr('Đã ngưng, chỉ xem.')}</SheetDescription>
               ) : null}
             </SheetHeader>
             <TemplateForm

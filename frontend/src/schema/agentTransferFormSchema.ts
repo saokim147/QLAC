@@ -6,14 +6,14 @@ import { idValue, isoDateText, requiredText } from './form-field';
 import { checkStockLines, toStockLinePayload, type TemplateById } from './voucher-lines';
 
 const agentTransferBaseSchema = z.object({
-  code: requiredText('Vui lòng nhập mã phiếu.'),
-  retailAgentId: idValue('Vui lòng chọn đại lý.'),
-  transferredOn: isoDateText('Vui lòng chọn ngày giao nhận.'),
+  code: requiredText('Nhập mã phiếu.'),
+  retailAgentId: idValue('Chọn đại lý.'),
+  transferredOn: isoDateText('Chọn ngày giao nhận.'),
   note: z.string(),
   lines: z
     .array(
       z.object({
-        templateId: idValue('Vui lòng chọn mẫu ấn chỉ.'),
+        templateId: idValue('Chọn mẫu ấn chỉ.'),
         quantity: z.string(),
         serialFrom: z.string().trim(),
         serialTo: z.string().trim(),

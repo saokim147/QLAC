@@ -142,15 +142,15 @@ export function BatchFormSheet({
   }, [open, editingBatch, defaultPrinterId, form]);
 
   const templateItems = [
-    { value: '', label: tr('— Chọn mẫu ấn chỉ —') },
+    { value: '', label: tr('Chọn mẫu') },
     ...selectableTemplates.map((t) => ({
       value: String(t.id),
-      label: `${t.code} v${t.version} — ${t.name} (${t.certificateDetail?.trackingMode ?? ''})`,
+      label: `${t.code} v${t.version} — ${t.name}`,
     })),
   ];
   const printerItems = selectablePrinters.map((p) => ({
     value: String(p.id),
-    label: `#${p.id} ${p.name}${p.status === 'RETIRED' ? tr(' (ngừng sử dụng)') : ''}`,
+    label: `#${p.id} ${p.name}${p.status === 'RETIRED' ? tr(' (đã ngưng)') : ''}`,
   }));
   const unitItems = PACKAGING_UNITS.map((u) => ({ value: String(u.id), label: tr(u.name) }));
 
@@ -178,7 +178,7 @@ export function BatchFormSheet({
         toast.success(tr('Đã cập nhật lô in #{id}.', { id: editingBatch.id }));
       } else {
         const newId = await createMutation.mutateAsync(payload);
-        toast.success(tr('Đã ghi nhận lô in #{newId}.', { newId }));
+        toast.success(tr('Đã thêm lô in #{newId}.', { newId }));
       }
       onOpenChange(false);
     } catch (err) {
@@ -198,9 +198,9 @@ export function BatchFormSheet({
           <SheetTitle>
             {editingBatch
               ? readOnly
-                ? tr('Chi tiết lô in #{id}', { id: editingBatch.id })
+                ? tr('Lô in #{id}', { id: editingBatch.id })
                 : tr('Sửa lô in #{id}', { id: editingBatch.id })
-              : tr('Thêm lô in ấn chỉ')}
+              : tr('Thêm lô in')}
           </SheetTitle>
         </SheetHeader>
 
@@ -385,7 +385,7 @@ export function BatchFormSheet({
                 data-invalid={Boolean(errors.currency) || undefined}
                 data-disabled={readOnly || undefined}
               >
-                <FieldLabel htmlFor="batch-currency">{tr('Tiền tệ (3 ký tự)')} *</FieldLabel>
+                <FieldLabel htmlFor="batch-currency">{tr('Tiền tệ')} *</FieldLabel>
                 <Input
                   id="batch-currency"
                   {...form.register('currency')}
@@ -401,7 +401,7 @@ export function BatchFormSheet({
               <div className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-3">
                 {schema ? (
                   <p className="text-xs text-muted-foreground" data-testid="batch-schema-hint">
-                    {tr('Định dạng seri mẫu')}: <span className="font-mono font-medium">{describeSerialPattern(schema)}</span>
+                    {tr('Định dạng seri')}: <span className="font-mono font-medium">{describeSerialPattern(schema)}</span>
                   </p>
                 ) : null}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -440,7 +440,7 @@ export function BatchFormSheet({
               </div>
             ) : (
               <FieldDescription>
-                {tr('Mẫu quản lý theo số lượng (QUANTITY) không sử dụng dải seri.')}
+                {tr('Mẫu theo số lượng không dùng dải seri.')}
               </FieldDescription>
             )}
           </FieldGroup>
@@ -452,7 +452,7 @@ export function BatchFormSheet({
             {!readOnly ? (
               <Button type="submit" disabled={submitting}>
                 {submitting ? <Spinner data-icon="inline-start" /> : null}
-                {editingBatch ? tr('Lưu lô in') : tr('Ghi nhận lô in')}
+                {editingBatch ? tr('Lưu lô in') : tr('Thêm lô in')}
               </Button>
             ) : null}
           </SheetFooter>

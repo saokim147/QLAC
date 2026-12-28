@@ -1,7 +1,7 @@
 import { expect, test } from '../fixtures';
 import { AN_GIANG, BOOK, HEADQUARTERS, SHEET, serialSchema } from '../support/reference';
 
-const CONFLICT_HEADING = 'Xung đột dữ liệu nghiệp vụ (409)';
+const CONFLICT_HEADING = 'Xung đột dữ liệu';
 
 test.describe('Backend 400/409 error contracts and mutation locks', () => {
   test('blocks invalid create/edit forms client-side, surfaces 409 conflicts, enforces post-print and retirement locks', async ({
@@ -173,7 +173,7 @@ test.describe('Backend 400/409 error contracts and mutation locks', () => {
 
     await shell.navigateViaSidebar('templates');
     await templatesPage.retireTemplate(branchCode);
-    await expect(templatesPage.rowByCode(branchCode)).toContainText('RETIRED');
+    await expect(templatesPage.rowByCode(branchCode)).toContainText('Đã ngưng');
 
     await templatesPage.doubleClickRow(branchCode);
     await expect(templatesPage.saveChangesButton).toHaveCount(0);

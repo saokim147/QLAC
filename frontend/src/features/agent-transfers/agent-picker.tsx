@@ -48,7 +48,7 @@ export function AgentPicker({ id, custodianId, value, invalid, onChange }: Agent
     <div className="flex flex-col gap-2">
       <Input
         id={id}
-        placeholder={tr('Mã, tên đại lý hoặc số hợp đồng...')}
+        placeholder={tr('Mã, tên, số hợp đồng...')}
         value={text}
         onChange={(e) => setText(e.target.value)}
         aria-invalid={invalid || undefined}

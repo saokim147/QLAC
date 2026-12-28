@@ -9,16 +9,16 @@ import { countLine, sumLines } from './voucher-lines';
 
 export const recallRequestFormSchema = z
   .object({
-    code: requiredText('Vui lòng nhập mã phiếu thu hồi.'),
-    subordinateCustodianId: idValue('Vui lòng chọn đơn vị cấp dưới.'),
-    requestedOn: isoDateText('Vui lòng chọn ngày yêu cầu.'),
+    code: requiredText('Nhập mã phiếu thu hồi.'),
+    subordinateCustodianId: idValue('Chọn đơn vị cấp dưới.'),
+    requestedOn: isoDateText('Chọn ngày yêu cầu.'),
     dueOn: z.string(),
-    reason: requiredText('Vui lòng nhập lý do thu hồi.'),
+    reason: requiredText('Nhập lý do thu hồi.'),
     lines: z
       .array(
         z.object({
-          templateId: idValue('Vui lòng chọn mẫu ấn chỉ.'),
-          quantity: positiveIntText('Số lượng phải là số nguyên lớn hơn 0.'),
+          templateId: idValue('Chọn mẫu ấn chỉ.'),
+          quantity: positiveIntText('Nhập số nguyên từ 1 trở lên.'),
         }),
       )
       .min(1, { message: messageKey('Phiếu thu hồi cần ít nhất một dòng.') }),
@@ -45,7 +45,7 @@ export const recallRequestFormSchema = z
 export type RecallRequestFormValues = z.infer<typeof recallRequestFormSchema>;
 
 const recallReturnBaseSchema = z.object({
-  returnedOn: isoDateText('Vui lòng chọn ngày trả.'),
+  returnedOn: isoDateText('Chọn ngày trả.'),
   scheduleRef: z.string(),
   shortfallReason: z.string(),
   lines: z
@@ -77,7 +77,7 @@ export function buildRecallReturnFormSchema(
         const parsed = schema ? parseSerialRange(line.serialFrom, line.serialTo, schema) : null;
         if (parsed && !parsed.ok) issue(['lines', index, 'serialFrom'], parsed.error);
       } else if (countLine(line, undefined) === 0) {
-        issue(['lines', index, 'quantity'], translate('Số lượng phải là số nguyên lớn hơn 0.'));
+        issue(['lines', index, 'quantity'], translate('Nhập số nguyên từ 1 trở lên.'));
       }
     });
 
@@ -98,7 +98,7 @@ export function buildRecallReturnFormSchema(
     }
     const isShort = requested.some((r) => (totals.get(String(r.templateId)) ?? 0) < r.quantity);
     if (isShort && data.shortfallReason.trim() === '') {
-      issue(['shortfallReason'], translate('Trả thiếu so với yêu cầu thì phải ghi lý do.'));
+      issue(['shortfallReason'], translate('Trả thiếu thì phải ghi lý do.'));
     }
   });
 }
