@@ -1,5 +1,7 @@
 export const en = {
   'Ngôn ngữ': 'Language',
+  'Chế độ sáng': 'Light mode',
+  'Chế độ tối': 'Dark mode',
   'QLAC — Quản lý Ấn chỉ Bảo hiểm': 'QLAC — Insurance Certificate Management',
   'Quản lý Ấn chỉ Bảo hiểm': 'Insurance Certificate Management',
 

@@ -23,6 +23,7 @@ import { getCustodianShortLabel } from '@/reference-data';
 import { Trans } from '@/i18n/trans';
 import { formatDateTime } from '@/utils/format';
 import { LanguageSwitch } from '@/components/shared/language-switch';
+import { ThemeSwitch } from '@/components/shared/theme-switch';
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const tr = useTranslate();
@@ -90,8 +91,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (!user?.isAuthenticated) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
-        <div className="absolute top-4 right-4">
+        <div className="absolute top-4 right-4 flex items-center gap-2.5">
           <LanguageSwitch />
+          <ThemeSwitch />
         </div>
         <Card className="w-full max-w-md shadow-sm" data-testid="auth-signin-card">
           <CardHeader className="space-y-2 text-center">
@@ -129,12 +131,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (!user.isOnboarded) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
-        <div className="absolute top-4 right-4">
+        <div className="absolute top-4 right-4 flex items-center gap-2.5">
           <LanguageSwitch />
+          <ThemeSwitch />
         </div>
         <Card className="w-full max-w-lg shadow-sm" data-testid="auth-pending-onboarding-card">
           <CardHeader className="space-y-2">
-            <div className="flex items-center gap-2 text-amber-600">
+            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
               <ShieldAlert className="size-5" />
               <CardTitle className="text-lg">{tr('Tài khoản chưa được phân quyền')}</CardTitle>
             </div>

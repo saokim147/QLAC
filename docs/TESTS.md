@@ -1284,6 +1284,22 @@ Setup: the store is reset before each test.
 - **`keeps the reach of every permission a role holds and leaves out the rest`**: two permissions go into the form and come back unchanged; the others show as not granted.
 - **`refuses a role code Keycloak or the server would not accept`**: codes that are too short, or have capitals, accents, a leading digit or a dash, fail on the code field.
 
+### 2.19 Theme store (`src/stores/__tests__/theme-store.test.ts`)
+
+Setup: the store is reset to light before each test.
+
+**`starts light, switches to dark and back, and resets`**
+1. Switch the mode twice; expect dark, then light.
+2. Switch to dark and reset; expect light.
+
+**`persists only the theme`**
+1. Switch to dark.
+2. Expect only the mode in the data to be persisted.
+
+**`ignores a stored theme the app does not support`**
+1. Restore a stored `dark`; expect dark.
+2. Restore `sepia`, then nothing; expect light both times.
+
 ## 3. End-to-end tests
 
 These drive the real app in a browser, against the real server, database and Keycloak.
@@ -1409,6 +1425,11 @@ These drive the real app in a browser, against the real server, database and Key
 **`hides the sidebar, keeps it hidden after page.reload() and shows it again`**
 1. Click the menu button in the header; expect the sidebar hidden and the button named "Hiện menu".
 2. Reload; expect the sidebar still hidden. Click again; expect it shown.
+
+**`switches to dark mode, keeps it after page.reload() and logout, and switches back`**
+1. Click the mode button in the header; expect dark mode and the button named "Chế độ sáng".
+2. Reload; expect dark mode. Log out; expect the sign-in screen still dark.
+3. Click the button there; expect light mode.
 
 ### 3.9 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
 

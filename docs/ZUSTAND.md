@@ -54,7 +54,7 @@ Zustand stores live outside the React tree and survive component unmounts.
 - Every store **must** expose `actions.reset()` restoring `initialState`.
 - Every store **must** register its reset callback at module load via `registerStoreReset` from `src/stores/reset-registry.ts`.
 - `useLogout` in `src/hooks/auth.ts` calls `resetAllStores()` alongside `queryClient.clear()` so drafts and workspace selections never leak across sessions.
-- `useLanguageStore` and `useLayoutStore` are the exceptions: the language and the hidden sidebar belong to the browser, not the session, so logout keeps them. The sign-in screen stays in the chosen language.
+- `useLanguageStore`, `useLayoutStore` and `useThemeStore` are the exceptions: the language, the hidden sidebar and the light or dark mode belong to the browser, not the session, so logout keeps them. The sign-in screen stays in the chosen language and mode.
 
 ## Testing (Vitest)
 
