@@ -5,9 +5,9 @@ What every automated test in QLAC does, step by step.
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
 | [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 187 methods (244 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 115 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 118 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on pushes to any branch except `main`, when `infra/` or the workflows changed |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 20 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 21 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
 
 ```bash
 # Backend
@@ -1334,6 +1334,22 @@ Setup: the store is reset before each test.
 | `works out the last serial from the first serial and the quantity` | Give a first serial and 2 units of 10; expect the serial 20 places in. |
 | `suggests nothing when …` (3 cases) | Give input that cannot be received in full; expect a blank end serial. |
 
+### 2.20 Theme store (`src/stores/__tests__/theme-store.test.ts`)
+
+Setup: the store is reset to light before each test.
+
+**`starts light, switches to dark and back, and resets`**
+1. Switch the mode twice; expect dark, then light.
+2. Switch to dark and reset; expect light.
+
+**`persists only the theme`**
+1. Switch to dark.
+2. Expect only the mode in the data to be persisted.
+
+**`ignores a stored theme the app does not support`**
+1. Restore a stored `dark`; expect dark.
+2. Restore `sepia`, then nothing; expect light both times.
+
 ## 3. End-to-end tests
 
 These drive the real app in a browser, against the real server, database and Keycloak.
@@ -1461,6 +1477,11 @@ These drive the real app in a browser, against the real server, database and Key
 **`hides the sidebar, keeps it hidden after page.reload() and shows it again`**
 1. Click the menu button in the header; expect the sidebar hidden and the button named "Hiện menu".
 2. Reload; expect the sidebar still hidden. Click again; expect it shown.
+
+**`switches to dark mode, keeps it after page.reload() and logout, and switches back`**
+1. Click the mode button in the header; expect dark mode and the button named "Chế độ sáng".
+2. Reload; expect dark mode. Log out; expect the sign-in screen still dark.
+3. Click the button there; expect light mode.
 
 ### 3.9 Serialized stock lifecycle (`serialized-lifecycle.spec.ts`)
 

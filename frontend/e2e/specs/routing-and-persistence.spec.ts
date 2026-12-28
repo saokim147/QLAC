@@ -41,4 +41,23 @@ test.describe('Hash routing and authenticated workspace persistence across hard 
     await shell.sidebarToggle.click();
     await expect(shell.mainNav).toBeVisible();
   });
+
+  test('switches to dark mode, keeps it after page.reload() and logout, and switches back', async ({ shell, page, stockPage }) => {
+    await shell.gotoRoute('stock');
+    await expect(shell.documentRoot).not.toContainClass('dark');
+
+    await shell.themeSwitch.click();
+    await expect(shell.documentRoot).toContainClass('dark');
+    await expect(shell.themeSwitch).toHaveAccessibleName('Chế độ sáng');
+
+    await page.reload();
+    await expect(stockPage.heading).toBeVisible();
+    await expect(shell.documentRoot).toContainClass('dark');
+
+    await shell.logout();
+    await expect(shell.documentRoot).toContainClass('dark');
+
+    await shell.themeSwitch.click();
+    await expect(shell.documentRoot).not.toContainClass('dark');
+  });
 });

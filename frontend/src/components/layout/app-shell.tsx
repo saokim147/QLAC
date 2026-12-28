@@ -48,6 +48,7 @@ import { useWorkspaceStore } from '@/stores/workspace-store';
 import { PERMISSIONS } from '@/types/permissions';
 import { cn } from '@/utils/cn';
 import { LanguageSwitch } from '@/components/shared/language-switch';
+import { ThemeSwitch } from '@/components/shared/theme-switch';
 import { formatTime } from '@/utils/format';
 
 export type AppRoute =
@@ -288,6 +289,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
 
           <div className="flex items-center gap-2.5">
             <LanguageSwitch />
+            <ThemeSwitch />
             <Tooltip>
               <TooltipTrigger
                 render={

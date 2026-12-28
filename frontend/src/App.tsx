@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import {
   createHashHistory,
   createRootRoute,
@@ -31,6 +31,7 @@ import { UsageReportPage } from '@/features/usage/usage-report-page';
 import { parseUsageReportSearch } from '@/features/usage/usage-report-search';
 import { useTranslate } from '@/i18n/translate';
 import { useLanguageStore } from '@/stores/language-store';
+import { useThemeStore } from '@/stores/theme-store';
 
 const VALID_ROUTES: Record<AppRoute, true> = {
   stock: true,
@@ -187,18 +188,23 @@ declare module '@tanstack/react-router' {
 export default function App() {
   const tr = useTranslate();
   const language = useLanguageStore((s) => s.language);
+  const theme = useThemeStore((s) => s.theme);
 
   useEffect(() => {
     document.documentElement.lang = language;
     document.title = tr('QLAC — Quản lý Ấn chỉ Bảo hiểm');
   }, [language, tr]);
 
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+  }, [theme]);
+
   return (
     <TooltipProvider>
       <AuthGate>
         <RouterProvider router={router} />
       </AuthGate>
-      <Toaster theme="light" richColors position="bottom-right" />
+      <Toaster theme={theme} richColors position="bottom-right" />
     </TooltipProvider>
   );
 }

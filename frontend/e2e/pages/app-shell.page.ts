@@ -26,6 +26,8 @@ export class AppShellPage extends BasePage {
   readonly reviewRequestsLink = this.mainNav.getByRole('link', { name: 'Duyệt đề nghị' });
   readonly adminRolesLink = this.mainNav.getByRole('link', { name: 'Vai trò & Quyền' });
   readonly sidebarToggle = this.page.getByTestId('sidebar-toggle');
+  readonly themeSwitch = this.page.getByTestId('theme-switch');
+  readonly documentRoot = this.page.locator('html');
   readonly activeCustodianBadge = this.page.getByTestId('active-custodian-badge');
   readonly activeCustodianSelect = this.page.getByTestId('active-custodian-select');
   readonly authenticatedUser = this.page.getByTestId('authenticated-user');
