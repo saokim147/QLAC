@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -33,7 +33,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { ApiClientError } from '@/api/client';
 import { useTranslate } from '@/i18n/translate';
 import { useCanEditTemplate } from '@/hooks/auth';
-import { useCreatePrintBatch, useUpdatePrintBatch } from '@/hooks/catalog';
+import { useAllPrintBatches, useCreatePrintBatch, useUpdatePrintBatch } from '@/hooks/catalog';
 import { getSerialSchema, PACKAGING_UNITS } from '@/reference-data';
 import {
   buildPrintBatchFormSchema,
@@ -48,6 +48,7 @@ import type {
 import { applyServerFieldErrors } from '@/utils/form-errors';
 import { todayIsoDate } from '@/utils/date';
 import { describeSerialPattern } from '@/utils/serial-range';
+import { suggestBatchSerialFrom, suggestBatchSerialTo } from './batch-serial-suggestions';
 
 interface BatchFormSheetProps {
   open: boolean;
@@ -139,6 +140,39 @@ export function BatchFormSheet({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editingBatch]);
+
+  const suggestsSerials = open && !editingBatch;
+  const { data: printBatches } = useAllPrintBatches(suggestsSerials);
+  const typedSerials = useRef({ from: false, to: false });
+
+  const refreshSerials = () => {
+    const values = form.getValues();
+    const detail = templates.find((t) => String(t.id) === values.templateId)?.certificateDetail;
+    const serialSchema = getSerialSchema(detail?.serialSchemaId);
+    if (!suggestsSerials || !printBatches || !serialSchema || detail?.trackingMode !== 'SERIALIZED') return;
+
+    const templateBatches = printBatches.filter((b) => String(b.templateId) === values.templateId);
+    const serialFrom = typedSerials.current.from
+      ? values.serialFrom
+      : suggestBatchSerialFrom(templateBatches, serialSchema);
+    form.setValue('serialFrom', serialFrom);
+    if (!typedSerials.current.to) {
+      form.setValue(
+        'serialTo',
+        suggestBatchSerialTo(templateBatches, serialSchema, serialFrom, values.quantity, values.quantityUnitId),
+      );
+    }
+    form.clearErrors(['serialFrom', 'serialTo']);
+  };
+
+  useEffect(() => {
+    if (open) typedSerials.current = { from: false, to: false };
+  }, [open, editingBatch]);
+
+  useEffect(() => {
+    refreshSerials();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestsSerials, printBatches]);
 
   const defaultPrinterId = selectablePrinters[0]?.id;
 
@@ -240,6 +274,8 @@ export function BatchFormSheet({
                           form.setValue('serialTo', '');
                         }
                         field.onChange(nextId);
+                        typedSerials.current = { from: false, to: false };
+                        refreshSerials();
                       }}
                       disabled={readOnly}
                     >
@@ -327,7 +363,7 @@ export function BatchFormSheet({
                     id="batch-quantity"
                     type="number"
                     min={1}
-                    {...form.register('quantity')}
+                    {...form.register('quantity', { onChange: refreshSerials })}
                     disabled={readOnly}
                     aria-invalid={Boolean(errors.quantity) || undefined}
                   />
@@ -346,7 +382,11 @@ export function BatchFormSheet({
                       <Select
                         items={unitItems}
                         value={field.value}
-                        onValueChange={(v) => v && field.onChange(v)}
+                        onValueChange={(v) => {
+                          if (!v) return;
+                          field.onChange(v);
+                          refreshSerials();
+                        }}
                         disabled={readOnly}
                       >
                         <SelectTrigger aria-label={tr('Đơn vị tính')} className="w-full">
@@ -420,7 +460,17 @@ export function BatchFormSheet({
                       <FieldLabel htmlFor="batch-serial-from">{tr('Từ seri')} *</FieldLabel>
                       <Input
                         id="batch-serial-from"
-                        {...form.register('serialFrom')}
+                        {...form.register('serialFrom', {
+                          onChange: () => {
+                            typedSerials.current.from = true;
+                            refreshSerials();
+                          },
+                          onBlur: () => {
+                            if (form.getValues('serialFrom').trim() !== '') return;
+                            typedSerials.current.from = false;
+                            refreshSerials();
+                          },
+                        })}
                         disabled={readOnly}
                         aria-invalid={Boolean(errors.serialFrom) || undefined}
                         placeholder={schema?.example ?? '250000001'}
@@ -437,7 +487,16 @@ export function BatchFormSheet({
                       <FieldLabel htmlFor="batch-serial-to">{tr('Đến seri')} *</FieldLabel>
                       <Input
                         id="batch-serial-to"
-                        {...form.register('serialTo')}
+                        {...form.register('serialTo', {
+                          onChange: () => {
+                            typedSerials.current.to = true;
+                          },
+                          onBlur: () => {
+                            if (form.getValues('serialTo').trim() !== '') return;
+                            typedSerials.current.to = false;
+                            refreshSerials();
+                          },
+                        })}
                         disabled={readOnly}
                         aria-invalid={Boolean(errors.serialTo) || undefined}
                         placeholder={schema?.example ?? '250002000'}

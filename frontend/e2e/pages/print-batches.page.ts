@@ -16,7 +16,9 @@ export class PrintBatchesPage extends BasePage {
   readonly heading = this.page.getByRole('heading', { name: 'Lô in' });
   readonly editButton = this.page.getByRole('button', { name: 'Sửa' });
   readonly deleteButtons = this.page.getByRole('button', { name: 'Xóa' });
+  readonly quantityInput = this.input('Số lượng *');
   readonly serialFromInput = this.input('Từ seri *');
+  readonly serialToInput = this.input('Đến seri *');
   readonly currencyInput = this.input('Tiền tệ *');
   readonly currencyField = this.fieldByLabel('Tiền tệ *');
   readonly currencyError = this.fieldError('Tiền tệ *');
@@ -67,12 +69,16 @@ export class PrintBatchesPage extends BasePage {
     return batchId;
   }
 
+  async selectTemplate(templateCode: string): Promise<void> {
+    await this.selectOption(this.input('Mẫu ấn chỉ'), new RegExp(templateCode));
+  }
+
   async fillForm(input: CreatePrintBatchInput): Promise<void> {
-    await this.selectOption(this.input('Mẫu ấn chỉ'), new RegExp(input.templateCode));
+    await this.selectTemplate(input.templateCode);
     if (input.printerLabel) {
       await this.selectOption(this.input('Nhà in'), input.printerLabel);
     }
-    await this.input('Số lượng *').fill(String(input.quantity));
+    await this.quantityInput.fill(String(input.quantity));
     if (input.unitLabel) {
       await this.selectOption(this.input('Đơn vị tính'), input.unitLabel);
     }
@@ -81,10 +87,10 @@ export class PrintBatchesPage extends BasePage {
       await this.input('Tiền tệ *').fill(input.currency);
     }
     if (input.serialFrom !== undefined) {
-      await this.input('Từ seri *').fill(input.serialFrom);
+      await this.serialFromInput.fill(input.serialFrom);
     }
     if (input.serialTo !== undefined) {
-      await this.input('Đến seri *').fill(input.serialTo);
+      await this.serialToInput.fill(input.serialTo);
     }
   }
 

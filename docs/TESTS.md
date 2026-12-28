@@ -5,9 +5,9 @@ What every automated test in QLAC does, step by step.
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
 | [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 187 methods (244 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
-| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 118 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
+| [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 124 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on pushes to any branch except `main`, when `infra/` or the workflows changed |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 21 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 22 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
 
 ```bash
 # Backend
@@ -1350,6 +1350,17 @@ Setup: the store is reset to light before each test.
 1. Restore a stored `dark`; expect dark.
 2. Restore `sepia`, then nothing; expect light both times.
 
+### 2.21 Print batch serial suggestions (`src/features/batches/__tests__/batch-serial-suggestions.test.ts`)
+
+| Test | Steps and expected result |
+|---|---|
+| `starts at the first serial when nothing was printed` | Give no batches; expect serial 1. |
+| `starts after the highest printed serial` | Give two batches out of order; expect the serial after the highest one. |
+| `suggests no first serial once the last one is printed` | Use up the format's last serial; expect blank. |
+| `moves the last serial with a quantity of …` (3 cases) | Change the quantity up and down; expect the last serial to follow. |
+| `counts as many serials per unit as the latest batch in the same unit` | Print 100 serials as 10 books; expect 5 more books to take 50 serials, and 5 sheets to take 5. |
+| `suggests no last serial when …` (5 cases) | Give a range that overlaps, runs past the format, or cannot be worked out; expect blank. |
+
 ## 3. End-to-end tests
 
 These drive the real app in a browser, against the real server, database and Keycloak.
@@ -1358,6 +1369,7 @@ These drive the real app in a browser, against the real server, database and Key
 
 - **Address**: `http://localhost:5173`, or set `PLAYWRIGHT_BASE_URL`. Keycloak is expected at `http://localhost:8180`, or set `E2E_KEYCLOAK_URL`.
 - **CI stack**: `e2e/stack/compose.yml` starts PostgreSQL, MinIO, Keycloak and the published server, which also serves the built web app, on the default addresses above. Its data is thrown away with the containers. It uses host networking, so Docker Desktop needs that setting turned on.
+- **Time zone**: the browser runs in `Asia/Ho_Chi_Minh`, the zone the server uses to group stock movements by day. On a UTC runner, "today" in forms and reports would otherwise be the previous day from 00:00 to 07:00 Vietnam time.
 - **In CI**: two parallel jobs run half of the tests each, on their own stack (`--shard`). When one fails, its `browser-test-report-<n>` artifact holds the Playwright report, traces, videos and container logs for 7 days.
 - **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.
 - **Ids**: ids of created records come from the API response. Units, packaging units, printers and serial schemas are found by name in `support/reference.ts`.
@@ -1602,3 +1614,10 @@ When you add, rename or change a test, update its entry here and the counts in t
 3. Type another end serial, then change the quantity to 30; expect the typed serial kept. Submit; expect 201 and a `PN` code in the message.
 4. In the batch list, expect "Nhập một phần" and 30/100.
 5. Start another receipt for the batch; expect the remaining 70 serials filled in. Submit; expect "Đã nhập đủ" in the list.
+
+### 3.18 Print batch serials (`print-batch-serials.spec.ts`)
+
+**`suggests unused serials for a new print batch and moves the last one with the quantity`**
+1. Open the new batch form for a template never printed and enter 60; expect `250000001`–`250000060`. Change to 40; expect `250000040`. Save; expect 201.
+2. Open the form again and enter 10; expect `250000041`–`250000050`.
+3. Type another first serial; expect the last one to follow. Type another last serial and change the quantity; expect both typed serials kept. Save; expect 201.
