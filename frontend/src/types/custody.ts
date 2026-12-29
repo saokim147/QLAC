@@ -1,5 +1,5 @@
 export type AllocationStatus = 'PENDING_CONFIRMATION' | 'CONFIRMED';
-export type HoldingStatus = 'AVAILABLE' | 'IN_TRANSIT' | 'WITH_AGENT' | 'ISSUED';
+export type HoldingStatus = 'AVAILABLE' | 'IN_TRANSIT' | 'WITH_AGENT' | 'ISSUED' | 'LOST' | 'DAMAGED';
 
 export interface StockReceiptLine {
   id: number;
@@ -334,6 +334,7 @@ export interface SerialMatch {
   holding: SerialHolding;
   declaration: TemporaryDeclaration | null;
   agent: AgentRef | null;
+  lossReport: LossReport | null;
 }
 
 export interface SerialHolding {
@@ -349,6 +350,7 @@ export interface SerialHolding {
   lockedByRecallId: number | null;
   temporaryDeclarationId: number | null;
   retailAgentId: number | null;
+  lossReportId: number | null;
 }
 
 export interface AgentQuantityBalance {
@@ -365,6 +367,8 @@ export interface QuantityBalance {
   availableQuantity: number;
   inTransitQuantity: number;
   issuedQuantity: number;
+  lostQuantity: number;
+  damagedQuantity: number;
 }
 
 export interface CustodianStock {
@@ -448,9 +452,56 @@ export interface UsageReportRow {
   allocatedDown: number;
   returnedUp: number;
   issued: number;
+  lost: number;
+  damaged: number;
   closing: number;
 }
 
 export interface UsageReport extends UsageReportQuery {
   rows: UsageReportRow[];
+}
+
+export type LossReportKind = 'LOST' | 'DAMAGED';
+
+export type LossReportStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface LossReport {
+  id: number;
+  code: string;
+  kind: LossReportKind;
+  custodianId: number;
+  approverCustodianId: number;
+  retailAgentId: number | null;
+  retailAgent: AgentRef | null;
+  discoveredOn: string;
+  reason: string;
+  status: LossReportStatus;
+  reportedBy: string;
+  reportedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  rejectionReason: string | null;
+  lines: TemporaryDeclarationLine[];
+}
+
+export interface RecordLossReportRequest {
+  kind: LossReportKind;
+  custodianId: number;
+  retailAgentId: number | null;
+  discoveredOn: string;
+  reason: string;
+  lines: RecordTemporaryDeclarationRequest['lines'];
+}
+
+export type LossDecision = 'approve' | 'reject';
+
+export interface LossDecisionRequest {
+  actingCustodianId: number;
+  reason?: string;
+}
+
+export interface LossReportQueryFilter {
+  custodianId?: number | null;
+  approverCustodianId?: number | null;
+  status?: LossReportStatus | null;
 }

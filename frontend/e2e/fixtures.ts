@@ -7,6 +7,7 @@ import { AllocationsPage } from './pages/allocations.page';
 import { AppShellPage } from './pages/app-shell.page';
 import { CustodianStockPage } from './pages/custodian-stock.page';
 import { DeclarationsPage } from './pages/declarations.page';
+import { LossReportsPage } from './pages/loss-reports.page';
 import { PrintBatchesPage } from './pages/print-batches.page';
 import { RequestsPage } from './pages/requests.page';
 import { RecallsPage } from './pages/recalls.page';
@@ -25,6 +26,7 @@ interface AppFixtures {
   requestsPage: RequestsPage;
   recallsPage: RecallsPage;
   declarationsPage: DeclarationsPage;
+  lossReportsPage: LossReportsPage;
   agentsPage: AgentsPage;
   agentTransfersPage: AgentTransfersPage;
   usageReportPage: UsageReportPage;
@@ -77,6 +79,9 @@ export const test = base.extend<AppFixtures & { pageErrors: void }>({
   },
   declarationsPage: async ({ page }, use) => {
     await use(new DeclarationsPage(page));
+  },
+  lossReportsPage: async ({ page }, use) => {
+    await use(new LossReportsPage(page));
   },
   agentTransfersPage: async ({ page }, use) => {
     await use(new AgentTransfersPage(page));

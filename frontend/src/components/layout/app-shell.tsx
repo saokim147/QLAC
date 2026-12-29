@@ -12,6 +12,7 @@ import {
   SealCheckIcon,
   ShieldCheckIcon,
   TruckIcon,
+  WarningIcon,
   UsersIcon,
   WarehouseIcon,
 } from '@phosphor-icons/react';
@@ -41,7 +42,7 @@ import {
   useCurrentUser,
   useLogout,
 } from '@/hooks/auth';
-import { usePendingAllocationCount, usePendingRecalls, usePendingRequests } from '@/hooks/custody';
+import { useLossReports, usePendingAllocationCount, usePendingRecalls, usePendingRequests } from '@/hooks/custody';
 import { CUSTODIANS, getCustodianShortLabel, HEADQUARTERS_ID } from '@/reference-data';
 import { useLayoutStore } from '@/stores/layout-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
@@ -57,6 +58,7 @@ export type AppRoute =
   | 'allocation-requests'
   | 'allocations'
   | 'recalls'
+  | 'loss-reports'
   | 'agent-transfers'
   | 'temporary-declarations'
   | 'usage-report'
@@ -155,6 +157,11 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
   const { data: pendingConfirmCount } = usePendingAllocationCount(activeCustodianId);
   const { data: pendingRequests } = usePendingRequests(activeCustodianId);
   const { data: pendingRecalls } = usePendingRecalls(activeCustodianId);
+  const mayApproveLoss = user?.permissions['loss.approve']?.includes(activeCustodianId) ?? false;
+  const { data: pendingLossReports } = useLossReports(
+    { approverCustodianId: activeCustodianId, status: 'PENDING' },
+    mayApproveLoss,
+  );
 
   const custodianItems = CUSTODIANS.filter((c) => selectableCustodianIds.includes(c.id)).map((c) => ({
     value: String(c.id),
@@ -184,6 +191,13 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
       icon: KeyReturnIcon,
       badgeCount: pendingRecalls.length,
       badgeTestId: 'pending-recall-badge',
+    },
+    {
+      route: 'loss-reports',
+      label: tr('Mất, hỏng'),
+      icon: WarningIcon,
+      badgeCount: pendingLossReports?.length,
+      badgeTestId: 'pending-loss-badge',
     },
     { route: 'agent-transfers', label: tr('Giao đại lý'), icon: HandshakeIcon },
     { route: 'temporary-declarations', label: tr('Khai báo phát sinh'), icon: SealCheckIcon },

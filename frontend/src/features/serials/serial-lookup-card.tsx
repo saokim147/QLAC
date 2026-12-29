@@ -80,6 +80,11 @@ export function SerialLookupCard({ templates, renderAction }: SerialLookupCardPr
                   })}
                 </span>
               ) : null}
+              {match.lossReport ? (
+                <span className="text-xs text-muted-foreground">
+                  {tr('Phiếu {code}: {reason}', { code: match.lossReport.code, reason: match.lossReport.reason })}
+                </span>
+              ) : null}
               <span className="ml-auto">{renderAction?.(match)}</span>
             </div>
           );

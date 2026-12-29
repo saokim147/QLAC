@@ -22,6 +22,8 @@ export const HOLDING_STATUS_LABELS: Record<HoldingStatus, PlainMessageKey> = {
   IN_TRANSIT: 'Đang giao nhận',
   WITH_AGENT: 'Đại lý đang giữ',
   ISSUED: 'Đã phát hành',
+  LOST: 'Mất',
+  DAMAGED: 'Hỏng',
 };
 
 export interface DeclarationPrefill {

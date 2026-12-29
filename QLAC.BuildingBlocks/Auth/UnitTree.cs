@@ -8,6 +8,8 @@ public sealed class UnitTree(IReadOnlyDictionary<long, long?> parents)
 
     public bool Contains(long unitId) => parents.ContainsKey(unitId);
 
+    public long? ParentOf(long unitId) => parents.GetValueOrDefault(unitId);
+
     public bool IsDirectSuperior(long superiorId, long subordinateId) =>
         parents.TryGetValue(subordinateId, out var parentId) && parentId == superiorId;
 

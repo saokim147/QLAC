@@ -9,6 +9,8 @@ export const PERMISSIONS = [
   'sales.declare',
   'agents.manage',
   'agent_stock.transfer',
+  'loss.report',
+  'loss.approve',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

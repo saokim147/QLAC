@@ -21,6 +21,8 @@ public sealed record UsageReportRow(
     long AllocatedDown,
     long ReturnedUp,
     long Issued,
+    long Lost,
+    long Damaged,
     long Closing);
 
 public sealed class GetUsageReportValidator : AbstractValidator<GetUsageReport>
@@ -90,9 +92,11 @@ public static class GetUsageReportHandler
         var recalledFromBelow = await SumAsync(stock.RecalledFromBelow);
         var returnedUp = await SumAsync(stock.ReturnedUp);
         var issued = await SumAsync(stock.Issued);
+        var lost = await SumAsync(stock.Lost);
+        var damaged = await SumAsync(stock.Damaged);
 
         Movement[] incoming = [.. receipts, .. allocatedIn, .. recalledFromBelow];
-        Movement[] outgoing = [.. allocatedDown, .. returnedUp, .. issued];
+        Movement[] outgoing = [.. allocatedDown, .. returnedUp, .. issued, .. lost, .. damaged];
 
         var rows = incoming.Concat(outgoing)
             .Select(m => (m.CustodianId, m.TemplateId))
@@ -114,11 +118,13 @@ public static class GetUsageReportHandler
                     Sum(allocatedDown, true),
                     Sum(returnedUp, true),
                     Sum(issued, true),
+                    Sum(lost, true),
+                    Sum(damaged, true),
                     opening + Sum(incoming, true) - Sum(outgoing, true));
             })
             .Where(row => row is not
             {
-                Opening: 0, Received: 0, RecalledFromBelow: 0, AllocatedDown: 0, ReturnedUp: 0, Issued: 0
+                Opening: 0, Received: 0, RecalledFromBelow: 0, AllocatedDown: 0, ReturnedUp: 0, Issued: 0, Lost: 0, Damaged: 0
             })
             .ToArray();
 

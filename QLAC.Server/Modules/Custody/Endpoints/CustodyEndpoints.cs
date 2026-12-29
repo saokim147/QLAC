@@ -76,6 +76,19 @@ public sealed class CustodyEndpoints : IEndpoint
             .RequireAuthorization(Permissions.StockRecall)
             .Produces(StatusCodes.Status204NoContent);
 
+        var lossReports = custody.MapGroup("/loss-reports");
+        lossReports.MapPost("", RecordLossReport)
+            .RequireAuthorization(Permissions.LossReport)
+            .Produces<ApiResponse<long>>(StatusCodes.Status201Created);
+        lossReports.MapGet("", ListLossReports);
+        lossReports.MapGet("/{id:long}", GetLossReport);
+        lossReports.MapPost("/{id:long}/approve", ApproveLossReport)
+            .RequireAuthorization(Permissions.LossApprove)
+            .Produces(StatusCodes.Status204NoContent);
+        lossReports.MapPost("/{id:long}/reject", RejectLossReport)
+            .RequireAuthorization(Permissions.LossApprove)
+            .Produces(StatusCodes.Status204NoContent);
+
         var declarations = custody.MapGroup("/temporary-declarations");
         declarations.MapPost("", RecordTemporaryDeclaration)
             .RequireAuthorization(Permissions.SalesDeclare)
@@ -310,6 +323,53 @@ public sealed class CustodyEndpoints : IEndpoint
     {
         var found = await bus.InvokeAsync<bool>(new RejectRecall(id, request.ActingCustodianId, request.Reason), ct);
         return ApiResponses.Changed(found, "Recall");
+    }
+
+    private static async Task<IResult> RecordLossReport(
+        RecordLossReportRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var id = await bus.InvokeAsync<long>(request, ct);
+        return ApiResponses.Created($"/api/v1/custody/loss-reports/{id}", id, "Report recorded.");
+    }
+
+    private static async Task<IResult> ListLossReports(
+        [AsParameters] ListLossReports query,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var reports = await bus.InvokeAsync<LossReport[]>(query, ct);
+        return ApiResponses.Ok(reports);
+    }
+
+    private static async Task<IResult> GetLossReport(
+        long id,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var report = await bus.InvokeAsync<LossReport?>(new GetLossReport(id), ct);
+        return ApiResponses.Found(report, "Loss report");
+    }
+
+    private static async Task<IResult> ApproveLossReport(
+        long id,
+        ApproveLossReportRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new ApproveLossReport(id, request.ActingCustodianId), ct);
+        return ApiResponses.Changed(found, "Loss report");
+    }
+
+    private static async Task<IResult> RejectLossReport(
+        long id,
+        RejectLossReportRequest request,
+        IMessageBus bus,
+        CancellationToken ct)
+    {
+        var found = await bus.InvokeAsync<bool>(new RejectLossReport(id, request.ActingCustodianId, request.Reason), ct);
+        return ApiResponses.Changed(found, "Loss report");
     }
 
     private static async Task<IResult> RecordTemporaryDeclaration(

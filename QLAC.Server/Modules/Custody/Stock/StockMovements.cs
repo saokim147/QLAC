@@ -95,6 +95,23 @@ internal sealed class StockMovements(CustodyDbContext db)
             Quantity = l.Quantity
         };
 
+    public IQueryable<StockMovement> Lost => WrittenOff(LossReportKind.Lost);
+
+    public IQueryable<StockMovement> Damaged => WrittenOff(LossReportKind.Damaged);
+
+    private IQueryable<StockMovement> WrittenOff(string kind) =>
+        from r in db.LossReports
+        where r.Status == LossReportStatus.Approved && r.Kind == kind
+        from l in r.Lines
+        select new StockMovement
+        {
+            CustodianId = r.CustodianId,
+            TemplateId = l.TemplateId,
+            Day = null,
+            At = r.DecidedAt,
+            Quantity = l.Quantity
+        };
+
     public async Task<long> GetLowestBalanceSinceAsync(
         long custodianId, long templateId, DateOnly firstDay, CancellationToken ct)
     {
@@ -120,6 +137,8 @@ internal sealed class StockMovements(CustodyDbContext db)
         await AddAsync(AllocatedDown, -1);
         await AddAsync(ReturnedUp, -1);
         await AddAsync(Issued, -1);
+        await AddAsync(Lost, -1);
+        await AddAsync(Damaged, -1);
 
         var balance = 0L;
         return changes.Values.Select(change => balance += change).Min();

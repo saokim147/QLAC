@@ -8,4 +8,6 @@ public sealed class QuantityBalance
     public int AvailableQuantity { get; set; }
     public int InTransitQuantity { get; set; }
     public int IssuedQuantity { get; set; }
+    public int LostQuantity { get; set; }
+    public int DamagedQuantity { get; set; }
 }

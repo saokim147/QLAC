@@ -66,6 +66,8 @@ These columns assume the user has a unit; `admin` needs none. `RoleMatrix` maps 
 | `stock.allocate` | Creating and adjusting allocations, rejecting requests | — | — | ✅ | ✅ |
 | `stock.confirm` | Confirming a received allocation | — | — | ✅ | ✅ |
 | `stock.recall` | Every recall step, on either side | — | — | ✅ | ✅ |
+| `loss.report` | Reporting the unit's own lost or damaged certificates; its reach is always the own unit | — | — | ✅ | ✅ |
+| `loss.approve` | Approving and rejecting loss and damage reports | — | — | ✅ | ✅ |
 | `sales.declare` | Recording and cancelling temporary declarations | — | — | ✅ | ✅ |
 | `agents.manage` | Agents and agency contracts | — | — | ✅ | ✅ |
 | `agent_stock.transfer` | Handing stock to agents and taking it back | — | — | ✅ | ✅ |
@@ -128,6 +130,9 @@ Paths are relative to `/api/v1`. ✅ allowed, — refused with 403. Anonymous re
 | Confirm a return | `POST /custody/recalls/{id}/confirm` | Superior | — | — | ✅ | ✅ |
 | Send a return back | `POST /custody/recalls/{id}/send-back` | Superior | — | — | ✅ | ✅ |
 | Cancel a recall | `POST /custody/recalls/{id}/cancel` | Superior | — | — | ✅ | ✅ |
+| View loss and damage reports | `GET /custody/loss-reports`, `/{id}` | — | — | ✅ | ✅ | ✅ |
+| Report loss or damage | `POST /custody/loss-reports` | The unit holding the stock | — | — | ✅ | ✅ |
+| Approve or reject a report | `POST /custody/loss-reports/{id}/approve`, `/reject` | Direct superior; a headquarters report needs `admin` | — | — | ✅ | ✅ |
 | View temporary declarations | `GET /custody/temporary-declarations`, `/{id}` | — | — | ✅ | ✅ | ✅ |
 | Find a serial | `GET /custody/serials` | — | — | ✅ | ✅ | ✅ |
 | Record a temporary declaration | `POST /custody/temporary-declarations` | The holder, or a unit above it; the user must be allowed to act for both | — | — | ✅ | ✅ |
@@ -186,6 +191,8 @@ The UI hides what a user cannot do, using `permissions` (the units each permissi
 | | | Confirm receipt | `stock.confirm`, working custodian is the recipient |
 | Thu hồi ấn chỉ | View | Request a recall | `stock.recall`, working custodian has subordinates |
 | | | Return, reject, confirm, send back, cancel | `stock.recall`, working custodian is the side whose turn it is |
+| Mất, hỏng | View | Report lost or damaged certificates | `loss.report` on the working custodian |
+| | | Approve, reject | `loss.approve`, working custodian is the direct superior and the report is pending |
 | Khai báo phát sinh | View, find a serial | Declare certificates sold | `sales.declare` |
 | | | Cancel | `sales.declare`, working custodian made the declaration, which is not cancelled |
 | Ấn chỉ giao đại lý | View | Hand out, take back, declare an agent's sales | `agent_stock.transfer`; `sales.declare` |

@@ -12,6 +12,8 @@ public static class Permissions
     public const string SalesDeclare = "sales.declare";
     public const string AgentsManage = "agents.manage";
     public const string AgentStockTransfer = "agent_stock.transfer";
+    public const string LossReport = "loss.report";
+    public const string LossApprove = "loss.approve";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -25,6 +27,8 @@ public static class Permissions
         SalesDeclare,
         AgentsManage,
         AgentStockTransfer,
+        LossReport,
+        LossApprove,
     ];
 
     public static IReadOnlyList<string> GivingStockView { get; } = [.. All.Except([CatalogWrite, AgentsManage])];

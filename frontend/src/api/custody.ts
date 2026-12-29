@@ -36,6 +36,11 @@ import type {
   UpdateRetailAgentRequest,
   UsageReport,
   UsageReportQuery,
+  LossDecision,
+  LossDecisionRequest,
+  LossReport,
+  LossReportQueryFilter,
+  RecordLossReportRequest,
 } from '@/types/custody';
 
 function sanitizeStockReceiptPayload(input: RecordStockReceiptRequest): RecordStockReceiptRequest {
@@ -202,6 +207,29 @@ export function returnRecall(id: number, payload: ReturnRecallRequest) {
 
 export function decideRecall(id: number, decision: RecallDecision, payload: RecallDecisionRequest) {
   return request<void>({ url: `/custody/recalls/${id}/${decision}`, method: 'POST', data: payload });
+}
+
+export function listLossReports(filter?: LossReportQueryFilter) {
+  return request<LossReport[]>({
+    url: '/custody/loss-reports',
+    params: {
+      custodianId: filter?.custodianId ?? undefined,
+      approverCustodianId: filter?.approverCustodianId ?? undefined,
+      status: filter?.status ?? undefined,
+    },
+  });
+}
+
+export function getLossReport(id: number) {
+  return request<LossReport>({ url: `/custody/loss-reports/${id}` });
+}
+
+export function recordLossReport(payload: RecordLossReportRequest) {
+  return request<number>({ url: '/custody/loss-reports', method: 'POST', data: payload });
+}
+
+export function decideLossReport(id: number, decision: LossDecision, payload: LossDecisionRequest) {
+  return request<void>({ url: `/custody/loss-reports/${id}/${decision}`, method: 'POST', data: payload });
 }
 
 export function listTemporaryDeclarations(filter?: TemporaryDeclarationQueryFilter) {

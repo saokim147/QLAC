@@ -8,23 +8,27 @@ import {
   confirmAllocation,
   createAllocation,
   createRecall,
+  decideLossReport,
   decideRecall,
   findSerial,
   getAgentTransfer,
   getAllocation,
   getAllocationRequest,
   getCustodianStock,
+  getLossReport,
   getRecall,
   getStockReceipt,
   getUsageReport,
   listAgentTransfers,
   listAllocationRequests,
   listAllocations,
+  listLossReports,
   listRecalls,
   listRetailAgents,
   listStockReceipts,
   listTemporaryDeclarations,
   recordAgentTransfer,
+  recordLossReport,
   recordStockReceipt,
   recordTemporaryDeclaration,
   registerRetailAgent,
@@ -69,6 +73,11 @@ import type {
   UpdateRetailAgentRequest,
   UsageReport,
   UsageReportQuery,
+  LossDecision,
+  LossDecisionRequest,
+  LossReport,
+  LossReportQueryFilter,
+  RecordLossReportRequest,
 } from '@/types/custody';
 
 export const custodyKeys = {
@@ -92,6 +101,8 @@ export const custodyKeys = {
     ['custody', 'allocation-requests', 'list', filter] as const,
   recalls: ['custody', 'recalls'] as const,
   recallList: (filter: RecallQueryFilter) => ['custody', 'recalls', 'list', filter] as const,
+  lossReports: ['custody', 'loss-reports'] as const,
+  lossReportList: (filter: LossReportQueryFilter) => ['custody', 'loss-reports', 'list', filter] as const,
   pendingConfirmations: (custodianId: number) =>
     ['custody', 'allocations', 'list', { fromCustodianId: null, toCustodianId: custodianId, status: 'PENDING_CONFIRMATION' }] as const,
 };
@@ -262,6 +273,38 @@ export function useDecideRecall() {
   return useRecallMutation(
     ({ id, decision, payload }: { id: number; decision: RecallDecision; payload: RecallDecisionRequest }) =>
       decideRecall(id, decision, payload),
+  );
+}
+
+export function useLossReports(filter: LossReportQueryFilter, enabled = true) {
+  return useQuery<LossReport[]>({
+    queryKey: custodyKeys.lossReportList(filter),
+    queryFn: () => listLossReports(filter),
+    enabled,
+  });
+}
+
+function useLossReportMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.lossReports });
+      void queryClient.invalidateQueries({ queryKey: custodyKeys.stock });
+    },
+  });
+}
+
+export function useRecordLossReport() {
+  return useLossReportMutation((payload: RecordLossReportRequest) =>
+    savedCode(recordLossReport(payload), getLossReport),
+  );
+}
+
+export function useDecideLossReport() {
+  return useLossReportMutation(
+    ({ id, decision, payload }: { id: number; decision: LossDecision; payload: LossDecisionRequest }) =>
+      decideLossReport(id, decision, payload),
   );
 }
 

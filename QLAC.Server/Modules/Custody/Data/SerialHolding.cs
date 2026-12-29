@@ -14,4 +14,5 @@ public sealed class SerialHolding
     public long? LockedByRecallId { get; set; }
     public long? TemporaryDeclarationId { get; set; }
     public long? RetailAgentId { get; set; }
+    public long? LossReportId { get; set; }
 }
