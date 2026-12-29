@@ -73,6 +73,35 @@ public sealed class RedisTicketStoreTests : IAsyncLifetime
         Assert.Null(await otherStore.RetrieveAsync(sessionId));
     }
 
+    [Fact]
+    public async Task Sessions_created_at_the_same_time_get_their_own_id_and_tokens()
+    {
+        var tokens = Enumerable.Range(0, 1000).Select(number => $"token-{number}").ToArray();
+
+        var sessionIds = await Task.WhenAll(tokens.Select(token =>
+            Task.Run(() => _store.StoreAsync(CreateTicket(token, TimeSpan.FromMinutes(30))))));
+        var saved = await Task.WhenAll(sessionIds.Select(_store.RetrieveAsync));
+
+        Assert.Equal(tokens.Length, sessionIds.Distinct().Count());
+        Assert.Equal(tokens, saved.Select(ticket => ticket?.Properties.GetTokenValue(AuthTokenProperties.RefreshToken)));
+    }
+
+    [Fact]
+    public async Task Signing_out_while_the_session_is_being_renewed_always_ends_it()
+    {
+        var sessionIds = await Task.WhenAll(Enumerable.Range(0, 200).Select(_ =>
+            _store.StoreAsync(CreateTicket("old", TimeSpan.FromMinutes(30)))));
+
+        await Task.WhenAll(sessionIds.SelectMany(sessionId => new[]
+        {
+            Task.Run(() => _store.RenewAsync(sessionId, CreateTicket("new", TimeSpan.FromMinutes(30)))),
+            Task.Run(() => _store.RemoveAsync(sessionId)),
+            Task.Run(() => _store.RenewAsync(sessionId, CreateTicket("newer", TimeSpan.FromMinutes(30)))),
+        }));
+
+        Assert.All(await Task.WhenAll(sessionIds.Select(_store.RetrieveAsync)), Assert.Null);
+    }
+
     private RedisTicketStore CreateStore(IDataProtectionProvider dataProtection) =>
         new(_configuration, dataProtection, TimeProvider.System);
 

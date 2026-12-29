@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 191 methods (248 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 195 methods (252 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 124 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on pushes to any branch except `main`, when `infra/` or the workflows changed |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 22 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
@@ -204,6 +204,16 @@ Setup: a real Keycloak container, a real Redis container for the sessions, a see
 3. Log out in the first client.
 4. Request stock with the copied cookie; expect 401.
 
+**`Users_signing_in_at_the_same_time_each_keep_their_own_session`**
+1. Create ten officers and sign them all in at the same time, each in a new browser.
+2. Expect ten different session cookies, and `/auth/me` to return the right officer in each browser.
+3. Move the clock into the refresh window and ask again in all browsers at once; expect the same officers.
+4. Sign out the first five at the same time; expect them signed out and the other five still signed in.
+
+**`One_user_signing_in_from_several_browsers_at_once_can_leave_one_without_losing_the_others`**
+1. Sign one officer in from five new browsers at the same time; expect five different session cookies.
+2. Sign out in the first browser; expect the other four still signed in.
+
 **`Invalid_password_is_rejected_by_keycloak`**
 1. Start a login and follow the redirect; expect the page to use the `qlac` theme.
 2. Submit an officer's name with a wrong password.
@@ -287,6 +297,8 @@ Setup: the shared Redis container and a new encryption key per test.
 - **`Stored_session_is_read_back_and_is_encrypted_and_expires_with_the_ticket`**: a stored session returns its user and refresh token; the raw Redis value does not contain the token, and the entry expires in 30 minutes like the ticket.
 - **`Renewing_replaces_the_tokens_but_never_revives_a_removed_session`**: renewing saves the new refresh token; renewing after removal saves nothing.
 - **`Session_encrypted_with_another_key_is_treated_as_missing`**: a store with another key gets no session.
+- **`Sessions_created_at_the_same_time_get_their_own_id_and_tokens`**: 1,000 sessions stored at once get 1,000 different ids, and each returns its own token.
+- **`Signing_out_while_the_session_is_being_renewed_always_ends_it`**: 200 sessions are each renewed twice and removed at the same time; none is left.
 
 ### 1.4 Catalog seeding (`Catalog/CatalogSeederTests.cs`)
 
