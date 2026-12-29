@@ -48,6 +48,7 @@ internal static class DeploymentStack
         var redis = builder.AddRedis("redis")
             .WithPassword(null)
             .WithDataVolume("qlac-redis-data")
+            .WithAppendOnlyFile()
             .PublishAsDockerComposeService((_, service) =>
             {
                 Harden(service, memoryLimit: "128m");

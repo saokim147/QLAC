@@ -206,7 +206,7 @@ The roles and unit of a user are read from the access token, so a change applies
 
 ## Sessions
 
-The browser's `.QLAC.Session` cookie holds only an encrypted session id. The signed-in user and the Keycloak tokens are kept in Redis under `qlac:session:<id>`, encrypted with the server's data protection key, and expire with the refresh token (`RedisTicketStore`). Signing out deletes the entry, so a copied cookie stops working at once. Losing Redis or the key signs everyone out. While Redis is unreachable, requests with a session cookie fail with 500; bearer tokens keep working.
+The browser's `.QLAC.Session` cookie holds only an encrypted session id. The signed-in user and the Keycloak tokens are kept in Redis under `qlac:session:<id>`, encrypted with the server's data protection key, and expire with the refresh token (`RedisTicketStore`). Signing out deletes the entry, so a copied cookie stops working at once. Redis writes every change to an append-only file about once a second, so a crash loses roughly the last second. Losing the Redis volume or the key signs everyone out. While Redis is unreachable, requests with a session cookie fail with 500; bearer tokens keep working.
 
 ## Development accounts
 

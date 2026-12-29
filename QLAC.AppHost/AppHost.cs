@@ -14,7 +14,8 @@ var catalogDb = postgres.AddDatabase("Catalog");
 
 var redis = builder.AddRedis("redis")
     .WithoutHttpsCertificate()
-    .WithDataVolume("qlac-redis-data");
+    .WithDataVolume("qlac-redis-data")
+    .WithAppendOnlyFile();
 
 var minioUser = builder.AddParameter("minio-user", "minioadmin");
 var minioPassword = builder.AddParameter("minio-password", "minioadmin123", secret: true);
