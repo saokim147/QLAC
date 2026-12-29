@@ -12,6 +12,14 @@ services:
       interval: 2s
       retries: 30
 
+  redis:
+    image: redis:8.10
+    ports: ['127.0.0.1:6389:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      retries: 30
+
   minio:
     image: cgr.dev/chainguard/minio@sha256:28f164c066f5ed71e8735361910308da83c38782dd239e9a1218f515063a4f9c
     command: server /data
@@ -48,6 +56,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://localhost:5173
       ConnectionStrings__Catalog: Host=localhost;Port=5442;Username=postgres;Password=e2e;Database=Catalog
+      ConnectionStrings__Redis: localhost:6389
       Auth__Authority: http://localhost:8180
       Auth__Realm: qlac
       Auth__ClientId: qlac-bff
@@ -66,6 +75,7 @@ services:
       Storage__ForcePathStyle: 'true'
     depends_on:
       postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
       keycloak: { condition: service_healthy }
       minio: { condition: service_started }
     healthcheck:

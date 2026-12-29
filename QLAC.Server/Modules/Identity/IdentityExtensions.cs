@@ -27,6 +27,7 @@ public static class IdentityExtensions
         services.AddSingleton<IRoleMatrixSource>(sp => sp.GetRequiredService<DatabaseRoleMatrixSource>());
 
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
+        services.AddSingleton<ITicketStore, RedisTicketStore>();
         services.AddScoped<CookieTokenRefreshService>();
         services.AddScoped<KeycloakDevelopmentReconciler>();
         services.AddHttpClient(CookieTokenRefreshService.HttpClientName);
@@ -59,7 +60,7 @@ public static class IdentityExtensions
         .AddJwtBearer(AuthSchemes.Bearer, _ => { });
 
         services.AddOptions<CookieAuthenticationOptions>(AuthSchemes.Cookie)
-            .Configure<IOptionsMonitor<AuthOptions>>((cookie, authOptions) =>
+            .Configure<IOptionsMonitor<AuthOptions>, ITicketStore>((cookie, authOptions, sessionStore) =>
             {
                 var opts = authOptions.CurrentValue;
                 cookie.Cookie.Name = opts.CookieName;
@@ -67,6 +68,7 @@ public static class IdentityExtensions
                 cookie.Cookie.SameSite = SameSiteMode.Lax;
                 cookie.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
                 cookie.SlidingExpiration = false;
+                cookie.SessionStore = sessionStore;
                 cookie.Events = new CookieAuthenticationEvents
                 {
                     OnValidatePrincipal = context =>

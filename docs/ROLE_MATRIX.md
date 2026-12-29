@@ -204,6 +204,10 @@ Editing what a role may do applies from the next request. The matrix is held in 
 
 The roles and unit of a user are read from the access token, so a change applies once the token is renewed. The development realm issues 5-minute tokens, and the server renews a browser session's token on the first request in its last 60 seconds (`RefreshLeadTimeSeconds`). **A revoked role or unit can keep working until then.** Signing out and in again applies the change at once.
 
+## Sessions
+
+The browser's `.QLAC.Session` cookie holds only an encrypted session id. The signed-in user and the Keycloak tokens are kept in Redis under `qlac:session:<id>`, encrypted with the server's data protection key, and expire with the refresh token (`RedisTicketStore`). Signing out deletes the entry, so a copied cookie stops working at once. Losing Redis or the key signs everyone out. While Redis is unreachable, requests with a session cookie fail with 500; bearer tokens keep working.
+
 ## Development accounts
 
 From `QLAC.AppHost/keycloak/realms/qlac-realm.json`. The default admin is created separately, from `Auth:DefaultAdmin`.

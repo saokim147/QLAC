@@ -1,6 +1,6 @@
 # QLAC demo on AWS
 
-One ARM server (`t4g.medium`, Singapore) runs Traefik, QLAC, Keycloak and PostgreSQL in Docker Compose. Images are stored in S3. Estimated cost: about 40 USD a month while it runs.
+One ARM server (`t4g.medium`, Singapore) runs Traefik, QLAC, Keycloak, PostgreSQL and Redis in Docker Compose. Images are stored in S3. Estimated cost: about 40 USD a month while it runs.
 
 | Part | Where |
 |---|---|
@@ -51,7 +51,7 @@ The amounts are in `variables.tf`. They count the **whole AWS account**, so othe
 
 ## Backups
 
-Both databases are saved to the `qlac-ops-…` bucket every night and before each deploy, and kept for 14 days. Uploaded images are not included. To restore, open a shell with `aws ssm start-session --target <instance id>` and run:
+Both databases are saved to the `qlac-ops-…` bucket every night and before each deploy, and kept for 14 days. Uploaded images and sign-in sessions are not included. To restore, open a shell with `aws ssm start-session --target <instance id>` and run:
 
 ```bash
 sudo -i

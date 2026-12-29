@@ -1,3 +1,5 @@
+#pragma warning disable ASPIRECERTIFICATES001
+
 var builder = DistributedApplication.CreateBuilder(args);
 
 if (builder.ExecutionContext.IsPublishMode)
@@ -9,6 +11,10 @@ if (builder.ExecutionContext.IsPublishMode)
 
 var postgres = builder.AddPostgres("postgres");
 var catalogDb = postgres.AddDatabase("Catalog");
+
+var redis = builder.AddRedis("redis")
+    .WithoutHttpsCertificate()
+    .WithDataVolume("qlac-redis-data");
 
 var minioUser = builder.AddParameter("minio-user", "minioadmin");
 var minioPassword = builder.AddParameter("minio-password", "minioadmin123", secret: true);
@@ -72,6 +78,8 @@ var keycloak = builder.AddKeycloak("keycloak", 8080, keycloakAdminUser, keycloak
 var server = builder.AddDotnetProject("server", "../QLAC.Server/QLAC.Server.csproj")
     .WithReference(catalogDb)
     .WaitFor(catalogDb)
+    .WithReference(redis)
+    .WaitFor(redis)
     .WithReference(minioApi)
     .WaitFor(minio)
     .WithReference(keycloak)

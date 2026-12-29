@@ -32,7 +32,7 @@ The Aspire dashboard opens automatically with both resources, their logs, and te
 aspire publish
 ```
 
-Writes a Docker Compose file for the AWS demo: Traefik, the API server (which serves the built frontend from `wwwroot`), Keycloak and PostgreSQL (`QLAC.AppHost/DeploymentStack.cs`).
+Writes a Docker Compose file for the AWS demo: Traefik, the API server (which serves the built frontend from `wwwroot`), Keycloak, PostgreSQL and Redis (`QLAC.AppHost/DeploymentStack.cs`).
 
 ## Deploy
 

@@ -70,6 +70,7 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     {
         _testDb = await PostgresTestDatabase.CreateSeededAsync();
         _timeProvider = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var redisConnectionString = await RedisTestServer.GetConnectionStringAsync();
 
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -81,6 +82,7 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["ConnectionStrings:Catalog"] = _testDb.ConnectionString,
+                    ["ConnectionStrings:Redis"] = redisConnectionString,
                     ["Auth:Authority"] = _keycloakBaseUrl,
                     ["Auth:Realm"] = "qlac",
                     ["Auth:ClientId"] = "qlac-bff",
@@ -169,6 +171,32 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
         _timeProvider.SetUtcNow(refreshedMe.RefreshTokenExpiresAt!.Value.AddSeconds(10));
         var expiredRes = await appClient.GetAsync($"/api/v1/custody/custodians/{Headquarters}/stock");
         Assert.Equal(HttpStatusCode.Unauthorized, expiredRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task Session_cookie_holds_only_an_id_that_stops_working_after_logout()
+    {
+        using var appHandler = new TestCookieHandler();
+        using var appClient = CreateAppClient(appHandler);
+        using var kcClient = CreateKeycloakClient();
+        var officer = await CreateRealmUserAsync(Headquarters, OfficerRoles);
+        await LoginViaKeycloakAsync(appClient, kcClient, officer.Username, UserPassword);
+        var me = await GetMeAsync(appClient);
+
+        var sessionCookies = appHandler.CookiesNamed(".QLAC.Session");
+        var sessionCookie = Assert.Single(sessionCookies);
+        Assert.InRange(sessionCookie.Value.Length, 1, 500);
+
+        using var copiedClient = CreateAppClient(new TestCookieHandler());
+        copiedClient.DefaultRequestHeaders.Add("Cookie", $"{sessionCookie.Key}={sessionCookie.Value}");
+        Assert.Equal(officer.Username, (await GetMeAsync(copiedClient)).Username);
+
+        using var logoutReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/logout?returnUrl=/");
+        logoutReq.Headers.Add("X-CSRF-TOKEN", me.CsrfToken!);
+        Assert.Equal(HttpStatusCode.OK, (await appClient.SendAsync(logoutReq)).StatusCode);
+
+        var copiedRes = await copiedClient.GetAsync($"/api/v1/custody/custodians/{Headquarters}/stock");
+        Assert.Equal(HttpStatusCode.Unauthorized, copiedRes.StatusCode);
     }
 
     [Fact]
@@ -762,6 +790,9 @@ public sealed class KeycloakIntegrationTests(KeycloakFixture keycloak)
     private sealed class TestCookieHandler : DelegatingHandler
     {
         private readonly Dictionary<string, string> _cookies = new(StringComparer.Ordinal);
+
+        public IReadOnlyList<KeyValuePair<string, string>> CookiesNamed(string prefix) =>
+            [.. _cookies.Where(cookie => cookie.Key.StartsWith(prefix, StringComparison.Ordinal))];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
