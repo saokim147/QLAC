@@ -16,6 +16,8 @@ internal static class TestRoleMatrix
             Own(Permissions.SalesDeclare),
             new(Permissions.AgentsManage, Reach.Below),
             Own(Permissions.AgentStockTransfer),
+            Own(Permissions.LossReport),
+            Own(Permissions.LossApprove),
         ]));
 
     public static RoleMatrix Of(params (string Role, PermissionGrant[] Grants)[] roles) =>

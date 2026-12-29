@@ -120,7 +120,7 @@ public class UsageReportTests(ModuleTestHost host) : IClassFixture<ModuleTestHos
     private static UsageReportRow Row(
         long custodianId, long templateId, long opening = 0, long received = 0, long recalledFromBelow = 0,
         long allocatedDown = 0, long returnedUp = 0, long issued = 0, long closing = 0) =>
-        new(custodianId, templateId, opening, received, recalledFromBelow, allocatedDown, returnedUp, issued, closing);
+        new(custodianId, templateId, opening, received, recalledFromBelow, allocatedDown, returnedUp, issued, 0, 0, closing);
 
     private static DateTimeOffset VietnamTime(int year, int month, int day, int hour, int minute) =>
         new DateTimeOffset(year, month, day, hour, minute, 0, TimeSpan.FromHours(7)).ToUniversalTime();

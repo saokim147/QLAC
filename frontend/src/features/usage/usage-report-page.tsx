@@ -31,6 +31,8 @@ const FIGURES: ReadonlyArray<{ key: keyof UsageReportRow; label: PlainMessageKey
   { key: 'allocatedDown', label: 'Cấp cho cấp dưới' },
   { key: 'returnedUp', label: 'Trả cấp trên' },
   { key: 'issued', label: 'Phát hành trong kỳ' },
+  { key: 'lost', label: 'Mất' },
+  { key: 'damaged', label: 'Hỏng' },
   { key: 'closing', label: 'Tồn cuối kỳ' },
 ];
 

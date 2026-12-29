@@ -5,6 +5,7 @@ import type {
   AllocationRequestStatus,
   AllocationStatus,
   HoldingStatus,
+  LossReportStatus,
   RecallStatus,
   TemporaryDeclarationStatus,
 } from '@/types/custody';
@@ -17,6 +18,7 @@ export type Status =
   | AllocationStatus
   | AllocationRequestStatus
   | HoldingStatus
+  | LossReportStatus
   | RecallStatus
   | TemporaryDeclarationStatus
   | TemplateStatus
@@ -42,6 +44,12 @@ const STATUS_TONES = new Map<string, string>(Object.entries({
   FROM_AGENT: GREEN,
 
   RECORDED: TEAL,
+
+  LOST: RED,
+  DAMAGED: SOLID_ORANGE,
+
+  PENDING: AMBER,
+  APPROVED: GREEN,
 
   PENDING_CONFIRMATION: AMBER,
   CONFIRMED: GREEN,

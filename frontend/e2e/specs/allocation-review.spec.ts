@@ -90,7 +90,7 @@ test('allocation review: agent contract check -> usage of the requesting unit', 
 
   const branchRow = usageReportPage.row(tplCode);
   await expect(branchRow).toHaveCount(1);
-  expect(await usageReportPage.figures(branchRow)).toEqual(['0', '40', '0', '0', '0', '7', '33']);
+  expect(await usageReportPage.figures(branchRow)).toEqual(['0', '40', '0', '0', '0', '7', '0', '0', '33']);
   const csv = await usageReportPage.exportCsv();
   expect(csv.hasUtf8Bom).toBe(true);
   expect(csv.text).toContain(tplCode);

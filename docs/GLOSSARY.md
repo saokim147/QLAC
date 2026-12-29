@@ -125,8 +125,8 @@ A transfer (*Mượn ấn chỉ* — `AC08`) of HQ-shared **Certificates** betwe
 _Avoid_: Peer transfer, swap
 
 **Loss Report**:
-A verified declaration (*Báo cáo mất ấn chỉ* — `AC04`) submitted by a **Custodian** (excluding an **Insured Customer**) reporting that one or more unissued **Certificates** were lost prior to sale.
-_Avoid_: Missing notice, customer loss claim
+A declaration (*Phiếu mất, hỏng* — `AC04`) by the warehouse keeper of the **Custodian** holding them that unissued **Certificates** were lost, or damaged while a print batch was transported or while stored. The direct **Superior** approves or rejects it. Once approved, the Certificates leave stock for good; there is no "found again" step.
+_Avoid_: Biên bản hủy, báo mất of an issued Certificate (that is `AC02`)
 
 **Destruction Order**:
 A disposal record removing spoiled, damaged or obsolete **Publications** and **Certificates** from stock. Voiding and destruction are named as inputs and report columns but have no described process, actor or approval (H11); the fields and approval of this record are therefore undefined.

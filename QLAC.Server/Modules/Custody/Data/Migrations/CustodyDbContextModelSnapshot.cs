@@ -591,6 +591,146 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.LossReport", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ApproverCustodianId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("approver_custodian_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<long>("CustodianId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("custodian_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<string>("DecidedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("decided_by");
+
+                    b.Property<DateOnly>("DiscoveredOn")
+                        .HasColumnType("date")
+                        .HasColumnName("discovered_on");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RejectionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTimeOffset>("ReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reported_at");
+
+                    b.Property<string>("ReportedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reported_by");
+
+                    b.Property<long?>("RetailAgentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("retail_agent_id");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("RetailAgentId");
+
+                    b.HasIndex("ApproverCustodianId", "Status");
+
+                    b.HasIndex("CustodianId", "Status");
+
+                    b.ToTable("loss_report", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_loss_report_kind", "kind IN ('LOST','DAMAGED')");
+
+                            t.HasCheckConstraint("ck_loss_report_status", "status IN ('PENDING','APPROVED','REJECTED')");
+                        });
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.LossReportLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("LossReportId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("loss_report_id");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<long?>("SeqFrom")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq_from");
+
+                    b.Property<long?>("SeqTo")
+                        .HasColumnType("bigint")
+                        .HasColumnName("seq_to");
+
+                    b.Property<string>("SerialFrom")
+                        .HasColumnType("text")
+                        .HasColumnName("serial_from");
+
+                    b.Property<string>("SerialTo")
+                        .HasColumnType("text")
+                        .HasColumnName("serial_to");
+
+                    b.Property<long>("TemplateId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("template_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LossReportId");
+
+                    b.ToTable("loss_report_line", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_loss_report_line_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_loss_report_line_serials", "(seq_from IS NULL AND seq_to IS NULL AND serial_from IS NULL AND serial_to IS NULL) OR (seq_from IS NOT NULL AND seq_to IS NOT NULL AND serial_from IS NOT NULL AND serial_to IS NOT NULL AND quantity = (seq_to - seq_from + 1))");
+                        });
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.QuantityBalance", b =>
                 {
                     b.Property<long>("TemplateId")
@@ -605,6 +745,10 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("available_quantity");
 
+                    b.Property<int>("DamagedQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("damaged_quantity");
+
                     b.Property<int>("InTransitQuantity")
                         .HasColumnType("integer")
                         .HasColumnName("in_transit_quantity");
@@ -612,6 +756,10 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                     b.Property<int>("IssuedQuantity")
                         .HasColumnType("integer")
                         .HasColumnName("issued_quantity");
+
+                    b.Property<int>("LostQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("lost_quantity");
 
                     b.Property<long>("ManagementUnitId")
                         .HasColumnType("bigint")
@@ -628,7 +776,7 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
 
                     b.ToTable("quantity_balance", null, t =>
                         {
-                            t.HasCheckConstraint("ck_quantity_balance_non_negative", "available_quantity >= 0 AND in_transit_quantity >= 0 AND issued_quantity >= 0");
+                            t.HasCheckConstraint("ck_quantity_balance_non_negative", "available_quantity >= 0 AND in_transit_quantity >= 0 AND issued_quantity >= 0 AND lost_quantity >= 0 AND damaged_quantity >= 0");
                         });
                 });
 
@@ -911,6 +1059,10 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("locked_by_recall_id");
 
+                    b.Property<long?>("LossReportId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("loss_report_id");
+
                     b.Property<long?>("RetailAgentId")
                         .HasColumnType("bigint")
                         .HasColumnName("retail_agent_id");
@@ -958,6 +1110,8 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
 
                     b.HasIndex("LockedByRecallId");
 
+                    b.HasIndex("LossReportId");
+
                     b.HasIndex("RetailAgentId");
 
                     b.HasIndex("TemporaryDeclarationId");
@@ -968,7 +1122,7 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_serial_holding_range", "seq_from <= seq_to");
 
-                            t.HasCheckConstraint("ck_serial_holding_status", "(status = 'AVAILABLE' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id, temporary_declaration_id, retail_agent_id) = 0) OR (status = 'WITH_AGENT' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id, temporary_declaration_id) = 0 AND retail_agent_id IS NOT NULL) OR (status = 'IN_TRANSIT' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id) = 1 AND num_nonnulls(temporary_declaration_id, retail_agent_id) = 0) OR (status = 'ISSUED' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id) = 0 AND temporary_declaration_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_serial_holding_status", "(status = 'AVAILABLE' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id, temporary_declaration_id, retail_agent_id, loss_report_id) = 0) OR (status = 'WITH_AGENT' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id, temporary_declaration_id, loss_report_id) = 0 AND retail_agent_id IS NOT NULL) OR (status = 'IN_TRANSIT' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id) = 1 AND num_nonnulls(temporary_declaration_id, retail_agent_id, loss_report_id) = 0) OR (status = 'ISSUED' AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id, loss_report_id) = 0 AND temporary_declaration_id IS NOT NULL) OR (status IN ('LOST','DAMAGED') AND num_nonnulls(locked_by_allocation_id, locked_by_recall_id, temporary_declaration_id, retail_agent_id) = 0 AND loss_report_id IS NOT NULL)");
                         });
                 });
 
@@ -1342,6 +1496,37 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.LossReport", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.Custodian", null)
+                        .WithMany()
+                        .HasForeignKey("ApproverCustodianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.Custodian", null)
+                        .WithMany()
+                        .HasForeignKey("CustodianId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.RetailAgent", "RetailAgent")
+                        .WithMany()
+                        .HasForeignKey("RetailAgentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("RetailAgent");
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.LossReportLine", b =>
+                {
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.LossReport", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("LossReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.Recall", b =>
                 {
                     b.HasOne("QLAC.Server.Modules.Custody.Data.Custodian", null)
@@ -1403,6 +1588,11 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                     b.HasOne("QLAC.Server.Modules.Custody.Data.Recall", null)
                         .WithMany()
                         .HasForeignKey("LockedByRecallId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("QLAC.Server.Modules.Custody.Data.LossReport", null)
+                        .WithMany()
+                        .HasForeignKey("LossReportId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("QLAC.Server.Modules.Custody.Data.RetailAgent", null)
@@ -1477,6 +1667,11 @@ namespace QLAC.Server.Modules.Custody.Data.Migrations
                 {
                     b.Navigation("Allocation");
 
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("QLAC.Server.Modules.Custody.Data.LossReport", b =>
+                {
                     b.Navigation("Lines");
                 });
 

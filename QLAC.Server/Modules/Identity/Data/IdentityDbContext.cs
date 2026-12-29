@@ -20,7 +20,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
         var permission = model.Entity<AccessRolePermission>();
         permission.ToTable("access_role_permission", t => t.HasCheckConstraint(
-            "ck_access_role_permission_reach", "reach IN ('OWN','BELOW','ALL') AND (permission <> 'stock.view' OR reach <> 'OWN')"));
+            "ck_access_role_permission_reach", "reach IN ('OWN','BELOW','ALL') AND (permission <> 'stock.view' OR reach <> 'OWN') AND (permission <> 'loss.report' OR reach = 'OWN')"));
         permission.Property(p => p.Reach)
             .HasConversion(reach => reach.ToString().ToUpperInvariant(), stored => Enum.Parse<Reach>(stored, true));
         permission.HasKey(p => new { p.RoleId, p.Permission });

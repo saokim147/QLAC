@@ -15,7 +15,7 @@ import { NOT_GRANTED, roleFormSchema, toGrants, toReaches, type RoleFormValues }
 import type { Role } from '@/types/admin';
 import { PERMISSIONS, REACHES } from '@/types/permissions';
 import { applyServerFieldErrors } from '@/utils/form-errors';
-import { PERMISSION_LABELS, REACH_LABELS } from './permission-labels';
+import { allowsReach, PERMISSION_LABELS, REACH_LABELS } from './permission-labels';
 
 interface RoleDialogProps {
   role: Role | null;
@@ -91,7 +91,7 @@ export function RoleDialog({ role, onClose }: RoleDialogProps) {
                     <span>{tr(PERMISSION_LABELS[permission])}</span>
                     <FilterSelect
                       label={tr(PERMISSION_LABELS[permission])}
-                      items={reachItems.filter((item) => permission !== 'stock.view' || item.value !== 'OWN')}
+                      items={reachItems.filter((item) => allowsReach(permission, item.value))}
                       value={field.value[permission] ?? NOT_GRANTED}
                       onChange={(reach) => field.onChange({ ...field.value, [permission]: reach })}
                     />

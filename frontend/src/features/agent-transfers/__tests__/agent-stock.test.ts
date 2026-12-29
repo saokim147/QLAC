@@ -14,6 +14,7 @@ const holding = (seqFrom: number, seqTo: number, status: SerialHolding['status']
   lockedByAllocationId: null,
   lockedByRecallId: null,
   temporaryDeclarationId: status === 'ISSUED' ? 1 : null,
+  lossReportId: null,
   retailAgentId,
 });
 
@@ -27,7 +28,7 @@ const stock: CustodianStock = {
     holding(21, 21, 'ISSUED', 8),
   ],
   quantityBalances: [
-    { templateId: 7, custodianId: 2, managementUnitId: 3, availableQuantity: 4, inTransitQuantity: 0, issuedQuantity: 1 },
+    { templateId: 7, custodianId: 2, managementUnitId: 3, availableQuantity: 4, inTransitQuantity: 0, issuedQuantity: 1, lostQuantity: 0, damagedQuantity: 0 },
   ],
   agentBalances: [
     { templateId: 7, custodianId: 2, retailAgentId: 5, heldQuantity: 6 },

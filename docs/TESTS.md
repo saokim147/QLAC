@@ -57,6 +57,7 @@ pnpm e2e:down           # removes the containers and their data
 | [REQ](#req-allocation-requests) | Allocation requests |
 | [RCL](#rcl-recalls) | Recalls |
 | [DEC](#dec-temporary-declarations) | Temporary declarations |
+| [LOSS](#loss-lost-and-damaged-certificates) | Lost and damaged certificates |
 | [AGT](#agt-retail-agents-and-contracts) | Retail agents and contracts |
 | [AST](#ast-agent-stock) | Agent stock |
 | [RPT](#rpt-stock-inquiry-and-usage-report) | Stock inquiry and usage report |
@@ -240,6 +241,17 @@ pnpm e2e:down           # removes the containers and their data
 | DEC-09 | Submit missing or invalid fields, or a future time | Each wrong field shows an error | `TemporaryDeclarationTests`, `TemporaryDeclarationApiTests`, `form-schemas.test.ts` |
 | DEC-10 | Declare a serial that is being allocated at the same time | Only the first to be saved succeeds | `TemporaryDeclarationApiTests` |
 
+## LOSS: Lost and damaged certificates
+
+| ID | Test case | Expected result | Automated by |
+|---|---|---|---|
+| LOSS-01 | A unit reports loss or damage and its direct superior approves | The stock leaves for good, as `LOST` or `DAMAGED`, and the usage report shows it | `LossReportTests`, `loss-report.spec.ts` |
+| LOSS-02 | The superior rejects a report with a reason | Stock does not change | `LossReportTests`, `loss-report.spec.ts` |
+| LOSS-03 | Approve after part of the stock was moved or already written off | Refused | `LossReportTests` |
+| LOSS-04 | Report another unit's stock, or decide as anyone but the direct superior | Refused; only `admin` decides a headquarters report | `LossReportTests`, `CustodyPermissionTests` |
+| LOSS-05 | Report certificates an agent holds | They leave the agent's stock | `LossReportTests` |
+| LOSS-06 | Report more than is held, or an unknown kind | Refused | `LossReportTests` |
+
 ## AGT: Retail agents and contracts
 
 | ID | Test case | Expected result | Automated by |
@@ -366,7 +378,7 @@ These tests drive the real app in a browser, against the real server, database a
 - **Ids**: ids of created records come from the API response. Units, packaging units, printers and serial schemas are found by name in `support/reference.ts`.
 - **Unique codes**: `runTag` adds a random suffix to codes and to the names of registered users and new roles, because data from earlier runs stays in the database. Stock totals are compared with a starting value for the same reason.
 - **Login**: tests that open a page without logging in are signed in as `qlac.system`. Seeded users share the password `Qlac@123`.
-- **Timeout**: 45 s per test; the quantity, serialized, recall, adjustment, request, review, declaration and agent stock tests allow 120 s, and the validation and print batch receiving tests 90 s.
+- **Timeout**: 45 s per test; the quantity, serialized, recall, adjustment, request, review, declaration, loss and agent stock tests allow 120 s, and the validation and print batch receiving tests 90 s.
 - **Cleanup**: templates passed to `trackTemplate` are retired after the test, even if it fails. Receipts and allocations remain.
 - **Browser errors**: a passing test fails if the page threw an uncaught exception.
 - **Voucher codes**: the server makes them, so tests read the code of a saved voucher with `api.savedVoucher(...)`.

@@ -17,7 +17,9 @@ internal static class RoleRules
             .Must(names => names is null || names.Select(g => g?.Permission).Distinct().Count() == names.Count)
             .WithMessage("Each permission can be listed only once.")
             .Must(names => names is null || !names.Contains(new PermissionGrant(Permissions.StockView, Reach.Own)))
-            .WithMessage("Everyone views their own unit already. Give stock.view a wider reach.");
+            .WithMessage("Everyone views their own unit already. Give stock.view a wider reach.")
+            .Must(names => names is null || names.All(g => g is null || g.Permission != Permissions.LossReport || g.Reach == Reach.Own))
+            .WithMessage("Only a unit's own warehouse keeper reports loss and damage. Keep loss.report on the own unit.");
 
     public static async Task<AccessRole?> LoadLockedAsync(IdentityDbContext db, string name, int version, CancellationToken ct)
     {

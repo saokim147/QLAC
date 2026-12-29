@@ -21,6 +21,7 @@ import { AllocationsPage } from '@/features/allocations/allocations-page';
 import { parseBatchListSearch } from '@/features/batches/batch-list-search';
 import { PrintBatchesPage } from '@/features/batches/print-batches-page';
 import { DeclarationsPage } from '@/features/declarations/declarations-page';
+import { LossReportsPage } from '@/features/losses/loss-reports-page';
 import { NewReceiptPage } from '@/features/receipts/new-receipt-page';
 import { StockReceiptsPage } from '@/features/receipts/stock-receipts-page';
 import { RequestsPage } from '@/features/requests/requests-page';
@@ -40,6 +41,7 @@ const VALID_ROUTES: Record<AppRoute, true> = {
   'allocation-requests': true,
   allocations: true,
   recalls: true,
+  'loss-reports': true,
   'agent-transfers': true,
   'temporary-declarations': true,
   'usage-report': true,
@@ -111,6 +113,12 @@ const recallsRoute = createRoute({
   component: RecallsPage,
 });
 
+const lossReportsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/loss-reports',
+  component: LossReportsPage,
+});
+
 const agentTransfersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/agent-transfers',
@@ -174,6 +182,7 @@ const routeTree = rootRoute.addChildren([
   allocationRequestsRoute,
   allocationsRoute,
   recallsRoute,
+  lossReportsRoute,
   agentTransfersRoute,
   temporaryDeclarationsRoute,
   usageReportRoute,

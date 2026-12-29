@@ -61,6 +61,9 @@ function describeLock(holding: SerialHolding, agents: readonly AgentRef[]): stri
   if (holding.temporaryDeclarationId != null) return translate('Khai báo phát sinh #{temporaryDeclarationId}', {
     temporaryDeclarationId: holding.temporaryDeclarationId,
   });
+  if (holding.lossReportId != null) return translate('Mất, hỏng #{lossReportId}', {
+    lossReportId: holding.lossReportId,
+  });
   return '';
 }
 
@@ -125,6 +128,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     const distinctTemplates = new Set<number>();
 
     for (const h of holdings) {
+      if (h.status === 'LOST' || h.status === 'DAMAGED') continue;
       const count = h.seqTo - h.seqFrom + 1;
       if (h.status === 'ISSUED') {
         issuedCertificates += count;
@@ -210,7 +214,7 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
     } else {
       downloadCsv(
         `ton-kho-so-luong-don-vi-${selectedCustodianId}.csv`,
-        [tr('Đơn vị'), tr('Mã mẫu'), tr('Tên mẫu'), tr('Đơn vị quản lý'), tr('Khả dụng'), tr('Đang giao nhận'), tr('Đại lý đang giữ'), tr('Tổng cộng'), tr('Đã phát hành')],
+        [tr('Đơn vị'), tr('Mã mẫu'), tr('Tên mẫu'), tr('Đơn vị quản lý'), tr('Khả dụng'), tr('Đang giao nhận'), tr('Đại lý đang giữ'), tr('Tổng cộng'), tr('Đã phát hành'), tr('Mất'), tr('Hỏng')],
         filteredBalances.map((b) => {
           const tpl = templateById.get(b.templateId);
           return [
@@ -223,6 +227,8 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
             sumHeldByAgents(stockQuery.data, b.templateId),
             b.availableQuantity + b.inTransitQuantity + sumHeldByAgents(stockQuery.data, b.templateId),
             b.issuedQuantity,
+            b.lostQuantity,
+            b.damagedQuantity,
           ];
         }),
       );
@@ -525,6 +531,8 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                       <TableHead className="text-right">{tr('Đại lý đang giữ')}</TableHead>
                       <TableHead className="text-right">{tr('Tổng cộng')}</TableHead>
                       <TableHead className="text-right">{tr('Đã phát hành')}</TableHead>
+                      <TableHead className="text-right">{tr('Mất')}</TableHead>
+                      <TableHead className="text-right">{tr('Hỏng')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -565,6 +573,12 @@ export function CustodianStockPage({ onNavigateToAllocations }: CustodianStockPa
                           </TableCell>
                           <TableCell className="text-right font-mono text-xs">
                             {formatNumber(b.issuedQuantity)}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs">
+                            {formatNumber(b.lostQuantity)}
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-xs">
+                            {formatNumber(b.damagedQuantity)}
                           </TableCell>
                         </TableRow>
                       );

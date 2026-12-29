@@ -10,6 +10,7 @@ internal static class VoucherCodes
     public const string AllocationRequest = "DN";
     public const string Recall = "TH";
     public const string AgentTransfer = "GDL";
+    public const string LossReport = "BM";
 
     public static async Task<string> NextAsync(
         CustodyDbContext db,
