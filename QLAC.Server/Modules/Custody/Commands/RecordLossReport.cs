@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using QLAC.BuildingBlocks.Auth;
 using QLAC.Server.Modules.Catalog.Queries;
 using QLAC.Server.Modules.Custody.Data;
-using QLAC.Server.Modules.Custody.Queries;
 using QLAC.Server.Modules.Custody.Stock;
 using Wolverine;
 
