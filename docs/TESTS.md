@@ -4,7 +4,7 @@ What every automated test in QLAC does, step by step.
 
 | Suite | Location | Tool | Tests | Needs | Runs in CI |
 |---|---|---|---|---|---|
-| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 187 methods (244 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
+| [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 195 methods (252 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 124 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on pushes to any branch except `main`, when `infra/` or the workflows changed |
 | [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 22 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
@@ -68,6 +68,7 @@ No endpoint returns the units, packaging units and serial schemas, so their ids 
 | `ModuleTestHost` | Runs Wolverine without HTTP. Tests send commands and queries straight to the message bus, as the system actor, in a fresh scope per phase. |
 | `ApiTestHost` | Runs the real ASP.NET Core app in memory. Authentication is replaced by a handler that reads the user from an `X-Test-Actor` header. The default user holds both business roles. |
 | `MinioTestStorage` | Starts one MinIO container per run and gives each test its own bucket. |
+| `RedisTestServer` | Starts one Redis container per run, for the sign-in sessions. `ApiTestHost` does not need it. |
 | `KeycloakFixture` | Starts a Keycloak 26.1 container with the real `qlac` realm and login theme. |
 | `TestUnits`, `TestIds` | The ids of the seeded units by their place in the hierarchy (`Headquarters`, `CompanyA`, `DepartmentA` and so on), and an id that no record has. This guide writes `CompanyA` as #2, `CompanyB` as #3, `DepartmentA` as #101 and `DepartmentB` as #102. |
 | `TestRoles` | The names of the two business roles that the migrations seed. The app itself only knows `admin` by name (`QlacRoles.Admin`). |
@@ -187,7 +188,7 @@ Setup: a new migrated database per test, called as an admin unless stated otherw
 
 ### 1.3 Keycloak integration (`Auth/KeycloakIntegrationTests.cs`)
 
-Setup: a real Keycloak container, a seeded database, and a fake clock so tests can move time forward without waiting. The container is shared by the class, so each test creates its own users with random names; "an officer" below is a new user of #1 with both business roles, and "an admin" a new user with the `admin` role.
+Setup: a real Keycloak container, a real Redis container for the sessions, a seeded database, and a fake clock so tests can move time forward without waiting. The container is shared by the class, so each test creates its own users with random names; "an officer" below is a new user of #1 with both business roles, and "an admin" a new user with the `admin` role.
 
 **`Oidc_login_sets_cookie_populates_expiry_dates_refreshes_idempotently_and_expires_on_refresh_deadline`**
 1. Log in as an officer through the Keycloak login page.
@@ -196,6 +197,22 @@ Setup: a real Keycloak container, a seeded database, and a fake clock so tests c
 4. Move the clock forward 4 min 15 s, into the refresh window.
 5. Send three requests in parallel; expect 200 from all, and a later access-token expiry.
 6. Move the clock 10 s past the refresh expiry and request stock; expect 401.
+
+**`Session_cookie_holds_only_an_id_that_stops_working_after_logout`**
+1. Log in as an officer; expect a single session cookie of at most 500 characters.
+2. Copy the cookie to a second client; expect `/auth/me` to return the officer there.
+3. Log out in the first client.
+4. Request stock with the copied cookie; expect 401.
+
+**`Users_signing_in_at_the_same_time_each_keep_their_own_session`**
+1. Create ten officers and sign them all in at the same time, each in a new browser.
+2. Expect ten different session cookies, and `/auth/me` to return the right officer in each browser.
+3. Move the clock into the refresh window and ask again in all browsers at once; expect the same officers.
+4. Sign out the first five at the same time; expect them signed out and the other five still signed in.
+
+**`One_user_signing_in_from_several_browsers_at_once_can_leave_one_without_losing_the_others`**
+1. Sign one officer in from five new browsers at the same time; expect five different session cookies.
+2. Sign out in the first browser; expect the other four still signed in.
 
 **`Invalid_password_is_rejected_by_keycloak`**
 1. Start a login and follow the redirect; expect the page to use the `qlac` theme.
@@ -272,6 +289,16 @@ Setup: its own Keycloak container. The tests run `KeycloakDevelopmentReconciler`
 **`Rejected_admin_credentials_skip_reconciliation_with_a_warning`**
 1. Change the login theme, then run the reconciler with a wrong admin password.
 2. Expect one warning naming HTTP 401, and the theme left as it was.
+
+### 1.3a Session store (`Auth/RedisTicketStoreTests.cs`)
+
+Setup: the shared Redis container and a new encryption key per test.
+
+- **`Stored_session_is_read_back_and_is_encrypted_and_expires_with_the_ticket`**: a stored session returns its user and refresh token; the raw Redis value does not contain the token, and the entry expires in 30 minutes like the ticket.
+- **`Renewing_replaces_the_tokens_but_never_revives_a_removed_session`**: renewing saves the new refresh token; renewing after removal saves nothing.
+- **`Session_encrypted_with_another_key_is_treated_as_missing`**: a store with another key gets no session.
+- **`Sessions_created_at_the_same_time_get_their_own_id_and_tokens`**: 1,000 sessions stored at once get 1,000 different ids, and each returns its own token.
+- **`Signing_out_while_the_session_is_being_renewed_always_ends_it`**: 200 sessions are each renewed twice and removed at the same time; none is left.
 
 ### 1.4 Catalog seeding (`Catalog/CatalogSeederTests.cs`)
 
@@ -1368,7 +1395,7 @@ These drive the real app in a browser, against the real server, database and Key
 ### Shared setup
 
 - **Address**: `http://localhost:5173`, or set `PLAYWRIGHT_BASE_URL`. Keycloak is expected at `http://localhost:8180`, or set `E2E_KEYCLOAK_URL`.
-- **CI stack**: `e2e/stack/compose.yml` starts PostgreSQL, MinIO, Keycloak and the published server, which also serves the built web app, on the default addresses above. Its data is thrown away with the containers. It uses host networking, so Docker Desktop needs that setting turned on.
+- **CI stack**: `e2e/stack/compose.yml` starts PostgreSQL, Redis, MinIO, Keycloak and the published server, which also serves the built web app, on the default addresses above. Its data is thrown away with the containers. It uses host networking, so Docker Desktop needs that setting turned on.
 - **Time zone**: the browser runs in `Asia/Ho_Chi_Minh`, the zone the server uses to group stock movements by day. On a UTC runner, "today" in forms and reports would otherwise be the previous day from 00:00 to 07:00 Vietnam time.
 - **In CI**: two parallel jobs run half of the tests each, on their own stack (`--shard`). When one fails, its `browser-test-report-<n>` artifact holds the Playwright report, traces, videos and container logs for 7 days.
 - **One at a time, no retries**: tests share a database, and an active serial schema can belong to only one template.

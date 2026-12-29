@@ -45,6 +45,16 @@ internal static class DeploymentStack
             });
         var catalogDb = postgres.AddDatabase("Catalog");
 
+        var redis = builder.AddRedis("redis")
+            .WithPassword(null)
+            .WithDataVolume("qlac-redis-data")
+            .WithAppendOnlyFile()
+            .PublishAsDockerComposeService((_, service) =>
+            {
+                Harden(service, memoryLimit: "128m");
+                service.Healthcheck = Check("redis-cli ping | grep -q PONG");
+            });
+
         var keycloak = builder.AddDockerfile("keycloak", ".", "deploy/keycloak/Dockerfile")
             .WithContainerRegistry(registry)
             .WithRemoteImageTag(imageTag)
@@ -77,6 +87,8 @@ internal static class DeploymentStack
             .WithRemoteImageTag(imageTag)
             .WithReference(catalogDb)
             .WaitFor(postgres)
+            .WithReference(redis)
+            .WaitFor(redis)
             .WaitFor(keycloak)
             .WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true")
             .WithEnvironment("Auth__Authority", ReferenceExpression.Create($"https://{authHost}"))
@@ -114,6 +126,7 @@ internal static class DeploymentStack
             Harden(service, memoryLimit: "768m");
             service.Volumes.Add(new() { Name = ServerHomeVolume, Type = "volume", Source = ServerHomeVolume, Target = "/home/app" });
             service.DependsOn["postgres"].Condition = "service_healthy";
+            service.DependsOn["redis"].Condition = "service_healthy";
             service.DependsOn["keycloak"].Condition = "service_healthy";
             service.Links.Add($"traefik:{authHost.AsEnvironmentPlaceholder(resource)}");
             service.Healthcheck = Check(

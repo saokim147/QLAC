@@ -36,10 +36,9 @@ public sealed class RoleMatrix
 
     public Reach? ReachOf(IEnumerable<string> roles, string permission) =>
         roles
-            .Select(role => _grantsByRole.TryGetValue(role, out var grants) && grants.TryGetValue(permission, out var reach)
+            .Max(role => _grantsByRole.TryGetValue(role, out var grants) && grants.TryGetValue(permission, out var reach)
                 ? reach
-                : (Reach?)null)
-            .Max();
+                : (Reach?)null);
 
     private static bool IsAdmin(string role) => string.Equals(role, QlacRoles.Admin, StringComparison.OrdinalIgnoreCase);
 }
