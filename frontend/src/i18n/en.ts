@@ -480,6 +480,7 @@ export const en = {
   'còn {progress}': '{progress} left',
   'Chưa nhập': 'Not received yet',
   'Không còn lô in nào chờ nhập kho.': 'No print batch is waiting to be received.',
+  'Mẫu này không còn lô in chờ nhập kho.': 'This template has no print batch waiting to be received.',
   'Lô in dòng {line}': 'Print batch, line {line}',
   'Chứng từ': 'Document',
   'Lô in': 'Print batch',

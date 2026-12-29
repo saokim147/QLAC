@@ -22,6 +22,7 @@ export class StockReceiptsPage extends BasePage {
   readonly formCancelButton = this.form.getByRole('button', { name: 'Hủy' });
   readonly submitButton = this.form.getByRole('button', { name: 'Nhập kho', exact: true });
   readonly custodianSelect = this.input('Đơn vị nhận');
+  readonly batchSelect = this.input('Lô in dòng 1');
   readonly templateSelect = this.input('Mẫu ấn chỉ dòng 1');
   readonly quantityInput = this.input('Số lượng dòng 1');
   readonly serialFromInput = this.input('Từ seri dòng 1');

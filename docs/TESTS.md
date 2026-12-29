@@ -7,7 +7,7 @@ What every automated test in QLAC does, step by step.
 | [Backend](#1-backend-tests) | `QLAC.Server.Tests/` | xUnit | 195 methods (252 cases, counting each `[InlineData]` and `[MemberData]` row) | Docker | Yes, on pushes to any branch except `main`, when the backend changed |
 | [Frontend logic](#2-frontend-logic-tests) | `frontend/src/**/__tests__/` | Vitest | 124 | Node, pnpm | Yes, on pushes to any branch except `main`, when the frontend changed |
 | Infrastructure | `infra/tests/` | `tofu test` with a mocked AWS | 3 | OpenTofu | Yes, on pushes to any branch except `main`, when `infra/` or the workflows changed |
-| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 22 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
+| [End-to-end](#3-end-to-end-tests) | `frontend/e2e/specs/` | Playwright (Chromium) | 23 | The full stack running | Yes, on PRs to `main` that touch the backend, the frontend or the Keycloak realm; not a required check |
 
 ```bash
 # Backend
@@ -1641,6 +1641,12 @@ When you add, rename or change a test, update its entry here and the counts in t
 3. Type another end serial, then change the quantity to 30; expect the typed serial kept. Submit; expect 201 and a `PN` code in the message.
 4. In the batch list, expect "Nhập một phần" and 30/100.
 5. Start another receipt for the batch; expect the remaining 70 serials filled in. Submit; expect "Đã nhập đủ" in the list.
+
+**`lists only the print batches of the template chosen on the receipt line`**
+1. Through the API, create two quantity templates with one print batch each.
+2. Open the new receipt page; expect both batches in the batch list while no template is chosen.
+3. Choose the first template; expect only its batch. Pick it; expect a quantity of 100.
+4. Choose the second template; expect the batch cleared and only the second one's batch in the list.
 
 ### 3.18 Print batch serials (`print-batch-serials.spec.ts`)
 

@@ -65,21 +65,15 @@ interface ReceiptFormProps {
   batches: PrintBatch[];
 }
 
-function createEmptyLineValues(activeTemplates: PublicationTemplate[]): StockReceiptLineValues {
-  const first = activeTemplates[0];
-  const isQty = first?.certificateDetail?.trackingMode === 'QUANTITY';
-  return {
-    printBatchId: '',
-    templateId: first ? String(first.id) : '',
-    quantity: '1',
-    packagingUnitId: first
-      ? String(isQty ? first.managementUnitId : first.distributionUnitId)
-      : '1',
-    unitPrice: '0',
-    serialFrom: '',
-    serialTo: '',
-  };
-}
+const EMPTY_LINE: StockReceiptLineValues = {
+  printBatchId: '',
+  templateId: '',
+  quantity: '1',
+  packagingUnitId: '1',
+  unitPrice: '0',
+  serialFrom: '',
+  serialTo: '',
+};
 
 export function ReceiptForm({ onClose, templates, batches }: ReceiptFormProps) {
   const tr = useTranslate();
@@ -109,7 +103,7 @@ export function ReceiptForm({ onClose, templates, batches }: ReceiptFormProps) {
       receivedOn: todayIsoDate(),
       recordedBy: activeUser,
       attachmentRef: '',
-      lines: [createEmptyLineValues(activeTemplates)],
+      lines: [EMPTY_LINE],
     },
   });
   const errors = form.formState.errors;
@@ -144,13 +138,14 @@ export function ReceiptForm({ onClose, templates, batches }: ReceiptFormProps) {
       label: `${t.code} v${t.version} — ${t.name}`,
     })),
   ];
-  const batchItems = [
+  const receivableBatches = batches.filter((b) => {
+    const tpl = b.templateId != null ? templateById.get(String(b.templateId)) : undefined;
+    return tpl?.status === 'ACTIVE' && b.receiving?.status !== 'FULLY_RECEIVED';
+  });
+  const buildBatchItems = (templateId: string) => [
     { value: '', label: tr('Chọn lô in') },
-    ...batches
-      .filter((b) => {
-        const tpl = b.templateId != null ? templateById.get(String(b.templateId)) : undefined;
-        return tpl?.status === 'ACTIVE' && b.receiving?.status !== 'FULLY_RECEIVED';
-      })
+    ...receivableBatches
+      .filter((b) => templateId === '' || String(b.templateId) === templateId)
       .map((b) => {
         const tpl = b.templateId != null ? templateById.get(String(b.templateId)) : undefined;
         const range = b.serialFrom && b.serialTo ? ` [${b.serialFrom}..${b.serialTo}]` : '';
@@ -218,16 +213,18 @@ export function ReceiptForm({ onClose, templates, batches }: ReceiptFormProps) {
   const handleSelectTemplate = (index: number, templateIdStr: string) => {
     const tpl = templateById.get(templateIdStr);
     const isQty = tpl?.certificateDetail?.trackingMode === 'QUANTITY';
-    const batch = batchById.get(form.getValues(`lines.${index}.printBatchId`));
+    if (templateIdStr === form.getValues(`lines.${index}.templateId`)) return;
+    typedSerialToLines.current.delete(fields[index].id);
     updateLine(index, {
       templateId: templateIdStr,
-      printBatchId: batch && String(batch.templateId) === templateIdStr ? String(batch.id) : '',
+      printBatchId: '',
       packagingUnitId: tpl
         ? String(isQty ? tpl.managementUnitId : tpl.distributionUnitId)
         : form.getValues(`lines.${index}.packagingUnitId`),
-      serialFrom: isQty ? '' : form.getValues(`lines.${index}.serialFrom`),
-      serialTo: isQty ? '' : form.getValues(`lines.${index}.serialTo`),
+      serialFrom: '',
+      serialTo: '',
     });
+    form.clearErrors(`lines.${index}`);
   };
 
   const handleValidSubmit = async (values: StockReceiptFormValues) => {
@@ -358,7 +355,7 @@ export function ReceiptForm({ onClose, templates, batches }: ReceiptFormProps) {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => append(createEmptyLineValues(activeTemplates))}
+          onClick={() => append(EMPTY_LINE)}
         >
           <Plus data-icon="inline-start" />
           {tr('Thêm dòng')}
@@ -387,6 +384,7 @@ export function ReceiptForm({ onClose, templates, batches }: ReceiptFormProps) {
               : null;
 
           const lineErrors = errors.lines?.[index];
+          const batchItems = buildBatchItems(line?.templateId ?? '');
           const remainingSerials =
             batchById.get(line?.printBatchId ?? '')?.receiving?.remainingSerials ?? [];
 
@@ -431,6 +429,40 @@ export function ReceiptForm({ onClose, templates, batches }: ReceiptFormProps) {
 
               <FieldGroup>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field data-invalid={Boolean(lineErrors?.templateId) || undefined}>
+                    <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
+                    <Controller
+                      control={form.control}
+                      name={`lines.${index}.templateId`}
+                      render={({ field: lineField }) => (
+                        <Select
+                          items={templateItems}
+                          value={lineField.value}
+                          onValueChange={(v) => handleSelectTemplate(index, v ?? '')}
+                        >
+                          <SelectTrigger
+                            aria-label={tr('Mẫu ấn chỉ dòng {line}', { line: index + 1 })}
+                            className="w-full"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent alignItemWithTrigger={false}>
+                            <SelectGroup>
+                              {templateItems.map((i) => (
+                                <SelectItem key={i.value || 'empty'} value={i.value}>
+                                  {i.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {lineErrors?.templateId ? (
+                      <FieldError>{lineErrors.templateId.message}</FieldError>
+                    ) : null}
+                  </Field>
+
                   <Field data-invalid={Boolean(lineErrors?.printBatchId) || undefined}>
                     <FieldLabel>{tr('Lô in')} *</FieldLabel>
                     <Controller
@@ -463,41 +495,7 @@ export function ReceiptForm({ onClose, templates, batches }: ReceiptFormProps) {
                     {lineErrors?.printBatchId ? (
                       <FieldError>{lineErrors.printBatchId.message}</FieldError>
                     ) : batchItems.length === 1 ? (
-                      <FieldDescription>{tr('Không còn lô in nào chờ nhập kho.')}</FieldDescription>
-                    ) : null}
-                  </Field>
-
-                  <Field data-invalid={Boolean(lineErrors?.templateId) || undefined}>
-                    <FieldLabel>{tr('Mẫu ấn chỉ')} *</FieldLabel>
-                    <Controller
-                      control={form.control}
-                      name={`lines.${index}.templateId`}
-                      render={({ field: lineField }) => (
-                        <Select
-                          items={templateItems}
-                          value={lineField.value}
-                          onValueChange={(v) => handleSelectTemplate(index, v ?? '')}
-                        >
-                          <SelectTrigger
-                            aria-label={tr('Mẫu ấn chỉ dòng {line}', { line: index + 1 })}
-                            className="w-full"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent alignItemWithTrigger={false}>
-                            <SelectGroup>
-                              {templateItems.map((i) => (
-                                <SelectItem key={i.value || 'empty'} value={i.value}>
-                                  {i.label}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                    {lineErrors?.templateId ? (
-                      <FieldError>{lineErrors.templateId.message}</FieldError>
+                      <FieldDescription>{tpl ? tr('Mẫu này không còn lô in chờ nhập kho.') : tr('Không còn lô in nào chờ nhập kho.')}</FieldDescription>
                     ) : null}
                   </Field>
                 </div>
