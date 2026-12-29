@@ -73,3 +73,62 @@ test('receives a print batch in two parts, suggests the remaining serials and cr
   await shell.navigateViaSidebar('print-batches');
   await expect(batchesPage.rowById(printBatchId)).toContainText('Đã nhập đủ');
 });
+
+test('lists only the print batches of the template chosen on the receipt line', async ({
+  api,
+  shell,
+  receiptsPage,
+  runTag,
+  trackTemplate,
+}) => {
+  const createPrintedTemplate = async (code: string) => {
+    const templateId = await api.createTemplate({
+      code,
+      version: 1,
+      name: `Mẫu ${code}`,
+      promulgationDecision: 'QĐ-LI-02',
+      approvedAt: '2026-01-10',
+      ownershipScope: 'HQ_SHARED',
+      distributionUnitId: BOOK.id,
+      managementUnitId: SHEET.id,
+      trackingMode: 'QUANTITY',
+      plyCount: 1,
+      contentMode: 'WITH_CONTENT',
+    });
+    trackTemplate(templateId);
+    const batchId = await api.recordPrintBatch({
+      templateId,
+      printerId: await api.firstActivePrinterId(),
+      printedOn: '2026-01-15',
+      quantity: 100,
+      quantityUnitId: SHEET.id,
+      unitCost: 500,
+      currency: 'VND',
+    });
+    return { code, batchOption: new RegExp(`Lô #${batchId}\\b`) };
+  };
+  const first = await createPrintedTemplate(`LM-A-${runTag}`);
+  const second = await createPrintedTemplate(`LM-B-${runTag}`);
+
+  await shell.gotoRoute('receipts');
+  await receiptsPage.openCreate();
+  await receiptsPage.batchSelect.click();
+  await expect(receiptsPage.option(first.batchOption)).toBeVisible();
+  await expect(receiptsPage.option(second.batchOption)).toBeVisible();
+  await receiptsPage.batchSelect.press('Escape');
+  await expect(receiptsPage.options).toHaveCount(0);
+
+  await receiptsPage.fillReceiptForm({ lines: [{ templateCode: first.code }] });
+  await receiptsPage.batchSelect.click();
+  await expect(receiptsPage.options).toHaveText(['Chọn lô in', first.batchOption]);
+  await receiptsPage.option(first.batchOption).click();
+  await expect(receiptsPage.batchSelect).toContainText(first.code);
+  await expect(receiptsPage.quantityInput).toHaveValue('100');
+
+  await receiptsPage.fillReceiptForm({ lines: [{ templateCode: second.code }] });
+  await expect(receiptsPage.batchSelect).toContainText('Chọn lô in');
+  await receiptsPage.batchSelect.click();
+  await expect(receiptsPage.options).toHaveText(['Chọn lô in', second.batchOption]);
+  await receiptsPage.batchSelect.press('Escape');
+  await receiptsPage.cancel();
+});

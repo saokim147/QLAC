@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { ChevronDown, ChevronRight, Download, PackageCheck, Plus, RotateCcw } from 'lucide-react';
 import { ApiErrorBanner } from '@/components/shared/api-error-banner';
 import { DatePicker } from '@/components/shared/date-picker';
@@ -28,13 +29,12 @@ import {
 import { TRACKING_MODE_LABELS } from '@/features/templates/template-labels';
 import { useTranslate } from '@/i18n/translate';
 import { useCan, useViewableCustodians } from '@/hooks/auth';
-import { useAllCertificateTemplates, useAllPrintBatches } from '@/hooks/catalog';
+import { useAllCertificateTemplates } from '@/hooks/catalog';
 import { useStockReceipts } from '@/hooks/custody';
 import { getCustodianShortLabel, getPackagingUnitName } from '@/reference-data';
 import type { StockReceiptLine } from '@/types/custody';
 import { downloadCsv } from '@/utils/csv';
 import { formatCurrency, formatNumber } from '@/utils/format';
-import { CreateReceiptSheet } from './create-receipt-sheet';
 
 interface TemplateRollup {
   templateId: number;
@@ -65,17 +65,16 @@ function groupReceiptLinesByTemplate(lines: StockReceiptLine[]): TemplateRollup[
 
 export function StockReceiptsPage() {
   const tr = useTranslate();
+  const navigate = useNavigate();
   const mayReceive = useCan('stock.receive');
   const viewableCustodians = useViewableCustodians();
 
   const receiptsQuery = useStockReceipts();
   const templatesQuery = useAllCertificateTemplates();
-  const batchesQuery = useAllPrintBatches();
   const receipts = useMemo(() => receiptsQuery.data ?? [], [receiptsQuery.data]);
   const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
-  const batches = batchesQuery.data ?? [];
-  const loading = receiptsQuery.isPending || templatesQuery.isPending || batchesQuery.isPending;
-  const loadError = receiptsQuery.error ?? templatesQuery.error ?? batchesQuery.error;
+  const loading = receiptsQuery.isPending || templatesQuery.isPending;
+  const loadError = receiptsQuery.error ?? templatesQuery.error;
 
   const [codeFilter, setCodeFilter] = useState('');
   const [custodianFilter, setCustodianFilter] = useState('ALL');
@@ -85,8 +84,6 @@ export function StockReceiptsPage() {
 
   const [expandedReceipts, setExpandedReceipts] = useState<Set<number>>(new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
-
-  const [sheetOpen, setSheetOpen] = useState(false);
 
   const templateById = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
 
@@ -207,7 +204,7 @@ export function StockReceiptsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {mayReceive ? (
-            <Button onClick={() => setSheetOpen(true)}>
+            <Button onClick={() => void navigate({ to: '/receipts/new' })}>
               <Plus data-icon="inline-start" />
               {tr('Nhập kho mới')}
             </Button>
@@ -472,13 +469,6 @@ export function StockReceiptsPage() {
           />
         </CardContent>
       </Card>
-
-      <CreateReceiptSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        templates={templates}
-        batches={batches}
-      />
     </div>
   );
 }

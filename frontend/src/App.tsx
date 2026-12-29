@@ -21,6 +21,7 @@ import { AllocationsPage } from '@/features/allocations/allocations-page';
 import { parseBatchListSearch } from '@/features/batches/batch-list-search';
 import { PrintBatchesPage } from '@/features/batches/print-batches-page';
 import { DeclarationsPage } from '@/features/declarations/declarations-page';
+import { NewReceiptPage } from '@/features/receipts/new-receipt-page';
 import { StockReceiptsPage } from '@/features/receipts/stock-receipts-page';
 import { RequestsPage } from '@/features/requests/requests-page';
 import { RecallsPage } from '@/features/recalls/recalls-page';
@@ -84,6 +85,12 @@ const receiptsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/receipts',
   component: StockReceiptsPage,
+});
+
+const newReceiptRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/receipts/new',
+  component: NewReceiptPage,
 });
 
 const allocationRequestsRoute = createRoute({
@@ -163,6 +170,7 @@ const adminRolesRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   stockRoute,
   receiptsRoute,
+  newReceiptRoute,
   allocationRequestsRoute,
   allocationsRoute,
   recallsRoute,

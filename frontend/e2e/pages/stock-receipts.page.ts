@@ -18,11 +18,24 @@ export interface CreateReceiptInput {
 }
 
 export class StockReceiptsPage extends BasePage {
+  readonly form = this.page.getByTestId('receipt-form');
+  readonly formCancelButton = this.form.getByRole('button', { name: 'Hủy' });
+  readonly submitButton = this.form.getByRole('button', { name: 'Nhập kho', exact: true });
   readonly custodianSelect = this.input('Đơn vị nhận');
+  readonly batchSelect = this.input('Lô in dòng 1');
   readonly templateSelect = this.input('Mẫu ấn chỉ dòng 1');
   readonly quantityInput = this.input('Số lượng dòng 1');
   readonly serialFromInput = this.input('Từ seri dòng 1');
   readonly serialToInput = this.input('Đến seri dòng 1');
+
+  protected override input(label: string): Locator {
+    return this.form.getByLabel(label, { exact: true });
+  }
+
+  override async cancel(): Promise<void> {
+    await this.formCancelButton.click();
+    await expect(this.form).toBeHidden();
+  }
 
   level2Row(templateCode: string): Locator {
     return this.level2Rows.filter({ hasText: templateCode }).first();
@@ -41,14 +54,14 @@ export class StockReceiptsPage extends BasePage {
   }
 
   readonly createButton = this.page.getByRole('button', { name: 'Nhập kho mới' });
-  readonly sheetHeading = this.page.getByRole('heading', {
+  readonly createHeading = this.page.getByRole('heading', {
     name: 'Nhập kho mới',
   });
   readonly savedToast = this.page.locator('[data-sonner-toast]').filter({ hasText: 'Đã lưu phiếu nhập' }).first();
   readonly receiptRows = this.page.getByTestId('receipt-level1-row');
   readonly level2Rows = this.page.getByTestId('receipt-level2-row');
   readonly level3Rows = this.page.getByTestId('receipt-level3-row');
-  readonly addLineButton = this.dialog.getByRole('button', { name: 'Thêm dòng' });
+  readonly addLineButton = this.form.getByRole('button', { name: 'Thêm dòng' });
 
   receiptRow(code: string): Locator {
     return this.receiptRows.filter({ hasText: code }).first();
@@ -56,7 +69,7 @@ export class StockReceiptsPage extends BasePage {
 
   async openCreate(): Promise<void> {
     await this.createButton.click();
-    await expect(this.sheetHeading).toBeVisible();
+    await expect(this.createHeading).toBeVisible();
   }
 
   async fillReceiptForm(input: CreateReceiptInput): Promise<void> {
@@ -100,7 +113,7 @@ export class StockReceiptsPage extends BasePage {
   }
 
   submit(): Promise<Response> {
-    return this.clickForResponse('Nhập kho', 'POST', `${API_BASE}/custody/stock-receipts`);
+    return this.waitForApi('POST', `${API_BASE}/custody/stock-receipts`, () => this.submitButton.click());
   }
 
   async expandReceipt(code: string): Promise<void> {
